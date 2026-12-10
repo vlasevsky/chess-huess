@@ -4,7 +4,7 @@ export default function HomePage() {
   return (
     <main>
       <header>
-        <h1>Chess Huess</h1>
+        <h1>Магические шахматы</h1>
       </header>
       <section className="scene" aria-label="3D-сцена">
         <SceneLoader />

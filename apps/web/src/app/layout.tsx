@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Chess Huess',
+  title: 'Магические шахматы',
   description: '3D-шахматы в стиле волшебного замка',
 };
 

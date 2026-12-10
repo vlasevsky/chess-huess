@@ -11,7 +11,7 @@ import HomePage from './page';
 describe('HomePage', () => {
   it('рендерит заголовок и контейнер сцены', () => {
     render(<HomePage />);
-    expect(screen.getByRole('heading', { name: 'Chess Huess' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Магические шахматы' })).toBeInTheDocument();
     expect(screen.getByLabelText('3D-сцена')).toContainElement(screen.getByTestId('scene-stub'));
   });
 });
