@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Магические шахматы — макеты MVP (CHE-8)</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0a0b12; color: var(--c-text); font-family: var(--f-body); font-size: var(--fs-md); }
+  .index { padding: 24px 32px; }
+  .index h1 { font-family: var(--f-display); color: var(--c-gold); margin: 0 0 8px; }
+  .index a { color: var(--c-gold); margin-right: 16px; }
+  .frame-wrap { padding: 24px 32px; }
+  .frame-wrap > h2 { font-size: var(--fs-sm); color: var(--c-text-soft); font-weight: 500; margin: 0 0 8px; }
+  .frame { position: relative; width: 1280px; height: 800px; overflow: hidden;
+           background: radial-gradient(ellipse at 30% 40%, #2a2440 0%, var(--c-night) 60%), var(--c-night); }
+  .frame.mobile { width: 390px; height: 844px; }
+  /* «сцена»: мягкие свечи и звёзды как заглушка 3D */
+  .frame::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(circle at 8% 18%, rgba(255,181,71,.18) 0 40px, transparent 90px),
+      radial-gradient(circle at 92% 12%, rgba(255,181,71,.14) 0 30px, transparent 80px),
+      radial-gradient(circle at 70% 85%, rgba(143,211,255,.08) 0 60px, transparent 160px); }
+
+  /* шапка */
+  .topbar { position: absolute; top: 0; left: 0; right: 0; height: 64px; display: flex; align-items: center;
+            padding: 0 32px; gap: 24px; z-index: 3; }
+  .logo { font-family: var(--f-display); font-size: 24px; color: var(--c-gold); font-weight: 600; letter-spacing: .5px; }
+  .topbar .sp { flex: 1; }
+  .topbar a { color: var(--c-text); text-decoration: none; font-size: var(--fs-sm); }
+  .guest { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--c-text-soft); }
+  .ava { width: 32px; height: 32px; border-radius: 50%; background: var(--c-stone-2); border: 2px solid var(--c-line);
+         display: grid; place-items: center; font-size: 14px; color: var(--c-text); }
+
+  /* общие компоненты */
+  .card { background: var(--c-parchment); color: var(--c-ink); border-radius: var(--r-lg); box-shadow: var(--sh-panel); padding: var(--sp-6); }
+  .panel { background: var(--c-stone); border-radius: var(--r-lg); padding: var(--sp-4); }
+  .h-display { font-family: var(--f-display); font-weight: 600; margin: 0; }
+  .soft { color: var(--c-ink-soft); }
+  .soft-d { color: var(--c-text-soft); }
+  .btn { height: 48px; border-radius: var(--r-md); border: 0; font: 600 16px var(--f-body); padding: 0 24px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn-gold { background: var(--c-gold); color: var(--c-on-gold); }
+  .btn-ghost { background: transparent; color: var(--c-ink); border: 1px solid var(--c-ink-soft); }
+  .btn-ghost-d { background: transparent; color: var(--c-text); border: 1px solid var(--c-line); }
+  .btn.block { width: 100%; }
+  .ibtn { width: 44px; height: 44px; border-radius: var(--r-sm); background: var(--c-stone-2); border: 1px solid var(--c-line); color: var(--c-text);
+          display: grid; place-items: center; font-size: 20px; }
+  .chip { height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid var(--c-ink-soft); display: inline-flex; align-items: center; font-size: 15px; color: var(--c-ink); background: transparent; }
+  .chip.on { background: var(--c-parchment-2); border: 2px solid var(--c-gold-ink); font-weight: 600; }
+  .mono { font-family: var(--f-mono); }
+  .scrim { position: absolute; inset: 0; background: rgba(18,20,31,.7); z-index: 4; }
+  .center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; }
+  .toast { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--c-stone-2); color: var(--c-text);
+           padding: 12px 20px; border-radius: var(--r-md); box-shadow: var(--sh-panel); font-size: var(--fs-sm); z-index: 6; }
+  .label { font-size: var(--fs-sm); font-weight: 600; color: var(--c-ink); margin: 0 0 8px; text-transform: none; }
+
+  /* доска */
+  .board { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
+           border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 6px #2b2a33, 0 0 0 8px #5a4a2a, 0 24px 60px rgba(0,0,0,.6); }
+  .sq { position: relative; display: grid; place-items: center; }
+  .sq.l { background: var(--c-sq-light); } .sq.d { background: var(--c-sq-dark); }
+  .sq.last::after, .sq.sel::after, .sq.chk::after { content: ""; position: absolute; inset: 0; }
+  .sq.last::after { background: var(--c-sq-last); } .sq.sel::after { background: var(--c-sq-select); }
+  .sq.chk::after { background: radial-gradient(circle, var(--c-sq-check) 30%, transparent 75%); }
+  .sq .dot { position: absolute; width: 30%; height: 30%; border-radius: 50%; background: var(--c-dot); z-index: 2; }
+  .sq .ring { position: absolute; inset: 4%; border-radius: 50%; border: 5px solid var(--c-dot); z-index: 2; }
+  .pc { position: relative; z-index: 1; line-height: 1; user-select: none; }
+  .pc.w { color: #f4f1ea; text-shadow: 0 0 2px #3b3f50, 0 0 1px #3b3f50, 0 0 10px rgba(143,211,255,.9); }
+  .pc.b { color: #1c1a20; text-shadow: 0 0 1px #000, 0 0 10px rgba(255,181,71,.95); }
+  .coord { position: absolute; font-size: 10px; font-weight: 600; opacity: .7; z-index: 1; }
+  .coord.f { right: 3px; bottom: 2px; } .coord.r { left: 3px; top: 2px; }
+  .sq.l .coord { color: var(--c-sq-dark); } .sq.d .coord { color: var(--c-sq-light); }
+  .badge { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; z-index: 3; color: var(--c-night);
+           font: 700 11px var(--f-body); display: grid; place-items: center; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+  .arrows { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+
+  /* плашка игрока */
+  .pbar { display: flex; align-items: center; gap: 12px; height: 56px; }
+  .pbar .ava { width: 40px; height: 40px; font-size: 18px; }
+  .pbar .ava.wo { box-shadow: 0 0 0 2px var(--c-light-order), 0 0 12px var(--c-light-order); }
+  .pbar .ava.bo { box-shadow: 0 0 0 2px var(--c-dusk-order), 0 0 12px var(--c-dusk-order); }
+  .pbar .name { font-weight: 600; }
+  .pbar .sub { font-size: 12px; color: var(--c-text-soft); }
+  .pbar .cap { font-size: 16px; color: var(--c-text-soft); letter-spacing: -2px; }
+  .pbar .sp { flex: 1; }
+  .clock { font: 600 28px var(--f-mono); padding: 4px 14px; border-radius: var(--r-sm); background: var(--c-stone); color: var(--c-text-soft); min-width: 120px; text-align: right; }
+  .clock.on { background: var(--c-parchment); color: var(--c-ink); }
+  .turnbar { width: 4px; height: 40px; border-radius: 2px; background: var(--c-gold); }
+
+  /* список ходов */
+  .moves { display: grid; grid-template-columns: 36px 1fr 1fr; row-gap: 2px; font: 15px var(--f-mono); }
+  .moves .n { color: var(--c-text-soft); padding: 4px 0; }
+  .moves .m { padding: 4px 8px; border-radius: 4px; display: flex; align-items: center; gap: 6px; }
+  .moves .m.cur { background: rgba(212,175,90,.22); color: var(--c-gold); font-weight: 600; }
+  .mb { width: 18px; height: 18px; border-radius: 50%; font: 700 9px var(--f-body); color: var(--c-night); display: inline-grid; place-items: center; }
+</style>
+</head>
+<body>
+<div class="index">
+  <h1>Магические шахматы — макеты MVP</h1>
+  <div class="soft-d">CHE-8 · кадры 1280×800 и 390×844 · 2D-доска = режим «2D», в 3D вместо неё сцена, UI тот же.</div>
+  <p>
+    <a href="#home">Главная</a><a href="#setup">Настройка</a><a href="#invite">Приглашение</a><a href="#invite-join">Принять вызов</a>
+    <a href="#game">Игра</a><a href="#game-promotion">Превращение</a><a href="#game-over">Конец партии</a>
+    <a href="#review">Разбор</a><a href="#review-analyzing">Анализ идёт</a><a href="#home-mobile">Главная (телефон)</a><a href="#game-mobile">Игра (телефон)</a>
+  </p>
+</div>
+
+<!-- ============ ГЛАВНАЯ ============ -->
+<div class="frame-wrap"><h2>home — Главная</h2>
+<section class="frame" id="home">
+  <div class="topbar"><div class="logo">Магические шахматы</div><div class="sp"></div>
+    <a href="#">Мои партии</a><span class="soft-d">🔊</span><div class="guest"><div class="ava">Г</div>Гость</div></div>
+  <div data-board="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR" data-size="560" style="position:absolute; right:300px; top:150px; opacity:.28; transform: perspective(900px) rotateX(38deg);"></div>
+  <div style="position:absolute; left:64px; top:120px; width:760px; z-index:2">
+    <h1 class="h-display" style="font-size:var(--fs-3xl); color:var(--c-text); line-height:1.05">Магические шахматы</h1>
+    <p class="soft-d" style="font-size:var(--fs-lg); margin:12px 0 32px">Живые каменные фигуры, честный движок и разбор каждой партии.</p>
+    <div style="display:flex; gap:20px">
+      <div class="card" style="width:240px; padding:24px">
+        <div style="font-size:36px">♚</div><h3 class="h-display" style="font-size:26px; margin:8px 0 6px">С компьютером</h3>
+        <div class="soft" style="font-size:14px">8 уровней: от послушника до хранителя башни</div></div>
+      <div class="card" style="width:240px; padding:24px">
+        <div style="font-size:36px">⚔</div><h3 class="h-display" style="font-size:26px; margin:8px 0 6px">Вдвоём за одним экраном</h3>
+        <div class="soft" style="font-size:14px">Передавайте ход друг другу</div></div>
+      <div class="card" style="width:240px; padding:24px">
+        <div style="font-size:36px">✉</div><h3 class="h-display" style="font-size:26px; margin:8px 0 6px">С другом по ссылке</h3>
+        <div class="soft" style="font-size:14px">Отправьте ссылку и играйте онлайн</div></div>
+    </div>
+    <div class="panel" style="margin-top:24px; display:flex; align-items:center; gap:16px; border:1px solid var(--c-gold)">
+      <div style="font-size:28px">⏳</div>
+      <div style="flex:1"><div style="font-weight:600">Недоигранная партия</div><div class="soft-d" style="font-size:14px">С компьютером · Рыцарь (5) · ход 23, ваш ход</div></div>
+      <button class="btn btn-gold">Продолжить</button></div>
+  </div>
+  <div class="panel" style="position:absolute; right:32px; top:96px; width:330px; z-index:2">
+    <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px"><strong>Последние партии</strong><a href="#" style="color:var(--c-gold); font-size:14px">Все партии</a></div>
+    <div id="recent"></div>
+  </div>
+</section></div>
+
+<!-- ============ НАСТРОЙКА ============ -->
+<div class="frame-wrap"><h2>setup — Настройка партии (vs_ai)</h2>
+<section class="frame" id="setup">
+  <div data-board="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR" data-size="640" style="position:absolute; left:320px; top:80px; opacity:.5"></div>
+  <div class="scrim"></div>
+  <div class="card center" style="width:560px">
+    <h2 class="h-display" style="font-size:var(--fs-xl); margin-bottom:24px">Игра с компьютером</h2>
+    <p class="label">Сила соперника</p>
+    <div style="display:flex; gap:8px" id="levels"></div>
+    <div style="margin:10px 0 24px"><strong>Подмастерье</strong> <span class="soft">· Для спокойной игры</span></div>
+    <p class="label">Цвет</p>
+    <div style="display:flex; gap:8px; margin-bottom:24px">
+      <span class="chip"><span style="color:#fff; text-shadow:0 0 6px var(--c-light-order), 0 0 1px #333; margin-right:6px">♚</span>Белые</span>
+      <span class="chip on">🎲&nbsp;Случайно</span>
+      <span class="chip"><span style="color:#1c1a20; text-shadow:0 0 6px var(--c-dusk-order); margin-right:6px">♚</span>Чёрные</span></div>
+    <p class="label">Контроль времени</p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px">
+      <span class="chip on">Без часов</span><span class="chip">3+2</span><span class="chip">5+0</span><span class="chip">10+0</span><span class="chip">15+10</span><span class="chip">Своё</span></div>
+    <div class="soft" style="font-size:14px; margin-bottom:24px">▸ Дополнительно: доска 3D, подсказки ходов</div>
+    <div style="display:flex; gap:12px"><button class="btn btn-ghost">Назад</button><button class="btn btn-gold" style="flex:1">Играть</button></div>
+  </div>
+</section></div>
+
+<!-- ============ ПРИГЛАШЕНИЕ: ЖДЁМ ============ -->
+<div class="frame-wrap"><h2>invite — Приглашение: создатель ждёт</h2>
+<section class="frame" id="invite">
+  <div data-board="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR" data-size="640" style="position:absolute; left:320px; top:80px; opacity:.5"></div>
+  <div class="scrim"></div>
+  <div class="card center" style="width:520px; text-align:center">
+    <h2 class="h-display" style="font-size:var(--fs-2xl)">Позовите друга</h2>
+    <p class="soft" style="margin:8px 0 24px">Отправьте ссылку: партия начнётся, как только друг её откроет.</p>
+    <div style="display:flex; gap:8px">
+      <div class="mono" style="flex:1; height:48px; display:flex; align-items:center; padding:0 12px; border:1px solid var(--c-ink-soft); border-radius:var(--r-md); background:#fbf5e4; font-size:14px; overflow:hidden; white-space:nowrap">chess-huess.app/play/7f3c…?code=K7QX2M</div>
+      <button class="btn btn-gold">Скопировать</button></div>
+    <button class="btn btn-ghost block" style="margin-top:8px">Поделиться…</button>
+    <div class="soft" style="margin:24px 0 4px; font-size:14px">или назовите код</div>
+    <div class="mono" style="font-size:40px; letter-spacing:8px; font-weight:700; color:var(--c-gold-ink)">K7QX2M</div>
+    <div style="margin:16px 0; font-size:15px">Вы играете <strong>белыми</strong> · 10+0</div>
+    <div class="soft" style="font-size:15px">Ждём соперника<span>…</span></div>
+    <button class="btn btn-ghost" style="margin-top:20px">Отменить</button>
+  </div>
+</section></div>
+
+<!-- ============ ПРИГЛАШЕНИЕ: ПРИНЯТЬ ============ -->
+<div class="frame-wrap"><h2>invite-join — Друг открыл ссылку</h2>
+<section class="frame" id="invite-join">
+  <div data-board="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR" data-size="640" data-flip="1" style="position:absolute; left:320px; top:80px; opacity:.5"></div>
+  <div class="scrim"></div>
+  <div class="card center" style="width:480px; text-align:center">
+    <h2 class="h-display" style="font-size:var(--fs-2xl)">Вас вызывают на партию</h2>
+    <div style="display:flex; align-items:center; justify-content:center; gap:12px; margin:24px 0">
+      <div class="ava" style="width:56px; height:56px; font-size:22px; background:#e8d8b0; color:var(--c-ink); border-color:var(--c-light-order); box-shadow:0 0 12px var(--c-light-order)">Б</div>
+      <div style="text-align:left"><div style="font-weight:600; font-size:18px">Борис</div><div class="soft" style="font-size:14px">Рейтинг 1200</div></div></div>
+    <div style="font-size:16px; margin-bottom:24px">Вы играете <strong>чёрными</strong> · 10+0</div>
+    <button class="btn btn-gold block">Принять вызов</button>
+    <button class="btn btn-ghost block" style="margin-top:8px">Не сейчас</button>
+  </div>
+  <div class="toast">Пример ошибки: «К этой партии уже подключились.» → «Создать свою партию»</div>
+</section></div>
+
+<!-- ============ ИГРА ============ -->
+<div class="frame-wrap"><h2>game — Игра (vs_ai, выбран конь, легальные ходы)</h2>
+<section class="frame" id="game">
+  <div style="position:absolute; left:120px; top:16px; width:620px; z-index:2">
+    <div class="pbar"><div class="ava bo">✦</div><div><div class="name">Рыцарь</div><div class="sub">Компьютер · уровень 5</div></div>
+      <div class="cap">♟♟</div><div class="sp"></div><div class="clock">04:51</div></div>
+  </div>
+  <div data-board="r1bq1rk1/pppp1pp1/2n2n1p/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1" data-size="620" data-sel="f3" data-dots="d2,e1,g5,h4" data-rings="e5" data-last="h7,h6"
+       style="position:absolute; left:120px; top:84px; z-index:2"></div>
+  <div style="position:absolute; left:104px; top:716px; width:636px; z-index:2">
+    <div class="pbar"><div class="turnbar"></div><div class="ava wo">Г</div><div><div class="name">Вы</div><div class="sub">Гость · ваш ход</div></div>
+      <div class="cap">♟</div><div class="sp"></div><div class="clock on">05:12</div></div>
+  </div>
+  <div class="panel" style="position:absolute; right:32px; top:16px; bottom:16px; width:360px; z-index:2; display:flex; flex-direction:column; gap:16px">
+    <div><div style="font-weight:600">С компьютером</div><div class="soft-d" style="font-size:14px">Рыцарь (5) · 5+3</div></div>
+    <div style="flex:1; overflow:hidden; border-top:1px solid var(--c-line); padding-top:12px" id="movelist"></div>
+    <div style="display:flex; gap:8px; justify-content:space-between">
+      <div class="ibtn" title="Отменить ход">↶</div><div class="ibtn" title="Сдаться">⚑</div><div class="ibtn" title="Перевернуть доску">⇅</div>
+      <div class="ibtn" title="Камера">◎</div><div class="ibtn" title="2D / 3D" style="font:600 13px var(--f-body)">2D</div><div class="ibtn" title="Настройки">⚙</div></div>
+  </div>
+</section></div>
+
+<!-- ============ ПРЕВРАЩЕНИЕ ============ -->
+<div class="frame-wrap"><h2>game-promotion — Выбор фигуры при превращении + предложение ничьи (online)</h2>
+<section class="frame" id="game-promotion">
+  <div style="position:absolute; left:120px; top:16px; width:620px; z-index:2">
+    <div class="pbar"><div class="ava bo">М</div><div><div class="name">Мария</div><div class="sub">1340 · <span style="color:var(--c-text-soft)">в сети</span></div></div>
+      <div class="cap">♟♟♟♞♜</div><div class="sp"></div><div class="clock">00:41</div></div>
+  </div>
+  <div data-board="6k1/P4ppp/8/8/8/8/5PPP/6K1" data-size="620" data-sel="a7" data-promo="a8" style="position:absolute; left:120px; top:84px; z-index:2"></div>
+  <div style="position:absolute; left:104px; top:716px; width:636px; z-index:2">
+    <div class="pbar"><div class="turnbar"></div><div class="ava wo">Б</div><div><div class="name">Вы</div><div class="sub">1200 · ваш ход</div></div>
+      <div class="cap">♟♟♟♝♞♛</div><div class="sp"></div><div class="clock on" style="color:var(--c-danger)">00:17</div></div>
+  </div>
+  <div class="panel" style="position:absolute; right:32px; top:16px; bottom:16px; width:360px; z-index:2; display:flex; flex-direction:column; gap:16px">
+    <div class="card" style="padding:16px">
+      <div style="font-weight:600; margin-bottom:10px">Соперник предлагает ничью</div>
+      <div style="display:flex; gap:8px"><button class="btn btn-gold" style="flex:1; height:44px">Принять</button><button class="btn btn-ghost" style="flex:1; height:44px">Отклонить</button></div></div>
+    <div><div style="font-weight:600">С другом</div><div class="soft-d" style="font-size:14px">Онлайн · 10+0</div></div>
+    <div style="flex:1; border-top:1px solid var(--c-line); padding-top:12px" class="soft-d">… 38. Kf1 Kg8 39. a6 h5 40. a7 …</div>
+    <div style="display:flex; gap:8px; justify-content:space-between">
+      <div class="ibtn" title="Предложить ничью">½</div><div class="ibtn" title="Сдаться">⚑</div><div class="ibtn">⇅</div><div class="ibtn">◎</div><div class="ibtn" style="font:600 13px var(--f-body)">2D</div><div class="ibtn">⚙</div></div>
+  </div>
+</section></div>
+
+<!-- ============ КОНЕЦ ПАРТИИ ============ -->
+<div class="frame-wrap"><h2>game-over — Конец партии</h2>
+<section class="frame" id="game-over">
+  <div data-board="3R2k1/5ppp/8/8/8/8/5PPP/6K1" data-size="620" data-last="d1,d8" data-chk="g8" style="position:absolute; left:120px; top:84px; z-index:2"></div>
+  <div style="position:absolute; inset:0; background:rgba(18,20,31,.6); z-index:3"></div>
+  <div class="card center" style="width:480px; text-align:center; box-shadow: var(--sh-panel), 0 0 0 2px var(--c-gold), 0 0 40px rgba(212,175,90,.35)">
+    <div style="position:absolute; right:16px; top:12px; font-size:22px" class="soft">✕</div>
+    <h2 class="h-display" style="font-size:var(--fs-3xl)">Победа</h2>
+    <div class="mono" style="font-size:22px; margin:4px 0">1-0</div>
+    <div style="font-size:18px; font-weight:600">Мат</div>
+    <div class="soft" style="margin:8px 0 24px">32 хода · 14:05 · против «Рыцарь (5)»</div>
+    <div style="background:#e8d8b0; border-radius:var(--r-md); padding:12px 16px; margin-bottom:24px; color:var(--c-ink)">Узнайте, где был перелом в партии</div>
+    <button class="btn btn-gold block">Разбор партии</button>
+    <div style="display:flex; gap:8px; margin-top:8px"><button class="btn btn-ghost" style="flex:1">Реванш</button><button class="btn btn-ghost" style="flex:1">Новая игра</button></div>
+  </div>
+</section></div>
+
+<!-- ============ РАЗБОР ============ -->
+<div class="frame-wrap"><h2>review — Разбор партии</h2>
+<section class="frame" id="review">
+  <div class="topbar"><div class="logo">Магические шахматы</div><div class="sp"></div><a href="#">Мои партии</a><div class="guest"><div class="ava">Г</div>Гость</div></div>
+  <div style="position:absolute; left:48px; top:84px; width:24px; height:620px; border-radius:4px; overflow:hidden; background:#1c1a20; z-index:2; box-shadow:0 0 0 2px var(--c-line)">
+    <div style="position:absolute; left:0; right:0; bottom:0; height:38%; background:#f4f1ea"></div>
+    <div class="mono" style="position:absolute; bottom:4px; width:100%; text-align:center; font-size:10px; color:var(--c-night); font-weight:700">−1.2</div></div>
+  <div data-board="r1bq1rk1/pppp1pp1/2n2n1p/2b1N3/2B1P3/2NP4/PPP2PPP/R1BQ1RK1" data-size="620" data-last="f3,e5" data-badge="e5:mistake" data-arrow="c1,e3"
+       style="position:absolute; left:88px; top:84px; z-index:2"></div>
+  <div class="soft-d" style="position:absolute; left:88px; top:716px; width:620px; display:flex; gap:8px; justify-content:center; z-index:2">
+    <div class="ibtn">⏮</div><div class="ibtn">◀</div><div class="ibtn">▶</div><div class="ibtn">⏭</div>
+    <button class="btn btn-ghost-d" style="height:44px">Следующая ошибка ⟶</button></div>
+  <div class="panel" style="position:absolute; right:32px; top:80px; bottom:16px; width:440px; z-index:2; display:flex; flex-direction:column; gap:12px">
+    <div style="display:flex; gap:12px">
+      <div style="flex:1; background:var(--c-stone-2); border-radius:var(--r-md); padding:10px 12px"><div class="soft-d" style="font-size:12px">Белые · вы</div><div class="mono" style="font-size:28px; font-weight:700">87.4</div>
+        <div style="font-size:12px" class="soft-d"><span style="color:var(--c-mv-inaccuracy)">?!</span> 2 · <span style="color:var(--c-mv-mistake)">?</span> 1 · <span style="color:var(--c-mv-blunder)">??</span> 0</div></div>
+      <div style="flex:1; background:var(--c-stone-2); border-radius:var(--r-md); padding:10px 12px"><div class="soft-d" style="font-size:12px">Чёрные · Рыцарь (5)</div><div class="mono" style="font-size:28px; font-weight:700">72.1</div>
+        <div style="font-size:12px" class="soft-d"><span style="color:var(--c-mv-inaccuracy)">?!</span> 3 · <span style="color:var(--c-mv-mistake)">?</span> 2 · <span style="color:var(--c-mv-blunder)">??</span> 1</div></div>
+    </div>
+    <svg id="evalgraph" viewBox="0 0 416 96" width="416" height="96" style="background:var(--c-stone-2); border-radius:var(--r-md)"></svg>
+    <div class="card" style="padding:14px 16px; font-size:15px">
+      <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px"><span class="mb" style="background:var(--c-mv-mistake)">?</span><strong class="mono">7. Nxe5?</strong> <span style="color:var(--c-danger); font-weight:600">Ошибка</span></div>
+      Лучше <strong class="mono">7. Be3</strong>: после 7…Nxe5 белые теряют фигуру. Оценка <span class="mono">+0.6 → −1.2</span>.
+      <div style="margin-top:8px"><button class="btn btn-ghost" style="height:36px; font-size:14px; padding:0 12px">Показать линию</button></div></div>
+    <div style="display:flex; justify-content:space-between; align-items:center"><strong style="font-size:14px">Ходы</strong><label class="soft-d" style="font-size:13px">☐ Только мои ошибки</label></div>
+    <div id="reviewmoves" style="flex:1; overflow:hidden"></div>
+  </div>
+</section></div>
+
+<!-- ============ РАЗБОР: АНАЛИЗ ИДЁТ ============ -->
+<div class="frame-wrap"><h2>review-analyzing — Анализ на клиенте идёт</h2>
+<section class="frame" id="review-analyzing">
+  <div class="topbar"><div class="logo">Магические шахматы</div><div class="sp"></div><a href="#">Мои партии</a><div class="guest"><div class="ava">Г</div>Гость</div></div>
+  <div style="position:absolute; left:48px; top:84px; width:24px; height:620px; border-radius:4px; background:var(--c-stone-2); z-index:2"></div>
+  <div data-board="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR" data-size="620" style="position:absolute; left:88px; top:84px; z-index:2"></div>
+  <div class="panel" style="position:absolute; right:32px; top:80px; bottom:16px; width:440px; z-index:2; display:flex; flex-direction:column; gap:12px">
+    <div class="card" style="padding:20px">
+      <div class="h-display" style="font-size:26px">Изучаем партию…</div>
+      <div class="soft" style="margin:4px 0 12px">14 из 64 ходов · движок работает на вашем устройстве</div>
+      <div style="height:8px; border-radius:4px; background:#e0cfa3"><div style="width:22%; height:100%; border-radius:4px; background:var(--c-gold-ink)"></div></div>
+      <button class="btn btn-ghost" style="margin-top:16px; height:40px">Отменить</button></div>
+    <div style="height:96px; border-radius:var(--r-md); background:var(--c-stone-2); display:grid; place-items:center" class="soft-d">график появится по ходу анализа</div>
+    <strong style="font-size:14px">Ходы</strong>
+    <div style="display:flex; flex-direction:column; gap:6px">
+      <div style="height:22px; border-radius:4px; background:var(--c-stone-2)"></div><div style="height:22px; border-radius:4px; background:var(--c-stone-2); width:80%"></div><div style="height:22px; border-radius:4px; background:var(--c-stone-2); width:90%"></div></div>
+  </div>
+</section></div>
+
+<!-- ============ ТЕЛЕФОН: ГЛАВНАЯ ============ -->
+<div class="frame-wrap"><h2>home-mobile — Главная, 390×844</h2>
+<section class="frame mobile" id="home-mobile">
+  <div style="padding:20px; position:relative; z-index:2">
+    <div style="display:flex; justify-content:space-between; align-items:center"><div class="logo" style="font-size:20px">Магические шахматы</div><div class="ava">Г</div></div>
+    <h1 class="h-display" style="font-size:40px; margin:28px 0 8px; line-height:1.05">Сыграем?</h1>
+    <p class="soft-d" style="margin:0 0 20px">Живые фигуры, честный движок, разбор каждой партии.</p>
+    <div class="panel" style="display:flex; align-items:center; gap:12px; border:1px solid var(--c-gold); margin-bottom:16px; padding:12px">
+      <div style="flex:1"><div style="font-weight:600">Недоигранная партия</div><div class="soft-d" style="font-size:13px">Рыцарь (5) · ваш ход</div></div><button class="btn btn-gold" style="height:44px; padding:0 16px">Продолжить</button></div>
+    <div style="display:flex; flex-direction:column; gap:10px">
+      <div class="card" style="padding:16px; display:flex; gap:14px; align-items:center; height:88px"><div style="font-size:30px">♚</div><div><div class="h-display" style="font-size:22px">С компьютером</div><div class="soft" style="font-size:13px">8 уровней сложности</div></div></div>
+      <div class="card" style="padding:16px; display:flex; gap:14px; align-items:center; height:88px"><div style="font-size:30px">⚔</div><div><div class="h-display" style="font-size:22px">Вдвоём за одним экраном</div><div class="soft" style="font-size:13px">Передавайте ход друг другу</div></div></div>
+      <div class="card" style="padding:16px; display:flex; gap:14px; align-items:center; height:88px"><div style="font-size:30px">✉</div><div><div class="h-display" style="font-size:22px">С другом по ссылке</div><div class="soft" style="font-size:13px">Онлайн, по приглашению</div></div></div>
+    </div>
+    <div style="margin-top:20px; font-weight:600">Последние партии</div>
+    <div id="recent-m"></div>
+  </div>
+</section></div>
+
+<!-- ============ ТЕЛЕФОН: ИГРА ============ -->
+<div class="frame-wrap"><h2>game-mobile — Игра, 390×844</h2>
+<section class="frame mobile" id="game-mobile">
+  <div style="position:relative; z-index:2; padding:12px">
+    <div class="pbar"><div class="ava bo">✦</div><div><div class="name">Рыцарь</div><div class="sub">Компьютер · 5</div></div><div class="sp"></div><div class="clock" style="font-size:22px; min-width:96px">04:51</div></div>
+    <div data-board="r1bq1rk1/pppp1pp1/2n2n1p/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1" data-size="366" data-last="h7,h6" style="margin:16px 0"></div>
+    <div class="pbar"><div class="turnbar"></div><div class="ava wo">Г</div><div><div class="name">Вы</div><div class="sub">ваш ход</div></div><div class="sp"></div><div class="clock on" style="font-size:22px; min-width:96px">05:12</div></div>
+    <div class="mono soft-d" style="margin-top:16px; white-space:nowrap; overflow:hidden; font-size:14px">3. Bc4 Bc5 4. Nc3 Nf6 5. d3 O-O 6. O-O <span style="color:var(--c-gold)">h6</span></div>
+  </div>
+  <div style="position:absolute; left:0; right:0; bottom:0; height:76px; background:var(--c-stone); display:flex; justify-content:space-around; align-items:center; z-index:2; border-top:1px solid var(--c-line)">
+    <div class="ibtn">↶</div><div class="ibtn">⚑</div><div class="ibtn">⇅</div><div class="ibtn">⋯</div></div>
+</section></div>
+
+<script>
+const GL = { k:'♚', q:'♛', r:'♜', b:'♝', n:'♞', p:'♟' };
+const FILES = 'abcdefgh';
+const MV = { best:['--c-mv-best','!!'], excellent:['--c-mv-excellent','!'], good:['--c-mv-good','✓'], book:['--c-mv-book','📖'],
+             inaccuracy:['--c-mv-inaccuracy','?!'], mistake:['--c-mv-mistake','?'], blunder:['--c-mv-blunder','??'] };
+const list = s => (s ? s.split(',').filter(Boolean) : []);
+
+function sqCenter(sq, size, flip) {
+  const f = FILES.indexOf(sq[0]), r = +sq[1], c = size / 8;
+  const x = flip ? 7 - f : f, y = flip ? r - 1 : 8 - r;
+  return [x * c + c / 2, y * c + c / 2];
+}
+
+function renderBoard(el) {
+  const d = el.dataset, size = +d.size, flip = !!d.flip, c = size / 8;
+  el.classList.add('board'); el.style.width = el.style.height = size + 'px';
+  const rows = d.board.split('/').map(r => r.replace(/\d/g, n => '.'.repeat(+n)));
+  const last = list(d.last), dots = list(d.dots), rings = list(d.rings);
+  const badges = Object.fromEntries(list(d.badge).map(x => x.split(':')));
+  for (let i = 0; i < 64; i++) {
+    const row = flip ? 7 - Math.floor(i / 8) : Math.floor(i / 8), col = flip ? 7 - (i % 8) : i % 8;
+    const name = FILES[col] + (8 - row), ch = rows[row][col];
+    const s = document.createElement('div');
+    s.className = 'sq ' + ((row + col) % 2 ? 'd' : 'l');
+    if (last.includes(name)) s.classList.add('last');
+    if (d.sel === name) s.classList.add('sel');
+    if (d.chk === name) s.classList.add('chk');
+    if (ch !== '.') {
+      const p = document.createElement('span');
+      p.className = 'pc ' + (ch === ch.toUpperCase() ? 'w' : 'b');
+      p.textContent = GL[ch.toLowerCase()]; p.style.fontSize = (c * 0.78) + 'px';
+      s.appendChild(p);
+    }
+    if (dots.includes(name)) s.insertAdjacentHTML('beforeend', '<span class="dot"></span>');
+    if (rings.includes(name)) s.insertAdjacentHTML('beforeend', '<span class="ring"></span>');
+    if (badges[name]) { const [v, t] = MV[badges[name]]; s.insertAdjacentHTML('beforeend', `<span class="badge" style="background:var(${v})">${t}</span>`); }
+    if ((flip ? row === 0 : row === 7)) s.insertAdjacentHTML('beforeend', `<span class="coord f">${FILES[col]}</span>`);
+    if ((flip ? col === 7 : col === 0)) s.insertAdjacentHTML('beforeend', `<span class="coord r">${8 - row}</span>`);
+    el.appendChild(s);
+  }
+  if (d.arrow) {
+    const [a, b] = list(d.arrow), [x1, y1] = sqCenter(a, size, flip), [x2, y2] = sqCenter(b, size, flip);
+    const ang = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1) - c * 0.3;
+    el.insertAdjacentHTML('beforeend', `<svg class="arrows" viewBox="0 0 ${size} ${size}"><g transform="translate(${x1},${y1}) rotate(${ang * 180 / Math.PI})" fill="rgba(47,158,91,.8)">
+      <rect x="0" y="${-c * .09}" width="${L}" height="${c * .18}" rx="3"/><polygon points="${L - 2},${-c * .25} ${L + c * .3},0 ${L - 2},${c * .25}"/></g></svg>`);
+  }
+  if (d.promo) {
+    const [x] = sqCenter(d.promo, size, flip), white = d.promo[1] === '8';
+    const box = document.createElement('div');
+    box.style.cssText = `position:absolute; left:${x - c / 2}px; top:0; width:${c}px; z-index:5; background:var(--c-parchment); border-radius:8px; box-shadow:0 8px 32px rgba(0,0,0,.6), 0 0 0 2px var(--c-gold); overflow:hidden`;
+    ['q', 'r', 'b', 'n'].forEach((p, i) => {
+      box.insertAdjacentHTML('beforeend', `<div style="height:${c}px; display:grid; place-items:center; ${i === 0 ? 'background:var(--c-parchment-2)' : ''}"><span class="pc ${white ? 'w' : 'b'}" style="font-size:${c * .7}px">${GL[p]}</span></div>`);
+    });
+    box.insertAdjacentHTML('beforeend', `<div style="height:28px; display:grid; place-items:center; font-size:12px; color:var(--c-ink-soft)">Esc</div>`);
+    el.appendChild(box);
+  }
+}
+document.querySelectorAll('[data-board]').forEach(renderBoard);
+
+// Последние партии
+const recent = [['Рыцарь (5)', 'Победа', 'сегодня', 'var(--c-success)'], ['Мария', 'Ничья', 'вчера', 'var(--c-text-soft)'], ['Страж (4)', 'Поражение', '8 дек', 'var(--c-danger-on-dark)'], ['Белые / Чёрные', 'Победили белые', '6 дек', 'var(--c-text-soft)']];
+const row = ([o, r, d, col], m) => `<div style="display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--c-line)">
+  <div style="flex:1"><div style="font-size:15px">${o}</div><div style="font-size:13px; color:${col.replace('var(--c-success)', '#6fcf8e')}">${r} · <span class="soft-d">${d}</span></div></div>
+  <button class="btn btn-ghost-d" style="height:36px; padding:0 12px; font-size:14px">Разбор</button></div>`;
+document.getElementById('recent').innerHTML = recent.map(row).join('');
+document.getElementById('recent-m').innerHTML = recent.slice(0, 2).map(row).join('');
+
+// Уровни
+document.getElementById('levels').innerHTML = [1,2,3,4,5,6,7,8].map(n => `<span class="chip ${n === 3 ? 'on' : ''}" style="width:52px; height:44px; justify-content:center; padding:0; border-radius:var(--r-sm)">${n}</span>`).join('');
+
+// Список ходов в игре
+const san = ['e4','e5','Nf3','Nc6','Bc4','Bc5','Nc3','Nf6','d3','O-O','O-O','h6'];
+let h = '<div class="moves">';
+for (let i = 0; i < san.length; i += 2) h += `<div class="n">${i / 2 + 1}.</div><div class="m">${san[i]}</div><div class="m ${i + 2 >= san.length ? 'cur' : ''}">${san[i + 1] || ''}</div>`;
+document.getElementById('movelist').innerHTML = h + '</div>';
+
+// Список ходов в разборе
+const rv = [['e4','book'],['e5','book'],['Nf3','book'],['Nc6','book'],['Bc4','book'],['Bc5','book'],['Nc3','best'],['Nf6','good'],['d3','excellent'],['O-O','good'],['O-O','good'],['h6','inaccuracy'],['Nxe5','mistake'],['Nxe5','best']];
+let r = '<div class="moves">';
+for (let i = 0; i < rv.length; i += 2) {
+  const cell = (m, cur) => m ? `<div class="m ${cur ? 'cur' : ''}"><span class="mb" style="background:var(${MV[m[1]][0]})">${MV[m[1]][1]}</span>${m[0]}</div>` : '<div></div>';
+  r += `<div class="n">${i / 2 + 1}.</div>${cell(rv[i], i === 12)}${cell(rv[i + 1], false)}`;
+}
+document.getElementById('reviewmoves').innerHTML = r + '</div>';
+
+// График оценки
+const ev = [0.3,0.3,0.4,0.3,0.4,0.3,0.5,0.4,0.6,0.5,0.6,0.2,0.6,-1.2,-1.0,-1.4,-0.6,-0.9,0.2,0.1,0.8,1.6,1.2,2.4,3.1];
+const W = 416, H = 96, clip = v => Math.max(-5, Math.min(5, v)), Y = v => H / 2 - clip(v) * (H / 2 - 6) / 5;
+const pts = ev.map((v, i) => `${(i * W / (ev.length - 1)).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+document.getElementById('evalgraph').innerHTML = `<polygon points="0,${H} ${pts} ${W},${H}" fill="rgba(244,241,234,.18)"/>
+  <line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}" stroke="#3a3f58"/>
+  <polyline points="${pts}" fill="none" stroke="#e9dcc0" stroke-width="2"/>
+  <line x1="${13 * W / (ev.length - 1)}" y1="0" x2="${13 * W / (ev.length - 1)}" y2="${H}" stroke="var(--c-gold)" stroke-width="2"/>
+  <circle cx="${11 * W / (ev.length - 1)}" cy="${Y(0.2)}" r="5" fill="var(--c-mv-inaccuracy)"/>
+  <circle cx="${13 * W / (ev.length - 1)}" cy="${Y(-1.2)}" r="6" fill="var(--c-mv-mistake)"/>
+  <circle cx="${17 * W / (ev.length - 1)}" cy="${Y(-0.9)}" r="5" fill="var(--c-mv-blunder)"/>`;
+</script>
+</body>
+</html>

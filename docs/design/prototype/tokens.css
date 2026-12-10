@@ -1,0 +1,66 @@
+/* Дизайн-токены «Магические шахматы». Источник правды до появления packages/ui-tokens. */
+:root {
+  /* Ночь и камень — фон приложения */
+  --c-night: #12141f;        /* фон страницы */
+  --c-stone: #1d2030;        /* панели поверх 3D-сцены */
+  --c-stone-2: #272b3e;      /* hover, вложенные панели */
+  --c-line: #3a3f58;         /* разделители на тёмном */
+
+  /* Пергамент — диалоги, карточки, формы */
+  --c-parchment: #f3e7c9;
+  --c-parchment-2: #e8d8b0;  /* выбранный элемент на пергаменте */
+  --c-ink: #2b2116;          /* основной текст на пергаменте, 12.8:1 */
+  --c-ink-soft: #5c4a36;     /* вторичный текст на пергаменте, 6.9:1 */
+
+  /* Текст на тёмном */
+  --c-text: #e9dcc0;         /* 13.5:1 на night */
+  --c-text-soft: #a7a8b8;    /* 7.8:1 на night, 6.9:1 на stone */
+
+  /* Золото — акценты */
+  --c-gold: #d4af5a;         /* акцент/текст на тёмном, 8.8:1 */
+  --c-gold-ink: #6b4e12;     /* золото как текст на пергаменте, 6.3:1 */
+  --c-on-gold: #1b1408;      /* текст на золотой кнопке, 8.8:1 */
+
+  /* Армии */
+  --c-light-order: #8fd3ff;  /* голубое свечение «Светлого ордена» */
+  --c-dusk-order: #ffb547;   /* янтарное свечение «Сумеречного ордена» */
+
+  /* Доска (2D-режим и подсветки 3D) */
+  --c-sq-light: #d9d2c3;     /* мрамор */
+  --c-sq-dark: #4a4e5e;      /* базальт */
+  --c-sq-last: rgba(212, 175, 90, .45);   /* последний ход */
+  --c-sq-select: rgba(143, 211, 255, .55);/* выбранная фигура */
+  --c-sq-check: rgba(255, 90, 70, .65);   /* король под шахом */
+  --c-dot: rgba(18, 20, 31, .45);         /* точка легального хода */
+
+  /* Статусы */
+  --c-danger: #a3261c;       /* на пергаменте, 6.0:1 */
+  --c-danger-on-dark: #ff8a7a;
+  --c-success: #2f6b45;      /* на пергаменте, 5.2:1 */
+
+  /* Классы ходов (contract MoveClass) */
+  --c-mv-book: #8c7a5b;
+  --c-mv-best: #2f9e5b;
+  --c-mv-excellent: #4fae74;
+  --c-mv-good: #7d9a5d;
+  --c-mv-inaccuracy: #e0b23a;
+  --c-mv-mistake: #e07b2a;
+  --c-mv-blunder: #d9443a;
+
+  /* Типографика */
+  --f-display: "Cormorant Garamond", Georgia, "Times New Roman", serif; /* только заголовки ≥ 24px */
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;  /* часы, нотация */
+  --fs-xs: 12px; --fs-sm: 14px; --fs-md: 16px; --fs-lg: 20px; --fs-xl: 28px; --fs-2xl: 40px; --fs-3xl: 56px;
+
+  /* Отступы, радиусы, тени */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
+  --r-sm: 6px; --r-md: 10px; --r-lg: 16px;
+  --sh-panel: 0 8px 32px rgba(0, 0, 0, .45);
+  --sh-glow-gold: 0 0 0 2px var(--c-gold), 0 0 16px rgba(212, 175, 90, .45);
+
+  /* Интерактив */
+  --tap-min: 44px;           /* минимальная зона нажатия */
+  --dur-fast: 120ms; --dur-med: 240ms; --dur-move: 450ms;
+}
+@media (prefers-reduced-motion: reduce) { :root { --dur-fast: 0ms; --dur-med: 0ms; --dur-move: 0ms; } }
