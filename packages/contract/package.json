@@ -1,27 +1,20 @@
 {
-  "name": "@chess-huess/contract",
+  "name": "@chess/contract",
   "version": "0.2.0",
   "description": "Общие TS-типы из docs/contract.md (v0.2)",
   "private": true,
   "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    }
-  },
-  "files": ["dist"],
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": { ".": "./src/index.ts" },
   "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "devDependencies": {
+    "@types/node": "^22",
     "typescript": "^5.9.3",
-    "@types/node": "^22.0.0",
-    "vitest": "^5.1.2"
+    "vitest": "^4.1.2"
   }
 }
