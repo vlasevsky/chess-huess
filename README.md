@@ -15,7 +15,7 @@
 |---|---|---|
 | Design | [agents/design.md](agents/design.md) | `docs/design/`, `apps/web/public/assets/` |
 | Frontend | [agents/frontend.md](agents/frontend.md) | `apps/web/` |
-| Backend | [agents/backend.md](agents/backend.md) | `supabase/` |
+| Backend | [agents/backend.md](agents/backend.md) | `server/` |
 | Logic | [agents/logic.md](agents/logic.md) | `packages/chess-core/` |
 | QA | [agents/qa.md](agents/qa.md) | `e2e/`, тесты во всех пакетах |
 
@@ -28,7 +28,7 @@
 apps/web/              Next.js + react-three-fiber
 packages/contract/     общие TS-типы (из docs/contract.md)
 packages/chess-core/   правила, движок, анализ
-supabase/              миграции, RLS, edge functions
+server/                Java 21 + Spring Boot (REST, WebSocket, PostgreSQL)
 e2e/                   Playwright
 docs/                  контракт, стек, арт-дирекшн
 agents/                правила ролей

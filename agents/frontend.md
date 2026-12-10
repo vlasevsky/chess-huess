@@ -10,7 +10,7 @@
 ## Правила
 - Стек: Next.js (App Router), TypeScript strict, @react-three/fiber + drei, Zustand.
 - Правила игры и движок **не пишешь**: только через `packages/chess-core`. Типы — только из `packages/contract`.
-- Не обращаешься к таблицам Supabase напрямую для записи ходов онлайн-партии — только Edge Functions из контракта.
+- С сервером общаешься только через REST и WebSocket из контракта (§3–4). Базовый URL — из `NEXT_PUBLIC_API_URL`.
 - 3D: ленивая загрузка ассетов, `Suspense` с заглушкой, 60 fps на среднем ноутбуке, fallback на 2D-доску.
 - Ввод хода: клик-клик и drag; подсветка легальных ходов; выбор фигуры при превращении.
 - Каждый компонент с логикой — юнит-тест (Vitest + Testing Library).

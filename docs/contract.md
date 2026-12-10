@@ -1,6 +1,6 @@
-# Контракт (черновик v0.1)
+# Контракт (черновик v0.2)
 
-Общий для всех ролей. Изменения — отдельным PR `contract: ...`. Типы дублируются в `packages/contract/src/index.ts`.
+Общий для всех ролей. Изменения — отдельным PR `contract: ...`. Типы дублируются в `packages/contract/src/index.ts` (TS) и в DTO сервера `server/` (Java).
 
 ## 1. Базовые типы
 
@@ -24,12 +24,13 @@ interface TimeControl { initialSec: number; incrementSec: number } // null = б�
 type AiLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 ```
 
-## 2. Модели данных (Supabase / Postgres)
+## 2. Модели данных (PostgreSQL, JSON-представление в API)
 
 ```ts
 interface Profile {
-  id: UUID;                 // = auth.users.id
+  id: UUID;
   username: string;
+  isGuest: boolean;
   avatarUrl: string | null;
   rating: number;           // по умолчанию 1200
   createdAt: ISODate;
@@ -85,28 +86,44 @@ type Eval = { type: 'cp'; value: number } | { type: 'mate'; value: number }; // 
 type MoveClass = 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder' | 'book';
 ```
 
-Таблицы: `profiles`, `games`, `moves`, `analyses`. RLS: партию читают её участники; `vs_ai` и `local` пишет только владелец; `online` ходы пишет только Edge Function.
+Таблицы: `users`, `games`, `moves`, `analyses`. Доступ: партию читают только её участники; ходы онлайн-партии пишет только сервер после проверки. Для `vs_ai` и `local` клиент сохраняет партию целиком (`PUT /games/:id`).
 
-## 3. API бэкенда (Supabase Edge Functions)
+## 3. REST API (Spring Boot)
 
-Все вызовы с JWT пользователя (гости — анонимный вход Supabase).
+Базовый путь `/api/v1`. Аутентификация: `Authorization: Bearer <accessToken>` (JWT, 15 мин) + refresh-токен (30 дней). Гость получает токен через `POST /auth/guest` и позже может превратить аккаунт в обычный.
 
-| Функция | Вход | Выход | Ошибки |
+| Метод и путь | Вход | Выход | Ошибки |
 |---|---|---|---|
+| `POST /auth/guest` | — | `AuthTokens` | |
+| `POST /auth/register` | `{ email, password, username }` | `AuthTokens` | `email_taken`, `invalid_params` |
+| `POST /auth/login` | `{ email, password }` | `AuthTokens` | `invalid_credentials` |
+| `POST /auth/refresh` | `{ refreshToken }` | `AuthTokens` | `invalid_token` |
+| `GET  /me` | — | `Profile` | |
 | `POST /games` | `{ mode, aiLevel?, timeControl?, color?: Color \| 'random' }` | `Game` | `invalid_params` |
-| `POST /games/:id/join` | `{ inviteCode }` | `Game` | `not_found`, `already_full` |
-| `POST /games/:id/move` | `{ uci, ply }` | `{ game: Game, move: Move }` | `not_your_turn`, `illegal_move`, `stale_ply`, `game_over` |
-| `POST /games/:id/resign` | — | `Game` | `game_over` |
-| `POST /games/:id/draw` | `{ action: 'offer' \| 'accept' \| 'decline' }` | `Game` | `no_offer`, `game_over` |
-| `GET  /games/:id` | — | `{ game: Game, moves: Move[] }` | `not_found` |
-| `GET  /me/games?limit&cursor` | — | `{ items: Game[], nextCursor }` | |
-| `PUT  /games/:id/analysis` | `Analysis` | `Analysis` | `not_found` |
+| `POST /games/{id}/join` | `{ inviteCode }` | `Game` | `not_found`, `already_full` |
+| `POST /games/{id}/moves` | `{ uci, ply }` | `{ game: Game, move: Move }` | `not_your_turn`, `illegal_move`, `stale_ply`, `game_over` |
+| `POST /games/{id}/resign` | — | `Game` | `game_over` |
+| `POST /games/{id}/draw` | `{ action: 'offer' \| 'accept' \| 'decline' }` | `Game` | `no_offer`, `game_over` |
+| `PUT  /games/{id}` | `{ pgn, result, endReason }` (только `vs_ai`/`local`) | `Game` | `forbidden`, `invalid_pgn` |
+| `GET  /games/{id}` | — | `{ game: Game, moves: Move[] }` | `not_found` |
+| `GET  /me/games?limit&cursor` | — | `{ items: Game[], nextCursor: string \| null }` | |
+| `PUT  /games/{id}/analysis` | `Analysis` | `Analysis` | `not_found` |
+| `GET  /games/{id}/analysis` | — | `Analysis` | `not_found` |
 
-Формат ошибки: `{ error: { code: string; message: string } }`.
+```ts
+interface AuthTokens { accessToken: string; refreshToken: string; profile: Profile }
+```
 
-## 4. Realtime (онлайн-игра)
+Формат ошибки (HTTP 4xx): `{ error: { code: string; message: string } }`. Сервер публикует OpenAPI на `/v3/api-docs`.
 
-Канал `game:<gameId>`. События от сервера:
+## 4. WebSocket (онлайн-игра)
+
+Endpoint `/ws` (STOMP поверх WebSocket), токен в заголовке `Authorization` при `CONNECT`.
+
+- Подписка: `/topic/games/{gameId}` — события партии.
+- Ходы отправляются через REST (`POST /games/{id}/moves`), не через сокет: проще ретраи и ошибки.
+
+События от сервера:
 
 ```ts
 type GameEvent =
@@ -116,6 +133,8 @@ type GameEvent =
   | { type: 'game_over'; game: Game }
   | { type: 'presence'; online: { w: boolean; b: boolean } };
 ```
+
+После переподключения клиент делает `GET /games/{id}` и сверяет `ply`.
 
 ## 5. Интерфейс `packages/chess-core` (владелец — Logic)
 
