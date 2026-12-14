@@ -1,24 +1,182 @@
 'use client';
 
-import { Canvas } from '@react-three/fiber';
-import { Grid, OrbitControls } from '@react-three/drei';
-import { Suspense } from 'react';
+import { Canvas, useThree } from '@react-three/fiber';
+import { CameraControls, Environment, Lightformer, PerformanceMonitor, Sparkles, Stars } from '@react-three/drei';
+import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { ToneMappingMode } from 'postprocessing';
+import * as THREE from 'three';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { skyTexture } from './board/textures';
+import { Board } from './board/Board';
+import { Candles } from './effects/Candles';
+import { CheckAura } from './effects/CheckAura';
+import { AnimatedPiece, DyingPiece } from './pieces/AnimatedPiece';
+import { useAutoplay } from './game/useAutoplay';
+import { useSceneStore, type CameraPreset } from './game/sceneStore';
+import { squareToWorld } from './game/coords';
+import { SceneControls } from './SceneControls';
 
-/** Пустая сцена: свет, камера, плита-заглушка под доску. Доска и фигуры — CHE-10. */
-export function Scene() {
+const BG = '#0a0c15';
+
+const FOV = 40;
+
+const PRESETS: Record<CameraPreset, [number, number, number, number, number, number]> = {
+  player: [0, 7.4, 9.4, 0, 0, 0.5],
+  top: [0, 14, 0.9, 0, 0, 0.9],
+};
+/** На узком (портретном) экране смотрим круче сверху: доска занимает больше высоты. */
+const PORTRAIT_PLAYER: [number, number, number, number, number, number] = [0, 11, 5.2, 0, 0, 0.6];
+
+/** Полуширина, которая должна влезть в кадр по горизонтали (доска + часть рамки). */
+const FIT_HALF_WIDTH = 4.6;
+
+/** Плавный перелёт камеры между пресетами; на узких экранах камера отъезжает, чтобы доска влезла по ширине. */
+function CameraRig() {
+  const ref = useRef<CameraControls>(null);
+  const preset = useSceneStore((s) => s.camera);
+  const aspect = useThree((s) => s.size.width / s.size.height);
+  const first = useRef(true);
+
+  useEffect(() => {
+    const portrait = aspect < 0.9;
+    const [x, y, z, tx, ty, tz] = portrait && preset === 'player' ? PORTRAIT_PLAYER : PRESETS[preset];
+    const dist = Math.hypot(x - tx, y - ty, z - tz);
+    const halfFov = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    const k = Math.max(1, FIT_HALF_WIDTH / (halfFov * aspect) / dist);
+    ref.current?.setLookAt(tx + (x - tx) * k, ty + (y - ty) * k, tz + (z - tz) * k, tx, ty, tz, !first.current);
+    first.current = false;
+  }, [preset, aspect]);
+
   return (
-    <Canvas camera={{ position: [0, 8, 8], fov: 45 }} dpr={[1, 2]} data-testid="scene-canvas">
-      <color attach="background" args={['#0d0f17']} />
-      <ambientLight intensity={0.4} />
-      <directionalLight position={[5, 10, 5]} intensity={1.2} />
-      <Suspense fallback={null}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[8, 8]} />
-          <meshStandardMaterial color="#4a4f63" />
-        </mesh>
-        <Grid args={[8, 8]} position={[0, 0.001, 0]} cellSize={1} cellColor="#c9a54a" sectionSize={8} sectionColor="#c9a54a" fadeDistance={30} />
-      </Suspense>
-      <OrbitControls makeDefault enablePan={false} maxPolarAngle={Math.PI / 2.2} />
-    </Canvas>
+    <CameraControls
+      ref={ref}
+      makeDefault
+      minDistance={6}
+      maxDistance={40}
+      maxPolarAngle={Math.PI / 2.25}
+      truckSpeed={0}
+      smoothTime={0.6}
+    />
+  );
+}
+
+function Pieces() {
+  const pieces = useSceneStore((s) => s.pieces);
+  const captured = useSceneStore((s) => s.captured);
+  const captureDelay = useSceneStore((s) => s.captureDelay);
+  const captureFrom = useSceneStore((s) => s.captureFrom);
+  const checked = useSceneStore((s) => s.checked);
+  const mated = useSceneStore((s) => s.mated);
+  const ply = useSceneStore((s) => s.ply);
+  const checkedKing = checked ? pieces.find((p) => p.kind === 'k' && p.color === checked) : undefined;
+
+  return (
+    <>
+      {pieces.map((p) => {
+        const [x, z] = squareToWorld(p.square);
+        return (
+          <AnimatedPiece
+            key={p.id}
+            piece={p}
+            // Волна появления от центра доски.
+            spawnDelay={0.15 + Math.hypot(x, z) * 0.09}
+            mated={mated && p.id === checkedKing?.id}
+          />
+        );
+      })}
+      {captured && (
+        <DyingPiece key={`${captured.id}-${ply}`} piece={captured} attackFrom={captureFrom} delay={captureDelay} />
+      )}
+      {checkedKing && <CheckAura key={checkedKing.square} square={checkedKing.square} mated={mated} />}
+    </>
+  );
+}
+
+function Background() {
+  const sky = useMemo(() => skyTexture(), []);
+  return sky ? <primitive attach="background" object={sky} /> : <color attach="background" args={[BG]} />;
+}
+
+function World({ effects }: { effects: boolean }) {
+  return (
+    <>
+      <Background />
+      <fog attach="fog" args={[BG, 16, 38]} />
+
+      {/* Свет: холодная «луна» из окна + тёплые свечи + отражения от световых панелей. */}
+      <hemisphereLight args={['#7f93d6', '#2b1d10', 0.45]} />
+      <directionalLight
+        position={[-6, 11, 5]}
+        intensity={2.1}
+        color="#d6defc"
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.02}
+        shadow-camera-left={-6.5}
+        shadow-camera-right={6.5}
+        shadow-camera-top={6.5}
+        shadow-camera-bottom={-6.5}
+        shadow-camera-near={1}
+        shadow-camera-far={30}
+      />
+      <spotLight position={[7, 6, -6]} angle={0.5} penumbra={0.8} intensity={60} color="#ffb070" />
+      <Environment resolution={256} frames={1}>
+        <Lightformer form="rect" intensity={2.2} color="#ffd9a8" position={[0, 6, -8]} scale={[10, 4, 1]} />
+        <Lightformer form="rect" intensity={1.4} color="#9fb6ff" position={[-8, 4, 4]} rotation-y={Math.PI / 2} scale={[8, 3, 1]} />
+        <Lightformer form="ring" intensity={1.6} color="#ffffff" position={[4, 8, 6]} scale={3} />
+        <Lightformer form="rect" intensity={0.6} color="#ff9e57" position={[8, 2, 0]} rotation-y={-Math.PI / 2} scale={[6, 2, 1]} />
+      </Environment>
+
+      <Stars radius={60} depth={30} count={2500} factor={3} saturation={0.2} fade speed={0.4} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.745, 0]} receiveShadow>
+        <circleGeometry args={[40, 64]} />
+        <meshStandardMaterial color="#14131c" roughness={0.9} />
+      </mesh>
+
+      <Board />
+      <Pieces />
+      <Candles />
+      <Sparkles count={70} scale={[11, 4, 11]} position={[0, 2, 0]} size={2.2} speed={0.25} opacity={0.6} color="#ffd89a" />
+
+      {effects && (
+        <EffectComposer multisampling={4}>
+          <Bloom mipmapBlur luminanceThreshold={0.95} luminanceSmoothing={0.2} intensity={0.85} radius={0.7} />
+          <Vignette offset={0.25} darkness={0.75} />
+          <ToneMapping mode={ToneMappingMode.AGX} />
+        </EffectComposer>
+      )}
+    </>
+  );
+}
+
+export function Scene() {
+  const [dpr, setDpr] = useState(1.75);
+  const [effects, setEffects] = useState(true);
+  useAutoplay();
+
+  return (
+    <div className="scene-root">
+      <Canvas
+        shadows
+        dpr={[1, dpr]}
+        camera={{ position: PRESETS.player.slice(0, 3) as [number, number, number], fov: FOV, near: 0.1, far: 120 }}
+        gl={{ antialias: false, powerPreference: 'high-performance' }}
+        data-testid="scene-canvas"
+      >
+        {/* На слабом железе сначала снижаем разрешение, потом выключаем пост-эффекты. */}
+        <PerformanceMonitor
+          onDecline={() => {
+            if (dpr > 1) setDpr(1);
+            else setEffects(false);
+          }}
+        />
+        <Suspense fallback={null}>
+          <World effects={effects} />
+        </Suspense>
+        <CameraRig />
+      </Canvas>
+      <SceneControls />
+    </div>
   );
 }
