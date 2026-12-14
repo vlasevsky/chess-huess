@@ -47,9 +47,16 @@ interface AnimatedPieceProps {
   /** Задержка появления при новой партии (волна от центра). */
   spawnDelay: number;
   mated?: boolean;
+  /** Выбрана для хода: приподнята над доской. */
+  lifted?: boolean;
+  /** Клик по фигуре = клик по её клетке. */
+  onSelect?: (square: string) => void;
 }
 
-export function AnimatedPiece({ piece, spawnDelay, mated = false }: AnimatedPieceProps) {
+const LIFT = 0.3;
+
+export function AnimatedPiece({ piece, spawnDelay, mated = false, lifted = false, onSelect }: AnimatedPieceProps) {
+  const lift = useRef(0);
   const outer = useRef<THREE.Group>(null);
   const inner = useRef<THREE.Group>(null);
   const motion = useRef<Motion | null>(null);
@@ -86,7 +93,8 @@ export function AnimatedPiece({ piece, spawnDelay, mated = false }: AnimatedPiec
     const spawnScale = spawnT <= 0 ? 0.0001 : easeOutBack(spawnT, 1.2);
 
     let [x, z] = squareToWorld(lastSquare.current);
-    let y = BOARD_TOP;
+    lift.current += ((lifted ? LIFT : 0) - lift.current) * damp(12, dt);
+    let y = BOARD_TOP + lift.current;
     let lean = 0;
     let targetYaw = restYaw(piece.color, piece.kind, lastSquare.current);
 
@@ -135,7 +143,17 @@ export function AnimatedPiece({ piece, spawnDelay, mated = false }: AnimatedPiec
   });
 
   return (
-    <group ref={outer}>
+    <group
+      ref={outer}
+      onClick={
+        onSelect
+          ? (e) => {
+              e.stopPropagation();
+              onSelect(piece.square);
+            }
+          : undefined
+      }
+    >
       <group ref={inner}>
         <PieceModel color={piece.color} kind={piece.kind} />
       </group>

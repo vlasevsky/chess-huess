@@ -5,9 +5,10 @@ import { CameraControls, Environment, Lightformer, PerformanceMonitor, Sparkles,
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { skyTexture } from './board/textures';
 import { Board } from './board/Board';
+import { BoardInput } from './board/BoardInput';
 import { Candles } from './effects/Candles';
 import { CheckAura } from './effects/CheckAura';
 import { AnimatedPiece, DyingPiece } from './pieces/AnimatedPiece';
@@ -34,18 +35,22 @@ const FIT_HALF_WIDTH = 4.6;
 function CameraRig() {
   const ref = useRef<CameraControls>(null);
   const preset = useSceneStore((s) => s.camera);
+  const orientation = useSceneStore((s) => s.orientation);
   const aspect = useThree((s) => s.size.width / s.size.height);
   const first = useRef(true);
 
   useEffect(() => {
     const portrait = aspect < 0.9;
-    const [x, y, z, tx, ty, tz] = portrait && preset === 'player' ? PORTRAIT_PLAYER : PRESETS[preset];
+    const base = portrait && preset === 'player' ? PORTRAIT_PLAYER : PRESETS[preset];
+    // За чёрных — та же точка, повёрнутая на 180° вокруг центра доски.
+    const flip = orientation === 'b' ? -1 : 1;
+    const [x, y, z, tx, ty, tz] = [base[0] * flip, base[1], base[2] * flip, base[3] * flip, base[4], base[5] * flip];
     const dist = Math.hypot(x - tx, y - ty, z - tz);
     const halfFov = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     const k = Math.max(1, FIT_HALF_WIDTH / (halfFov * aspect) / dist);
     ref.current?.setLookAt(tx + (x - tx) * k, ty + (y - ty) * k, tz + (z - tz) * k, tx, ty, tz, !first.current);
     first.current = false;
-  }, [preset, aspect]);
+  }, [preset, aspect, orientation]);
 
   return (
     <CameraControls
@@ -68,6 +73,8 @@ function Pieces() {
   const checked = useSceneStore((s) => s.checked);
   const mated = useSceneStore((s) => s.mated);
   const ply = useSceneStore((s) => s.ply);
+  const onSquare = useSceneStore((s) => s.onSquare);
+  const selected = useSceneStore((s) => s.input.selected);
   const checkedKing = checked ? pieces.find((p) => p.kind === 'k' && p.color === checked) : undefined;
 
   return (
@@ -81,6 +88,8 @@ function Pieces() {
             // Волна появления от центра доски.
             spawnDelay={0.15 + Math.hypot(x, z) * 0.09}
             mated={mated && p.id === checkedKing?.id}
+            lifted={p.square === selected}
+            onSelect={onSquare ?? undefined}
           />
         );
       })}
@@ -135,6 +144,7 @@ function World({ effects }: { effects: boolean }) {
       </mesh>
 
       <Board />
+      <BoardInput />
       <Pieces />
       <Candles />
       <Sparkles count={70} scale={[11, 4, 11]} position={[0, 2, 0]} size={2.2} speed={0.25} opacity={0.6} color="#ffd89a" />
@@ -150,10 +160,21 @@ function World({ effects }: { effects: boolean }) {
   );
 }
 
-export function Scene() {
+function Autoplay() {
+  useAutoplay();
+  return null;
+}
+
+interface SceneProps {
+  /** demo — автопроигрывание витринной партии; play — доской управляет экран игры через sceneStore. */
+  mode?: 'demo' | 'play';
+  /** Панели поверх сцены в режиме play. */
+  children?: ReactNode;
+}
+
+export function Scene({ mode = 'demo', children }: SceneProps) {
   const [dpr, setDpr] = useState(1.75);
   const [effects, setEffects] = useState(true);
-  useAutoplay();
 
   return (
     <div className="scene-root">
@@ -176,7 +197,14 @@ export function Scene() {
         </Suspense>
         <CameraRig />
       </Canvas>
-      <SceneControls />
+      {mode === 'demo' ? (
+        <>
+          <Autoplay />
+          <SceneControls />
+        </>
+      ) : (
+        children
+      )}
     </div>
   );
 }
