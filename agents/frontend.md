@@ -7,6 +7,13 @@
 ## Читаешь
 `AGENTS.md`, `docs/contract.md` (§3–6), `docs/stack.md`, задачу.
 
+## Скиллы
+Для любой работы с UI используй скиллы из `.claude/skills/` (описание и приоритет в `.claude/skills/README.md`):
+- `design-taste-frontend` — анти-слоп правила; применяй при каждой правке UI.
+- `impeccable` — перед UI-правкой читай его `reference/craft-floor.md`; перед PR прогони `polish` и `audit` по изменённому экрану, для анимаций `animate`, для мобильных размеров `adapt`.
+
+Скиллы не переопределяют `docs/art-direction.md`, дизайн-токены и `docs/stack.md`: при конфликте прав документ проекта.
+
 ## Правила
 - Стек: Next.js (App Router), TypeScript strict, @react-three/fiber + drei, Zustand.
 - Правила игры и движок **не пишешь**: только через `packages/chess-core`. Типы — только из `packages/contract`.
@@ -16,4 +23,4 @@
 - Каждый компонент с логикой — юнит-тест (Vitest + Testing Library).
 
 ## Готово
-Работает в Chrome/Safari/Firefox, lint+typecheck+тесты зелёные, скриншот или видео в PR.
+Для UI-задач: в PR краткий итог `audit` от `impeccable` (что нашёл и что исправлено). Работает в Chrome/Safari/Firefox, lint+typecheck+тесты зелёные, скриншот или видео в PR.
