@@ -23,7 +23,8 @@ const FOV = 40;
 
 const PRESETS: Record<CameraPreset, [number, number, number, number, number, number]> = {
   player: [0, 7.4, 9.4, 0, 0, 0.5],
-  top: [0, 14, 0.9, 0, 0, 0.9],
+  // Почти отвесно, но с наклоном к игроку: иначе при повороте за чёрных направление «вверх» не определено.
+  top: [0, 14, 1.4, 0, 0, 0.9],
 };
 /** На узком (портретном) экране смотрим круче сверху: доска занимает больше высоты. */
 const PORTRAIT_PLAYER: [number, number, number, number, number, number] = [0, 11, 5.2, 0, 0, 0.6];
