@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: chess-server
+  datasource:
+    # Railway Postgres отдаёт PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD.
+    # Значения по умолчанию совпадают с docker-compose.yml (только для локальной разработки).
+    url: jdbc:postgresql://${PGHOST:localhost}:${PGPORT:5432}/${PGDATABASE:chess}
+    username: ${PGUSER:chess}
+    password: ${PGPASSWORD:chess}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+server:
+  port: ${PORT:8080}
+
+app:
+  jwt:
+    # Минимум 32 байта. Задаётся только переменной окружения JWT_SECRET.
+    secret: ${JWT_SECRET}
+    access-ttl: 15m
+    refresh-ttl: 30d
+  cors:
+    # Через запятую. На проде — домен веба на Vercel.
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
