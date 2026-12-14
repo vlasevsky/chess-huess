@@ -9,7 +9,6 @@ import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from '
 import { skyTexture } from './board/textures';
 import { Board } from './board/Board';
 import { BoardInput } from './board/BoardInput';
-import { Candles } from './effects/Candles';
 import { CheckAura } from './effects/CheckAura';
 import { AnimatedPiece, DyingPiece } from './pieces/AnimatedPiece';
 import { useAutoplay } from './game/useAutoplay';
@@ -113,7 +112,7 @@ function World({ effects }: { effects: boolean }) {
       <Background />
       <fog attach="fog" args={[BG, 16, 38]} />
 
-      {/* Свет: холодная «луна» из окна + тёплые свечи + отражения от световых панелей. */}
+      {/* Свет: холодная «луна» из окна + тёплый верхний свет + отражения от световых панелей. */}
       <hemisphereLight args={['#7f93d6', '#2b1d10', 0.45]} />
       <directionalLight
         position={[-6, 11, 5]}
@@ -130,6 +129,8 @@ function World({ effects }: { effects: boolean }) {
         shadow-camera-near={1}
         shadow-camera-far={30}
       />
+      {/* Тёплый заполняющий свет над доской (раньше его давали свечи, CHE-20). */}
+      <pointLight position={[0, 4.2, 0]} color="#ffb366" intensity={22} distance={22} decay={1.6} />
       <spotLight position={[7, 6, -6]} angle={0.5} penumbra={0.8} intensity={60} color="#ffb070" />
       <Environment resolution={256} frames={1}>
         <Lightformer form="rect" intensity={2.2} color="#ffd9a8" position={[0, 6, -8]} scale={[10, 4, 1]} />
@@ -147,7 +148,6 @@ function World({ effects }: { effects: boolean }) {
       <Board />
       <BoardInput />
       <Pieces />
-      <Candles />
       <Sparkles count={70} scale={[11, 4, 11]} position={[0, 2, 0]} size={2.2} speed={0.25} opacity={0.6} color="#ffd89a" />
 
       {effects && (
