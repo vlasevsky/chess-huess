@@ -1,0 +1,4 @@
+# Профиль для локального запуска: ./gradlew bootRun --args='--spring.profiles.active=local'
+app:
+  jwt:
+    secret: local-dev-secret-not-for-production-0123456789

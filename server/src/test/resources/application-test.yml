@@ -1,0 +1,3 @@
+app:
+  jwt:
+    secret: test-secret-only-for-tests-0123456789abcdef
