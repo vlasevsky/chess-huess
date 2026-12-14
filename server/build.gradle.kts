@@ -15,6 +15,10 @@ java {
 
 repositories {
     mavenCentral()
+    // chesslib публикуется только на JitPack.
+    maven("https://jitpack.io") {
+        content { includeGroup("com.github.bhlangonijr") }
+    }
 }
 
 dependencies {
@@ -24,6 +28,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("org.springframework.boot:spring-boot-starter-websocket")
+    implementation("com.github.bhlangonijr:chesslib:1.3.7")
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.17")

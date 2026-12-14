@@ -1,0 +1,277 @@
+package com.chesshuess.server.service;
+
+import com.chesshuess.server.api.dto.GameDto;
+import com.chesshuess.server.api.dto.GameEventDto;
+import com.chesshuess.server.api.dto.GameRequests;
+import com.chesshuess.server.api.dto.GameResponses;
+import com.chesshuess.server.api.dto.MoveDto;
+import com.chesshuess.server.api.dto.PlayerInfoDto;
+import com.chesshuess.server.domain.Game;
+import com.chesshuess.server.domain.GameMove;
+import com.chesshuess.server.domain.User;
+import com.chesshuess.server.repository.GameMoveRepository;
+import com.chesshuess.server.repository.GameRepository;
+import com.chesshuess.server.repository.UserRepository;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Онлайн-партии: создание, приглашение, ходы, сдача, ничья (contract §3–4). */
+@Service
+public class GameService {
+
+    private static final String CODE_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
+    private static final int CODE_LENGTH = 8;
+
+    private final GameRepository games;
+    private final GameMoveRepository moves;
+    private final UserRepository users;
+    private final GameAccessService access;
+    private final GameEvents events;
+    private final Clock clock;
+    private final SecureRandom random = new SecureRandom();
+
+    public GameService(GameRepository games, GameMoveRepository moves, UserRepository users,
+                       GameAccessService access, GameEvents events, Clock clock) {
+        this.games = games;
+        this.moves = moves;
+        this.users = users;
+        this.access = access;
+        this.events = events;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public GameDto create(UUID userId, GameRequests.Create req) {
+        Instant now = clock.instant();
+        String color = req.color() == null || "random".equals(req.color())
+                ? (random.nextBoolean() ? "w" : "b") : req.color();
+        Game g;
+        switch (req.mode()) {
+            case "online" -> {
+                if (req.aiLevel() != null || req.timeControl() != null) {
+                    throw invalid("online: aiLevel and timeControl must be null");
+                }
+                g = Game.createOnline(userId, "w".equals(color), newInviteCode(), now);
+            }
+            case "vs_ai" -> {
+                if (req.aiLevel() == null) {
+                    throw invalid("vs_ai requires aiLevel");
+                }
+                boolean white = "w".equals(color);
+                g = Game.create(userId, "vs_ai", white ? userId : null, white ? null : userId,
+                        req.aiLevel().shortValue(), now);
+            }
+            case "local" -> {
+                if (req.aiLevel() != null) {
+                    throw invalid("local: aiLevel must be null");
+                }
+                g = Game.create(userId, "local", userId, null, null, now);
+            }
+            default -> throw invalid("unknown mode");
+        }
+        return dto(games.save(g));
+    }
+
+    @Transactional(readOnly = true)
+    public GameResponses.WithMoves get(UUID gameId, UUID userId) {
+        Game g = access.requireVisible(gameId, userId);
+        List<MoveDto> list = moves.findByGameIdOrderByPlyAsc(gameId).stream().map(MoveDto::from).toList();
+        return new GameResponses.WithMoves(dto(g), list);
+    }
+
+    @Transactional(readOnly = true)
+    public GameResponses.InvitePreview invite(UUID gameId, String code) {
+        Game g = games.findById(gameId)
+                .filter(x -> "online".equals(x.getMode()) && x.getInviteCode() != null
+                        && x.getInviteCode().equals(code))
+                .orElseThrow(ApiException::notFound);
+        User creator = users.findById(g.getCreatedBy()).orElseThrow(ApiException::notFound);
+        String creatorColor = g.getCreatedBy().equals(g.getWhiteId()) ? "w" : "b";
+        return new GameResponses.InvitePreview(g.getId(), g.getStatus(), PlayerInfoDto.from(creator), creatorColor,
+                null);
+    }
+
+    @Transactional
+    public GameDto join(UUID gameId, UUID userId, String code) {
+        Game g = games.findForUpdate(gameId)
+                .filter(x -> "online".equals(x.getMode()) && Objects.equals(x.getInviteCode(), code))
+                .orElseThrow(ApiException::notFound);
+        if (g.colorOf(userId) != null) {
+            return dto(g); // повторный вход участника
+        }
+        if (!"waiting".equals(g.getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT, "already_full", "Game already has two players");
+        }
+        g.join(userId, clock.instant());
+        GameDto out = dto(g);
+        events.publish(gameId, new GameEventDto.Joined(out));
+        return out;
+    }
+
+    @Transactional
+    public GameDto abort(UUID gameId, UUID userId) {
+        Game g = lockVisible(gameId, userId);
+        if (!userId.equals(g.getCreatedBy()) || !"waiting".equals(g.getStatus())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "forbidden", "Only the creator can abort a waiting game");
+        }
+        g.abort(clock.instant());
+        GameDto out = dto(g);
+        events.publish(gameId, new GameEventDto.GameOver(out));
+        return out;
+    }
+
+    @Transactional
+    public GameResponses.MakeMove move(UUID gameId, UUID userId, String uci, int ply) {
+        Game g = lockOnlinePlayer(gameId, userId);
+        if (g.isOver()) {
+            throw gameOver();
+        }
+        List<GameMove> history = moves.findByGameIdOrderByPlyAsc(gameId);
+        ChessRules rules = ChessRules.replay(g.getInitialFen(),
+                history.stream().map(GameMove::getUci).toList());
+        String color = g.colorOf(userId);
+        if (!"active".equals(g.getStatus()) || !rules.turn().equals(color)) {
+            throw new ApiException(HttpStatus.CONFLICT, "not_your_turn", "Not your turn");
+        }
+        int expectedPly = history.size() + 1;
+        if (ply != expectedPly) {
+            throw new ApiException(HttpStatus.CONFLICT, "stale_ply", "Expected ply " + expectedPly);
+        }
+        ChessRules.Applied applied = rules.apply(uci)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "illegal_move", "Illegal move"));
+
+        Instant now = clock.instant();
+        GameMove m = moves.save(new GameMove(gameId, ply, applied.san(), applied.uci(), applied.fenAfter(), null, now));
+        List<String> sans = new ArrayList<>(history.stream().map(GameMove::getSan).toList());
+        sans.add(applied.san());
+        g.applyMove(applied.fenAfter(), ChessRules.movetext(g.getInitialFen(), sans), now);
+        if (applied.status().over()) {
+            g.finish(applied.status().result(), applied.status().reason(), now);
+        }
+        GameDto out = dto(g);
+        MoveDto moveDto = MoveDto.from(m);
+        events.publish(gameId, new GameEventDto.MoveEvent(moveDto, out));
+        if (g.isOver()) {
+            events.publish(gameId, new GameEventDto.GameOver(out));
+        }
+        return new GameResponses.MakeMove(out, moveDto);
+    }
+
+    @Transactional
+    public GameDto resign(UUID gameId, UUID userId) {
+        Game g = lockOnlinePlayer(gameId, userId);
+        if (!"active".equals(g.getStatus())) {
+            throw gameOver();
+        }
+        g.finish("w".equals(g.colorOf(userId)) ? "0-1" : "1-0", "resign", clock.instant());
+        GameDto out = dto(g);
+        events.publish(gameId, new GameEventDto.GameOver(out));
+        return out;
+    }
+
+    @Transactional
+    public GameDto draw(UUID gameId, UUID userId, String action) {
+        Game g = lockOnlinePlayer(gameId, userId);
+        if (!"active".equals(g.getStatus())) {
+            throw gameOver();
+        }
+        String me = g.colorOf(userId);
+        String pending = g.getDrawOfferBy();
+        Instant now = clock.instant();
+        switch (action) {
+            case "offer" -> {
+                if (pending == null) {
+                    g.setDrawOfferBy(me, now);
+                    events.publish(gameId, new GameEventDto.DrawOffer(me));
+                } else if (!pending.equals(me)) {
+                    // встречное предложение = согласие
+                    g.finish("1/2-1/2", "agreement", now);
+                }
+            }
+            case "accept" -> {
+                if (pending == null || pending.equals(me)) {
+                    throw noOffer();
+                }
+                g.finish("1/2-1/2", "agreement", now);
+            }
+            case "decline" -> {
+                if (pending == null || pending.equals(me)) {
+                    throw noOffer();
+                }
+                g.setDrawOfferBy(null, now);
+                events.publish(gameId, new GameEventDto.DrawDeclined(me));
+            }
+            default -> throw invalid("unknown action");
+        }
+        GameDto out = dto(g);
+        if (g.isOver()) {
+            events.publish(gameId, new GameEventDto.GameOver(out));
+        }
+        return out;
+    }
+
+    /** Участник онлайн-партии с цветом, иначе not_found / forbidden. */
+    private Game lockOnlinePlayer(UUID gameId, UUID userId) {
+        Game g = lockVisible(gameId, userId);
+        if (!"online".equals(g.getMode())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "forbidden", "Only online games are played on the server");
+        }
+        if (g.colorOf(userId) == null) {
+            throw ApiException.notFound();
+        }
+        return g;
+    }
+
+    private Game lockVisible(UUID gameId, UUID userId) {
+        Game g = games.findForUpdate(gameId).orElseThrow(ApiException::notFound);
+        if (!g.isParticipant(userId)) {
+            throw ApiException.notFound();
+        }
+        return g;
+    }
+
+    public GameDto dto(Game g) {
+        List<UUID> ids = Stream.of(g.getWhiteId(), g.getBlackId()).filter(Objects::nonNull).toList();
+        Map<UUID, User> players = users.findAllById(ids).stream()
+                .collect(Collectors.toMap(User::getId, Function.identity()));
+        return GameDto.from(g, players);
+    }
+
+    private String newInviteCode() {
+        for (int attempt = 0; attempt < 10; attempt++) {
+            StringBuilder sb = new StringBuilder(CODE_LENGTH);
+            for (int i = 0; i < CODE_LENGTH; i++) {
+                sb.append(CODE_ALPHABET.charAt(random.nextInt(CODE_ALPHABET.length())));
+            }
+            String code = sb.toString();
+            if (!games.existsByInviteCode(code)) {
+                return code;
+            }
+        }
+        throw new IllegalStateException("Could not generate a unique invite code");
+    }
+
+    private static ApiException invalid(String message) {
+        return new ApiException(HttpStatus.BAD_REQUEST, "invalid_params", message);
+    }
+
+    private static ApiException gameOver() {
+        return new ApiException(HttpStatus.CONFLICT, "game_over", "Game is over");
+    }
+
+    private static ApiException noOffer() {
+        return new ApiException(HttpStatus.CONFLICT, "no_offer", "No pending draw offer from the opponent");
+    }
+}

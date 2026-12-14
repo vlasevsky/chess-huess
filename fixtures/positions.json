@@ -1,0 +1,617 @@
+{
+  "positions": [
+    {
+      "name": "start",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "legalMoves": [
+        "a2a3",
+        "a2a4",
+        "b1a3",
+        "b1c3",
+        "b2b3",
+        "b2b4",
+        "c2c3",
+        "c2c4",
+        "d2d3",
+        "d2d4",
+        "e2e3",
+        "e2e4",
+        "f2f3",
+        "f2f4",
+        "g1f3",
+        "g1h3",
+        "g2g3",
+        "g2g4",
+        "h2h3",
+        "h2h4"
+      ],
+      "status": {
+        "over": false,
+        "result": "*",
+        "reason": null,
+        "inCheck": false
+      }
+    },
+    {
+      "name": "kiwipete (perft 48)",
+      "fen": "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+      "legalMoves": [
+        "a1b1",
+        "a1c1",
+        "a1d1",
+        "a2a3",
+        "a2a4",
+        "b2b3",
+        "c3a4",
+        "c3b1",
+        "c3b5",
+        "c3d1",
+        "d2c1",
+        "d2e3",
+        "d2f4",
+        "d2g5",
+        "d2h6",
+        "d5d6",
+        "d5e6",
+        "e1c1",
+        "e1d1",
+        "e1f1",
+        "e1g1",
+        "e2a6",
+        "e2b5",
+        "e2c4",
+        "e2d1",
+        "e2d3",
+        "e2f1",
+        "e5c4",
+        "e5c6",
+        "e5d3",
+        "e5d7",
+        "e5f7",
+        "e5g4",
+        "e5g6",
+        "f3d3",
+        "f3e3",
+        "f3f4",
+        "f3f5",
+        "f3f6",
+        "f3g3",
+        "f3g4",
+        "f3h3",
+        "f3h5",
+        "g2g3",
+        "g2g4",
+        "g2h3",
+        "h1f1",
+        "h1g1"
+      ],
+      "status": {
+        "over": false,
+        "result": "*",
+        "reason": null,
+        "inCheck": false
+      }
+    },
+    {
+      "name": "perft position 3 (14)",
+      "fen": "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+      "legalMoves": [
+        "a5a4",
+        "a5a6",
+        "b4a4",
+        "b4b1",
+        "b4b2",
+        "b4b3",
+        "b4c4",
+        "b4d4",
+        "b4e4",
+        "b4f4",
+        "e2e3",
+        "e2e4",
+        "g2g3",
+        "g2g4"
+      ],
+      "status": {
+        "over": false,
+        "result": "*",
+        "reason": null,
+        "inCheck": false
+      }
+    },
+    {
+      "name": "perft position 4 (6)",
+      "fen": "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp4PP/R2Q1RK1 w kq - 0 1",
+      "legalMoves": [
+        "b4c5",
+        "c4c5",
+        "d1d4",
+        "f1f2",
+        "f3d4",
+        "g1h1"
+      ],
+      "status": {
+        "over": false,
+        "result": "*",
+        "reason": null,
+        "inCheck": true
+      }
+    },
+    {
+      "name": "perft position 5 (44)",
+      "fen": "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8",
+      "legalMoves": [
+        "a2a3",
+        "a2a4",
+        "b1a3",
+        "b1c3",
+        "b1d2",
+        "b2b3",
+        "b2b4",
+        "c1d2",
+        "c1e3",
+        "c1f4",
+        "c1g5",
+        "c1h6",
+        "c2c3",
+        "c4a6",
+        "c4b3",
+        "c4b5",
+        "c4d3",
+        "c4d5",
+        "c4e6",
+        "c4f7",
+        "d1d2",
+        "d1d3",
+        "d1d4",
+        "d1d5",
+        "d1d6",
+        "d7c8b",
+        "d7c8n",
+        "d7c8q",
+        "d7c8r",
+        "e1d2",
+        "e1f1",
+        "e1f2",
+        "e1g1",
+        "e2c3",
+        "e2d4",
+        "e2f4",
+        "e2g1",
+        "e2g3",
+        "g2g3",
+        "g2g4",
+        "h1f1",
+        "h1g1",
+        "h2h3",
+        "h2h4"
+      ],
+      "status": {
+        "over": false,
+        "result": "*",
+        "reason": null,
+        "inCheck": false
+      }
+    },
+    {
+      "name": "castling both sides",
+      "fen": "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1",
+      "legalMoves": [
+        "a1a2",
+        "a1a3",
+        "a1a4",
+        "a1a5",
+        "a1a6",
+        "a1a7",
+        "a1a8",
+        "a1b1",
+        "a1c1",
+        "a1d1",
+        "e1c1",
+        "e1d1",
+        "e1d2",
+        "e1e2",
+        "e1f1",
+        "e1f2",
+        "e1g1",
+        "h1f1",
+        "h1g1",
+        "h1h2",
+        "h1h3",
+        "h1h4",
+        "h1h5",
+        "h1h6",
+        "h1h7",
+        "h1h8"
+      ],
+      "status": {
+        "over": false,
+        "result": "*",
+        "reason": null,
+        "inCheck": false
+      }
+    },
+    {
+      "name": "castling through check is illegal",
+      "fen": "r3k2r/8/8/8/8/8/5r2/R3K2R w KQkq - 0 1",
+      "legalMoves": [
+        "a1a2",
+        "a1a3",
+        "a1a4",
+        "a1a5",
+        "a1a6",
+        "a1a7",
+        "a1a8",
+        "a1b1",
+        "a1c1",
+        "a1d1",
+        "e1c1",
+        "e1d1",
+        "e1f2",
+        "h1f1",
+        "h1g1",
+        "h1h2",
+        "h1h3",
+        "h1h4",
+        "h1h5",
+        "h1h6",
+        "h1h7",
+        "h1h8"
+      ],
+      "status": {
+        "over": false,
+        "result": "*",
+        "reason": null,
+        "inCheck": false
+      }
+    },
+    {
+      "name": "en passant",
+      "fen": "rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3",
+      "legalMoves": [
+        "a2a3",
+        "a2a4",
+        "b1a3",
+        "b1c3",
+        "b2b3",
+        "b2b4",
+        "c2c3",
+        "c2c4",
+        "d1e2",
+        "d1f3",
+        "d1g4",
+        "d1h5",
+        "d2d3",
+        "d2d4",
+        "e1e2",
+        "e5e6",
+        "e5f6",
+        "f1a6",
+        "f1b5",
+        "f1c4",
+        "f1d3",
+        "f1e2",
+        "f2f3",
+        "f2f4",
+        "g1e2",
+        "g1f3",
+        "g1h3",
+        "g2g3",
+        "g2g4",
+        "h2h3",
+        "h2h4"
+      ],
+      "status": {
+        "over": false,
+        "result": "*",
+        "reason": null,
+        "inCheck": false
+      }
+    },
+    {
+      "name": "promotion",
+      "fen": "8/P6k/8/8/8/8/6Kp/8 w - - 0 1",
+      "legalMoves": [
+        "a7a8b",
+        "a7a8n",
+        "a7a8q",
+        "a7a8r",
+        "g2f1",
+        "g2f2",
+        "g2f3",
+        "g2g3",
+        "g2h1",
+        "g2h2",
+        "g2h3"
+      ],
+      "status": {
+        "over": false,
+        "result": "*",
+        "reason": null,
+        "inCheck": false
+      }
+    },
+    {
+      "name": "in check",
+      "fen": "rnbqk1nr/pppp1ppp/8/4p3/1b1P4/8/PPP1PPPP/RNBQKBNR w KQkq - 1 3",
+      "legalMoves": [
+        "b1c3",
+        "b1d2",
+        "c1d2",
+        "c2c3",
+        "d1d2"
+      ],
+      "status": {
+        "over": false,
+        "result": "*",
+        "reason": null,
+        "inCheck": true
+      }
+    },
+    {
+      "name": "checkmate (fool's mate)",
+      "fen": "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3",
+      "legalMoves": [],
+      "status": {
+        "over": true,
+        "result": "0-1",
+        "reason": "checkmate",
+        "inCheck": true
+      }
+    },
+    {
+      "name": "stalemate",
+      "fen": "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1",
+      "legalMoves": [],
+      "status": {
+        "over": true,
+        "result": "1/2-1/2",
+        "reason": "stalemate",
+        "inCheck": false
+      }
+    },
+    {
+      "name": "insufficient material K v K",
+      "fen": "8/8/4k3/8/8/4K3/8/8 w - - 0 1",
+      "legalMoves": [
+        "e3d2",
+        "e3d3",
+        "e3d4",
+        "e3e2",
+        "e3e4",
+        "e3f2",
+        "e3f3",
+        "e3f4"
+      ],
+      "status": {
+        "over": true,
+        "result": "1/2-1/2",
+        "reason": "insufficient_material",
+        "inCheck": false
+      }
+    },
+    {
+      "name": "insufficient material KB v K",
+      "fen": "8/8/4k3/8/8/4KB2/8/8 w - - 0 1",
+      "legalMoves": [
+        "e3d2",
+        "e3d3",
+        "e3d4",
+        "e3e2",
+        "e3e4",
+        "e3f2",
+        "e3f4",
+        "f3a8",
+        "f3b7",
+        "f3c6",
+        "f3d1",
+        "f3d5",
+        "f3e2",
+        "f3e4",
+        "f3g2",
+        "f3g4",
+        "f3h1",
+        "f3h5"
+      ],
+      "status": {
+        "over": true,
+        "result": "1/2-1/2",
+        "reason": "insufficient_material",
+        "inCheck": false
+      }
+    },
+    {
+      "name": "fifty-move rule",
+      "fen": "8/8/4k3/8/8/4K3/4R3/8 w - - 100 80",
+      "legalMoves": [
+        "e2a2",
+        "e2b2",
+        "e2c2",
+        "e2d2",
+        "e2e1",
+        "e2f2",
+        "e2g2",
+        "e2h2",
+        "e3d2",
+        "e3d3",
+        "e3d4",
+        "e3e4",
+        "e3f2",
+        "e3f3",
+        "e3f4"
+      ],
+      "status": {
+        "over": true,
+        "result": "1/2-1/2",
+        "reason": "fifty_moves",
+        "inCheck": false
+      }
+    }
+  ],
+  "games": [
+    {
+      "name": "fool's mate",
+      "moves": [
+        "f2f3",
+        "e7e5",
+        "g2g4",
+        "d8h4"
+      ],
+      "san": [
+        "f3",
+        "e5",
+        "g4",
+        "Qh4#"
+      ],
+      "finalFen": "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3",
+      "status": {
+        "over": true,
+        "result": "0-1",
+        "reason": "checkmate",
+        "inCheck": true
+      }
+    },
+    {
+      "name": "scholar's mate",
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "f1c4",
+        "b8c6",
+        "d1h5",
+        "g8f6",
+        "h5f7"
+      ],
+      "san": [
+        "e4",
+        "e5",
+        "Bc4",
+        "Nc6",
+        "Qh5",
+        "Nf6",
+        "Qxf7#"
+      ],
+      "finalFen": "r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 4",
+      "status": {
+        "over": true,
+        "result": "1-0",
+        "reason": "checkmate",
+        "inCheck": true
+      }
+    },
+    {
+      "name": "threefold repetition",
+      "moves": [
+        "g1f3",
+        "g8f6",
+        "f3g1",
+        "f6g8",
+        "g1f3",
+        "g8f6",
+        "f3g1",
+        "f6g8"
+      ],
+      "san": [
+        "Nf3",
+        "Nf6",
+        "Ng1",
+        "Ng8",
+        "Nf3",
+        "Nf6",
+        "Ng1",
+        "Ng8"
+      ],
+      "finalFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 8 5",
+      "status": {
+        "over": true,
+        "result": "1/2-1/2",
+        "reason": "threefold",
+        "inCheck": false
+      }
+    },
+    {
+      "name": "en passant capture",
+      "moves": [
+        "e2e4",
+        "a7a6",
+        "e4e5",
+        "d7d5",
+        "e5d6"
+      ],
+      "san": [
+        "e4",
+        "a6",
+        "e5",
+        "d5",
+        "exd6"
+      ],
+      "finalFen": "rnbqkbnr/1pp1pppp/p2P4/8/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 3",
+      "status": {
+        "over": false,
+        "result": "*",
+        "reason": null,
+        "inCheck": false
+      }
+    },
+    {
+      "name": "castling kingside",
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4",
+        "g8f6",
+        "e1g1"
+      ],
+      "san": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Nf6",
+        "O-O"
+      ],
+      "finalFen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 5 4",
+      "status": {
+        "over": false,
+        "result": "*",
+        "reason": null,
+        "inCheck": false
+      }
+    }
+  ],
+  "illegal": [
+    {
+      "name": "pawn three squares",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "uci": "e2e5"
+    },
+    {
+      "name": "wrong side to move",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "uci": "e7e5"
+    },
+    {
+      "name": "castling through check",
+      "fen": "r3k2r/8/8/8/8/8/5r2/R3K2R w KQkq - 0 1",
+      "uci": "e1g1"
+    },
+    {
+      "name": "king into check",
+      "fen": "8/8/4k3/8/8/4K3/r7/8 w - - 0 1",
+      "uci": "e3e2"
+    },
+    {
+      "name": "promotion without piece",
+      "fen": "8/P6k/8/8/8/8/6Kp/8 w - - 0 1",
+      "uci": "a7a8"
+    },
+    {
+      "name": "garbage",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "uci": "zz99"
+    }
+  ],
+  "$comment": "Общие фикстуры правил: их прогоняют packages/chess-core (Vitest) и server/ (JUnit + chesslib). legalMoves — UCI, отсортированы. Генерация: pnpm --filter @chess/chess-core fixtures (chess.js), затем проверь глазами diff"
+}

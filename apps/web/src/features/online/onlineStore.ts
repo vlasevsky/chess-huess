@@ -1,0 +1,223 @@
+import { createGame, type ChessGame } from '@chess/chess-core';
+import type { Color, Game, GameEvent, InvitePreview, Move, Profile } from '@chess/contract';
+import { create } from 'zustand';
+import { api, ApiRequestError } from './api';
+import type { SocketStatus } from './socket';
+
+export type Phase =
+  | 'loading'
+  /** Друг открыл ссылку: превью и кнопка «Принять вызов». */
+  | 'invite'
+  /** Создатель ждёт соперника. */
+  | 'waiting'
+  | 'playing'
+  | 'over'
+  | 'error';
+
+export interface OnlineState {
+  phase: Phase;
+  gameId: string | null;
+  code: string | null;
+  me: Profile | null;
+  game: Game | null;
+  moves: Move[];
+  preview: InvitePreview | null;
+  /** Код ошибки из контракта (not_found, already_full …) для экрана ошибки. */
+  error: string | null;
+  presence: { w: boolean; b: boolean };
+  socket: SocketStatus;
+  busy: boolean;
+  /** Ход отправлен, ждём ответа сервера. */
+  sending: boolean;
+
+  open: (gameId: string, code: string | null) => Promise<void>;
+  join: () => Promise<void>;
+  abort: () => Promise<void>;
+  move: (uci: string) => Promise<void>;
+  resign: () => Promise<void>;
+  draw: (action: 'offer' | 'accept' | 'decline') => Promise<void>;
+  resync: () => Promise<void>;
+  handleEvent: (e: GameEvent) => void;
+  setSocket: (s: SocketStatus) => void;
+  reset: () => void;
+}
+
+const initial = {
+  phase: 'loading' as Phase,
+  gameId: null,
+  code: null,
+  me: null,
+  game: null,
+  moves: [],
+  preview: null,
+  error: null,
+  presence: { w: false, b: false },
+  socket: 'connecting' as SocketStatus,
+  busy: false,
+  sending: false,
+};
+
+export function myColor(game: Game | null, me: Profile | null): Color | null {
+  if (!game || !me) return null;
+  if (game.whiteId === me.id) return 'w';
+  if (game.blackId === me.id) return 'b';
+  return null;
+}
+
+export function phaseOf(game: Game): Phase {
+  if (game.status === 'waiting') return 'waiting';
+  if (game.status === 'active') return 'playing';
+  return 'over';
+}
+
+/** Правила для подсветки и проверки хода на клиенте: позиция по списку ходов. */
+export function rulesFor(game: Game, moves: readonly Move[]): ChessGame {
+  const g = createGame(game.initialFen);
+  for (const m of moves) g.move(m.uci);
+  return g;
+}
+
+function errorCode(e: unknown): string {
+  return e instanceof ApiRequestError ? e.code : 'network';
+}
+
+export const useOnlineStore = create<OnlineState>((set, get) => ({
+  ...initial,
+
+  open: async (gameId, code) => {
+    set({ ...initial, gameId, code });
+    try {
+      const me = await api.me();
+      set({ me });
+      try {
+        const { game, moves } = await api.getGame(gameId);
+        set({ game, moves, phase: phaseOf(game) });
+      } catch (e) {
+        if (errorCode(e) !== 'not_found' || !code) throw e;
+        // Не участник: показываем превью приглашения.
+        const preview = await api.invite(gameId, code);
+        if (preview.status === 'aborted') set({ phase: 'error', error: 'aborted', preview });
+        else if (preview.status !== 'waiting') set({ phase: 'error', error: 'already_full', preview });
+        else set({ phase: 'invite', preview });
+      }
+    } catch (e) {
+      set({ phase: 'error', error: errorCode(e) });
+    }
+  },
+
+  join: async () => {
+    const { gameId, code } = get();
+    if (!gameId || !code) return;
+    set({ busy: true });
+    try {
+      const game = await api.join(gameId, code);
+      set({ game, moves: [], phase: phaseOf(game), busy: false });
+    } catch (e) {
+      set({ phase: 'error', error: errorCode(e), busy: false });
+    }
+  },
+
+  abort: async () => {
+    const { gameId } = get();
+    if (!gameId) return;
+    set({ busy: true });
+    try {
+      const game = await api.abort(gameId);
+      set({ game, phase: 'over', busy: false });
+    } catch {
+      set({ busy: false });
+      await get().resync();
+    }
+  },
+
+  move: async (uci) => {
+    const { gameId, game, moves } = get();
+    if (!gameId || !game) return;
+    const rules = rulesFor(game, moves);
+    const local = rules.move(uci);
+    if (!local) return;
+    // Оптимистично: ход виден сразу, сервер подтверждает или откатываем через resync.
+    const optimistic: Move = { ...local, gameId };
+    set({ moves: [...moves, optimistic], game: { ...game, currentFen: local.fenAfter, drawOfferBy: null }, sending: true });
+    try {
+      const res = await api.move(gameId, uci, local.ply);
+      const cur = get().moves;
+      set({
+        game: res.game,
+        moves: cur.length >= res.move.ply ? cur.map((m) => (m.ply === res.move.ply ? res.move : m)) : [...cur, res.move],
+        phase: phaseOf(res.game),
+        sending: false,
+      });
+    } catch {
+      set({ sending: false });
+      await get().resync();
+    }
+  },
+
+  resign: async () => {
+    const { gameId } = get();
+    if (!gameId) return;
+    try {
+      const game = await api.resign(gameId);
+      set({ game, phase: phaseOf(game) });
+    } catch {
+      await get().resync();
+    }
+  },
+
+  draw: async (action) => {
+    const { gameId } = get();
+    if (!gameId) return;
+    try {
+      const game = await api.draw(gameId, action);
+      set({ game, phase: phaseOf(game) });
+    } catch {
+      await get().resync();
+    }
+  },
+
+  resync: async () => {
+    const { gameId, phase } = get();
+    if (!gameId || phase === 'invite' || phase === 'error' || phase === 'loading') return;
+    try {
+      const { game, moves } = await api.getGame(gameId);
+      set({ game, moves, phase: phaseOf(game) });
+    } catch {
+      // сеть: попробуем при следующем событии/переподключении
+    }
+  },
+
+  handleEvent: (e) => {
+    const { game, moves } = get();
+    if (!game) return;
+    switch (e.type) {
+      case 'move': {
+        if (e.move.ply <= moves.length) return; // свой ход уже применён оптимистично
+        if (e.move.ply !== moves.length + 1) {
+          void get().resync();
+          return;
+        }
+        const next = { ...game, ...e.game, drawOfferBy: null };
+        set({ moves: [...moves, e.move], game: next, phase: phaseOf(next) });
+        return;
+      }
+      case 'joined':
+      case 'game_over':
+        set({ game: e.game, phase: phaseOf(e.game) });
+        if (e.type === 'game_over') void get().resync();
+        return;
+      case 'draw_offer':
+        set({ game: { ...game, drawOfferBy: e.by } });
+        return;
+      case 'draw_declined':
+        set({ game: { ...game, drawOfferBy: null } });
+        return;
+      case 'presence':
+        set({ presence: e.online });
+        return;
+    }
+  },
+
+  setSocket: (socket) => set({ socket }),
+  reset: () => set(initial),
+}));

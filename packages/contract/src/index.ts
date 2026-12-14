@@ -1,12 +1,12 @@
 /**
- * Общие типы проекта. Источник истины — docs/contract.md (v0.3), §1–4.
+ * Общие типы проекта. Источник истины — docs/contract.md (v0.4), §1–4.
  * Любое изменение — отдельным PR с префиксом `contract:` (см. AGENTS.md).
  *
  * Перечисления заданы как `as const`-массивы: из них выводятся типы,
  * а сами массивы пригодны для рантайм-проверок (валидация ответов API, UI-списки).
  */
 
-export const CONTRACT_VERSION = '0.3' as const;
+export const CONTRACT_VERSION = '0.4' as const;
 
 // ───────────────────────── §1. Базовые типы ─────────────────────────
 
@@ -66,13 +66,23 @@ export interface Profile {
   createdAt: ISODate;
 }
 
+/** Краткие данные игрока для плашек и приглашения. */
+export interface PlayerInfo {
+  id: UUID;
+  username: string;
+  rating: number;
+  isGuest: boolean;
+}
+
 export interface Game {
   id: UUID;
   mode: GameMode;
   status: GameStatus;
-  /** null = ИИ или гость. */
+  /** null = ИИ, второй игрок `local` или ещё не присоединился. */
   whiteId: UUID | null;
   blackId: UUID | null;
+  white: PlayerInfo | null;
+  black: PlayerInfo | null;
   /** Только для `vs_ai`. */
   aiLevel: AiLevel | null;
   timeControl: TimeControl | null;
@@ -84,6 +94,8 @@ export interface Game {
   endReason: EndReason | null;
   /** Для `online`: короткий код в ссылке-приглашении. */
   inviteCode: string | null;
+  /** online: кто предложил ничью и ждёт ответа. */
+  drawOfferBy: Color | null;
   createdAt: ISODate;
   updatedAt: ISODate;
 }
@@ -176,6 +188,19 @@ export const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,20}$/;
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 72;
 
+/** Ответ `GET /games/{id}/invite?code=...`: видно до входа в партию. */
+export interface InvitePreview {
+  gameId: UUID;
+  status: GameStatus;
+  creator: PlayerInfo;
+  creatorColor: Color;
+  timeControl: TimeControl | null;
+}
+
+/** Путь ссылки-приглашения в вебе: `/play/{id}?code={inviteCode}`. */
+export const invitePath = (gameId: UUID, inviteCode: string): string =>
+  `/play/${gameId}?code=${encodeURIComponent(inviteCode)}`;
+
 // Запросы
 
 /**
@@ -251,7 +276,9 @@ export interface ApiEndpoints {
   'POST /auth/refresh': { req: RefreshRequest; res: AuthTokens; errors: 'invalid_token' };
   'GET /me': { req: void; res: Profile; errors: never };
   'POST /games': { req: CreateGameRequest; res: Game; errors: 'invalid_params' };
+  'GET /games/{id}/invite': { req: { code: string }; res: InvitePreview; errors: 'not_found' };
   'POST /games/{id}/join': { req: JoinGameRequest; res: Game; errors: 'not_found' | 'already_full' };
+  'POST /games/{id}/abort': { req: void; res: Game; errors: 'forbidden' };
   'POST /games/{id}/moves': {
     req: MakeMoveRequest;
     res: MakeMoveResponse;
@@ -278,6 +305,8 @@ export type GameEvent =
   | { type: 'move'; move: Move; game: Pick<Game, 'currentFen' | 'status' | 'result' | 'endReason'> }
   | { type: 'joined'; game: Game }
   | { type: 'draw_offer'; by: Color }
+  /** `by` — цвет отклонившего. */
+  | { type: 'draw_declined'; by: Color }
   | { type: 'game_over'; game: Game }
   | { type: 'presence'; online: { w: boolean; b: boolean } };
 

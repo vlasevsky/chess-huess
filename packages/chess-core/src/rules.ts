@@ -1,0 +1,125 @@
+// Правила шахмат поверх chess.js (docs/contract.md §5). Владелец: Logic (CHE-5).
+import { Chess, DEFAULT_POSITION, type Move as ChessJsMove, type Square } from 'chess.js';
+import type { Color, EndReason, FEN, GameResult, Move, SAN, UCI } from '@chess/contract';
+
+export const START_FEN: FEN = DEFAULT_POSITION;
+
+export type Promotion = 'q' | 'r' | 'b' | 'n';
+
+export interface LegalMove {
+  from: string;
+  to: string;
+  san: SAN;
+  uci: UCI;
+  promotion?: Promotion;
+}
+
+export interface GameStatusInfo {
+  over: boolean;
+  result: GameResult;
+  reason: EndReason | null;
+  inCheck: boolean;
+}
+
+export interface ChessGame {
+  fen(): FEN;
+  pgn(): string;
+  turn(): Color;
+  legalMoves(square?: string): LegalMove[];
+  /**
+   * Делает ход в UCI ('e2e4', 'e7e8q'). Возвращает `Move` из контракта или `null`,
+   * если ход нелегальный. `gameId` пустой, `clockMs` — null: их заполняет вызывающий.
+   */
+  move(uci: UCI): Move | null;
+  undo(): void;
+  status(): GameStatusInfo;
+}
+
+const UCI_RE = /^([a-h][1-8])([a-h][1-8])([qrbn])?$/;
+
+function toUci(m: ChessJsMove): UCI {
+  return m.from + m.to + (m.promotion ?? '');
+}
+
+function toLegal(m: ChessJsMove): LegalMove {
+  const lm: LegalMove = { from: m.from, to: m.to, san: m.san, uci: toUci(m) };
+  if (m.promotion) lm.promotion = m.promotion as Promotion;
+  return lm;
+}
+
+/** Номер полухода, который будет сделан следующим в позиции `fen`. */
+export function nextPly(fen: FEN): number {
+  const parts = fen.split(' ');
+  const fullmove = Number(parts[5] ?? 1);
+  return (fullmove - 1) * 2 + (parts[1] === 'b' ? 2 : 1);
+}
+
+export function isValidFen(fen: FEN): boolean {
+  try {
+    new Chess(fen);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function createGame(fen?: FEN): ChessGame {
+  const chess = new Chess(fen ?? START_FEN);
+
+  return {
+    fen: () => chess.fen(),
+    pgn: () => chess.pgn(),
+    turn: () => chess.turn(),
+
+    legalMoves(square?: string) {
+      const moves = square
+        ? chess.moves({ square: square as Square, verbose: true })
+        : chess.moves({ verbose: true });
+      return moves.map(toLegal);
+    },
+
+    move(uci: UCI) {
+      const m = UCI_RE.exec(uci);
+      if (!m) return null;
+      const ply = nextPly(chess.fen());
+      let made: ChessJsMove;
+      try {
+        made = chess.move({ from: m[1]!, to: m[2]!, promotion: m[3] });
+      } catch {
+        return null;
+      }
+      // Превращение без указания фигуры: chess.js ставит ферзя молча — считаем ход неполным.
+      if (made.promotion && !m[3]) {
+        chess.undo();
+        return null;
+      }
+      return {
+        gameId: '',
+        ply,
+        san: made.san,
+        uci: toUci(made),
+        fenAfter: chess.fen(),
+        clockMs: null,
+        createdAt: new Date().toISOString(),
+      };
+    },
+
+    undo() {
+      chess.undo();
+    },
+
+    status() {
+      const inCheck = chess.inCheck();
+      const loserWins: GameResult = chess.turn() === 'w' ? '0-1' : '1-0';
+      if (chess.isCheckmate()) return { over: true, result: loserWins, reason: 'checkmate', inCheck };
+      if (chess.isStalemate()) return { over: true, result: '1/2-1/2', reason: 'stalemate', inCheck };
+      if (chess.isInsufficientMaterial())
+        return { over: true, result: '1/2-1/2', reason: 'insufficient_material', inCheck };
+      if (chess.isThreefoldRepetition())
+        return { over: true, result: '1/2-1/2', reason: 'threefold', inCheck };
+      if (chess.isDrawByFiftyMoves())
+        return { over: true, result: '1/2-1/2', reason: 'fifty_moves', inCheck };
+      return { over: false, result: '*', reason: null, inCheck };
+    },
+  };
+}
