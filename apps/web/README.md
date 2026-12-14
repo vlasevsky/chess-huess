@@ -12,7 +12,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 Деплой — Vercel (Root Directory `apps/web`), см. [docs/deploy.md](../../docs/deploy.md).
 
-- `src/app/` — страницы.
+- `src/app/` — страницы. `not-found.tsx` — своя 404 на любом неизвестном адресе.
 - `src/components/scene/` — 3D-сцена. Грузится лениво без SSR (`SceneLoader`), пока грузится — `SceneFallback`.
 
 ## 3D-сцена
