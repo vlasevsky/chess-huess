@@ -1,12 +1,12 @@
 /**
- * Общие типы проекта. Источник истины — docs/contract.md (v0.2), §1–4.
+ * Общие типы проекта. Источник истины — docs/contract.md (v0.3), §1–4.
  * Любое изменение — отдельным PR с префиксом `contract:` (см. AGENTS.md).
  *
  * Перечисления заданы как `as const`-массивы: из них выводятся типы,
  * а сами массивы пригодны для рантайм-проверок (валидация ответов API, UI-списки).
  */
 
-export const CONTRACT_VERSION = '0.2' as const;
+export const CONTRACT_VERSION = '0.3' as const;
 
 // ───────────────────────── §1. Базовые типы ─────────────────────────
 
@@ -148,6 +148,7 @@ export interface AuthTokens {
 
 export const API_ERROR_CODES = [
   'email_taken',
+  'username_taken',
   'invalid_params',
   'invalid_credentials',
   'invalid_token',
@@ -160,6 +161,8 @@ export const API_ERROR_CODES = [
   'no_offer',
   'forbidden',
   'invalid_pgn',
+  /** HTTP 401: нет токена, он просрочен или неверен. Клиент делает refresh и повторяет запрос. */
+  'unauthorized',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -168,8 +171,17 @@ export interface ApiError {
   error: { code: ApiErrorCode | (string & {}); message: string };
 }
 
+/** Правила валидации регистрации (нарушение → `invalid_params`). email и username уникальны без учёта регистра. */
+export const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,20}$/;
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 72;
+
 // Запросы
 
+/**
+ * С заголовком `Authorization` гостя превращает гостя в обычный аккаунт (тот же profile.id),
+ * без заголовка — создаёт новый.
+ */
 export interface RegisterRequest {
   email: string;
   password: string;
@@ -179,6 +191,7 @@ export interface LoginRequest {
   email: string;
   password: string;
 }
+/** Refresh-токен одноразовый: каждый вызов возвращает новую пару. */
 export interface RefreshRequest {
   refreshToken: string;
 }
@@ -233,7 +246,7 @@ export interface Page<T> {
  */
 export interface ApiEndpoints {
   'POST /auth/guest': { req: void; res: AuthTokens; errors: never };
-  'POST /auth/register': { req: RegisterRequest; res: AuthTokens; errors: 'email_taken' | 'invalid_params' };
+  'POST /auth/register': { req: RegisterRequest; res: AuthTokens; errors: 'email_taken' | 'username_taken' | 'invalid_params' };
   'POST /auth/login': { req: LoginRequest; res: AuthTokens; errors: 'invalid_credentials' };
   'POST /auth/refresh': { req: RefreshRequest; res: AuthTokens; errors: 'invalid_token' };
   'GET /me': { req: void; res: Profile; errors: never };

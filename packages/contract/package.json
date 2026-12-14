@@ -1,7 +1,7 @@
 {
   "name": "@chess/contract",
-  "version": "0.2.0",
-  "description": "Общие TS-типы из docs/contract.md (v0.2)",
+  "version": "0.3.0",
+  "description": "Общие TS-типы из docs/contract.md (v0.3)",
   "private": true,
   "type": "module",
   "main": "./src/index.ts",
