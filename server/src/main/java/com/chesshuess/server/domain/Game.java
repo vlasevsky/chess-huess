@@ -64,6 +64,9 @@ public class Game {
     @Column(name = "invite_code")
     private String inviteCode;
 
+    @Column(name = "draw_offer_by")
+    private String drawOfferBy;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -91,6 +94,71 @@ public class Game {
         return g;
     }
 
+    /** Онлайн-партия в ожидании соперника: создатель занимает один цвет. */
+    public static Game createOnline(UUID createdBy, boolean creatorWhite, String inviteCode, Instant now) {
+        Game g = create(createdBy, "online",
+                creatorWhite ? createdBy : null, creatorWhite ? null : createdBy, null, now);
+        g.inviteCode = inviteCode;
+        return g;
+    }
+
+    /** Цвет игрока ('w'/'b') или null, если он не играет за доской. */
+    public String colorOf(UUID userId) {
+        if (userId == null) {
+            return null;
+        }
+        if (userId.equals(whiteId)) {
+            return "w";
+        }
+        if (userId.equals(blackId)) {
+            return "b";
+        }
+        return null;
+    }
+
+    public UUID playerOf(String color) {
+        return "w".equals(color) ? whiteId : blackId;
+    }
+
+    public boolean isOver() {
+        return "finished".equals(status) || "aborted".equals(status);
+    }
+
+    public void join(UUID userId, Instant now) {
+        if (whiteId == null) {
+            whiteId = userId;
+        } else {
+            blackId = userId;
+        }
+        status = "active";
+        updatedAt = now;
+    }
+
+    public void applyMove(String fenAfter, String pgn, Instant now) {
+        this.currentFen = fenAfter;
+        this.pgn = pgn;
+        this.drawOfferBy = null;
+        this.updatedAt = now;
+    }
+
+    public void finish(String result, String endReason, Instant now) {
+        this.status = "finished";
+        this.result = result;
+        this.endReason = endReason;
+        this.drawOfferBy = null;
+        this.updatedAt = now;
+    }
+
+    public void abort(Instant now) {
+        this.status = "aborted";
+        this.updatedAt = now;
+    }
+
+    public void setDrawOfferBy(String color, Instant now) {
+        this.drawOfferBy = color;
+        this.updatedAt = now;
+    }
+
     public boolean isParticipant(UUID userId) {
         return userId != null
                 && (userId.equals(createdBy) || userId.equals(whiteId) || userId.equals(blackId));
@@ -111,6 +179,7 @@ public class Game {
     public String getResult() { return result; }
     public String getEndReason() { return endReason; }
     public String getInviteCode() { return inviteCode; }
+    public String getDrawOfferBy() { return drawOfferBy; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

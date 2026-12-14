@@ -15,6 +15,7 @@ docker compose up -d                                     # PostgreSQL 16 на lo
 ```bash
 ./gradlew test   # нужен Docker: Testcontainers поднимает PostgreSQL
 ```
+chesslib берётся с JitPack (`jitpack.io`). Если он недоступен, соберите chesslib из исходников и положите в `~/.m2` как `com.github.bhlangonijr:chesslib:1.3.7`, плюс init-скрипт Gradle с `mavenLocal()`.
 
 ## Переменные окружения
 | Переменная | Назначение |
@@ -29,7 +30,8 @@ docker compose up -d                                     # PostgreSQL 16 на lo
 
 ## Устройство
 - `api` — контроллеры, DTO (имена полей = контракт), формат ошибок `{ error: { code, message } }`.
-- `service` — `AuthService` (гость, регистрация, вход, refresh), `TokenService` (JWT + refresh-токены с ротацией), `GameAccessService` (партию видят только участники).
+- `service` — `AuthService` (гость, регистрация, вход, refresh), `TokenService` (JWT + refresh-токены с ротацией), `GameAccessService` (партию видят только участники), `GameService` (онлайн-партии: приглашение, ходы, сдача, ничья; строка партии блокируется на время хода), `ChessRules` (правила на chesslib, сверяются с `fixtures/positions.json` в `RulesFixturesTest`), `GameEvents` (события в `/topic/games/{id}` после коммита).
+- `ws` — STOMP на `/ws`: `StompAuthInterceptor` проверяет JWT в `CONNECT` и пускает в топик только участников, `PresenceTracker` рассылает `presence` (в памяти одного инстанса: при нескольких репликах нужен внешний брокер).
 - `repository`, `domain` — Spring Data JPA, `ddl-auto=validate`.
 
 Токены: access — JWT HS256 на 15 мин, `sub` = id пользователя, claim `guest`. Refresh — случайная строка на 30 дней, в БД лежит только SHA-256, при `/auth/refresh` старый сгорает.

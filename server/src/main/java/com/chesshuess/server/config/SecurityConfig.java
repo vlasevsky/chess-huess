@@ -46,6 +46,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/auth/**").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/actuator/health/**", "/error").permitAll()
+                // WebSocket-рукопожатие открыто: токен проверяется в STOMP CONNECT (StompAuthInterceptor).
+                .requestMatchers("/ws", "/ws/**").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(o -> o
                 .jwt(Customizer.withDefaults())
