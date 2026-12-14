@@ -21,8 +21,11 @@ docker compose up -d                                     # PostgreSQL 16 на lo
 |---|---|
 | `JWT_SECRET` | ключ подписи JWT (HS256), ≥ 32 байт. Обязателен вне профиля `local`. |
 | `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` | PostgreSQL (Railway задаёт их сам). По умолчанию — база из `docker-compose.yml`. |
-| `CORS_ALLOWED_ORIGINS` | разрешённые origin через запятую, по умолчанию `http://localhost:3000`. |
+| `CORS_ALLOWED_ORIGINS` | разрешённые origin через запятую, по умолчанию `http://localhost:3000`. Поддерживает `*` для превью Vercel: `https://chess-huess.vercel.app,https://chess-huess-*-<scope>.vercel.app`. |
 | `PORT` | порт HTTP, по умолчанию 8080. |
+
+## Деплой (Railway)
+Сервис собирается из `server/Dockerfile`, настройки — в `server/railway.json` (healthcheck `/actuator/health`). В Railway у сервиса Root Directory = `server`, рядом плагин PostgreSQL (переменные `PG*` подставляются ссылками). Пошагово — [docs/deploy.md](../docs/deploy.md).
 
 ## Устройство
 - `api` — контроллеры, DTO (имена полей = контракт), формат ошибок `{ error: { code, message } }`.
