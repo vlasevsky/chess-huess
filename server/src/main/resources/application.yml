@@ -24,7 +24,8 @@ app:
     access-ttl: 15m
     refresh-ttl: 30d
   cors:
-    # Через запятую. На проде — домен веба на Vercel.
+    # Через запятую, можно со * (паттерны Spring). На проде — домены веба на Vercel,
+    # например: https://chess-huess.vercel.app,https://chess-huess-*-<scope>.vercel.app
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
 
 management:
