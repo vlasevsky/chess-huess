@@ -1,4 +1,4 @@
-# Контракт (черновик v0.2)
+# Контракт (черновик v0.3)
 
 Общий для всех ролей. Изменения — отдельным PR `contract: ...`. Типы дублируются в `packages/contract/src/index.ts` (TS) и в DTO сервера `server/` (Java).
 
@@ -95,7 +95,7 @@ type MoveClass = 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blu
 | Метод и путь | Вход | Выход | Ошибки |
 |---|---|---|---|
 | `POST /auth/guest` | — | `AuthTokens` | |
-| `POST /auth/register` | `{ email, password, username }` | `AuthTokens` | `email_taken`, `invalid_params` |
+| `POST /auth/register` | `{ email, password, username }` | `AuthTokens` | `email_taken`, `username_taken`, `invalid_params` |
 | `POST /auth/login` | `{ email, password }` | `AuthTokens` | `invalid_credentials` |
 | `POST /auth/refresh` | `{ refreshToken }` | `AuthTokens` | `invalid_token` |
 | `GET  /me` | — | `Profile` | |
@@ -113,6 +113,13 @@ type MoveClass = 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blu
 ```ts
 interface AuthTokens { accessToken: string; refreshToken: string; profile: Profile }
 ```
+
+Детали аутентификации:
+- **Гость → аккаунт:** `POST /auth/register` с заголовком `Authorization: Bearer <accessToken гостя>` превращает гостя в обычный аккаунт: тот же `profile.id`, партии сохраняются, старые refresh-токены гостя отзываются. Без заголовка создаётся новый аккаунт.
+- **Валидация** (`invalid_params`): `email` — валидный адрес; `password` — 8–72 символа; `username` — `^[A-Za-z0-9_]{3,20}$`. `email` и `username` уникальны без учёта регистра.
+- **Refresh-токен одноразовый:** каждый `POST /auth/refresh` возвращает новую пару, старый refresh-токен больше не принимается (`invalid_token`).
+- Нет токена, он просрочен или неверен на защищённом эндпоинте → HTTP 401 `unauthorized`. Клиент делает `POST /auth/refresh` и повторяет запрос.
+- Чужая партия отдаётся как `not_found` (её существование не раскрывается).
 
 Формат ошибки (HTTP 4xx): `{ error: { code: string; message: string } }`. Сервер публикует OpenAPI на `/v3/api-docs`.
 
