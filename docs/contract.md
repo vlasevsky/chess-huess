@@ -1,4 +1,4 @@
-# Контракт (черновик v0.3)
+# Контракт (черновик v0.4)
 
 Общий для всех ролей. Изменения — отдельным PR `contract: ...`. Типы дублируются в `packages/contract/src/index.ts` (TS) и в DTO сервера `server/` (Java).
 
@@ -40,8 +40,10 @@ interface Game {
   id: UUID;
   mode: GameMode;
   status: GameStatus;
-  whiteId: UUID | null;     // null = ИИ или гость
+  whiteId: UUID | null;     // null = ИИ, второй игрок local или ещё не присоединился
   blackId: UUID | null;
+  white: PlayerInfo | null; // то же, что whiteId, но с именем и рейтингом для плашек
+  black: PlayerInfo | null;
   aiLevel: AiLevel | null;  // только для vs_ai
   timeControl: TimeControl | null;
   initialFen: FEN;          // обычно стартовая позиция
@@ -50,8 +52,16 @@ interface Game {
   result: GameResult;
   endReason: EndReason | null;
   inviteCode: string | null; // для online, короткий код в ссылке
+  drawOfferBy: Color | null; // online: кто предложил ничью и ждёт ответа
   createdAt: ISODate;
   updatedAt: ISODate;
+}
+
+interface PlayerInfo {
+  id: UUID;
+  username: string;
+  rating: number;
+  isGuest: boolean;
 }
 
 interface Move {
@@ -100,7 +110,9 @@ type MoveClass = 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blu
 | `POST /auth/refresh` | `{ refreshToken }` | `AuthTokens` | `invalid_token` |
 | `GET  /me` | — | `Profile` | |
 | `POST /games` | `{ mode, aiLevel?, timeControl?, color?: Color \| 'random' }` | `Game` | `invalid_params` |
+| `GET  /games/{id}/invite?code` | — | `InvitePreview` | `not_found` |
 | `POST /games/{id}/join` | `{ inviteCode }` | `Game` | `not_found`, `already_full` |
+| `POST /games/{id}/abort` | — | `Game` | `forbidden` |
 | `POST /games/{id}/moves` | `{ uci, ply }` | `{ game: Game, move: Move }` | `not_your_turn`, `illegal_move`, `stale_ply`, `game_over` |
 | `POST /games/{id}/resign` | — | `Game` | `game_over` |
 | `POST /games/{id}/draw` | `{ action: 'offer' \| 'accept' \| 'decline' }` | `Game` | `no_offer`, `game_over` |
@@ -112,7 +124,23 @@ type MoveClass = 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blu
 
 ```ts
 interface AuthTokens { accessToken: string; refreshToken: string; profile: Profile }
+interface InvitePreview {
+  gameId: UUID;
+  status: GameStatus;
+  creator: PlayerInfo;
+  creatorColor: Color;
+  timeControl: TimeControl | null;
+}
 ```
+
+Детали онлайн-партий:
+- **Создание:** `POST /games { mode: 'online', color }` → `status: 'waiting'`, создатель занимает выбранный цвет (`random` — случайный, по умолчанию), `inviteCode` — 8 символов `[a-z0-9]`. Ссылка-приглашение веба: `/play/{id}?code={inviteCode}`.
+- **Превью:** `GET /games/{id}/invite?code=...` доступен любому вошедшему (в т.ч. гостю) с верным кодом, даже если он не участник. Неверный код → `not_found`.
+- **Вход:** `POST /games/{id}/join` занимает свободный цвет и переводит партию в `active`. Повторный вызов участником возвращает партию без изменений. Занято или партия не `waiting` → `already_full`.
+- **Отмена:** `POST /games/{id}/abort` — только создатель и только в `waiting`, иначе `forbidden`. Партия → `aborted`, в топик уходит `game_over`.
+- **Ход:** `ply` — номер полухода, который делает игрок (первый ход белых — 1). Не совпал с ожидаемым → `stale_ply`. Нелегальный ход, в том числе превращение без фигуры (`e7e8`) → `illegal_move`. Конец партии (мат, пат, недостаток материала, троекратное повторение, 50 ходов) сервер определяет сам.
+- **Ничья:** `offer` может сделать игрок один раз до хода соперника; ход любого игрока снимает предложение. `accept`/`decline` — только соперник предложившего, иначе `no_offer`.
+- **Часы в онлайне пока не поддерживаются:** `timeControl` для `online` должен быть `null`, иначе `invalid_params`.
 
 Детали аутентификации:
 - **Гость → аккаунт:** `POST /auth/register` с заголовком `Authorization: Bearer <accessToken гостя>` превращает гостя в обычный аккаунт: тот же `profile.id`, партии сохраняются, старые refresh-токены гостя отзываются. Без заголовка создаётся новый аккаунт.
@@ -127,7 +155,7 @@ interface AuthTokens { accessToken: string; refreshToken: string; profile: Profi
 
 Endpoint `/ws` (STOMP поверх WebSocket), токен в заголовке `Authorization` при `CONNECT`.
 
-- Подписка: `/topic/games/{gameId}` — события партии.
+- Подписка: `/topic/games/{gameId}` — события партии. Подписаться может только участник партии, иначе STOMP `ERROR`.
 - Ходы отправляются через REST (`POST /games/{id}/moves`), не через сокет: проще ретраи и ошибки.
 
 События от сервера:
@@ -137,11 +165,14 @@ type GameEvent =
   | { type: 'move'; move: Move; game: Pick<Game, 'currentFen' | 'status' | 'result' | 'endReason'> }
   | { type: 'joined'; game: Game }
   | { type: 'draw_offer'; by: Color }
+  | { type: 'draw_declined'; by: Color }
   | { type: 'game_over'; game: Game }
   | { type: 'presence'; online: { w: boolean; b: boolean } };
 ```
 
 После переподключения клиент делает `GET /games/{id}` и сверяет `ply`.
+
+`presence` отправляется при каждой подписке и отписке/разрыве: игрок онлайн, пока у него есть хотя бы одна подписка на топик партии. `draw_declined.by` — цвет отклонившего.
 
 ## 5. Интерфейс `packages/chess-core` (владелец — Logic)
 

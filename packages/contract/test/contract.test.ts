@@ -15,6 +15,7 @@ import {
   GAME_STATUSES,
   MOVE_CLASSES,
   gameTopic,
+  invitePath,
   type ApiEndpoints,
   type Eval,
   type Game,
@@ -85,7 +86,9 @@ describe('перечисления совпадают с docs/contract.md', () =
       'POST /auth/refresh',
       'GET /me',
       'POST /games',
+      'GET /games/{id}/invite',
       'POST /games/{id}/join',
+      'POST /games/{id}/abort',
       'POST /games/{id}/moves',
       'POST /games/{id}/resign',
       'POST /games/{id}/draw',
@@ -101,7 +104,7 @@ describe('перечисления совпадают с docs/contract.md', () =
   it('типы событий WebSocket', () => {
     const block = doc.split('type GameEvent =')[1]!.split('```')[0]!;
     const types = [...block.matchAll(/type: '([a-z_]+)'/g)].map((m) => m[1]);
-    const ours: GameEventType[] = ['move', 'joined', 'draw_offer', 'game_over', 'presence'];
+    const ours: GameEventType[] = ['move', 'joined', 'draw_offer', 'draw_declined', 'game_over', 'presence'];
     expect(ours).toEqual(types);
   });
 });
@@ -126,5 +129,10 @@ describe('типы', () => {
 
   it('gameTopic', () => {
     expect(gameTopic('abc')).toBe('/topic/games/abc');
+  });
+
+  it('invitePath совпадает с форматом ссылки из документа', () => {
+    expect(doc).toContain('`/play/{id}?code={inviteCode}`');
+    expect(invitePath('g1', 'abc12345')).toBe('/play/g1?code=abc12345');
   });
 });
