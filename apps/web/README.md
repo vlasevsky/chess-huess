@@ -34,3 +34,11 @@ scene/
 - **Демо-партия.** Пока нет ввода ходов (CHE-10) и правил в `chess-core` (CHE-5), сцена сама проигрывает партию 1858 года. `game/boardState.ts` только переставляет фигуры по UCI и легальность не проверяет.
 - **Замена на GLB.** Когда Design (CHE-9) положит модели в `public/assets/pieces/<set>/<color>-<piece>.glb` (контракт §6), выставь `NEXT_PUBLIC_PIECE_SOURCE=glb`. Анимации перемещения останутся те же: они двигают группу, а не модель.
 - **Производительность.** Геометрия и материалы общие на тип фигуры, свечи — два InstancedMesh, текстуры рисуются в canvas (нет внешних загрузок). `PerformanceMonitor` при просадке FPS сначала снижает DPR, потом выключает bloom.
+
+## Действия партии (CHE-26)
+
+Общие для всех режимов (против ИИ, вдвоём, онлайн) — режим только подключает их:
+
+- **Превращение пешки.** `features/game/promotion.ts` → `choosePromotion({ from, to, color })`: при «автоферзе» сразу `'q'`, иначе меню над клеткой (`scene/board/PromotionMenu.tsx`, drei `Html`) и затемнение, которое блокирует остальные клики. Клик мимо или Esc — `null`: режим снимает выделение и ход не делает. Состояние меню — `sceneStore.promotion` / `askPromotion` / `answerPromotion`.
+- **Сдаться / ничья.** `components/game/GameActions.tsx`: `ResignButton` (2 клика, откат через 3 с; второй клик раньше 300 мс игнорируется), `OfferDrawButton` + `DrawOfferNotice` (онлайн, REST `/resign`, `/draw`), `AgreeDrawButton` (ничья по согласию за одной доской).
+- **Настройки.** `features/settings/settingsStore.ts` — Zustand `persist` в `localStorage['chess.settings']`; `autoQueen` по умолчанию выкл. Пока нет модалки настроек, переключатель `AutoQueenToggle` стоит в панели партии.

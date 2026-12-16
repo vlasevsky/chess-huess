@@ -9,6 +9,8 @@ import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from '
 import { skyTexture } from './board/textures';
 import { Board } from './board/Board';
 import { BoardInput } from './board/BoardInput';
+import { PromotionMenu } from './board/PromotionMenu';
+import { PromotionBackdrop } from '@/components/game/PromotionPicker';
 import { Candles } from './effects/Candles';
 import { CheckAura } from './effects/CheckAura';
 import { AnimatedPiece, DyingPiece } from './pieces/AnimatedPiece';
@@ -146,6 +148,7 @@ function World({ effects }: { effects: boolean }) {
 
       <Board />
       <BoardInput />
+      <PromotionMenu />
       <Pieces />
       <Candles />
       <Sparkles count={70} scale={[11, 4, 11]} position={[0, 2, 0]} size={2.2} speed={0.25} opacity={0.6} color="#ffd89a" />
@@ -164,6 +167,12 @@ function World({ effects }: { effects: boolean }) {
 function Autoplay() {
   useAutoplay();
   return null;
+}
+
+/** Пока открыто меню превращения, остальные клики заблокированы; клик мимо отменяет ход. */
+function PromotionBlocker() {
+  const open = useSceneStore((s) => s.promotion !== null);
+  return open ? <PromotionBackdrop onCancel={() => useSceneStore.getState().answerPromotion(null)} /> : null;
 }
 
 interface SceneProps {
@@ -198,6 +207,7 @@ export function Scene({ mode = 'demo', children }: SceneProps) {
         </Suspense>
         <CameraRig />
       </Canvas>
+      <PromotionBlocker />
       {mode === 'demo' ? (
         <>
           <Autoplay />
