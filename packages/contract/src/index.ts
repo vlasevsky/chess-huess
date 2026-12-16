@@ -1,0 +1,313 @@
+/**
+ * Общие типы проекта. Источник истины — docs/contract.md (v0.4), §1–4.
+ * Любое изменение — отдельным PR с префиксом `contract:` (см. AGENTS.md).
+ *
+ * Перечисления заданы как `as const`-массивы: из них выводятся типы,
+ * а сами массивы пригодны для рантайм-проверок (валидация ответов API, UI-списки).
+ */
+
+export const CONTRACT_VERSION = '0.4' as const;
+
+// ───────────────────────── §1. Базовые типы ─────────────────────────
+
+export const COLORS = ['w', 'b'] as const;
+export type Color = (typeof COLORS)[number];
+
+/** Стандартная FEN-строка. */
+export type FEN = string;
+/** Короткая алгебраическая нотация: 'Nf3', 'exd5', 'O-O', 'e8=Q+'. */
+export type SAN = string;
+/** Ход в UCI: 'g1f3', 'e7e8q'. */
+export type UCI = string;
+export type UUID = string;
+/** Дата в ISO 8601. */
+export type ISODate = string;
+
+export const GAME_MODES = ['vs_ai', 'local', 'online'] as const;
+export type GameMode = (typeof GAME_MODES)[number];
+
+export const GAME_STATUSES = ['waiting', 'active', 'finished', 'aborted'] as const;
+export type GameStatus = (typeof GAME_STATUSES)[number];
+
+export const GAME_RESULTS = ['1-0', '0-1', '1/2-1/2', '*'] as const;
+export type GameResult = (typeof GAME_RESULTS)[number];
+
+export const END_REASONS = [
+  'checkmate',
+  'resign',
+  'timeout',
+  'stalemate',
+  'insufficient_material',
+  'threefold',
+  'fifty_moves',
+  'agreement',
+  'abandoned',
+] as const;
+export type EndReason = (typeof END_REASONS)[number];
+
+/** Контроль времени. Отсутствие часов — `null` в полях, где он используется. */
+export interface TimeControl {
+  initialSec: number;
+  incrementSec: number;
+}
+
+export const AI_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+export type AiLevel = (typeof AI_LEVELS)[number];
+
+// ───────────────────────── §2. Модели данных ─────────────────────────
+
+export interface Profile {
+  id: UUID;
+  username: string;
+  isGuest: boolean;
+  avatarUrl: string | null;
+  /** По умолчанию 1200. */
+  rating: number;
+  createdAt: ISODate;
+}
+
+/** Краткие данные игрока для плашек и приглашения. */
+export interface PlayerInfo {
+  id: UUID;
+  username: string;
+  rating: number;
+  isGuest: boolean;
+}
+
+export interface Game {
+  id: UUID;
+  mode: GameMode;
+  status: GameStatus;
+  /** null = ИИ, второй игрок `local` или ещё не присоединился. */
+  whiteId: UUID | null;
+  blackId: UUID | null;
+  white: PlayerInfo | null;
+  black: PlayerInfo | null;
+  /** Только для `vs_ai`. */
+  aiLevel: AiLevel | null;
+  timeControl: TimeControl | null;
+  /** Обычно стартовая позиция. */
+  initialFen: FEN;
+  currentFen: FEN;
+  pgn: string;
+  result: GameResult;
+  endReason: EndReason | null;
+  /** Для `online`: короткий код в ссылке-приглашении. */
+  inviteCode: string | null;
+  /** online: кто предложил ничью и ждёт ответа. */
+  drawOfferBy: Color | null;
+  createdAt: ISODate;
+  updatedAt: ISODate;
+}
+
+export interface Move {
+  gameId: UUID;
+  /** Номер полухода: 1, 2, 3… */
+  ply: number;
+  san: SAN;
+  uci: UCI;
+  fenAfter: FEN;
+  /** Остаток времени у сходившего, мс. */
+  clockMs: number | null;
+  createdAt: ISODate;
+}
+
+/** Оценка позиции со стороны белых. `cp` — сантипешки, `mate` — мат в N (знак = чей мат). */
+export type Eval = { type: 'cp'; value: number } | { type: 'mate'; value: number };
+
+export const MOVE_CLASSES = [
+  'best',
+  'excellent',
+  'good',
+  'inaccuracy',
+  'mistake',
+  'blunder',
+  'book',
+] as const;
+export type MoveClass = (typeof MOVE_CLASSES)[number];
+
+export interface MoveAnalysis {
+  ply: number;
+  evalBefore: Eval;
+  evalAfter: Eval;
+  bestMove: UCI;
+  /** Главная линия, до 8 полуходов. */
+  bestLine: UCI[];
+  classification: MoveClass;
+}
+
+export interface Analysis {
+  gameId: UUID;
+  /** Например 'stockfish-17-wasm'. */
+  engine: string;
+  depth: number;
+  moves: MoveAnalysis[];
+  /** 0..100 */
+  accuracy: { w: number; b: number };
+  createdAt: ISODate;
+}
+
+// ───────────────────────── §3. REST API ─────────────────────────
+
+/** Базовый путь REST API. */
+export const API_BASE_PATH = '/api/v1' as const;
+
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+  profile: Profile;
+}
+
+export const API_ERROR_CODES = [
+  'email_taken',
+  'username_taken',
+  'invalid_params',
+  'invalid_credentials',
+  'invalid_token',
+  'not_found',
+  'already_full',
+  'not_your_turn',
+  'illegal_move',
+  'stale_ply',
+  'game_over',
+  'no_offer',
+  'forbidden',
+  'invalid_pgn',
+  /** HTTP 401: нет токена, он просрочен или неверен. Клиент делает refresh и повторяет запрос. */
+  'unauthorized',
+] as const;
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
+/** Тело ответа HTTP 4xx. `code` — string по контракту; известные значения — `ApiErrorCode`. */
+export interface ApiError {
+  error: { code: ApiErrorCode | (string & {}); message: string };
+}
+
+/** Правила валидации регистрации (нарушение → `invalid_params`). email и username уникальны без учёта регистра. */
+export const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,20}$/;
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 72;
+
+/** Ответ `GET /games/{id}/invite?code=...`: видно до входа в партию. */
+export interface InvitePreview {
+  gameId: UUID;
+  status: GameStatus;
+  creator: PlayerInfo;
+  creatorColor: Color;
+  timeControl: TimeControl | null;
+}
+
+/** Путь ссылки-приглашения в вебе: `/play/{id}?code={inviteCode}`. */
+export const invitePath = (gameId: UUID, inviteCode: string): string =>
+  `/play/${gameId}?code=${encodeURIComponent(inviteCode)}`;
+
+// Запросы
+
+/**
+ * С заголовком `Authorization` гостя превращает гостя в обычный аккаунт (тот же profile.id),
+ * без заголовка — создаёт новый.
+ */
+export interface RegisterRequest {
+  email: string;
+  password: string;
+  username: string;
+}
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+/** Refresh-токен одноразовый: каждый вызов возвращает новую пару. */
+export interface RefreshRequest {
+  refreshToken: string;
+}
+export interface CreateGameRequest {
+  mode: GameMode;
+  aiLevel?: AiLevel;
+  timeControl?: TimeControl;
+  color?: Color | 'random';
+}
+export interface JoinGameRequest {
+  inviteCode: string;
+}
+export interface MakeMoveRequest {
+  uci: UCI;
+  ply: number;
+}
+export const DRAW_ACTIONS = ['offer', 'accept', 'decline'] as const;
+export type DrawAction = (typeof DRAW_ACTIONS)[number];
+export interface DrawRequest {
+  action: DrawAction;
+}
+/** Только для `vs_ai` / `local`. */
+export interface SaveGameRequest {
+  pgn: string;
+  result: GameResult;
+  endReason: EndReason | null;
+}
+export interface ListGamesQuery {
+  limit?: number;
+  cursor?: string;
+}
+
+// Ответы
+
+export interface MakeMoveResponse {
+  game: Game;
+  move: Move;
+}
+export interface GameWithMoves {
+  game: Game;
+  moves: Move[];
+}
+export interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+/**
+ * Карта эндпоинтов: ключ — `"МЕТОД путь"` (относительно API_BASE_PATH),
+ * `req` — тело запроса (или query для GET), `res` — тело успешного ответа,
+ * `errors` — коды ошибок из таблицы контракта.
+ */
+export interface ApiEndpoints {
+  'POST /auth/guest': { req: void; res: AuthTokens; errors: never };
+  'POST /auth/register': { req: RegisterRequest; res: AuthTokens; errors: 'email_taken' | 'username_taken' | 'invalid_params' };
+  'POST /auth/login': { req: LoginRequest; res: AuthTokens; errors: 'invalid_credentials' };
+  'POST /auth/refresh': { req: RefreshRequest; res: AuthTokens; errors: 'invalid_token' };
+  'GET /me': { req: void; res: Profile; errors: never };
+  'POST /games': { req: CreateGameRequest; res: Game; errors: 'invalid_params' };
+  'GET /games/{id}/invite': { req: { code: string }; res: InvitePreview; errors: 'not_found' };
+  'POST /games/{id}/join': { req: JoinGameRequest; res: Game; errors: 'not_found' | 'already_full' };
+  'POST /games/{id}/abort': { req: void; res: Game; errors: 'forbidden' };
+  'POST /games/{id}/moves': {
+    req: MakeMoveRequest;
+    res: MakeMoveResponse;
+    errors: 'not_your_turn' | 'illegal_move' | 'stale_ply' | 'game_over';
+  };
+  'POST /games/{id}/resign': { req: void; res: Game; errors: 'game_over' };
+  'POST /games/{id}/draw': { req: DrawRequest; res: Game; errors: 'no_offer' | 'game_over' };
+  'PUT /games/{id}': { req: SaveGameRequest; res: Game; errors: 'forbidden' | 'invalid_pgn' };
+  'GET /games/{id}': { req: void; res: GameWithMoves; errors: 'not_found' };
+  'GET /me/games': { req: ListGamesQuery; res: Page<Game>; errors: never };
+  'PUT /games/{id}/analysis': { req: Analysis; res: Analysis; errors: 'not_found' };
+  'GET /games/{id}/analysis': { req: void; res: Analysis; errors: 'not_found' };
+}
+export type ApiEndpoint = keyof ApiEndpoints;
+
+// ───────────────────────── §4. WebSocket ─────────────────────────
+
+/** STOMP-эндпоинт. */
+export const WS_PATH = '/ws' as const;
+/** Топик событий партии. */
+export const gameTopic = (gameId: UUID): string => `/topic/games/${gameId}`;
+
+export type GameEvent =
+  | { type: 'move'; move: Move; game: Pick<Game, 'currentFen' | 'status' | 'result' | 'endReason'> }
+  | { type: 'joined'; game: Game }
+  | { type: 'draw_offer'; by: Color }
+  /** `by` — цвет отклонившего. */
+  | { type: 'draw_declined'; by: Color }
+  | { type: 'game_over'; game: Game }
+  | { type: 'presence'; online: { w: boolean; b: boolean } };
+
+export type GameEventType = GameEvent['type'];
