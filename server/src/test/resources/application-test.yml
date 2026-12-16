@@ -1,0 +1,5 @@
+app:
+  jwt:
+    secret: test-secret-only-for-tests-0123456789abcdef
+  cors:
+    allowed-origins: http://localhost:3000,https://chess-huess-*-vlasevsky.vercel.app
