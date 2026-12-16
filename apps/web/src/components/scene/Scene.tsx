@@ -171,9 +171,11 @@ interface SceneProps {
   mode?: 'demo' | 'play';
   /** Панели поверх сцены в режиме play. */
   children?: ReactNode;
+  /** WebGL-контекст потерян (сброс драйвера, нехватка памяти): родитель переключится на 2D. */
+  onContextLost?: () => void;
 }
 
-export function Scene({ mode = 'demo', children }: SceneProps) {
+export function Scene({ mode = 'demo', children, onContextLost }: SceneProps) {
   const [dpr, setDpr] = useState(1.75);
   const [effects, setEffects] = useState(true);
 
@@ -185,6 +187,9 @@ export function Scene({ mode = 'demo', children }: SceneProps) {
         camera={{ position: PRESETS.player.slice(0, 3) as [number, number, number], fov: FOV, near: 0.1, far: 120 }}
         gl={{ antialias: false, powerPreference: 'high-performance' }}
         data-testid="scene-canvas"
+        onCreated={({ gl }) => {
+          gl.domElement.addEventListener('webglcontextlost', () => onContextLost?.(), { once: true });
+        }}
       >
         {/* На слабом железе сначала снижаем разрешение, потом выключаем пост-эффекты. */}
         <PerformanceMonitor
