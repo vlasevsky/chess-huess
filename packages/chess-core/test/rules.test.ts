@@ -50,7 +50,8 @@ describe('общие фикстуры fixtures/positions.json', () => {
   });
 });
 
-describe('perft', () => {
+// perft на chess.js медленный: на раннере GitHub глубина 3 идёт ~5.5 с, дефолт vitest 5 с.
+describe('perft', { timeout: 30_000 }, () => {
   it('стартовая позиция, глубина 3 = 8902', () => {
     expect(perft(createGame(), 3)).toBe(8902);
   });
