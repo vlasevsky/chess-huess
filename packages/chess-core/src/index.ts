@@ -1,4 +1,4 @@
-// Правила, движок и анализ (docs/contract.md §5). Владелец: Logic.
+// Правила, движок и анализ (docs/contract.md §5). Владелец: Frontend.
 export {
   START_FEN,
   createGame,
@@ -9,3 +9,16 @@ export {
   type LegalMove,
   type Promotion,
 } from './rules';
+export {
+  DEFAULT_ENGINE_URL,
+  ENGINE_NAME,
+  createEngine,
+  createWorkerTransport,
+  type Engine,
+  type EngineOptions,
+  type EngineTransport,
+  type EvaluateOptions,
+  type EvaluateResult,
+} from './engine/engine';
+export { AI_LEVEL_PARAMS, type AiLevelParams } from './engine/levels';
+export { parseBestMove, parseInfo, toWhitePov, type UciInfo } from './engine/uci';

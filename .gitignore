@@ -8,3 +8,4 @@ next-env.d.ts
 .env*.local
 e2e/screenshots/
 e2e/test-results/
+apps/web/public/engine/

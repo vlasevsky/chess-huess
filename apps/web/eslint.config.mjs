@@ -10,7 +10,7 @@ const config = [
     files: ['src/components/scene/**/*.tsx'],
     rules: { 'react-hooks/immutability': 'off', 'react-hooks/purity': 'off' },
   },
-  { ignores: ['.next/**', 'next-env.d.ts', 'node_modules/**'] },
+  { ignores: ['.next/**', 'next-env.d.ts', 'node_modules/**', 'public/engine/**'] },
 ];
 
 export default config;
