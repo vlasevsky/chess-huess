@@ -1,24 +1,16 @@
 'use client';
 
-import type { ThreeEvent } from '@react-three/fiber';
-import { useMemo } from 'react';
-import { BOARD_TOP, squareToWorld } from '../game/coords';
+import { useThree, type ThreeEvent } from '@react-three/fiber';
+import { useEffect, useMemo } from 'react';
+import * as THREE from 'three';
+import { BOARD_TOP, DRAG_LIFT, squareToWorld, worldToSquare } from '../game/coords';
+import { cancelDrag, movePointer, releasePointer, useDragStore } from '../game/dragStore';
 import { useSceneStore } from '../game/sceneStore';
+import { pressFromEvent, setCursor } from './press';
 
-const FILES = 'abcdefgh';
+export { worldToSquare };
+
 const Y = BOARD_TOP + 0.004;
-
-/** Клетка по точке на доске (мировые X/Z). null — мимо доски. */
-export function worldToSquare(x: number, z: number): string | null {
-  const file = Math.floor(x + 4);
-  const rank = Math.floor(4 - z);
-  if (file < 0 || file > 7 || rank < 0 || rank > 7) return null;
-  return `${FILES.charAt(file)}${rank + 1}`;
-}
-
-function setCursor(cursor: string) {
-  if (typeof document !== 'undefined') document.body.style.cursor = cursor;
-}
 
 /** Невидимая плоскость для кликов по клеткам и подсветка: выбор, цели хода, последний ход. */
 export function BoardInput() {
@@ -26,22 +18,25 @@ export function BoardInput() {
   const { selected, targets } = useSceneStore((s) => s.input);
   const lastMove = useSceneStore((s) => s.lastMove);
   const pieces = useSceneStore((s) => s.pieces);
+  const hover = useDragStore((s) => s.hover);
   const occupied = useMemo(() => new Set(pieces.map((p) => p.square)), [pieces]);
 
   if (!onSquare) return null;
 
-  const click = (e: ThreeEvent<MouseEvent>) => {
+  const down = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     const sq = worldToSquare(e.point.x, e.point.z);
-    if (sq) onSquare(sq);
+    if (sq) pressFromEvent(sq, e);
   };
 
   return (
     <group>
+      <DragController />
       <mesh
         rotation-x={-Math.PI / 2}
         position={[0, Y, 0]}
-        onClick={click}
+        userData={{ boardInput: true }}
+        onPointerDown={down}
         onPointerOver={() => setCursor('pointer')}
         onPointerOut={() => setCursor('auto')}
       >
@@ -53,11 +48,74 @@ export function BoardInput() {
         <Tile key={`last-${sq}`} square={sq} color="#e8c766" opacity={0.28} />
       ))}
       {selected && <Tile square={selected} color="#7fd3ff" opacity={0.45} />}
+      {/* Клетка, куда сядет перетаскиваемая фигура: только легальная цель. */}
+      {hover && hover !== selected && targets.includes(hover) && <Tile square={hover} color="#ffd27a" opacity={0.32} />}
       {targets.map((sq) =>
         occupied.has(sq) ? <Ring key={sq} square={sq} /> : <Dot key={sq} square={sq} />,
       )}
     </group>
   );
+}
+
+const DRAG_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(BOARD_TOP + DRAG_LIFT));
+
+/**
+ * Ведёт перетаскивание: слушает указатель на всём окне (фигура не теряется, если курсор
+ * ушёл с канваса), проецирует его на плоскость на высоте поднятой фигуры и отключает
+ * вращение камеры, пока нажата фигура.
+ */
+function DragController() {
+  const camera = useThree((s) => s.camera);
+  const dom = useThree((s) => s.gl.domElement);
+  const controls = useThree((s) => s.controls) as { enabled: boolean } | null;
+  const pressed = useDragStore((s) => s.pressed);
+  const dragging = useDragStore((s) => s.dragging);
+
+  useEffect(() => {
+    if (!controls || !pressed) return;
+    controls.enabled = false;
+    // camera-controls при выключении сбрасывает touch-action — без него мобильный браузер начнёт скролл.
+    dom.style.touchAction = 'none';
+    return () => {
+      controls.enabled = true;
+    };
+  }, [controls, pressed, dom]);
+
+  useEffect(() => {
+    if (dragging) setCursor('grabbing');
+  }, [dragging]);
+
+  useEffect(() => {
+    const ray = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    const hit = new THREE.Vector3();
+    const project = (e: PointerEvent) => {
+      const r = dom.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      return ray.ray.intersectPlane(DRAG_PLANE, hit);
+    };
+    const move = (e: PointerEvent) => {
+      const p = project(e);
+      movePointer({ pointerId: e.pointerId, x: e.clientX, y: e.clientY }, p, p ? worldToSquare(p.x, p.z) : null);
+    };
+    const up = (e: PointerEvent) => {
+      const p = project(e);
+      releasePointer({ pointerId: e.pointerId }, p ? worldToSquare(p.x, p.z) : null);
+      setCursor('auto');
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancelDrag);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancelDrag);
+      cancelDrag();
+    };
+  }, [camera, dom]);
+
+  return null;
 }
 
 function Tile({ square, color, opacity }: { square: string; color: string; opacity: number }) {
