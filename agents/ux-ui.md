@@ -10,7 +10,7 @@
 ## Как работаешь (пока без Figma)
 1. Экран описываешь в `docs/design/<screen>.md`: назначение, раскладка, состояния, действия, ссылки на разделы UX/UI.
 2. Делаешь статичный HTML-прототип `docs/design/prototype/<screen>.html` на токенах.
-3. Снимаешь скриншот Playwright (1440×900, `deviceScaleFactor: 2`) и кладёшь в PR.
+3. Снимаешь скриншот Playwright (`e2e/scripts/shots.mjs`, 1440×900, `deviceScaleFactor: 2`) и кладёшь в PR.
 4. Перед PR прогоняешь скил Impeccable (`/impeccable critique`) по прототипу.
 
 **Слот под Figma:** когда появится Figma, шаг 2 заменяется макетом в Figma, ссылка кладётся в `docs/design/<screen>.md`, Frontend читает его через Figma MCP. Остальной процесс не меняется.

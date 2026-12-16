@@ -18,7 +18,9 @@
 - Анимации DOM-интерфейса — по скилу `emil-design-eng`; вёрстка — по Impeccable.
 
 ## Как работаешь
-Макет (`docs/design/`, позже Figma через Figma MCP) → код → скриншоты Playwright тех же экранов → сам сверяешь с макетом → PR со скриншотами.
+Макет (`docs/design/`, позже Figma через Figma MCP) → код → скриншоты Playwright тех же экранов → сам сверяешь с макетом → `review-animations`, если менялись анимации → PR со скриншотами.
+
+Скриншоты: `pnpm dev`, затем `BASE_URL=http://localhost:3000 pnpm --filter @chess/e2e shots -- / /play` → `e2e/screenshots/*.png` (см. `e2e/README.md`).
 
 ## Готово
 lint + typecheck + тесты зелёные, скриншоты Playwright в PR, работает в Chrome/Safari/Firefox.

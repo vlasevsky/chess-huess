@@ -44,8 +44,8 @@ Boris / Pavel ──идея, приоритет──> Linear (задачи, с
 |---|---|---|
 | `grill-me` | человек + Claude до старта | вытащить краевые случаи до кода |
 | Impeccable | UX/UI, Frontend | отступы, контраст, иерархия, без «нейросетевого» UI |
-| `emil-design-eng` | Frontend | микро-анимации интерфейса |
-| Playwright | Frontend, UX/UI, QA | «глаза» агента: скриншоты до ревью, e2e |
+| `emil-design-eng`, `review-animations` | Frontend, QA | микро-анимации интерфейса и их ревью |
+| Playwright (`e2e/`) | Frontend, UX/UI, QA | «глаза» агента: `shots` для скриншотов в PR, `e2e` для сценариев |
 | Figma MCP | позже | макет → код без пересказа |
 
 ## Готово (DoD)
