@@ -1,0 +1,20 @@
+import Link from 'next/link';
+import { SceneLoader } from '@/components/scene/SceneLoader';
+
+export default function HomePage() {
+  return (
+    <main>
+      <header className="home-header">
+        <h1>Магические шахматы</h1>
+        <nav aria-label="Режимы">
+          <Link className="btn primary" href="/play">
+            Играть с другом
+          </Link>
+        </nav>
+      </header>
+      <section className="scene" aria-label="3D-сцена">
+        <SceneLoader />
+      </section>
+    </main>
+  );
+}

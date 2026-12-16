@@ -1,0 +1,171 @@
+import type { Game, Move, Profile } from '@chess/contract';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('./api', () => ({
+  ApiRequestError: class extends Error {
+    constructor(
+      readonly status: number,
+      readonly code: string,
+    ) {
+      super(code);
+    }
+  },
+  api: {
+    me: vi.fn(),
+    getGame: vi.fn(),
+    invite: vi.fn(),
+    join: vi.fn(),
+    move: vi.fn(),
+    abort: vi.fn(),
+    resign: vi.fn(),
+    draw: vi.fn(),
+  },
+}));
+
+import { api, ApiRequestError } from './api';
+import { myColor, useOnlineStore } from './onlineStore';
+import { resultText } from './texts';
+
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const me: Profile = { id: 'me', username: 'guest_me', isGuest: true, avatarUrl: null, rating: 1200, createdAt: '' };
+
+function game(over: Partial<Game> = {}): Game {
+  return {
+    id: 'g1',
+    mode: 'online',
+    status: 'active',
+    whiteId: 'me',
+    blackId: 'opp',
+    white: { id: 'me', username: 'guest_me', rating: 1200, isGuest: true },
+    black: { id: 'opp', username: 'guest_opp', rating: 1200, isGuest: true },
+    aiLevel: null,
+    timeControl: null,
+    initialFen: START,
+    currentFen: START,
+    pgn: '',
+    result: '*',
+    endReason: null,
+    inviteCode: 'abc12345',
+    drawOfferBy: null,
+    createdAt: '',
+    updatedAt: '',
+    ...over,
+  };
+}
+
+const mv = (ply: number, uci: string, san: string): Move => ({
+  gameId: 'g1',
+  ply,
+  uci,
+  san,
+  fenAfter: '',
+  clockMs: null,
+  createdAt: '',
+});
+
+const mocked = vi.mocked(api);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  useOnlineStore.getState().reset();
+  mocked.me.mockResolvedValue(me);
+});
+
+describe('onlineStore', () => {
+  it('участник открывает партию', async () => {
+    mocked.getGame.mockResolvedValue({ game: game(), moves: [] });
+    await useOnlineStore.getState().open('g1', null);
+    const s = useOnlineStore.getState();
+    expect(s.phase).toBe('playing');
+    expect(myColor(s.game, s.me)).toBe('w');
+  });
+
+  it('не участник с кодом видит приглашение, затем входит', async () => {
+    mocked.getGame.mockRejectedValue(new ApiRequestError(404, 'not_found', ''));
+    mocked.invite.mockResolvedValue({
+      gameId: 'g1',
+      status: 'waiting',
+      creator: { id: 'opp', username: 'guest_opp', rating: 1200, isGuest: true },
+      creatorColor: 'b',
+      timeControl: null,
+    });
+    await useOnlineStore.getState().open('g1', 'abc12345');
+    expect(useOnlineStore.getState().phase).toBe('invite');
+
+    mocked.join.mockResolvedValue(game());
+    await useOnlineStore.getState().join();
+    expect(mocked.join).toHaveBeenCalledWith('g1', 'abc12345');
+    expect(useOnlineStore.getState().phase).toBe('playing');
+  });
+
+  it('занятое приглашение — ошибка already_full', async () => {
+    mocked.getGame.mockRejectedValue(new ApiRequestError(404, 'not_found', ''));
+    mocked.invite.mockResolvedValue({
+      gameId: 'g1',
+      status: 'active',
+      creator: { id: 'opp', username: 'x', rating: 1200, isGuest: true },
+      creatorColor: 'b',
+      timeControl: null,
+    });
+    await useOnlineStore.getState().open('g1', 'abc12345');
+    expect(useOnlineStore.getState()).toMatchObject({ phase: 'error', error: 'already_full' });
+  });
+
+  it('ход оптимистичный, ответ сервера его подтверждает', async () => {
+    mocked.getGame.mockResolvedValue({ game: game(), moves: [] });
+    await useOnlineStore.getState().open('g1', null);
+    const confirmed = mv(1, 'e2e4', 'e4');
+    let resolve!: (v: { game: Game; move: Move }) => void;
+    mocked.move.mockReturnValue(new Promise((r) => (resolve = r)));
+    const p = useOnlineStore.getState().move('e2e4');
+    expect(useOnlineStore.getState().moves).toHaveLength(1);
+    expect(mocked.move).toHaveBeenCalledWith('g1', 'e2e4', 1);
+    // Событие сокета о собственном ходе приходит раньше ответа — не дублируется.
+    useOnlineStore.getState().handleEvent({ type: 'move', move: confirmed, game: { currentFen: '', status: 'active', result: '*', endReason: null } });
+    expect(useOnlineStore.getState().moves).toHaveLength(1);
+    resolve({ game: game(), move: confirmed });
+    await p;
+    expect(useOnlineStore.getState().moves).toEqual([confirmed]);
+  });
+
+  it('отклонённый ход откатывается через GET', async () => {
+    mocked.getGame.mockResolvedValue({ game: game(), moves: [] });
+    await useOnlineStore.getState().open('g1', null);
+    mocked.move.mockRejectedValue(new ApiRequestError(409, 'stale_ply', ''));
+    await useOnlineStore.getState().move('e2e4');
+    expect(useOnlineStore.getState().moves).toEqual([]);
+    expect(mocked.getGame).toHaveBeenCalledTimes(2);
+  });
+
+  it('нелегальный ход не отправляется', async () => {
+    mocked.getGame.mockResolvedValue({ game: game(), moves: [] });
+    await useOnlineStore.getState().open('g1', null);
+    await useOnlineStore.getState().move('e2e5');
+    expect(mocked.move).not.toHaveBeenCalled();
+  });
+
+  it('события сокета: ход соперника, пропуск, ничья, присутствие, конец', async () => {
+    mocked.getGame.mockResolvedValue({ game: game(), moves: [mv(1, 'e2e4', 'e4')] });
+    await useOnlineStore.getState().open('g1', null);
+    const s = () => useOnlineStore.getState();
+
+    s().handleEvent({ type: 'move', move: mv(2, 'e7e5', 'e5'), game: { currentFen: 'x', status: 'active', result: '*', endReason: null } });
+    expect(s().moves.map((m) => m.san)).toEqual(['e4', 'e5']);
+    expect(s().game?.currentFen).toBe('x');
+
+    s().handleEvent({ type: 'move', move: mv(5, 'a2a3', 'a3'), game: { currentFen: '', status: 'active', result: '*', endReason: null } });
+    expect(mocked.getGame).toHaveBeenCalledTimes(2); // разрыв → сверка
+
+    s().handleEvent({ type: 'draw_offer', by: 'b' });
+    expect(s().game?.drawOfferBy).toBe('b');
+    s().handleEvent({ type: 'draw_declined', by: 'w' });
+    expect(s().game?.drawOfferBy).toBeNull();
+
+    s().handleEvent({ type: 'presence', online: { w: true, b: false } });
+    expect(s().presence).toEqual({ w: true, b: false });
+
+    s().handleEvent({ type: 'game_over', game: game({ status: 'finished', result: '0-1', endReason: 'resign' }) });
+    expect(s().phase).toBe('over');
+    expect(resultText(s().game!, 'w')).toEqual({ title: 'Вы проиграли', detail: 'сдача' });
+  });
+});
