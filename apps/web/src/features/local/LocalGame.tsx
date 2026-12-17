@@ -15,6 +15,8 @@ import { localResultText, sideName } from './texts';
 
 /** Как часто перерисовываем часы и проверяем флаг. */
 const TICK_MS = 100;
+/** Как часто сохраняем остатки часов в localStorage. */
+const SAVE_MS = 1000;
 
 /** «Вдвоём на одном экране» (Pass & Play): настройка таймера, партия, итог. Маршрут /local. */
 export function LocalGame() {
@@ -140,9 +142,16 @@ function useTicker(running: boolean): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!running) return;
+    let saved = Date.now();
     const id = window.setInterval(() => {
       const t = Date.now();
-      useLocalStore.getState().tick(t);
+      const store = useLocalStore.getState();
+      store.tick(t);
+      // Раз в секунду пишем остатки часов: перезагрузка не вернёт потраченное время.
+      if (t - saved >= SAVE_MS) {
+        store.save(t);
+        saved = t;
+      }
       setNow(t);
     }, TICK_MS);
     return () => window.clearInterval(id);
