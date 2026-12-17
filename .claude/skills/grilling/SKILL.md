@@ -4,9 +4,10 @@ description: Grill the user relentlessly about a plan, decision, or idea. Use wh
 ---
 
 > **chess-huess project rules:**
-> 1. Used by a person with Claude before a complex Linear task gets the `Claude` label (reconnect, clocks, «Проверка хода», Game Review, etc.). The autopickup run never grills: it has no person to answer.
-> 2. Ground questions in `docs/contract.md`, `docs/architecture.md`, the Linear product docs (Концепт v1.0, UX/UI, 3D*) and the task.
-> 3. When the person confirms shared understanding, write the decisions into the Linear task description under a collapsible `>>> Решения grill-me` section (edge cases, chosen behaviour, contract changes needed) and list what Lord must change in the contract. Then the person adds the `Claude` label.
+> 1. **Chat mode.** A person grills a big task with Claude in chat (reconnect, clocks, «Проверка хода», Game Review, etc.), rounds as below.
+> 2. **Autopickup mode.** Every `Claude` + Todo run starts with a readiness check: list every open decision that changes behaviour, the contract, UX or scope and is not settled by the task, its comments, the docs or the code. If any, post them ALL in one Linear comment that starts with `🤖 Вопросы` (format below, each with a recommendation), put the task back to Todo, keep the `Claude` label, write no code. Runs skip a task while its newest comment is `🤖 Вопросы`. The person answers in a comment; the next run records the decisions and either asks a follow-up round or starts work. Small implementation details are not questions: decide them and list them in the PR under «Решено агентом». Claude posts in Linear from Boris's account, so Claude's comments are told apart only by the `🤖` prefix.
+> 3. Ground questions in `docs/contract.md`, `docs/architecture.md`, the Linear product docs (Концепт v1.0, UX/UI, 3D*) and the task.
+> 4. Decisions go into the Linear task description under one collapsible `>>> Решения grill-me` section (edge cases, chosen behaviour, contract changes needed), with what Lord must change in the contract.
 >
 > Vendored from mattpocock/skills (MIT); see `../README.md`.
 
