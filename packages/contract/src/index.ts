@@ -1,12 +1,12 @@
 /**
- * Общие типы проекта. Источник истины — docs/contract.md (v0.4), §1–4.
+ * Общие типы проекта. Источник истины — docs/contract.md (v0.5), §1–4.
  * Любое изменение — отдельным PR с префиксом `contract:` (см. AGENTS.md).
  *
  * Перечисления заданы как `as const`-массивы: из них выводятся типы,
  * а сами массивы пригодны для рантайм-проверок (валидация ответов API, UI-списки).
  */
 
-export const CONTRACT_VERSION = '0.4' as const;
+export const CONTRACT_VERSION = '0.5' as const;
 
 // ───────────────────────── §1. Базовые типы ─────────────────────────
 
@@ -41,6 +41,7 @@ export const END_REASONS = [
   'threefold',
   'fifty_moves',
   'agreement',
+  /** В v1.0 не используется: оставлено на будущее. */
   'abandoned',
 ] as const;
 export type EndReason = (typeof END_REASONS)[number];
@@ -51,8 +52,34 @@ export interface TimeControl {
   incrementSec: number;
 }
 
-export const AI_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+/** Пресеты онлайн-часов и Pass & Play. «Без лимита» — `timeControl: null`. Другие значения → `invalid_params`. */
+export const TIME_CONTROL_PRESETS = [
+  { initialSec: 60, incrementSec: 1 },
+  { initialSec: 180, incrementSec: 2 },
+  { initialSec: 300, incrementSec: 0 },
+  { initialSec: 600, incrementSec: 0 },
+] as const satisfies readonly TimeControl[];
+
+/** Подпись пресета: `{ initialSec: 180, incrementSec: 2 }` → `'3+2'`. */
+export const timeControlLabel = (tc: TimeControl): string => `${tc.initialSec / 60}+${tc.incrementSec}`;
+
+export const AI_LEVELS = [1, 2, 3, 4, 5] as const;
 export type AiLevel = (typeof AI_LEVELS)[number];
+/** Имена уровней ИИ (UX/UI §3.1). Параметры движка — `AI_LEVEL_PARAMS` в `chess-core`. */
+export const AI_LEVEL_NAMES: Readonly<Record<AiLevel, string>> = {
+  1: 'Ученик',
+  2: 'Подмастерье',
+  3: 'Чародей',
+  4: 'Мастер',
+  5: 'Архимаг',
+};
+
+/** Пресет аватара гостя. */
+export const AVATAR_IDS = [1, 2, 3] as const;
+export type AvatarId = (typeof AVATAR_IDS)[number];
+
+export const PRESENCE_STATUSES = ['online', 'idle', 'offline'] as const;
+export type PresenceStatus = (typeof PRESENCE_STATUSES)[number];
 
 // ───────────────────────── §2. Модели данных ─────────────────────────
 
@@ -60,6 +87,11 @@ export interface Profile {
   id: UUID;
   username: string;
   isGuest: boolean;
+  /** Ник для UI: 1–16 символов после trim, не уникальный. По умолчанию «Игрок #NNN». */
+  displayName: string;
+  /** По умолчанию 1. */
+  avatar: AvatarId;
+  /** Задел под загруженные аватары, в v1.0 всегда null. */
   avatarUrl: string | null;
   /** По умолчанию 1200. */
   rating: number;
@@ -69,7 +101,10 @@ export interface Profile {
 /** Краткие данные игрока для плашек и приглашения. */
 export interface PlayerInfo {
   id: UUID;
+  /** Технический (`guest_…`), в UI не показывается. */
   username: string;
+  displayName: string;
+  avatar: AvatarId;
   rating: number;
   isGuest: boolean;
 }
@@ -96,6 +131,16 @@ export interface Game {
   inviteCode: string | null;
   /** online: кто предложил ничью и ждёт ответа. */
   drawOfferBy: Color | null;
+  /**
+   * online: остаток часов в мс на момент `clockRunningSince`. `null` — без часов
+   * (без лимита, `vs_ai`, а также `local`, где часы на клиенте).
+   */
+  clock: { w: number; b: number } | null;
+  /**
+   * Серверное время, когда пошли текущие часы (стороны, чей ход). `null`, пока часы стоят:
+   * до первого хода чёрных и после конца партии.
+   */
+  clockRunningSince: ISODate | null;
   createdAt: ISODate;
   updatedAt: ISODate;
 }
@@ -107,7 +152,7 @@ export interface Move {
   san: SAN;
   uci: UCI;
   fenAfter: FEN;
-  /** Остаток времени у сходившего, мс. */
+  /** Остаток у сходившего после прибавки, мс. `null` — без часов. */
   clockMs: number | null;
   createdAt: ISODate;
 }
@@ -138,7 +183,7 @@ export interface MoveAnalysis {
 
 export interface Analysis {
   gameId: UUID;
-  /** Например 'stockfish-17-wasm'. */
+  /** `ENGINE_NAME` из chess-core: 'stockfish-19-lite-wasm'. */
   engine: string;
   depth: number;
   moves: MoveAnalysis[];
@@ -151,6 +196,9 @@ export interface Analysis {
 
 /** Базовый путь REST API. */
 export const API_BASE_PATH = '/api/v1' as const;
+
+/** Заголовок каждого ответа REST с серверным временем (ISODate, мс, UTC). Для сдвига часов клиента. */
+export const SERVER_NOW_HEADER = 'X-Server-Now' as const;
 
 export interface AuthTokens {
   accessToken: string;
@@ -188,6 +236,24 @@ export const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,20}$/;
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 72;
 
+/** Ник гостя: 1–16 символов Unicode после trim, без управляющих символов. */
+export const DISPLAY_NAME_MAX_LENGTH = 16;
+/** Проверка ника на клиенте по правилам `PATCH /me` (сервер проверяет сам). */
+export const isValidDisplayName = (name: string): boolean => {
+  const t = name.trim();
+  const len = [...t].length;
+  return len >= 1 && len <= DISPLAY_NAME_MAX_LENGTH && !/\p{Cc}/u.test(t);
+};
+
+/** Онлайн: сколько ждём первый ход стороны, потом партия → `aborted`. */
+export const FIRST_MOVE_TIMEOUT_MS = 30_000;
+/** Онлайн: сколько живёт партия в `waiting`, потом → `aborted`. */
+export const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
+/** Без активности дольше этого игрок `idle`. */
+export const IDLE_AFTER_MS = 60_000;
+/** Клиент шлёт сигнал активности не чаще этого интервала. */
+export const ACTIVITY_THROTTLE_MS = 15_000;
+
 /** Ответ `GET /games/{id}/invite?code=...`: видно до входа в партию. */
 export interface InvitePreview {
   gameId: UUID;
@@ -220,6 +286,12 @@ export interface LoginRequest {
 export interface RefreshRequest {
   refreshToken: string;
 }
+/** Меняет только переданные поля. */
+export interface UpdateProfileRequest {
+  displayName?: string;
+  avatar?: AvatarId;
+}
+/** `timeControl` — пресет из `TIME_CONTROL_PRESETS`; с `mode: 'vs_ai'` → `invalid_params`. */
 export interface CreateGameRequest {
   mode: GameMode;
   aiLevel?: AiLevel;
@@ -275,6 +347,7 @@ export interface ApiEndpoints {
   'POST /auth/login': { req: LoginRequest; res: AuthTokens; errors: 'invalid_credentials' };
   'POST /auth/refresh': { req: RefreshRequest; res: AuthTokens; errors: 'invalid_token' };
   'GET /me': { req: void; res: Profile; errors: never };
+  'PATCH /me': { req: UpdateProfileRequest; res: Profile; errors: 'invalid_params' };
   'POST /games': { req: CreateGameRequest; res: Game; errors: 'invalid_params' };
   'GET /games/{id}/invite': { req: { code: string }; res: InvitePreview; errors: 'not_found' };
   'POST /games/{id}/join': { req: JoinGameRequest; res: Game; errors: 'not_found' | 'already_full' };
@@ -300,14 +373,27 @@ export type ApiEndpoint = keyof ApiEndpoints;
 export const WS_PATH = '/ws' as const;
 /** Топик событий партии. */
 export const gameTopic = (gameId: UUID): string => `/topic/games/${gameId}`;
+/** STOMP-назначение сигнала активности (`SEND`, тело `ActivityMessage`). */
+export const gameActivityDestination = (gameId: UUID): string => `/app/games/${gameId}/activity`;
 
-export type GameEvent =
-  | { type: 'move'; move: Move; game: Pick<Game, 'currentFen' | 'status' | 'result' | 'endReason'> }
+/** Тело `SEND /app/games/{id}/activity`: `true` — активность, `false` — вкладка скрыта. */
+export interface ActivityMessage {
+  active: boolean;
+}
+
+/** Каждое событие несёт `serverNow` — серверное время отправки (для сдвига часов клиента). */
+export type GameEvent = (
+  | {
+      type: 'move';
+      move: Move;
+      game: Pick<Game, 'currentFen' | 'status' | 'result' | 'endReason' | 'clock' | 'clockRunningSince'>;
+    }
   | { type: 'joined'; game: Game }
   | { type: 'draw_offer'; by: Color }
   /** `by` — цвет отклонившего. */
   | { type: 'draw_declined'; by: Color }
   | { type: 'game_over'; game: Game }
-  | { type: 'presence'; online: { w: boolean; b: boolean } };
+  | { type: 'presence'; status: { w: PresenceStatus; b: PresenceStatus } }
+) & { serverNow: ISODate };
 
 export type GameEventType = GameEvent['type'];
