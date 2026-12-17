@@ -47,16 +47,16 @@ test('два игрока: часы, обрыв и возврат, обновл�
   const form = w.getByRole('form', { name: 'Игра с другом' });
   await expect(form.getByRole('radio')).toHaveCount(8); // 5 таймеров + 3 цвета
   await form.getByText('1+1', { exact: true }).click();
-  await form.getByText('Белыми').click();
+  await form.getByText('Белые', { exact: true }).click();
   await shot(w, 'create');
   await form.getByRole('button', { name: 'Создать ссылку' }).click();
   const link = w.getByRole('textbox', { name: 'Ссылка-приглашение' });
   await expect(link).toHaveValue(/\/play\/.+\?code=/);
-  await expect(w.getByText('Вы играете белыми · 1+1')).toBeVisible();
+  await expect(w.locator('.facts')).toHaveText(/Вы играете белыми\s*1\+1/);
 
   // Друг принимает вызов.
   await b.goto(await link.inputValue());
-  await expect(b.getByText('Вы играете чёрными · 1+1')).toBeVisible();
+  await expect(b.locator('.facts')).toHaveText(/Вы играете чёрными\s*1\+1/);
   await b.getByRole('button', { name: 'Принять вызов' }).click();
 
   // Создатель узнаёт о сопернике событием `joined`; сокет на SwiftShader в dev-режиме поднимается не сразу.

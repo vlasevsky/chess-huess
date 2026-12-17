@@ -7,10 +7,12 @@ import { AVATARS, NAME_MAX, nameError, nameLength } from '@/features/profile/pro
 import { useProfile } from '@/features/profile/profileStore';
 import { syncProfile } from '@/features/profile/sync';
 import { useSettings } from '@/features/settings/settingsStore';
+import { CheckIcon, CloseIcon } from '@/components/ui/icons';
 import { Avatar } from './Avatar';
 
 /**
- * Модалка профиля и настроек (UX/UI §6): ник, аватар, «доступные ходы», «автоферзь», «предходы».
+ * Модалка профиля и настроек (docs/design/profile.md): аватарка, ник, «доступные ходы», «автоферзь»,
+ * «предходы» (CHE-62).
  * Правки живут в черновике и применяются только по «Сохранить»; Esc и клик мимо — отмена.
  */
 export function ProfileModal({ onClose }: { onClose: () => void }) {
@@ -52,9 +54,9 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
     if (e.key === 'Tab') trapFocus(e, dialogRef.current);
   };
 
-  // Портал: панель партии с backdrop-filter иначе станет контейнером для position: fixed.
+  // Портал: модалка поверх всего экрана, независимо от того, где стоит кнопка.
   return createPortal(
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={dialogRef}
         className="modal profile-modal"
@@ -69,78 +71,131 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
             save();
           }}
         >
-          <h2 id={titleId}>Профиль и настройки</h2>
+          <header className="modal-head">
+            <h2 className="h2" id={titleId}>
+              Профиль и настройки
+            </h2>
+            <button type="button" className="x" aria-label="Закрыть" onClick={onClose}>
+              <CloseIcon />
+            </button>
+          </header>
 
-          <label className="field-label" htmlFor={nameId}>
-            Ник
-          </label>
-          <div className="profile-name">
-            <input
-              ref={inputRef}
-              id={nameId}
-              className="text-input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={hintId}
-              autoComplete="nickname"
-              spellCheck={false}
-            />
-            <span id={hintId} className={`field-hint${error ? ' error' : ''}`} aria-live="polite">
-              {error ?? `${nameLength(name.trim())}/${NAME_MAX}`}
-            </span>
-          </div>
+          <div className="modal-body">
+            <fieldset className="group">
+              <legend className="label">Аватарка</legend>
+              <div className="avatars">
+                {AVATARS.map((a) => (
+                  <label key={a.id} className={`av${avatar === a.id ? ' on' : ''}`}>
+                    <input
+                      type="radio"
+                      name="avatar"
+                      value={a.id}
+                      checked={avatar === a.id}
+                      onChange={() => setAvatar(a.id)}
+                      className="visually-hidden"
+                    />
+                    <Avatar id={a.id} size={104} />
+                    <span className="nm">{a.name}</span>
+                    <span className="tick" aria-hidden>
+                      <CheckIcon size={15} />
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
 
-          <fieldset className="profile-avatars">
-            <legend className="field-label">Аватар</legend>
-            {AVATARS.map((a) => (
-              <label key={a.id} className={`avatar-option${avatar === a.id ? ' checked' : ''}`}>
-                <input
-                  type="radio"
-                  name="avatar"
-                  value={a.id}
-                  checked={avatar === a.id}
-                  onChange={() => setAvatar(a.id)}
-                  className="visually-hidden"
-                />
-                <Avatar id={a.id} size={64} />
-                <span>{a.name}</span>
+            <div className="group">
+              <label className="label" htmlFor={nameId}>
+                Ник
               </label>
-            ))}
-          </fieldset>
+              <div className={`field${error ? ' invalid' : ''}`}>
+                <input
+                  ref={inputRef}
+                  id={nameId}
+                  value={name}
+                  maxLength={24}
+                  onChange={(e) => setName(e.target.value)}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={hintId}
+                  autoComplete="nickname"
+                  spellCheck={false}
+                />
+                <span className="count" aria-hidden>
+                  {nameLength(name.trim())}/{NAME_MAX}
+                </span>
+              </div>
+              {error ? (
+                <p id={hintId} className="err" role="alert">
+                  {error}
+                </p>
+              ) : (
+                <p id={hintId} className="hint-text">
+                  Его видят соперники на плашке. От 1 до {NAME_MAX} символов.
+                </p>
+              )}
+            </div>
 
-          <fieldset className="profile-settings">
-            <legend className="field-label">Настройки</legend>
-            <label className="setting-toggle">
-              <input type="checkbox" checked={showMoves} onChange={(e) => setShowMoves(e.target.checked)} />
-              Показывать доступные ходы
-            </label>
-            <label className="setting-toggle">
-              <input type="checkbox" checked={autoQueen} onChange={(e) => setAutoQueen(e.target.checked)} />
-              Автоматически превращать пешку в ферзя
-            </label>
-            <label className="setting-toggle">
-              <input
-                type="checkbox"
-                checked={premoves}
-                onChange={(e) => setPremoves(e.target.checked)}
-                aria-describedby={premovesHintId}
-              />
-              <span className="setting-text">
-                Предходы
-                <small id={premovesHintId}>Запланировать свой ход, пока думает соперник.</small>
-              </span>
-            </label>
-          </fieldset>
-
-          <div className="play-actions">
-            <button type="submit" className="btn primary" disabled={!!error}>
-              Сохранить
-            </button>
-            <button type="button" className="btn" onClick={onClose}>
-              Отмена
-            </button>
+            <fieldset className="group">
+              <legend className="label">Игра</legend>
+              <div className="toggles">
+                <label className="toggle">
+                  <span>
+                    <b>Показывать доступные ходы</b>
+                    <small>Точки на клетках, куда может пойти фигура.</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="switch"
+                    aria-label="Показывать доступные ходы"
+                    checked={showMoves}
+                    onChange={(e) => setShowMoves(e.target.checked)}
+                  />
+                </label>
+                <label className="toggle">
+                  <span>
+                    <b>Сразу превращать пешку в ферзя</b>
+                    <small>Без меню выбора фигуры.</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="switch"
+                    aria-label="Сразу превращать пешку в ферзя"
+                    checked={autoQueen}
+                    onChange={(e) => setAutoQueen(e.target.checked)}
+                  />
+                </label>
+                <label className="toggle">
+                  <span>
+                    <b>Предходы</b>
+                    <small id={premovesHintId}>Запланировать свой ход, пока думает соперник.</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="switch"
+                    aria-label="Предходы"
+                    aria-describedby={premovesHintId}
+                    checked={premoves}
+                    onChange={(e) => setPremoves(e.target.checked)}
+                  />
+                </label>
+              </div>
+            </fieldset>
           </div>
+
+          <footer className="modal-foot">
+            <span className="note">Хранится на этом устройстве.</span>
+            <div className="row">
+              <button type="button" className="btn" onClick={onClose}>
+                Отмена
+              </button>
+              <button type="submit" className="btn primary" disabled={!!error}>
+                Сохранить
+              </button>
+            </div>
+          </footer>
         </form>
       </div>
     </div>,

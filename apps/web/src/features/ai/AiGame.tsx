@@ -1,21 +1,31 @@
 'use client';
 
-import { AI_LEVEL_NAMES, AI_LEVELS, type Color } from '@chess/contract';
+import { AI_LEVEL_NAMES, type Color } from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useMemo } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
-import { FlipButton } from '@/components/board/FlipButton';
 import { useBoardStore } from '@/components/board/game/boardStore';
-import { SettingsButton } from '@/components/profile/GuestBadge';
-import { Avatar } from '@/components/profile/Avatar';
+import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { useProfile } from '@/features/profile/profileStore';
-import { PlateMaterial, useMaterial } from '@/components/game/Material';
+import { useMaterial } from '@/components/game/Material';
 import { ResignButton } from '@/components/game/GameActions';
+import {
+  FlipBoardButton,
+  MatchStatus,
+  MoveList,
+  movesMeta,
+  PlayerPlate,
+  ResultCard,
+  ReviewSlot,
+  useCheckedSide,
+} from '@/components/game/Match';
+import { BackIcon } from '@/components/ui/icons';
+import { ColorPicker, LevelPicker } from '@/features/home/pickers';
 import { choosePromotion } from '@/features/game/promotion';
 import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
 import { useSettings } from '@/features/settings/settingsStore';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
-import { isAiTurn, rulesOf, turnOf, useAiStore, type ColorChoice } from './aiStore';
+import { isAiTurn, rulesOf, turnOf, useAiStore } from './aiStore';
 import { aiEngine, disposeAiEngine } from './engine';
 import { aiResultText } from './texts';
 
@@ -25,16 +35,11 @@ import { aiResultText } from './texts';
  */
 export const MIN_THINK_MS = 500;
 
-const COLOR_CHOICES: { id: ColorChoice; label: string }[] = [
-  { id: 'w', label: 'Белые' },
-  { id: 'b', label: 'Чёрные' },
-  { id: 'random', label: 'Случайно' },
-];
-
 /** «Против ИИ»: выбор уровня и цвета, партия с движком в браузере, итог. Маршрут /ai. Без сервера. */
 export function AiGame() {
   const phase = useAiStore((s) => s.phase);
   const me = useAiStore((s) => s.me);
+  const colorChoice = useAiStore((s) => s.colorChoice);
   const loaded = useAiStore((s) => s.loaded);
 
   useEffect(() => {
@@ -45,15 +50,20 @@ export function AiGame() {
   useSceneSync();
   useAiTurn();
 
+  const setup = phase === 'setup';
+  // Игрок всегда внизу; на настройке доска уже повёрнута к выбранному цвету.
+  const orientation: Color = setup ? (colorChoice === 'b' ? 'b' : 'w') : me;
+
   return (
-    <section className="scene" aria-label="Доска">
-      <GameBoard mode="play" orientation={phase === 'setup' ? 'w' : me} />
-      <div className="play-overlay">
-        {loaded && phase === 'setup' && <SetupCard />}
-        {phase !== 'setup' && <AiHud />}
-        {phase === 'over' && <ResultCard />}
-      </div>
-    </section>
+    <AppShell
+      board={<GameBoard orientation={orientation} />}
+      top={!setup && <AiPlate />}
+      bottom={!setup && <MyPlate />}
+      dim={phase === 'over'}
+      overlay={phase === 'over' && <AiResult />}
+      panelLabel={setup ? 'Против ИИ' : 'Партия'}
+      panel={setup ? loaded && <SetupPanel /> : <AiPanel />}
+    />
   );
 }
 
@@ -171,152 +181,155 @@ async function promote(from: string, to: string, color: Color, ply: number) {
   if (piece && s.phase === 'playing' && s.moves.length === ply) s.move(from + to + piece);
 }
 
-function SetupCard() {
+function SetupPanel() {
   const level = useAiStore((s) => s.level);
   const colorChoice = useAiStore((s) => s.colorChoice);
   const store = useAiStore.getState();
   return (
-    <div className="play-card" role="form" aria-label="Против ИИ">
-      <h2>Против ИИ</h2>
-      <p>Компьютер играет прямо в браузере, без сети. Часов нет — думайте сколько нужно.</p>
-      <fieldset className="chips" aria-label="Уровень">
-        <legend>Уровень</legend>
-        {AI_LEVELS.map((l) => (
-          <label key={l} className={`chip${level === l ? ' on' : ''}`}>
-            <input type="radio" name="level" value={l} checked={level === l} onChange={() => store.setLevel(l)} />
-            {AI_LEVEL_NAMES[l]}
-          </label>
-        ))}
-      </fieldset>
-      <fieldset className="chips" aria-label="Цвет">
-        <legend>Цвет</legend>
-        {COLOR_CHOICES.map((c) => (
-          <label key={c.id} className={`chip${colorChoice === c.id ? ' on' : ''}`}>
-            <input
-              type="radio"
-              name="color"
-              value={c.id}
-              checked={colorChoice === c.id}
-              onChange={() => store.setColorChoice(c.id)}
-            />
-            {c.label}
-          </label>
-        ))}
-      </fieldset>
-      <div className="play-actions">
-        <button type="button" className="btn primary" onClick={() => store.start()}>
+    <div className="panel-form" role="form" aria-label="Против ИИ">
+      <PanelBody>
+        <Link className="back" href="/">
+          <BackIcon />
+          Новая партия
+        </Link>
+        <div>
+          <h1 className="h2">Против ИИ</h1>
+          <p className="lede">Компьютер играет прямо в браузере, без сети. Часов нет — думайте сколько нужно.</p>
+        </div>
+        <LevelPicker level={level} onChange={(l) => store.setLevel(l)} />
+        <ColorPicker value={colorChoice} onChange={(c) => store.setColorChoice(c)} />
+      </PanelBody>
+      <PanelFoot>
+        <button type="button" className="btn primary block" onClick={() => store.start()}>
           Начать партию
         </button>
-        <Link className="btn" href="/">
-          Назад
-        </Link>
-      </div>
+      </PanelFoot>
     </div>
   );
 }
 
-function AiHud() {
-  const myName = useProfile((s) => s.displayName);
-  const myAvatar = useProfile((s) => s.avatar);
+function usePosition() {
+  const moves = useAiStore((s) => s.moves);
+  const fen = useMemo(() => rulesOf(moves).fen(), [moves]);
+  return useMaterial(fen);
+}
+
+function AiPlate() {
   const moves = useAiStore((s) => s.moves);
   const phase = useAiStore((s) => s.phase);
   const me = useAiStore((s) => s.me);
   const level = useAiStore((s) => s.level);
   const thinking = useAiStore((s) => s.thinking);
+  const material = usePosition();
+  const ai: Color = me === 'w' ? 'b' : 'w';
+  return (
+    <PlayerPlate
+      avatar="ai"
+      name={AI_LEVEL_NAMES[level]}
+      tag={`ИИ · уровень ${level}`}
+      active={phase === 'playing' && turnOf(moves) === ai}
+      color={ai}
+      material={material}
+      thinking={thinking}
+      testId="plate-ai"
+      pos="top"
+    />
+  );
+}
+
+function MyPlate() {
+  const myName = useProfile((s) => s.displayName);
+  const myAvatar = useProfile((s) => s.avatar);
+  const moves = useAiStore((s) => s.moves);
+  const phase = useAiStore((s) => s.phase);
+  const me = useAiStore((s) => s.me);
+  const material = usePosition();
+  return (
+    <PlayerPlate
+      avatar={myAvatar}
+      name={myName}
+      tag={`вы · ${me === 'w' ? 'белые' : 'чёрные'}`}
+      active={phase === 'playing' && turnOf(moves) === me}
+      color={me}
+      material={material}
+      testId="plate-me"
+      pos="bottom"
+    />
+  );
+}
+
+function AiPanel() {
+  const moves = useAiStore((s) => s.moves);
+  const phase = useAiStore((s) => s.phase);
+  const me = useAiStore((s) => s.me);
+  const level = useAiStore((s) => s.level);
   const engineError = useAiStore((s) => s.engineError);
+  const checked = useCheckedSide();
   const over = phase === 'over';
   const turn = turnOf(moves);
-  const ai: Color = me === 'w' ? 'b' : 'w';
   const store = useAiStore.getState();
-  const fen = useMemo(() => rulesOf(moves).fen(), [moves]);
-  const material = useMaterial(fen);
+  const check = !over && checked === turn && turn === me;
 
-  const status = over
-    ? 'Партия окончена'
-    : engineError
-      ? 'ИИ не смог сделать ход'
-      : turn === me
-        ? 'Ваш ход'
-        : 'ИИ думает…';
+  const status = over ? 'Партия окончена' : engineError ? 'ИИ не смог сделать ход' : turn === me ? 'Ваш ход' : 'ИИ думает…';
 
   return (
     <>
-      <div className={`play-plate top${!over && turn === ai ? ' active' : ''}`} data-testid="plate-ai">
-        <span className={`play-orb ${ai}`} aria-hidden />
-        <span className="play-name">{AI_LEVEL_NAMES[level]}</span>
-        <span className="play-rating">ИИ · уровень {level}</span>
-        <PlateMaterial color={ai} material={material} />
-        {thinking && (
-          <span className="play-thinking" role="status">
-            думает<span className="dots" aria-hidden />
-          </span>
-        )}
-      </div>
-      <div className={`play-plate bottom${!over && turn === me ? ' active' : ''}`} data-testid="plate-me">
-        <span className={`play-orb ${me}`} aria-hidden />
-        <Avatar id={myAvatar} size={30} />
-        <span className="play-name">{myName}</span>
-        <span className="play-you">вы</span>
-        <span className="play-rating">{me === 'w' ? 'белые' : 'чёрные'}</span>
-        <PlateMaterial color={me} material={material} />
-      </div>
-
-      <aside className="play-panel" aria-label="Партия">
-        <p className="play-status" aria-live="polite">
-          {status}
-        </p>
+      <PanelBody>
+        <MatchStatus
+          turn={over ? me : turn}
+          title={status}
+          detail={check ? 'Шах! Защитите короля.' : `Против ИИ · ${AI_LEVEL_NAMES[level]}`}
+          alert={check}
+        />
         {engineError && !over && (
-          <div className="play-offer" role="alert">
-            Движок не ответил.
-            <div className="play-actions">
-              <button type="button" className="btn primary" onClick={() => store.retryEngine()}>
-                Повторить
-              </button>
+          <div className="notice" role="alert">
+            <div>
+              <b>Движок не ответил.</b>
+              <div className="row">
+                <button type="button" className="btn gold" onClick={() => store.retryEngine()}>
+                  Повторить
+                </button>
+              </div>
             </div>
           </div>
         )}
-        <ol className="play-moves">
-          {pairs(moves.map((m) => m.san)).map(([w, b], i) => (
-            <li key={i}>
-              <span>{w}</span>
-              <span>{b ?? ''}</span>
-            </li>
-          ))}
-        </ol>
-        <div className="play-buttons">
-          {!over && <ResignButton onResign={() => store.resign()} />}
-          <FlipButton />
-        </div>
-        {!over && <SettingsButton />}
-      </aside>
+        <MoveList sans={moves.map((m) => m.san)} />
+        {!over && <ReviewSlot />}
+      </PanelBody>
+      <PanelFoot>
+        {over ? (
+          <div className="actions two">
+            <Link className="btn ghost" href="/">
+              На главную
+            </Link>
+            <FlipBoardButton />
+          </div>
+        ) : (
+          <div className="actions two">
+            <ResignButton onResign={() => store.resign()} />
+            <FlipBoardButton />
+          </div>
+        )}
+      </PanelFoot>
     </>
   );
 }
 
-function ResultCard() {
+function AiResult() {
   const result = useAiStore((s) => s.result);
   const endReason = useAiStore((s) => s.endReason);
   const me = useAiStore((s) => s.me);
+  const plies = useAiStore((s) => s.moves.length);
   const store = useAiStore.getState();
   const { title, detail } = aiResultText(result, endReason, me);
   return (
-    <div className="play-card local-result" role="dialog" aria-label="Итог партии">
-      <h2>{title}</h2>
-      {detail && <p>{detail}</p>}
-      <div className="play-actions">
-        <button type="button" className="btn primary" onClick={() => store.start()}>
-          Ещё партию
-        </button>
-        <button type="button" className="btn" onClick={() => store.toSetup()}>
-          Сменить уровень
-        </button>
-      </div>
-    </div>
+    <ResultCard title={title} ribbon={title !== 'Поражение'} detail={detail} meta={movesMeta(plies, 'без часов')}>
+      <button type="button" className="btn primary block" onClick={() => store.start()}>
+        Ещё партию
+      </button>
+      <button type="button" className="btn block" onClick={() => store.toSetup()}>
+        Сменить уровень
+      </button>
+    </ResultCard>
   );
-}
-
-function pairs(sans: string[]): [string, string | undefined][] {
-  const out: [string, string | undefined][] = [];
-  for (let i = 0; i < sans.length; i += 2) out.push([sans[i]!, sans[i + 1]]);
-  return out;
 }

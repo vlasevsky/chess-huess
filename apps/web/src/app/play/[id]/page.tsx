@@ -9,12 +9,5 @@ export default async function OnlineGamePage({
 }) {
   const { id } = await params;
   const { code } = await searchParams;
-  return (
-    <main>
-      <header>
-        <h1>Магические шахматы</h1>
-      </header>
-      <OnlineGame gameId={id} code={typeof code === 'string' ? code : null} />
-    </main>
-  );
+  return <OnlineGame gameId={id} code={typeof code === 'string' ? code : null} />;
 }

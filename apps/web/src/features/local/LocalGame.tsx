@@ -1,18 +1,19 @@
 'use client';
 
-import type { Color } from '@chess/contract';
+import type { Color, EndReason, GameResult } from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
-import { FlipButton } from '@/components/board/FlipButton';
 import { useBoardStore } from '@/components/board/game/boardStore';
-import { SettingsButton } from '@/components/profile/GuestBadge';
-import { PlateMaterial, useMaterial } from '@/components/game/Material';
-import type { Material } from '@chess/chess-core';
+import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
+import { useMaterial } from '@/components/game/Material';
 import { AgreeDrawButton, ResignButton } from '@/components/game/GameActions';
+import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, useCheckedSide } from '@/components/game/Match';
+import { BackIcon } from '@/components/ui/icons';
+import { TimePicker } from '@/features/home/pickers';
 import { choosePromotion } from '@/features/game/promotion';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
-import { formatClock, LOW_TIME_MS, PRESETS, remaining } from './clock';
+import { presetById, remaining } from './clock';
 import { rulesOf, turnOf, useLocalStore } from './localStore';
 import { localResultText, sideName } from './texts';
 
@@ -38,17 +39,20 @@ export function LocalGame() {
   }, []);
 
   useSceneSync();
+  const setup = phase === 'setup';
+  const hud = useLocalHud(!setup);
 
   return (
-    <section className="scene" aria-label="Доска">
-      {/* Pass & Play: белые всегда внизу, доска не поворачивается. */}
-      <GameBoard mode="play" orientation="w" />
-      <div className="play-overlay">
-        {loaded && phase === 'setup' && <SetupCard />}
-        {phase !== 'setup' && <LocalHud />}
-        {phase === 'over' && <ResultCard />}
-      </div>
-    </section>
+    <AppShell
+      // Pass & Play: белые внизу, доска сама не поворачивается (кнопка ⇅ — вручную).
+      board={<GameBoard orientation="w" />}
+      top={hud?.top}
+      bottom={hud?.bottom}
+      dim={phase === 'over'}
+      overlay={phase === 'over' && <LocalResult />}
+      panelLabel={setup ? 'Вдвоём на одном экране' : 'Партия'}
+      panel={setup ? loaded && <SetupPanel /> : <LocalPanel />}
+    />
   );
 }
 
@@ -106,36 +110,31 @@ async function promote(from: string, to: string, color: Color, ply: number) {
   if (piece && s.phase === 'playing' && s.moves.length === ply) s.move(from + to + piece);
 }
 
-function SetupCard() {
+function SetupPanel() {
   const preset = useLocalStore((s) => s.preset);
   const store = useLocalStore.getState();
   return (
-    <div className="play-card" role="form" aria-label="Вдвоём на одном экране">
-      <h2>Вдвоём на одном экране</h2>
-      <p>Ходите по очереди за одной доской. Часы стороны пойдут после её первого хода.</p>
-      <fieldset className="chips" aria-label="Контроль времени">
-        <legend>Контроль времени</legend>
-        {PRESETS.map((p) => (
-          <label key={p.id} className={`chip${preset === p.id ? ' on' : ''}`}>
-            <input
-              type="radio"
-              name="preset"
-              value={p.id}
-              checked={preset === p.id}
-              onChange={() => store.setPreset(p.id)}
-            />
-            {p.label}
-          </label>
-        ))}
-      </fieldset>
-      <div className="play-actions">
-        <button type="button" className="btn primary" onClick={() => store.start()}>
+    <div className="panel-form" role="form" aria-label="Вдвоём на одном экране">
+      <PanelBody>
+        <Link className="back" href="/">
+          <BackIcon />
+          Новая партия
+        </Link>
+        <div>
+          <h1 className="h2">На одном экране</h1>
+          <p className="lede">Ходите по очереди за одной доской. Часы стороны пойдут после её первого хода.</p>
+        </div>
+        <TimePicker
+          value={preset}
+          onChange={(p) => store.setPreset(p)}
+          hint="Ходите по очереди. Часы переключаются сами после каждого хода."
+        />
+      </PanelBody>
+      <PanelFoot>
+        <button type="button" className="btn primary block" onClick={() => store.start()}>
           Начать партию
         </button>
-        <Link className="btn" href="/">
-          Назад
-        </Link>
-      </div>
+      </PanelFoot>
     </div>
   );
 }
@@ -162,105 +161,115 @@ function useTicker(running: boolean): number {
   return now;
 }
 
-function LocalHud() {
+/** Плашки «Белые» (рыцарь) и «Чёрные» (маг) с часами. */
+function useLocalHud(shown: boolean) {
   const moves = useLocalStore((s) => s.moves);
   const phase = useLocalStore((s) => s.phase);
   const clock = useLocalStore((s) => s.clock);
   const over = phase === 'over';
   const turn = turnOf(moves);
-  const now = useTicker(!over && clock?.runningSince != null);
-  const store = useLocalStore.getState();
-  const clockOf = (c: Color) => (clock ? remaining(clock, c, turn, now) : null);
+  const now = useTicker(shown && !over && clock?.runningSince != null);
   const fen = useMemo(() => rulesOf(moves).fen(), [moves]);
   const material = useMaterial(fen);
+  if (!shown) return null;
+  const row = (color: Color, pos: 'top' | 'bottom') => {
+    const active = !over && turn === color;
+    const ms = clock ? remaining(clock, color, turn, now) : null;
+    return (
+      <>
+        <PlayerPlate
+          avatar={color === 'w' ? 1 : 2}
+          name={sideName(color)}
+          active={active}
+          color={color}
+          material={material}
+          testId={`plate-${color}`}
+          pos={pos}
+        />
+        {ms !== null && (
+          <Clock ms={ms} running={active && clock?.runningSince != null} active={active} label={`Часы: ${sideName(color).toLowerCase()}`} />
+        )}
+      </>
+    );
+  };
+  return { top: row('b', 'top'), bottom: row('w', 'bottom') };
+}
+
+function LocalPanel() {
+  const moves = useLocalStore((s) => s.moves);
+  const phase = useLocalStore((s) => s.phase);
+  const preset = useLocalStore((s) => s.preset);
+  const result = useLocalStore((s) => s.result);
+  const checked = useCheckedSide();
+  const over = phase === 'over';
+  const turn = turnOf(moves);
+  const store = useLocalStore.getState();
+  const check = !over && checked === turn;
 
   return (
     <>
-      <Plate color="b" ms={clockOf('b')} active={!over && turn === 'b'} pos="top" material={material} />
-      <Plate color="w" ms={clockOf('w')} active={!over && turn === 'w'} pos="bottom" material={material} />
-
-      <aside className="play-panel" aria-label="Партия">
-        <p className="play-status" aria-live="polite">
-          {over ? 'Партия окончена' : `Ход ${turn === 'w' ? 'белых' : 'чёрных'}`}
-        </p>
-        <ol className="play-moves">
-          {pairs(moves.map((m) => m.san)).map(([w, b], i) => (
-            <li key={i}>
-              <span>{w}</span>
-              <span>{b ?? ''}</span>
-            </li>
-          ))}
-        </ol>
-        <div className="play-buttons">
-          {!over && (
-            <>
-              <AgreeDrawButton onAgree={() => store.agreeDraw()} />
-              <ResignButton onResign={() => store.resign()} />
-            </>
-          )}
-          <FlipButton />
-          <SettingsButton />
-        </div>
-      </aside>
+      <PanelBody>
+        <MatchStatus
+          turn={over ? (result === '0-1' ? 'b' : 'w') : turn}
+          title={over ? 'Партия окончена' : `Ход ${turn === 'w' ? 'белых' : 'чёрных'}`}
+          detail={check ? `Шах ${turn === 'w' ? 'белым' : 'чёрным'}! Защитите короля.` : `На одном экране · ${presetById(preset)?.label ?? ''}`}
+          alert={check}
+        />
+        <MoveList sans={moves.map((m) => m.san)} />
+      </PanelBody>
+      <PanelFoot>
+        {over ? (
+          <div className="actions two">
+            <Link className="btn ghost" href="/">
+              На главную
+            </Link>
+            <FlipBoardButton />
+          </div>
+        ) : (
+          <div className="actions">
+            <AgreeDrawButton onAgree={() => store.agreeDraw()} />
+            <ResignButton onResign={() => store.resign()} />
+            <FlipBoardButton />
+          </div>
+        )}
+      </PanelFoot>
     </>
   );
 }
 
-function Plate({
-  color,
-  ms,
-  active,
-  pos,
-  material,
-}: {
-  color: Color;
-  ms: number | null;
-  active: boolean;
-  pos: 'top' | 'bottom';
-  material: Material;
-}) {
-  const low = ms !== null && ms < LOW_TIME_MS;
-  return (
-    <div className={`play-plate ${pos}${active ? ' active' : ''}`} data-testid={`plate-${color}`}>
-      <span className={`play-orb ${color}`} aria-hidden />
-      <span className="play-name">{sideName(color)}</span>
-      <PlateMaterial color={color} material={material} />
-      {ms !== null && (
-        <span
-          className={`play-clock${low ? ' low' : ''}${low && active ? ' pulse' : ''}`}
-          role="timer"
-          aria-label={`Часы: ${sideName(color).toLowerCase()}`}
-        >
-          {formatClock(ms)}
-        </span>
-      )}
-    </div>
-  );
+/** Короткий заголовок для ленты: «Победа белых», «Победа чёрных», «Ничья». */
+function shortTitle(result: GameResult, reason: EndReason | null): string {
+  if (result === '1-0') return 'Победа белых';
+  if (result === '0-1') return 'Победа чёрных';
+  return reason ? 'Ничья' : 'Партия окончена';
 }
 
-function ResultCard() {
+function LocalResult() {
   const result = useLocalStore((s) => s.result);
   const endReason = useLocalStore((s) => s.endReason);
   const flaggedSide = useLocalStore((s) => s.flaggedSide);
+  const plies = useLocalStore((s) => s.moves.length);
+  const preset = useLocalStore((s) => s.preset);
   const store = useLocalStore.getState();
-  const title = localResultText(result, endReason, flaggedSide);
   return (
-    <div className="play-card local-result" role="dialog" aria-label="Итог партии">
-      <h2>{title}</h2>
-      <div className="play-actions">
-        <button type="button" className="btn primary" onClick={() => store.start()}>
-          Новая партия
-        </button>
-        <button type="button" className="btn" onClick={() => store.toSetup()}>
-          Сменить таймер
-        </button>
-      </div>
-    </div>
+    <ResultCard
+      title={shortTitle(result, endReason)}
+      ribbon
+      detail={resultReason(localResultText(result, endReason, flaggedSide))}
+      meta={movesMeta(plies, presetById(preset)?.label)}
+    >
+      <button type="button" className="btn primary block" onClick={() => store.start()}>
+        Новая партия
+      </button>
+      <button type="button" className="btn block" onClick={() => store.toSetup()}>
+        Сменить таймер
+      </button>
+    </ResultCard>
   );
 }
 
-function pairs(sans: string[]): [string, string | undefined][] {
-  const out: [string, string | undefined][] = [];
-  for (let i = 0; i < sans.length; i += 2) out.push([sans[i]!, sans[i + 1]]);
-  return out;
+/** Заголовок ленты уже называет победителя: в подписи остаётся причина («Победа белых — мат» → «Мат»). */
+function resultReason(text: string): string {
+  const rest = text.replace(/^(Победа (белых|чёрных)|Ничья) — /, '');
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
 }

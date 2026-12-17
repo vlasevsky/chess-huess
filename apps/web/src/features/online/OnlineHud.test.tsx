@@ -1,5 +1,5 @@
 import type { Game, GameEvent, Move, Profile } from '@chess/contract';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SocketStatus } from './socket';
 
@@ -177,8 +177,8 @@ describe('онлайн: карточка итога партии', () => {
     expect(card).toHaveTextContent('Вы победили');
     expect(card).toHaveTextContent('Время вышло');
     expect(screen.getByText('Партия окончена')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Новая партия' })).toHaveAttribute('href', '/play');
-    expect(screen.getByRole('link', { name: 'На главную' })).toHaveAttribute('href', '/');
+    expect(within(card).getByRole('link', { name: 'Новая партия' })).toHaveAttribute('href', '/play');
+    expect(within(card).getByRole('link', { name: 'На главную' })).toHaveAttribute('href', '/');
     expect(screen.queryByRole('button', { name: /Сдаться/ })).not.toBeInTheDocument();
   });
 

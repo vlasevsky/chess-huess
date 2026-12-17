@@ -38,7 +38,7 @@ const think = () => act(async () => vi.advanceTimersByTimeAsync(MIN_THINK_MS));
 describe('AiGame', () => {
   it('настройка: 5 уровней из контракта и 3 варианта цвета', () => {
     render(<AiGame />);
-    const level = screen.getByRole('group', { name: 'Уровень' });
+    const level = screen.getByRole('group', { name: 'Сложность' });
     expect([...level.querySelectorAll('label')].map((l) => l.textContent)).toEqual([
       'Ученик',
       'Подмастерье',
@@ -48,7 +48,7 @@ describe('AiGame', () => {
     ]);
     expect(screen.getByRole('radio', { name: 'Подмастерье' })).toBeChecked();
     const color = screen.getByRole('group', { name: 'Цвет' });
-    expect([...color.querySelectorAll('label')].map((l) => l.textContent)).toEqual(['Белые', 'Чёрные', 'Случайно']);
+    expect([...color.querySelectorAll('label')].map((l) => l.textContent)).toEqual(['Белые', 'Случайно', 'Чёрные']);
   });
 
   it('ход игрока → ИИ думает → отвечает ходом движка нужного уровня', async () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 /** Сколько ждём второго клика, прежде чем кнопка вернётся в исходное состояние. */
 export const CONFIRM_TIMEOUT_MS = 3000;
@@ -17,12 +17,15 @@ export function ConfirmButton({
   onConfirm,
   disabled = false,
   danger = false,
+  icon,
 }: {
   label: string;
   confirmLabel: string;
   onConfirm: () => void;
   disabled?: boolean;
   danger?: boolean;
+  /** Значок перед подписью (флажок у «Сдаться»). */
+  icon?: ReactNode;
 }) {
   const [armedAt, setArmedAt] = useState<number | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -47,7 +50,7 @@ export function ConfirmButton({
   return (
     <button
       type="button"
-      className={`btn confirm-btn${confirming ? ' confirming' : ''}${danger && confirming ? ' danger' : ''}`}
+      className={`btn confirm-btn${danger ? ' danger' : ''}${confirming ? ' confirming armed' : ''}`}
       disabled={disabled}
       aria-live="polite"
       onClick={click}
@@ -56,6 +59,7 @@ export function ConfirmButton({
       }}
       onBlur={() => setArmedAt(null)}
     >
+      {icon}
       {confirming ? confirmLabel : label}
     </button>
   );

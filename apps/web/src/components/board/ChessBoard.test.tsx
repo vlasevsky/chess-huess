@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useSettings } from '@/features/settings/settingsStore';
 import { useBoardStore } from './game/boardStore';
 import { ChessBoard } from './ChessBoard';
+import { BoardBackground } from './BoardBackground';
 import { GameBoard } from './GameBoard';
 import { cancelDrag } from './game/dragStore';
 import { CBURNETT, useBoardTheme } from './theme';
@@ -138,21 +139,15 @@ describe('ChessBoard: ввод указателем и слои', () => {
 
 describe('GameBoard', () => {
   it('проп orientation разворачивает доску за чёрных, по умолчанию белые внизу', () => {
-    const { rerender } = render(<GameBoard mode="play" orientation="b" />);
+    const { rerender } = render(<GameBoard orientation="b" />);
     expect(useBoardStore.getState().orientation).toBe('b');
     expect(screen.getAllByRole('button')[0]).toHaveAccessibleName(/^h1/);
-    rerender(<GameBoard mode="play" />);
+    rerender(<GameBoard />);
     expect(useBoardStore.getState().orientation).toBe('w');
   });
 
-  it('в режиме play показывает панели партии, фон — отдельным слоем', () => {
-    const { container } = render(
-      <GameBoard mode="play">
-        <p>Ваш ход</p>
-      </GameBoard>,
-    );
-    expect(screen.getByText('Ваш ход')).toBeInTheDocument();
+  it('фон — отдельный слой темы', () => {
+    const { container } = render(<BoardBackground />);
     expect(container.querySelector('.board-bg')).toHaveAttribute('data-layer', 'master-hall');
-    expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(64);
   });
 });

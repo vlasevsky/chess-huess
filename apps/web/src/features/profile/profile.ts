@@ -9,10 +9,10 @@ export interface GuestProfile {
 export const NAME_MAX = 16;
 export const DEFAULT_AVATAR: AvatarId = 1;
 
-/** Пресеты аватаров (Art §4). Рисунки — `components/profile/Avatar.tsx`. */
+/** Пресеты аватаров (Art §4, тема «Зал Мастера»). Картинки — `components/profile/Avatar.tsx`. */
 export const AVATARS: readonly { id: AvatarId; name: string }[] = [
-  { id: 1, name: 'Страж' },
-  { id: 2, name: 'Алхимик' },
+  { id: 1, name: 'Рыцарь' },
+  { id: 2, name: 'Маг' },
   { id: 3, name: 'Плут' },
 ];
 

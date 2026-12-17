@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { CONFIRM_ARM_MS } from '@/components/game/ConfirmButton';
@@ -80,7 +80,10 @@ describe('LocalGame', () => {
       useLocalStore.getState().move('e7e5');
     });
     act(() => vi.advanceTimersByTime(61_200));
-    expect(screen.getByRole('dialog', { name: 'Итог партии' })).toHaveTextContent('Победа чёрных — время');
+    const card = screen.getByRole('dialog', { name: 'Итог партии' });
+    // Лента называет победителя, подпись — причину.
+    expect(within(card).getByRole('heading', { name: 'Победа чёрных' })).toBeInTheDocument();
+    expect(card).toHaveTextContent('Время');
     expect(screen.getByRole('timer', { name: 'Часы: белые' })).toHaveTextContent('0.0');
   });
 

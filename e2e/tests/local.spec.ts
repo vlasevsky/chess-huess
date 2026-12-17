@@ -5,7 +5,7 @@ import { moveList, NO_WEBGL, play, resign, square } from './board2d';
 test.use(NO_WEBGL);
 
 const SHOTS = !!process.env.E2E_SHOTS;
-const status = (page: Page) => page.locator('.play-status');
+const status = (page: Page) => page.locator('.play-status .s1');
 const result = (page: Page) => page.getByRole('dialog', { name: 'Итог партии' });
 const clock = (page: Page, side: 'белые' | 'чёрные') => page.getByRole('timer', { name: `Часы: ${side}` });
 
@@ -35,7 +35,8 @@ test('вдвоём: детский мат 5+0 — часы, перезагруз
   await expect(clock(page, 'белые')).toHaveText(/^[45]:\d\d$/);
 
   await play(page, 'd8h4');
-  await expect(result(page)).toContainText('Победа чёрных — мат');
+  await expect(result(page)).toContainText('Победа чёрных');
+  await expect(result(page)).toContainText('Мат');
   await expect(status(page)).toHaveText('Партия окончена');
   await expect(moveList(page)).toContainText('Qh4#');
   await expect(square(page, 'e1')).toHaveClass(/check/);
@@ -49,7 +50,7 @@ test('вдвоём: детский мат 5+0 — часы, перезагруз
   await result(page).getByRole('button', { name: 'Новая партия' }).click();
   await expect(result(page)).toHaveCount(0);
   await expect(status(page)).toHaveText('Ход белых');
-  await expect(moveList(page).locator('li')).toHaveCount(0);
+  await expect(moveList(page)).toHaveText('Ходов пока нет');
 });
 
 test('вдвоём без лимита: сдача и ничья по согласию', async ({ page }) => {

@@ -1,10 +1,20 @@
 'use client';
 
+import { FlagIcon } from '@/components/ui/icons';
 import { ConfirmButton } from './ConfirmButton';
 
 /** «Сдаться» с подтверждением в 2 клика. Общая для всех режимов. */
 export function ResignButton({ onResign, disabled }: { onResign: () => void; disabled?: boolean }) {
-  return <ConfirmButton label="Сдаться" confirmLabel="Точно сдаться?" danger onConfirm={onResign} disabled={disabled} />;
+  return (
+    <ConfirmButton
+      label="Сдаться"
+      confirmLabel="Точно сдаться?"
+      danger
+      icon={<FlagIcon />}
+      onConfirm={onResign}
+      disabled={disabled}
+    />
+  );
 }
 
 /** Ничья по согласию за одной доской («Вдвоём»): оба рядом, поэтому достаточно подтверждения. */
@@ -35,10 +45,10 @@ export function OfferDrawButton({
 /** Входящее предложение ничьей (онлайн): принять или отклонить. */
 export function DrawOfferNotice({ onAccept, onDecline }: { onAccept: () => void; onDecline: () => void }) {
   return (
-    <div className="play-offer" role="status">
-      Соперник предлагает ничью
-      <div className="play-actions">
-        <button type="button" className="btn primary" onClick={onAccept}>
+    <div className="offer play-offer" role="status">
+      <p>Соперник предлагает ничью</p>
+      <div className="row">
+        <button type="button" className="btn gold" onClick={onAccept}>
           Принять
         </button>
         <button type="button" className="btn" onClick={onDecline}>

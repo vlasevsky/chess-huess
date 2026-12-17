@@ -1,7 +1,6 @@
 import type { Promotion } from '@chess/chess-core';
 import { create } from 'zustand';
 import { applyUci, initialPieces, type BoardPiece, type PieceColor } from './boardState';
-import { DEMO_MOVES } from './demoGame';
 import { clearDropped, isDropPending, markDropped, wasDropped } from './drop';
 
 /** Ход для доски: UCI + SAN (по SAN видно шах и мат). */
@@ -42,7 +41,6 @@ interface BoardState {
   /** Цвет короля под шахом (по SAN последнего хода). */
   checked: PieceColor | null;
   mated: boolean;
-  playing: boolean;
   /**
    * Чьими глазами смотрим: 'w' — белые внизу, 'b' — доска развёрнута на 180°.
    * Экраны задают её пропом `orientation` у `GameBoard`; кнопка «Перевернуть» — через setOrientation.
@@ -59,10 +57,8 @@ interface BoardState {
    */
   premove: readonly [from: string, to: string] | null;
 
-  /** Следующий ход демо-партии. */
-  step: () => void;
+  /** Начальная позиция, без ввода и меню (уход с экрана партии). */
   reset: () => void;
-  togglePlay: () => void;
   setOrientation: (color: PieceColor) => void;
 
   /** Анимированно сыграть ход. */
@@ -120,19 +116,13 @@ function flags(ply: number, san: string) {
 
 export const useBoardStore = create<BoardState>((set, get) => ({
   ...fresh(0),
-  playing: true,
   orientation: 'w',
   onSquare: null,
 
-  step: () => {
-    const move = DEMO_MOVES[get().ply];
-    if (move) get().playMove(move);
-  },
   reset: () => {
     settlePromotion(null);
     set((s) => fresh(s.generation + 1));
   },
-  togglePlay: () => set((s) => ({ playing: !s.playing })),
   setOrientation: (orientation) => set({ orientation }),
 
   playMove: ([uci, san]) => {
@@ -203,5 +193,3 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     settlePromotion(piece);
   },
 }));
-
-export const DEMO_LENGTH = DEMO_MOVES.length;

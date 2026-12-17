@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useSyncExternalStore } from 'react';
+import { ChevronIcon } from '@/components/ui/icons';
 import { useProfile } from '@/features/profile/profileStore';
 import { Avatar } from './Avatar';
 import { ProfileModal } from './ProfileModal';
@@ -14,7 +15,7 @@ export const useIsClient = () =>
     () => false,
   );
 
-/** Плашка гостя в шапке (UX/UI §3.1): аватар + ник, клик открывает профиль и настройки. */
+/** Плашка гостя в шапке панели (UX/UI §3.1): аватар + ник + шеврон, клик открывает профиль и настройки. */
 export function GuestBadge() {
   const name = useProfile((s) => s.displayName);
   const avatar = useProfile((s) => s.avatar);
@@ -24,26 +25,14 @@ export function GuestBadge() {
     <>
       <button
         type="button"
-        className="guest-badge"
+        className="guest"
         aria-haspopup="dialog"
         aria-label={client ? `Профиль: ${name}` : 'Профиль'}
         onClick={() => setOpen(true)}
       >
-        <Avatar id={client ? avatar : null} size={28} />
+        <Avatar id={client ? avatar : null} size={34} />
         <span className="guest-name">{client ? name : ' '}</span>
-      </button>
-      {open && <ProfileModal onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
-/** Кнопка настроек в панели партии: та же модалка (заменила временный переключатель автоферзя). */
-export function SettingsButton() {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        Настройки
+        <ChevronIcon />
       </button>
       {open && <ProfileModal onClose={() => setOpen(false)} />}
     </>

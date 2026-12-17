@@ -2,13 +2,16 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ENGINE_LICENSE, STOCKFISH_JS_VERSION, STOCKFISH_VERSION } from '@/features/about/engineLicense';
 
-export const metadata: Metadata = { title: 'О проекте — Магические шахматы' };
+export const metadata: Metadata = { title: 'О проекте — Chess-Huess' };
 
 export default function AboutPage() {
   return (
-    <main>
-      <header className="home-header">
-        <h1>Магические шахматы</h1>
+    <main className="page">
+      <header className="page-head">
+        <Link className="brand" href="/">
+          <img src="/assets/pieces/cburnett/wN.svg" alt="" width={24} height={24} />
+          Chess-Huess
+        </Link>
         <Link className="quiet-link" href="/">
           ← К доске
         </Link>
@@ -41,6 +44,14 @@ export default function AboutPage() {
               </a>
             </li>
           </ul>
+        </section>
+
+        <section className="about-credit" aria-labelledby="about-art">
+          <h3 id="about-art">Фигуры и шрифты</h3>
+          <p>
+            Фигуры — открытый набор cburnett (автор Colin M.L. Burnett). Шрифты Alegreya SC и Alegreya Sans — Juan Pablo
+            del Peral, Huerta Tipográfica, лицензия SIL Open Font License 1.1.
+          </p>
         </section>
       </div>
     </main>

@@ -17,3 +17,12 @@ export function aiResultText(result: GameResult, reason: EndReason | null, me: C
   const detail = (reason && REASON[reason]) ?? '';
   return winner === me ? { title: 'Победа!', detail } : { title: 'Поражение', detail };
 }
+
+/** Характер уровней ИИ — строка под плитками сложности (docs/design/prototype/home.html). */
+export const AI_LEVEL_NOTES: Readonly<Record<1 | 2 | 3 | 4 | 5, string>> = {
+  1: 'Только учится и часто ошибается.',
+  2: 'Знает основы, но зевает фигуры.',
+  3: 'Играет крепко, ловит грубые ошибки.',
+  4: 'Редко ошибается. Нужен план.',
+  5: 'Самый сильный. Удачи.',
+};
