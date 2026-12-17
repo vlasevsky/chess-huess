@@ -1,5 +1,5 @@
-import type { Game, GameEvent, Profile } from '@chess/contract';
-import { act, render, screen } from '@testing-library/react';
+import type { Game, GameEvent, Move, Profile } from '@chess/contract';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SocketStatus } from './socket';
 
@@ -19,6 +19,7 @@ vi.mock('./socket', () => ({
 }));
 
 import { api } from './api';
+import { __resetServerOffset } from './clock';
 import { OnlineGame } from './OnlineGame';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -37,14 +38,24 @@ function game(over: Partial<Game> = {}): Game {
   };
 }
 
-async function open(g: Game) {
+async function open(g: Game, moves: Move[] = [], status = 'Ваш ход') {
   vi.mocked(api.me).mockResolvedValue(me);
-  vi.mocked(api.getGame).mockResolvedValue({ game: g, moves: [] });
+  vi.mocked(api.getGame).mockResolvedValue({ game: g, moves });
   render(<OnlineGame gameId="g1" code={null} />);
-  await screen.findByText('Ваш ход');
+  await screen.findByText(status);
 }
 
-beforeEach(() => vi.clearAllMocks());
+const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+const move = (ply: number, uci: string, san: string, fenAfter: string, createdAt: string): Move => ({
+  gameId: 'g1', ply, uci, san, fenAfter, clockMs: null, createdAt,
+});
+const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1';
+const AFTER_E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2';
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  __resetServerOffset();
+});
 
 describe('онлайн-HUD: часы и баннеры', () => {
   it('часы на плашках; меньше 30 с — тревожный цвет и пульсация у того, чей ход', async () => {
@@ -86,6 +97,69 @@ describe('онлайн-HUD: часы и баннеры', () => {
     await open(game({ currentFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/R1BQKBNR w KQkq - 0 1' }));
     expect(screen.getByTestId('plate-top')).toContainElement(screen.getByRole('img', { name: 'Взято: конь. Перевес +3' }));
     expect(screen.getByTestId('plate-bottom').querySelector('.play-material')).toBeNull();
+  });
+});
+
+describe('онлайн: 30 секунд на первый ход', () => {
+  const banner = () => screen.queryByTestId('first-move-banner');
+
+  it('мой первый ход: отсчёт от входа соперника, info; ничьей нет', async () => {
+    await open(game({ updatedAt: ago(6_000) }));
+    expect(banner()).toHaveClass('info');
+    expect(banner()).toHaveTextContent('Ваш первый ход. Партия отменится через 24 с');
+    expect(screen.getByText('Сделайте первый ход за 30 секунд, иначе партия отменится.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Предложить ничью' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Сдаться' })).toBeInTheDocument();
+  });
+
+  it('≤ 10 с и мой ход — urgent', async () => {
+    await open(game({ updatedAt: ago(23_000) }));
+    expect(banner()).toHaveClass('urgent');
+    expect(banner()).toHaveTextContent('через 7 с');
+    expect(screen.getByText(/Осталось 10 секунд\.$/)).toBeInTheDocument();
+  });
+
+  it('ждём первый ход соперника: отсчёт от хода белых, не краснеет', async () => {
+    await open(game({ updatedAt: ago(60_000), currentFen: AFTER_E4 }), [move(1, 'e2e4', 'e4', AFTER_E4, ago(25_000))], 'Ход соперника');
+    expect(banner()).toHaveClass('info');
+    expect(banner()).toHaveTextContent('Ждём первый ход соперника. Партия отменится через 5 с');
+  });
+
+  it('после двух полуходов баннера нет, ничья доступна', async () => {
+    await open(game({ updatedAt: ago(60_000), currentFen: AFTER_E5 }), [
+      move(1, 'e2e4', 'e4', AFTER_E4, ago(50_000)),
+      move(2, 'e7e5', 'e5', AFTER_E5, ago(40_000)),
+    ]);
+    expect(banner()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Предложить ничью' })).toBeInTheDocument();
+  });
+
+  it('баннер связи важнее подсказки', async () => {
+    await open(game({ updatedAt: ago(5_000) }));
+    act(() => handlers.onStatus!('reconnecting'));
+    expect(banner()).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('Соединение потеряно, переподключаемся…');
+    act(() => handlers.onStatus!('online'));
+    expect(banner()).toBeInTheDocument();
+  });
+
+  it('отсчёт дошёл до 0, а game_over нет — через 2 с сверка через GET', async () => {
+    await open(game({ updatedAt: ago(30_500) }));
+    expect(banner()).toHaveTextContent('через 0 с');
+    expect(api.getGame).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(api.getGame).toHaveBeenCalledTimes(2), { timeout: 3000 });
+  });
+
+  it('отмена за первый ход: причина в карточке и в панели, баннер пропал', async () => {
+    await open(game({ updatedAt: ago(5_000) }));
+    const g = game({ status: 'aborted', result: '*', endReason: null });
+    vi.mocked(api.getGame).mockResolvedValue({ game: g, moves: [] });
+    act(() => handlers.onEvent!({ type: 'game_over', game: g, serverNow: NOW }));
+    const card = await screen.findByRole('dialog', { name: 'Итог партии' });
+    expect(card).toHaveTextContent('Партия отменена');
+    expect(card).toHaveTextContent('Вы не сделали первый ход за 30 секунд');
+    expect(document.querySelector('.play-status')).toHaveTextContent('Партия отмененаВы не сделали первый ход за 30 секунд');
+    expect(banner()).toBeNull();
   });
 });
 

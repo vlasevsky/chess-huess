@@ -14,6 +14,7 @@ import { DrawOfferNotice, OfferDrawButton, ResignButton } from '@/components/gam
 import { choosePromotion } from '@/features/game/promotion';
 import { formatClock, LOW_TIME_MS } from '@/features/local/clock';
 import { onlineRemaining, serverNow, timeControlText } from './clock';
+import { firstMoveBanner, firstMoveDeadline, type FirstMoveBanner } from './firstMove';
 import { clickSquare, EMPTY_INPUT } from './moveInput';
 import { myColor, rulesFor, useOnlineStore } from './onlineStore';
 import { subscribeGame, trackActivity } from './socket';
@@ -238,22 +239,46 @@ function GameHud({ color }: { color: Color | null }) {
   const offerByOpp = game.drawOfferBy === opp;
   const offerByMe = game.drawOfferBy === me;
   const over = phase === 'over';
-  const now = useServerTicker(!over && game.clockRunningSince !== null);
+  // Срок первого хода (полуходы 0 и 1); дальше — обычные часы.
+  const deadline = over ? null : firstMoveDeadline(game, moves);
+  const now = useServerTicker(!over && (game.clockRunningSince !== null || deadline !== null));
   const clockOf = (c: Color) => onlineRemaining(game, c, now);
   const flagged = !over && game.clockRunningSince !== null && clockOf(turn) === 0;
-  useFlagResync(flagged);
+  // По нашим часам срок первого хода вышел, а `game_over` нет — та же сверка, что и при флаге.
+  const firstMoveExpired = deadline !== null && now >= deadline;
+  useFlagResync(flagged || firstMoveExpired);
   const oppOffline = !over && color !== null && socket === 'online' && presence?.[opp] === 'offline';
   const material = useMaterial(game.currentFen, game.initialFen);
+  const connection = socket === 'reconnecting' ? 'Соединение потеряно, переподключаемся…' : oppOffline ? 'Соперник переподключается…' : null;
+  // Слот баннера один: баннер связи важнее подсказки о первом ходе.
+  const firstMove = !connection && deadline !== null ? firstMoveBanner(turn, color, deadline, now) : null;
+  const aborted = over && game.status === 'aborted';
 
   return (
     <>
-      <ReconnectBanner text={socket === 'reconnecting' ? 'Соединение потеряно, переподключаемся…' : oppOffline ? 'Соперник переподключается…' : null} />
+      <BannerSlot>
+        {connection ? (
+          <ReconnectBanner key={connection} text={connection} />
+        ) : (
+          firstMove && <FirstMoveNotice key={deadline} banner={firstMove} />
+        )}
+      </BannerSlot>
       <Plate info={player(opp)} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={clockOf(opp)} material={material} />
       <Plate info={player(me)} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={clockOf(me)} material={material} />
 
       <aside className="play-panel" aria-label="Партия">
         <p className="play-status" aria-live="polite">
-          {over ? 'Партия окончена' : turn === me ? 'Ваш ход' : 'Ход соперника'}
+          {aborted ? (
+            <>
+              Партия отменена<small>{resultText(game, color).detail}</small>
+            </>
+          ) : over ? (
+            'Партия окончена'
+          ) : turn === me ? (
+            'Ваш ход'
+          ) : (
+            'Ход соперника'
+          )}
         </p>
         <ol className="play-moves">
           {pairs(moves.map((m) => m.san)).map(([w, b], i) => (
@@ -269,10 +294,13 @@ function GameHud({ color }: { color: Color | null }) {
         <div className="play-buttons">
           {!over && color && (
             <>
-              <OfferDrawButton
-                offer={offerByMe ? 'mine' : offerByOpp ? 'theirs' : null}
-                onOffer={() => void store.draw('offer')}
-              />
+              {/* До первых ходов обеих сторон ничья не нужна, а её предложение сдвинуло бы `updatedAt` — срок белых. */}
+              {moves.length >= 2 && (
+                <OfferDrawButton
+                  offer={offerByMe ? 'mine' : offerByOpp ? 'theirs' : null}
+                  onOffer={() => void store.draw('offer')}
+                />
+              )}
               <ResignButton onResign={() => void store.resign()} />
             </>
           )}
@@ -392,16 +420,38 @@ function useFlagResync(flagged: boolean) {
   }, [flagged]);
 }
 
-/** Баннер связи поверх верхней границы сцены: не блокирует доску и не уводит из партии. */
-function ReconnectBanner({ text }: { text: string | null }) {
+/** Слот баннера поверх верхней границы сцены: не блокирует доску и не уводит из партии. */
+function BannerSlot({ children }: { children: React.ReactNode }) {
   return (
     <div className="play-banner-slot" aria-live="polite">
-      {text && (
-        <div key={text} className="play-banner warn" role="status">
-          <span className="play-banner-spinner" aria-hidden />
-          {text}
-        </div>
-      )}
+      {children}
+    </div>
+  );
+}
+
+/** Баннер связи: «Соединение потеряно…», «Соперник переподключается…». */
+function ReconnectBanner({ text }: { text: string }) {
+  return (
+    <div className="play-banner warn" role="status">
+      <span className="play-banner-spinner" aria-hidden />
+      {text}
+    </div>
+  );
+}
+
+/**
+ * «30 секунд на первый ход» (docs/design/first-move.md): живой отсчёт, `urgent` при ≤ 10 с и моём ходе.
+ * Число тикает только визуально; скринридеру — статичная фраза и одно «Осталось 10 секунд».
+ */
+function FirstMoveNotice({ banner }: { banner: FirstMoveBanner }) {
+  return (
+    <div className={`play-banner ${banner.kind}`} role="status" data-testid="first-move-banner">
+      <span className="play-hourglass" aria-hidden />
+      <span aria-hidden>
+        {banner.mine ? <b>{banner.lead}</b> : banner.lead} Партия отменится через <span className="play-banner-num">{banner.sec}</span>
+        {'\u00a0'}с
+      </span>
+      <span className="visually-hidden">{banner.sr}</span>
     </div>
   );
 }

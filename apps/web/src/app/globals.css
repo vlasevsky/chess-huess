@@ -294,6 +294,7 @@ header h1 { margin: 0; font-size: 18px; color: var(--accent); }
   backdrop-filter: blur(8px);
 }
 .play-status { margin: 0; font-weight: 600; color: var(--accent); }
+.play-status small { display: block; margin-top: 4px; font-weight: 400; font-size: 13px; color: var(--fg); opacity: 0.8; }
 .play-moves {
   flex: 1;
   overflow-y: auto;
@@ -338,6 +339,38 @@ header h1 { margin: 0; font-size: 18px; color: var(--accent); }
   border-top-color: #fff3c4;
   animation: banner-spin 0.9s linear infinite;
 }
+/* «30 секунд на первый ход» (CHE-56/58): тот же слот, что и баннер связи. */
+.play-banner.info {
+  background: rgba(20, 18, 26, 0.92);
+  border: 1px solid rgba(201, 165, 74, 0.45);
+  border-top: 0;
+  color: var(--fg);
+}
+.play-banner.urgent {
+  background: rgba(92, 34, 26, 0.94);
+  border: 1px solid rgba(255, 143, 122, 0.55);
+  border-top: 0;
+  color: #ffe1d9;
+  transition: background-color 200ms ease-out, border-color 200ms ease-out;
+}
+.play-banner b { font-weight: 600; }
+.play-banner-num {
+  font: 600 15px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.play-banner.urgent .play-banner-num { color: #ff8f7a; }
+/* Песочные часы из двух треугольников; не мигают. */
+.play-hourglass {
+  width: 10px;
+  height: 14px;
+  flex: none;
+  background: currentColor;
+  color: var(--accent);
+  opacity: 0.75;
+  clip-path: polygon(0 0, 100% 0, 50% 50%, 100% 100%, 0 100%, 50% 50%);
+}
+.play-banner.urgent .play-hourglass { color: #ff8f7a; opacity: 1; }
 @keyframes banner-in { from { transform: translateY(-100%); opacity: 0.4; } }
 @keyframes banner-spin { to { transform: rotate(360deg); } }
 
