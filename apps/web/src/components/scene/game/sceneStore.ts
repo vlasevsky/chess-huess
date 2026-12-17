@@ -2,7 +2,8 @@ import type { Promotion } from '@chess/chess-core';
 import { create } from 'zustand';
 import { applyUci, initialPieces, type BoardPiece, type PieceColor } from './boardState';
 import { DEMO_MOVES } from './demoGame';
-import { impactDelay } from './motion';
+import { wasDropped } from './drop';
+import { DROP_IMPACT_DELAY, impactDelay } from './motion';
 
 export type CameraPreset = 'player' | 'top';
 
@@ -133,7 +134,8 @@ export const useSceneStore = create<SceneState>((set, get) => ({
       ply: ply + 1,
       pieces: result.pieces,
       captured: result.captured,
-      captureDelay: impactDelay(from, to),
+      // Брошенная мышью фигура уже над жертвой — удар сразу.
+      captureDelay: wasDropped(from, to) ? DROP_IMPACT_DELAY : impactDelay(from, to),
       captureFrom: from,
       lastSan: san,
       lastMove: [from, to],

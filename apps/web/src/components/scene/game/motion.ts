@@ -27,6 +27,11 @@ export function impactDelay(from: string, to: string): number {
   return TURN_DELAY + moveDuration(from, to) * 0.74;
 }
 
+/** Посадка брошенной фигуры на клетку: короткая, без дуги и разворота. */
+export const DROP_SETTLE = 0.16;
+/** Удар по жертве после дропа — к концу посадки. */
+export const DROP_IMPACT_DELAY = DROP_SETTLE * 0.6;
+
 export function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 }

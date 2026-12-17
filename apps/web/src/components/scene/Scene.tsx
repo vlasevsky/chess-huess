@@ -17,6 +17,7 @@ import { AnimatedPiece, DyingPiece } from './pieces/AnimatedPiece';
 import { useAutoplay } from './game/useAutoplay';
 import { useSceneStore, type CameraPreset } from './game/sceneStore';
 import { squareToWorld } from './game/coords';
+import { pressFromEvent } from './board/press';
 import { SceneControls } from './SceneControls';
 
 const BG = '#0a0c15';
@@ -92,7 +93,7 @@ function Pieces() {
             spawnDelay={0.15 + Math.hypot(x, z) * 0.09}
             mated={mated && p.id === checkedKing?.id}
             lifted={p.square === selected}
-            onSelect={onSquare ?? undefined}
+            onSelect={onSquare ? pressFromEvent : undefined}
           />
         );
       })}
