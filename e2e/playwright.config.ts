@@ -5,7 +5,10 @@ const baseURL = process.env.BASE_URL ?? 'http://localhost:3000';
 export default defineConfig({
   testDir: './tests',
   timeout: 60_000,
-  reporter: [['list']],
+  // В CI: без .only, один ретрай против флаков SwiftShader, отчёт GitHub + HTML-артефакт.
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never' }]] : [['list']],
   use: {
     baseURL,
     viewport: { width: 1440, height: 900 },
@@ -19,7 +22,8 @@ export default defineConfig({
   webServer: process.env.BASE_URL
     ? undefined
     : {
-        command: 'pnpm --filter @chess/web dev',
+        // В CI гоняем прод-сборку (`pnpm build` перед e2e): быстрее и ближе к Vercel, чем dev.
+        command: process.env.CI ? 'pnpm --filter @chess/web start' : 'pnpm --filter @chess/web dev',
         url: baseURL,
         reuseExistingServer: true,
         timeout: 120_000,

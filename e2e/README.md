@@ -5,3 +5,5 @@
 
 Браузер: `pnpm --filter @chess/e2e exec playwright install chromium` (в облаке Claude уже установлен; если версия другая — `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome`).
 WebGL в headless идёт через SwiftShader: медленно (~2 fps), для проверки анимаций временно замедляй часы сцены.
+
+**CI** (`.github/workflows/ci.yml`, job `e2e`): на каждый PR и push в `main` собирает веб (`next build`) и гоняет `pnpm --filter @chess/e2e e2e` с `CI=1` — Playwright сам поднимает `next start`, один ретрай, при падении отчёт в артефакте `e2e-report`. Сервер для smoke не нужен.
