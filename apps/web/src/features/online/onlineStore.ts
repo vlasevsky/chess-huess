@@ -1,6 +1,7 @@
 import { createGame, type ChessGame } from '@chess/chess-core';
 import type { Color, Game, GameEvent, InvitePreview, Move, PresenceStatus, Profile } from '@chess/contract';
 import { create } from 'zustand';
+import { syncProfile } from '@/features/profile/sync';
 import { api, ApiRequestError } from './api';
 import type { SocketStatus } from './socket';
 
@@ -90,6 +91,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     try {
       const me = await api.me();
       set({ me });
+      // Ник и аватар из localStorage — на сервер до входа в партию, чтобы соперник их увидел.
+      await syncProfile();
       try {
         const { game, moves } = await api.getGame(gameId);
         set({ game, moves, phase: phaseOf(game) });
