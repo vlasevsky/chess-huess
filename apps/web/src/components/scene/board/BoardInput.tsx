@@ -61,25 +61,13 @@ const DRAG_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(BOARD_TOP + DRA
 
 /**
  * Ведёт перетаскивание: слушает указатель на всём окне (фигура не теряется, если курсор
- * ушёл с канваса), проецирует его на плоскость на высоте поднятой фигуры и отключает
- * вращение камеры, пока нажата фигура.
+ * ушёл с канваса) и проецирует его на плоскость на высоте поднятой фигуры.
+ * Камера мышью не управляется вовсе (3D* §2), так что выключать её на время drag не нужно.
  */
 function DragController() {
   const camera = useThree((s) => s.camera);
   const dom = useThree((s) => s.gl.domElement);
-  const controls = useThree((s) => s.controls) as { enabled: boolean } | null;
-  const pressed = useDragStore((s) => s.pressed);
   const dragging = useDragStore((s) => s.dragging);
-
-  useEffect(() => {
-    if (!controls || !pressed) return;
-    controls.enabled = false;
-    // camera-controls при выключении сбрасывает touch-action — без него мобильный браузер начнёт скролл.
-    dom.style.touchAction = 'none';
-    return () => {
-      controls.enabled = true;
-    };
-  }, [controls, pressed, dom]);
 
   useEffect(() => {
     if (dragging) setCursor('grabbing');

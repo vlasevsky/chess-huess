@@ -1,11 +1,11 @@
 'use client';
 
-import { Canvas, useThree } from '@react-three/fiber';
-import { CameraControls, Environment, Lightformer, PerformanceMonitor, Sparkles, Stars } from '@react-three/drei';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Environment, Lightformer, PerformanceMonitor, Sparkles, Stars } from '@react-three/drei';
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
-import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useMemo, useRef, useState, type ReactNode } from 'react';
 import { skyTexture } from './board/textures';
 import { Board } from './board/Board';
 import { BoardInput } from './board/BoardInput';
@@ -15,58 +15,48 @@ import { Candles } from './effects/Candles';
 import { CheckAura } from './effects/CheckAura';
 import { AnimatedPiece, DyingPiece } from './pieces/AnimatedPiece';
 import { useAutoplay } from './game/useAutoplay';
-import { useSceneStore, type CameraPreset } from './game/sceneStore';
+import { useSceneStore } from './game/sceneStore';
+import { cameraPosition, cameraView, FOV, type CameraView } from './game/camera';
+import { angleDelta } from './game/motion';
 import { squareToWorld } from './game/coords';
 import { pressFromEvent } from './board/press';
 import { SceneControls } from './SceneControls';
 
 const BG = '#0a0c15';
 
-const FOV = 40;
+/** Начальная позиция до первого кадра (вид из-за белых). */
+const INITIAL_CAMERA = cameraPosition(cameraView('player', 'w', 16 / 9));
 
-const PRESETS: Record<CameraPreset, [number, number, number, number, number, number]> = {
-  player: [0, 7.4, 9.4, 0, 0, 0.5],
-  // Почти отвесно, но с наклоном к игроку: иначе при повороте за чёрных направление «вверх» не определено.
-  top: [0, 14, 1.4, 0, 0, 0.9],
-};
-/** На узком (портретном) экране смотрим круче сверху: доска занимает больше высоты. */
-const PORTRAIT_PLAYER: [number, number, number, number, number, number] = [0, 11, 5.2, 0, 0, 0.6];
+/** Скорость сближения с целевым видом: ~0.4 с на смену пресета или разворот (3D* §4). */
+const CAMERA_RATE = 8;
 
-/** Полуширина, которая должна влезть в кадр по горизонтали (доска + часть рамки). */
-const FIT_HALF_WIDTH = 4.6;
-
-/** Плавный перелёт камеры между пресетами; на узких экранах камера отъезжает, чтобы доска влезла по ширине. */
+/**
+ * Камера без пользовательского управления (3D* §2): ни вращения, ни зума, ни панорамы мышью.
+ * Вид задают пресет, ориентация и размер окна; смена плавная и прерываемая. Разворот за чёрных —
+ * облёт вокруг доски по азимуту, а не прямой перелёт над ней.
+ */
 function CameraRig() {
-  const ref = useRef<CameraControls>(null);
+  const camera = useThree((s) => s.camera);
   const preset = useSceneStore((s) => s.camera);
   const orientation = useSceneStore((s) => s.orientation);
   const aspect = useThree((s) => s.size.width / s.size.height);
-  const first = useRef(true);
+  const goal = useMemo(() => cameraView(preset, orientation, aspect), [preset, orientation, aspect]);
+  const view = useRef<CameraView | null>(null);
+  const look = useMemo(() => new THREE.Vector3(), []);
 
-  useEffect(() => {
-    const portrait = aspect < 0.9;
-    const base = portrait && preset === 'player' ? PORTRAIT_PLAYER : PRESETS[preset];
-    // За чёрных — та же точка, повёрнутая на 180° вокруг центра доски.
-    const flip = orientation === 'b' ? -1 : 1;
-    const [x, y, z, tx, ty, tz] = [base[0] * flip, base[1], base[2] * flip, base[3] * flip, base[4], base[5] * flip];
-    const dist = Math.hypot(x - tx, y - ty, z - tz);
-    const halfFov = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-    const k = Math.max(1, FIT_HALF_WIDTH / (halfFov * aspect) / dist);
-    ref.current?.setLookAt(tx + (x - tx) * k, ty + (y - ty) * k, tz + (z - tz) * k, tx, ty, tz, !first.current);
-    first.current = false;
-  }, [preset, aspect, orientation]);
+  useFrame((_, dt) => {
+    const v = (view.current ??= { ...goal, target: [...goal.target] });
+    const k = 1 - Math.exp(-CAMERA_RATE * Math.min(dt, 0.1));
+    v.elevation += (goal.elevation - v.elevation) * k;
+    v.azimuth += angleDelta(v.azimuth, goal.azimuth) * k;
+    v.distance += (goal.distance - v.distance) * k;
+    const [tx, ty, tz] = v.target;
+    v.target = [tx + (goal.target[0] - tx) * k, ty + (goal.target[1] - ty) * k, tz + (goal.target[2] - tz) * k];
+    camera.position.set(...cameraPosition(v));
+    camera.lookAt(look.set(...v.target));
+  });
 
-  return (
-    <CameraControls
-      ref={ref}
-      makeDefault
-      minDistance={6}
-      maxDistance={40}
-      maxPolarAngle={Math.PI / 2.25}
-      truckSpeed={0}
-      smoothTime={0.6}
-    />
-  );
+  return null;
 }
 
 function Pieces() {
@@ -194,10 +184,12 @@ export function Scene({ mode = 'demo', children, onContextLost }: SceneProps) {
       <Canvas
         shadows
         dpr={[1, dpr]}
-        camera={{ position: PRESETS.player.slice(0, 3) as [number, number, number], fov: FOV, near: 0.1, far: 120 }}
+        camera={{ position: INITIAL_CAMERA, fov: FOV, near: 0.1, far: 120 }}
         gl={{ antialias: false, powerPreference: 'high-performance' }}
         data-testid="scene-canvas"
         onCreated={({ gl }) => {
+          // Перетаскивание фигуры пальцем не должно скроллить или масштабировать страницу.
+          gl.domElement.style.touchAction = 'none';
           gl.domElement.addEventListener('webglcontextlost', () => onContextLost?.(), { once: true });
         }}
       >

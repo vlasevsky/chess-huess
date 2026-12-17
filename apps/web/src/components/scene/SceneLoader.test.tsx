@@ -16,6 +16,7 @@ vi.mock('./Scene', () => ({
 }));
 
 import { SceneLoader } from './SceneLoader';
+import { useSceneStore } from './game/sceneStore';
 
 beforeEach(() => {
   webgl.available = false;
@@ -59,5 +60,16 @@ describe('SceneLoader без WebGL', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Перезапустить 3D' }));
     // Повторный запуск снова не удался — остаёмся на 2D, но уже с сообщением «недоступна».
     expect(await screen.findByText('3D-сцена недоступна', {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+});
+
+describe('SceneLoader: ориентация', () => {
+  it('проп orientation разворачивает доску за чёрных, по умолчанию белые внизу', async () => {
+    const { rerender } = render(<SceneLoader mode="play" orientation="b" />);
+    await screen.findByRole('alert');
+    expect(useSceneStore.getState().orientation).toBe('b');
+    expect(screen.getAllByRole('button')[0]).toHaveAccessibleName(/^h1/);
+    rerender(<SceneLoader mode="play" />);
+    expect(useSceneStore.getState().orientation).toBe('w');
   });
 });

@@ -5,7 +5,7 @@ import { CONFIRM_ARM_MS } from '@/components/game/ConfirmButton';
 
 // WebGL в jsdom нет — подменяем саму сцену.
 vi.mock('@/components/scene/SceneLoader', () => ({
-  SceneLoader: () => <div data-testid="scene-stub" />,
+  SceneLoader: ({ orientation }: { orientation?: string }) => <div data-testid="scene-stub" data-orientation={orientation} />,
 }));
 
 import { LocalGame } from './LocalGame';
@@ -34,7 +34,7 @@ describe('LocalGame', () => {
     expect(screen.getByText('Ход белых')).toBeInTheDocument();
     // Белые всегда внизу.
     expect(screen.getByTestId('plate-w')).toHaveClass('bottom');
-    expect(useSceneStore.getState().orientation).toBe('w');
+    expect(screen.getByTestId('scene-stub')).toHaveAttribute('data-orientation', 'w');
   });
 
   it('«Без лимита» — часы скрыты', () => {
