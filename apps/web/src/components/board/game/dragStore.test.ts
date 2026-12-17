@@ -2,17 +2,16 @@ import { createGame, type ChessGame } from '@chess/chess-core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clickSquare } from '@/features/online/moveInput';
 import { markDropped, wasDropped } from './drop';
-import { DROP_IMPACT_DELAY, impactDelay } from './motion';
-import { cancelDrag, dragPoint, movePointer, pressSquare, releasePointer, resolvePressSquare, useDragStore } from './dragStore';
-import { squareToWorld } from './coords';
-import { useSceneStore } from './sceneStore';
+import { cancelDrag, movePointer, pressSquare, releasePointer, useDragStore } from './dragStore';
+import { squareToView } from './coords';
+import { useBoardStore } from './boardStore';
 
 /** Тот же путь, что у экрана игры: клик-клик через clickSquare, ход — в список. */
 function wire(color: 'w' | 'b', game: ChessGame = createGame()) {
   const sent: string[] = [];
   const promos: string[] = [];
-  useSceneStore.getState().setOnSquare((square) => {
-    const scene = useSceneStore.getState();
+  useBoardStore.getState().setOnSquare((square) => {
+    const scene = useBoardStore.getState();
     const r = clickSquare(game, color, scene.input, square);
     scene.setInput(r.input);
     if (r.kind === 'move') sent.push(r.uci);
@@ -23,8 +22,8 @@ function wire(color: 'w' | 'b', game: ChessGame = createGame()) {
 
 const ptr = (x = 0, y = 0) => ({ pointerId: 1, x, y });
 const at = (sq: string) => {
-  const [x, z] = squareToWorld(sq);
-  return { x, z };
+  const { col, row } = squareToView(sq, 'w');
+  return { x: col + 0.5, y: row + 0.5 };
 };
 
 /** Протащить фигуру from → to (до клетки `to` курсором) и отпустить. */
@@ -37,8 +36,8 @@ function drag(from: string, to: string | null) {
 
 beforeEach(() => {
   cancelDrag();
-  useSceneStore.getState().reset();
-  useSceneStore.getState().setOnSquare(null);
+  useBoardStore.getState().reset();
+  useBoardStore.getState().setOnSquare(null);
 });
 
 describe('drag-and-drop фигуры', () => {
@@ -67,14 +66,14 @@ describe('drag-and-drop фигуры', () => {
     expect(useDragStore.getState().dragging).toBeNull();
     movePointer(ptr(20, -20), at('f3'), 'f3');
     expect(useDragStore.getState()).toMatchObject({ dragging: 'g1', hover: 'f3' });
-    expect(dragPoint).toEqual(at('f3'));
+    expect(useDragStore.getState().point).toEqual(at('f3'));
   });
 
   it('нелегальный дроп возвращает фигуру: хода нет, выбор остаётся', () => {
     const { sent } = wire('w');
     drag('e2', 'e5');
     expect(sent).toEqual([]);
-    expect(useSceneStore.getState().input.selected).toBe('e2');
+    expect(useBoardStore.getState().input.selected).toBe('e2');
     expect(useDragStore.getState().dragging).toBeNull();
     drag('e2', null); // мимо доски
     expect(sent).toEqual([]);
@@ -84,7 +83,7 @@ describe('drag-and-drop фигуры', () => {
     const { sent } = wire('w');
     pressSquare('e2', ptr());
     releasePointer(ptr(), 'e2');
-    expect(useSceneStore.getState().input.selected).toBe('e2');
+    expect(useBoardStore.getState().input.selected).toBe('e2');
     expect(pressSquare('e4', ptr())).toBe(false);
     releasePointer(ptr(), 'e4');
     expect(sent).toEqual(['e2e4']);
@@ -96,14 +95,14 @@ describe('drag-and-drop фигуры', () => {
     releasePointer(ptr(), 'e2');
     pressSquare('e2', ptr());
     releasePointer(ptr(), 'e2');
-    expect(useSceneStore.getState().input.selected).toBeNull();
+    expect(useBoardStore.getState().input.selected).toBeNull();
   });
 
   it('чужой ход во время перетаскивания: выбор сброшен — дроп не делает хода', () => {
     const { sent } = wire('w');
     pressSquare('e2', ptr());
     movePointer(ptr(20, 20), at('e3'), 'e3');
-    useSceneStore.getState().setInput({ selected: null, targets: [] });
+    useBoardStore.getState().setInput({ selected: null, targets: [] });
     releasePointer(ptr(), 'e4');
     expect(sent).toEqual([]);
   });
@@ -119,7 +118,7 @@ describe('drag-and-drop фигуры', () => {
     wire('w');
     pressSquare('e2', ptr());
     expect(pressSquare('d2', { pointerId: 2, x: 0, y: 0 })).toBe(false);
-    expect(useSceneStore.getState().input.selected).toBe('e2');
+    expect(useBoardStore.getState().input.selected).toBe('e2');
   });
 
   it('без обработчика (демо) нажатия ничего не делают', () => {
@@ -128,8 +127,8 @@ describe('drag-and-drop фигуры', () => {
 });
 
 describe('посадка после дропа', () => {
-  it('взятие брошенной фигурой бьёт жертву сразу, обычный ход — после перелёта', () => {
-    const s = useSceneStore.getState;
+  it('ход, брошенный мышью, доска сажает с места, обычный — перелётом', () => {
+    const s = useBoardStore.getState;
     s().loadMoves([
       ['e2e4', 'e4'],
       ['d7d5', 'd5'],
@@ -137,19 +136,8 @@ describe('посадка после дропа', () => {
     markDropped('e4', 'd5');
     s().playMove(['e4d5', 'exd5']);
     expect(s().captured?.kind).toBe('p');
-    expect(s().captureDelay).toBe(DROP_IMPACT_DELAY);
+    expect(s().dropped).toBe(true);
     s().playMove(['d8d5', 'Qxd5']);
-    expect(s().captureDelay).toBe(impactDelay('d8', 'd5'));
-  });
-});
-
-describe('хитбокс по основанию', () => {
-  const occupied = new Set(['e1', 'e2']);
-  it('занятая клетка под курсором важнее верхушки ближней фигуры', () => {
-    expect(resolvePressSquare('e1', 'e2', (s) => occupied.has(s))).toBe('e2');
-  });
-  it('пустая клетка за моделью — берём саму фигуру', () => {
-    expect(resolvePressSquare('e1', 'e3', (s) => occupied.has(s))).toBe('e1');
-    expect(resolvePressSquare('e1', null, (s) => occupied.has(s))).toBe('e1');
+    expect(s().dropped).toBe(false);
   });
 });

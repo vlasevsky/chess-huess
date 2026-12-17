@@ -3,8 +3,9 @@
 import { AI_LEVEL_NAMES, AI_LEVELS, type Color } from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useMemo } from 'react';
-import { SceneLoader } from '@/components/scene/SceneLoader';
-import { useSceneStore } from '@/components/scene/game/sceneStore';
+import { GameBoard } from '@/components/board/GameBoard';
+import { FlipButton } from '@/components/board/FlipButton';
+import { useBoardStore } from '@/components/board/game/boardStore';
 import { SettingsButton } from '@/components/profile/GuestBadge';
 import { Avatar } from '@/components/profile/Avatar';
 import { useProfile } from '@/features/profile/profileStore';
@@ -43,8 +44,8 @@ export function AiGame() {
   useAiTurn();
 
   return (
-    <section className="scene" aria-label="3D-сцена">
-      <SceneLoader mode="play" orientation={phase === 'setup' ? 'w' : me} />
+    <section className="scene" aria-label="Доска">
+      <GameBoard mode="play" orientation={phase === 'setup' ? 'w' : me} />
       <div className="play-overlay">
         {loaded && phase === 'setup' && <SetupCard />}
         {phase !== 'setup' && <AiHud />}
@@ -61,14 +62,14 @@ function useSceneSync() {
   const thinking = useAiStore((s) => s.thinking);
 
   useEffect(() => {
-    const scene = useSceneStore.getState();
+    const scene = useBoardStore.getState();
     const target = moves.map((m) => [m.uci, m.san] as const);
     if (target.length === scene.ply + 1) scene.playMove(target.at(-1)!);
     else if (target.length !== scene.ply) scene.loadMoves(target);
   }, [moves]);
 
   useEffect(() => {
-    const scene = useSceneStore.getState();
+    const scene = useBoardStore.getState();
     scene.loadMoves([]);
     return () => {
       scene.setOnSquare(null);
@@ -79,7 +80,7 @@ function useSceneSync() {
   }, []);
 
   useEffect(() => {
-    const scene = useSceneStore.getState();
+    const scene = useBoardStore.getState();
     const myTurn = phase === 'playing' && !thinking;
     scene.setOnSquare(myTurn ? onSquare : null);
     if (phase !== 'playing') {
@@ -135,7 +136,7 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
 function onSquare(square: string) {
   const { phase, moves, me, thinking } = useAiStore.getState();
   if (phase !== 'playing' || thinking) return;
-  const scene = useSceneStore.getState();
+  const scene = useBoardStore.getState();
   const r = clickSquare(rulesOf(moves), me, scene.input, square);
   scene.setInput(r.input);
   if (r.kind === 'move') useAiStore.getState().move(r.uci);
@@ -144,7 +145,7 @@ function onSquare(square: string) {
 
 async function promote(from: string, to: string, color: Color, ply: number) {
   const piece = await choosePromotion({ from, to, color });
-  useSceneStore.getState().setInput(EMPTY_INPUT);
+  useBoardStore.getState().setInput(EMPTY_INPUT);
   const s = useAiStore.getState();
   // Пока выбирали фигуру, игрок мог сдаться — тогда хода нет.
   if (piece && s.phase === 'playing' && s.moves.length === ply) s.move(from + to + piece);
@@ -203,7 +204,6 @@ function AiHud() {
   const level = useAiStore((s) => s.level);
   const thinking = useAiStore((s) => s.thinking);
   const engineError = useAiStore((s) => s.engineError);
-  const camera = useSceneStore((s) => s.camera);
   const over = phase === 'over';
   const turn = turnOf(moves);
   const ai: Color = me === 'w' ? 'b' : 'w';
@@ -265,14 +265,7 @@ function AiHud() {
         </ol>
         <div className="play-buttons">
           {!over && <ResignButton onResign={() => store.resign()} />}
-          <button
-            type="button"
-            className="btn"
-            aria-pressed={camera === 'top'}
-            onClick={() => useSceneStore.getState().setCamera(camera === 'top' ? 'player' : 'top')}
-          >
-            Сверху
-          </button>
+          <FlipButton />
         </div>
         {!over && <SettingsButton />}
       </aside>

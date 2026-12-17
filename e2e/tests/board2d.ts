@@ -2,8 +2,8 @@ import { expect, type Page } from '@playwright/test';
 
 /**
  * Общее для сценариев, где ходы делаются кликами по 2D-доске (CHE-35).
- * Chromium без WebGL показывает вместо 3D-сцены 2D-доску (CHE-28/CHE-52): клетки — кнопки
- * с `data-square`, ввод «клик по фигуре — клик по цели». Это надёжнее, чем целиться в 3D на SwiftShader.
+ * Доска — DOM (CHE-38): клетки — кнопки
+ * с `data-square`, ввод «клик по фигуре — клик по цели». Флаги NO_WEBGL остались от 3D-сцены: доске WebGL не нужен.
  */
 export const NO_WEBGL = {
   launchOptions: {

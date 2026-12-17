@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 // WebGL в jsdom нет — подменяем саму сцену.
-vi.mock('@/components/scene/SceneLoader', () => ({
-  SceneLoader: () => <div data-testid="scene-stub" />,
+vi.mock('@/components/board/GameBoard', () => ({
+  GameBoard: () => <div data-testid="scene-stub" />,
 }));
 
 import HomePage from './page';
@@ -12,7 +12,7 @@ describe('HomePage', () => {
   it('рендерит заголовок и контейнер сцены', () => {
     render(<HomePage />);
     expect(screen.getByRole('heading', { name: 'Магические шахматы' })).toBeInTheDocument();
-    expect(screen.getByLabelText('3D-сцена')).toContainElement(screen.getByTestId('scene-stub'));
+    expect(screen.getByLabelText('Доска')).toContainElement(screen.getByTestId('scene-stub'));
   });
 
   it('кнопка «Вдвоём» ведёт на /local', () => {

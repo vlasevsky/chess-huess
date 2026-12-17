@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { GuestBadge } from '@/components/profile/GuestBadge';
-import { SceneLoader } from '@/components/scene/SceneLoader';
+import { GameBoard } from '@/components/board/GameBoard';
 
 export default function HomePage() {
   return (
@@ -23,8 +23,8 @@ export default function HomePage() {
         </Link>
         <GuestBadge />
       </header>
-      <section className="scene" aria-label="3D-сцена">
-        <SceneLoader />
+      <section className="scene" aria-label="Доска">
+        <GameBoard />
       </section>
     </main>
   );

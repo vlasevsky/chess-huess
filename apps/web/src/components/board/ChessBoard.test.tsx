@@ -1,0 +1,129 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useSettings } from '@/features/settings/settingsStore';
+import { useBoardStore } from './game/boardStore';
+import { ChessBoard } from './ChessBoard';
+import { GameBoard } from './GameBoard';
+import { cancelDrag } from './game/dragStore';
+import { CBURNETT, useBoardTheme } from './theme';
+
+afterEach(() => {
+  const s = useBoardStore.getState();
+  s.setOnSquare(null);
+  s.setOrientation('w');
+  s.loadMoves([]);
+  cancelDrag();
+});
+
+describe('ChessBoard', () => {
+  it('показывает позицию из sceneStore и подсвечивает последний ход', () => {
+    useBoardStore.getState().loadMoves([['e2e4', 'e4']]);
+    render(<ChessBoard />);
+    expect(screen.getAllByRole('button')).toHaveLength(64);
+    expect(screen.getByRole('button', { name: 'e4, белый пешка' })).toHaveClass('last');
+    expect(screen.getByRole('button', { name: 'e2' })).toHaveClass('last');
+    expect(screen.getByRole('button', { name: 'e8, чёрный король' })).toBeInTheDocument();
+  });
+
+  it('без обработчика клетки неактивны, с обработчиком клик уходит в onSquare', () => {
+    const { rerender } = render(<ChessBoard />);
+    expect(screen.getByRole('button', { name: 'e2, белый пешка' })).toBeDisabled();
+
+    const onSquare = vi.fn();
+    useBoardStore.getState().setOnSquare(onSquare);
+    rerender(<ChessBoard />);
+    fireEvent.click(screen.getByRole('button', { name: 'e2, белый пешка' }));
+    expect(onSquare).toHaveBeenCalledWith('e2');
+  });
+
+  it('показывает выбор и цели хода', () => {
+    useBoardStore.getState().setInput({ selected: 'g1', targets: ['f3', 'h3'] });
+    render(<ChessBoard />);
+    expect(screen.getByRole('button', { name: 'g1, белый конь' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'f3' })).toHaveClass('target');
+  });
+
+  it('«Показывать доступные ходы» выкл. — цели хода не подсвечиваются', () => {
+    useBoardStore.getState().setInput({ selected: 'e2', targets: ['e3', 'e4'] });
+    const { rerender } = render(<ChessBoard />);
+    expect(screen.getByRole('button', { name: 'e4' })).toHaveClass('target');
+    useSettings.getState().setShowMoves(false);
+    rerender(<ChessBoard />);
+    expect(screen.getByRole('button', { name: 'e4' })).not.toHaveClass('target');
+    expect(screen.getByRole('button', { name: 'e2, белый пешка' })).toHaveClass('selected');
+    useSettings.getState().setShowMoves(true);
+    useBoardStore.getState().setInput({ selected: null, targets: [] });
+  });
+});
+
+describe('ChessBoard: ввод указателем и слои', () => {
+  it('нажатие на фигуру выбирает её через onSquare (клик-клик и начало drag)', () => {
+    const onSquare = vi.fn((sq: string) => useBoardStore.getState().setInput({ selected: sq, targets: ['e4'] }));
+    useBoardStore.getState().setOnSquare(onSquare);
+    render(<ChessBoard />);
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'e2, белый пешка' }), { button: 0, pointerId: 1 });
+    expect(onSquare).toHaveBeenCalledWith('e2');
+    // Клик после pointerdown (detail ≥ 1) не дублирует ход.
+    fireEvent.click(screen.getByRole('button', { name: 'e2, белый пешка' }), { detail: 1 });
+    expect(onSquare).toHaveBeenCalledTimes(1);
+  });
+
+  it('фигуры — отдельный слой картинок из набора темы, набор меняется на лету', () => {
+    const { container } = render(<ChessBoard />);
+    expect(container.querySelectorAll('.cb-piece')).toHaveLength(32);
+    expect(container.querySelector('[data-piece="wk"] img')).toHaveAttribute('src', '/assets/pieces/cburnett/wK.svg');
+    act(() => useBoardTheme.getState().setLayer('pieces', { id: 'test', src: (c, k) => `/t/${c}${k}.svg` }));
+    expect(container.querySelector('[data-piece="wk"] img')).toHaveAttribute('src', '/t/wk.svg');
+    act(() => useBoardTheme.getState().setLayer('pieces', CBURNETT));
+  });
+
+  it('ход двигает фигуру transform-ом, а не пересозданием', () => {
+    const { container } = render(<ChessBoard />);
+    const pawn = container.querySelector<HTMLElement>('[data-piece="wp"][style*="translate(400%, 600%)"]');
+    expect(pawn).not.toBeNull();
+    act(() => useBoardStore.getState().playMove(['e2e4', 'e4']));
+    expect(pawn!.style.transform).toBe('translate(400%, 400%)');
+    expect(Number.parseInt(pawn!.style.transitionDuration)).toBeGreaterThan(0);
+  });
+
+  it('координаты рисуются кодом и разворачиваются за чёрных', () => {
+    useBoardStore.getState().setOrientation('b');
+    const { container } = render(<ChessBoard />);
+    expect(container.querySelector('.cb-coords.files')?.textContent).toBe('hgfedcba');
+    expect(container.querySelector('.cb-coords.ranks')?.textContent).toBe('12345678');
+    expect(screen.getAllByRole('button')[0]).toHaveAccessibleName(/^h1/);
+  });
+
+  it('меню превращения над клеткой, клик мимо отменяет ход', async () => {
+    render(<ChessBoard />);
+    let answer: Promise<unknown>;
+    act(() => {
+      answer = useBoardStore.getState().askPromotion({ from: 'e7', to: 'e8', color: 'w' });
+    });
+    expect(screen.getByRole('dialog', { name: 'Превращение пешки' })).toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByTestId('promotion-backdrop'));
+    await expect(answer!).resolves.toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('GameBoard', () => {
+  it('проп orientation разворачивает доску за чёрных, по умолчанию белые внизу', () => {
+    const { rerender } = render(<GameBoard mode="play" orientation="b" />);
+    expect(useBoardStore.getState().orientation).toBe('b');
+    expect(screen.getAllByRole('button')[0]).toHaveAccessibleName(/^h1/);
+    rerender(<GameBoard mode="play" />);
+    expect(useBoardStore.getState().orientation).toBe('w');
+  });
+
+  it('в режиме play показывает панели партии, фон — отдельным слоем', () => {
+    const { container } = render(
+      <GameBoard mode="play">
+        <p>Ваш ход</p>
+      </GameBoard>,
+    );
+    expect(screen.getByText('Ваш ход')).toBeInTheDocument();
+    expect(container.querySelector('.board-bg')).toHaveAttribute('data-layer', 'master-hall');
+    expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(64);
+  });
+});

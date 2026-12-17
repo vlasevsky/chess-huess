@@ -1,5 +1,5 @@
 import type { Promotion } from '@chess/chess-core';
-import { useSceneStore, type PromotionRequest } from '@/components/scene/game/sceneStore';
+import { useBoardStore, type PromotionRequest } from '@/components/board/game/boardStore';
 import { useSettings } from '@/features/settings/settingsStore';
 
 /**
@@ -9,5 +9,5 @@ import { useSettings } from '@/features/settings/settingsStore';
  */
 export function choosePromotion(request: PromotionRequest): Promise<Promotion | null> {
   if (useSettings.getState().autoQueen) return Promise.resolve('q');
-  return useSceneStore.getState().askPromotion(request);
+  return useBoardStore.getState().askPromotion(request);
 }

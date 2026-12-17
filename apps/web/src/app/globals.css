@@ -1,6 +1,6 @@
+@import '../styles/tokens.css';
+
 :root {
-  --bg: #0d0f17;
-  --fg: #f1e9d2;
   --accent: #c9a54a;
 }
 
@@ -29,96 +29,157 @@ header h1 { margin: 0; font-size: 18px; color: var(--accent); }
 
 .scene { flex: 1; min-height: 0; }
 
-.scene-fallback {
+/* ───── Доска темы «Зал Мастера» (CHE-38): слои фон / доска / фигуры ───── */
+
+.board-scene { position: relative; height: 100%; overflow: hidden; isolation: isolate; }
+.board-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.board-wrap {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
-  height: 100%;
-  opacity: 0.7;
-}
-
-.scene-root { position: relative; height: 100%; }
-
-/* ───── Без WebGL: сообщение и 2D-доска (CHE-28) ───── */
-
-.scene-2d { display: flex; flex-direction: column; align-items: center; overflow: hidden; }
-.board2d-wrap {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  align-self: stretch;
-  display: grid;
-  place-items: center;
-  padding: 56px 24px 12px;
+  padding: 16px;
   container-type: size;
 }
-.board2d {
+.board-scene.demo .board-wrap { padding-bottom: 88px; }
+/* В партии сверху и снизу плашки игроков, справа панель — доска между ними. */
+.board-scene.play .board-wrap { padding: 64px 316px 64px 16px; }
+.board-scene:has(.promo-backdrop) .board-wrap { z-index: 30; }
+
+.cb {
+  --side: min(100cqw, 100cqh);
+  position: relative;
+  width: var(--side);
+  height: var(--side);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cb-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 30px 40px rgba(0, 0, 0, 0.6));
+}
+.cb-grid {
+  position: absolute;
+  inset: var(--inset);
   display: grid;
-  /* minmax(0, 1fr): треки не растут под глиф — все 64 клетки одинаковые квадраты (CHE-52). */
+  /* minmax(0, 1fr): все 64 клетки одинаковые квадраты при любой расстановке (CHE-52). */
   grid-template-columns: repeat(8, minmax(0, 1fr));
   grid-template-rows: repeat(8, minmax(0, 1fr));
-  width: min(100cqw, 100cqh);
-  aspect-ratio: 1;
-  border: 6px solid #3a3226;
-  border-radius: 6px;
-  box-shadow: 0 0 0 1px rgba(201, 165, 74, 0.55), 0 24px 60px rgba(0, 0, 0, 0.55);
+  /* Перетаскивание пальцем не скроллит и не масштабирует страницу. */
+  touch-action: none;
 }
-.board2d-square {
+.cb-sq {
   position: relative;
   display: grid;
   place-items: center;
-  padding: 0;
-  border: 0;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  container-type: inline-size;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: #6b5238;
+  background-size: 400% 400%;
+  cursor: default;
 }
-.board2d-square:disabled { cursor: default; }
-.board2d-square.light { background: #d8c6a0; color: #4b5563; }
-.board2d-square.dark { background: #56606e; color: #d8c6a0; }
-.board2d-square.last { box-shadow: inset 0 0 0 100vmax rgba(201, 165, 74, 0.38); }
-.board2d-square.selected { box-shadow: inset 0 0 0 100vmax rgba(201, 165, 74, 0.6); }
-.board2d-square.check { box-shadow: inset 0 0 0 100vmax rgba(208, 64, 52, 0.6); }
-.board2d-square.target::after {
-  content: '';
-  position: absolute;
+.cb.interactive .cb-sq:not(:disabled) { cursor: pointer; }
+.cb-sq::before, .cb-sq::after { content: ''; position: absolute; pointer-events: none; }
+.cb-sq::before { inset: 0; }
+.cb-sq.last::before { background: var(--sq-last); }
+.cb-sq.selected::before {
+  background: var(--sq-selected);
+  box-shadow: inset 0 0 0 3px rgba(255, 236, 170, 0.9), inset 0 0 18px rgba(255, 226, 140, 0.8);
+}
+.cb-sq.hover::before { background: rgba(255, 240, 200, 0.22); box-shadow: inset 0 0 0 3px rgba(255, 236, 170, 0.55); }
+.cb-sq.check::before { background: radial-gradient(circle, var(--sq-check) 0%, rgba(226, 52, 36, 0.55) 38%, rgba(226, 52, 36, 0) 72%); }
+.cb-sq.check.mate::before { background: radial-gradient(circle, var(--sq-check) 0%, rgba(226, 52, 36, 0.75) 50%, rgba(226, 52, 36, 0.2) 80%); }
+.cb-sq.target::after {
   width: 28%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: rgba(23, 19, 10, 0.35);
+  background: var(--sq-hint);
+  box-shadow: 0 0 0 calc(var(--side) * 0.0035) rgba(255, 220, 130, 0.6);
 }
-.board2d-square.target.capture::after { width: 86%; background: none; border: 4px solid rgba(23, 19, 10, 0.35); }
-.board2d-square:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; z-index: 1; }
-.board2d-piece {
-  font-family: 'DejaVu Sans', 'Segoe UI Symbol', 'Apple Symbols', sans-serif;
-  font-size: 78cqw;
-  line-height: 1;
-  user-select: none;
+.cb-sq.target.capture::after {
+  width: 92%;
+  background: none;
+  border: calc(var(--side) * 0.006) solid var(--sq-hint);
+  box-shadow: inset 0 0 0 calc(var(--side) * 0.003) rgba(255, 220, 130, 0.6);
 }
-.board2d-piece.w { color: #f6efdd; text-shadow: 0 0 1px #17130a, 0 0 1px #17130a, 0 2px 3px rgba(0, 0, 0, 0.45); }
-.board2d-piece.b { color: #1d1b24; text-shadow: 0 0 1px #f1e9d2, 0 2px 3px rgba(0, 0, 0, 0.35); }
-.board2d-file, .board2d-rank { position: absolute; font-size: max(9px, 16cqw); font-weight: 600; line-height: 1; }
-.board2d-file { right: 6%; bottom: 5%; }
-.board2d-rank { left: 6%; top: 5%; }
+.cb-sq:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: -3px; z-index: 1; }
 
-.scene-notice {
-  flex: none;
-  width: min(560px, calc(100% - 24px));
-  margin-bottom: 16px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  border: 1px solid rgba(201, 165, 74, 0.5);
-  border-left: 3px solid var(--accent);
-  background: rgba(20, 18, 26, 0.92);
-  font-size: 14px;
-  line-height: 1.45;
+.cb-coords {
+  position: absolute;
+  display: grid;
+  pointer-events: none;
+  font: 700 calc(var(--side) * 0.027) / 1 var(--font-ui);
+  color: var(--coord);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.7);
 }
-.scene-notice strong { color: var(--accent); }
-.scene-notice p { margin: 4px 0 0; opacity: 0.85; }
-.scene-notice .btn { margin-top: 10px; }
+.cb-coords.files {
+  left: var(--inset);
+  right: var(--inset);
+  bottom: 0;
+  height: var(--inset);
+  grid-template-columns: repeat(8, 1fr);
+  place-items: start center;
+  padding-top: calc(var(--side) * 0.012);
+}
+.cb-coords.ranks {
+  top: var(--inset);
+  bottom: var(--inset);
+  left: 0;
+  width: var(--inset);
+  grid-template-rows: repeat(8, 1fr);
+  place-items: center end;
+  padding-right: calc(var(--side) * 0.016);
+}
+
+/* Слой фигур: каждая фигура — transform в долях своей клетки, перелёт идёт на композиторе. */
+.cb-pieces { position: absolute; inset: var(--inset); pointer-events: none; }
+.cb-piece {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 12.5%;
+  height: 12.5%;
+  transition-property: transform;
+  transition-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1);
+  will-change: transform;
+}
+.cb-piece.mover { z-index: 2; }
+.cb-piece.dragging { z-index: 3; }
+.cb-piece img {
+  width: 90%;
+  height: 90%;
+  filter: drop-shadow(0 calc(var(--side) * 0.0035) calc(var(--side) * 0.003) rgba(0, 0, 0, 0.45));
+  transition: transform 140ms var(--ease-out);
+}
+.cb-piece.lifted img { transform: translateY(-4%) scale(1.04); }
+.cb-piece.dragging img { transform: scale(1.1); filter: drop-shadow(0 calc(var(--side) * 0.012) calc(var(--side) * 0.008) rgba(0, 0, 0, 0.5)); }
+.cb-piece.vanishing { z-index: 0; animation-name: cb-vanish; animation-timing-function: ease-in; animation-fill-mode: both; }
+@keyframes cb-vanish { to { opacity: 0; transform: var(--at) scale(0.8); } }
+
+/* Меню превращения — колонка из 4 фигур над клеткой, от края доски внутрь. */
+.cb-promo-anchor { position: absolute; top: var(--inset); z-index: 40; width: calc((100% - 2 * var(--inset)) / 8); }
+.cb-promo-anchor.bottom { top: auto; bottom: var(--inset); }
+.cb-promo-anchor .promo { flex-direction: column; padding: 4%; gap: 4px; transform-origin: 50% 0; }
+.cb-promo-anchor.bottom .promo { flex-direction: column-reverse; transform-origin: 50% 100%; }
+.cb-promo-anchor .promo-piece { width: 100%; height: auto; aspect-ratio: 1; }
+.cb-promo-anchor .promo-piece img { width: 82%; height: 82%; }
+.board-wrap .promo-backdrop { position: fixed; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cb-piece { transition-duration: 0ms !important; }
+  .cb-piece img { transition: none; }
+  .cb-piece.vanishing { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+}
 
 .scene-controls {
   position: absolute;
@@ -434,7 +495,6 @@ header h1 { margin: 0; font-size: 18px; color: var(--accent); }
   background: rgba(6, 7, 12, 0.35);
   animation: promo-fade 160ms ease-out;
 }
-.promo-anchor { pointer-events: none; }
 .promo {
   pointer-events: auto;
   display: flex;
@@ -490,11 +550,8 @@ header h1 { margin: 0; font-size: 18px; color: var(--accent); }
   .play-plate.bottom { bottom: auto; top: 56px; }
   .play-banner { white-space: normal; max-width: calc(100vw - 24px); font-size: 13px; }
   .play-moves { max-height: 80px; }
-  .scene-2d .board2d-wrap { padding: 12px 8px; }
-  .scene-2d .scene-notice { order: -1; margin: 8px 0 0; padding: 8px 12px; font-size: 13px; }
   /* В партии сверху плашки игроков, снизу панель ходов: доска — между ними. */
-  .scene-2d.play { padding: 100px 0 min(calc(38dvh + 64px), 250px); }
-  .scene-2d.play .scene-notice { font-size: 12px; }
+  .board-scene.play .board-wrap { padding: 100px 8px min(calc(38dvh + 64px), 250px); }
 }
 
 /* ───── О проекте и лицензия Stockfish (CHE-47) ───── */

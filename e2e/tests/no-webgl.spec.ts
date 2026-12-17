@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Chromium без WebGL: вместо 3D-сцены — сообщение и 2D-доска (CHE-28).
-// Флаги заменяют SwiftShader из playwright.config.ts только для этого файла.
+// Доска — DOM, а не WebGL (CHE-38): с выключенным WebGL всё работает так же, без сообщений об ошибке.
 test.use({
   launchOptions: {
     args: ['--disable-webgl', '--disable-3d-apis'],
@@ -82,7 +81,7 @@ async function mockServer(page: Page) {
 }
 
 async function expect2DScene(page: Page) {
-  await expect(page.getByRole('alert').filter({ hasText: '3D-сцена недоступна' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
   const board = page.getByRole('group', { name: 'Шахматная доска' });
   await expect(board.locator('[data-square]')).toHaveCount(64);
   await expect(page.locator('canvas')).toHaveCount(0);
@@ -103,7 +102,7 @@ async function expectSquareCells(page: Page) {
   }
 }
 
-test('без WebGL главная показывает 2D-доску и сообщение', async ({ page }) => {
+test('без WebGL главная показывает доску темы', async ({ page }) => {
   await page.goto('/');
   await expect2DScene(page);
 });

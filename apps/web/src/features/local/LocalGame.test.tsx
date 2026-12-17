@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useSceneStore } from '@/components/scene/game/sceneStore';
+import { useBoardStore } from '@/components/board/game/boardStore';
 import { CONFIRM_ARM_MS } from '@/components/game/ConfirmButton';
 
 // WebGL в jsdom нет — подменяем саму сцену.
-vi.mock('@/components/scene/SceneLoader', () => ({
-  SceneLoader: ({ orientation }: { orientation?: string }) => <div data-testid="scene-stub" data-orientation={orientation} />,
+vi.mock('@/components/board/GameBoard', () => ({
+  GameBoard: ({ orientation }: { orientation?: string }) => <div data-testid="scene-stub" data-orientation={orientation} />,
 }));
 
 import { LocalGame } from './LocalGame';
@@ -47,7 +47,7 @@ describe('LocalGame', () => {
   it('ход кликами по доске, часы идут после первых ходов обеих сторон', () => {
     render(<LocalGame />);
     click('Начать партию');
-    const square = (sq: string) => act(() => useSceneStore.getState().onSquare?.(sq));
+    const square = (sq: string) => act(() => useBoardStore.getState().onSquare?.(sq));
     square('e2');
     square('e4');
     square('e7');

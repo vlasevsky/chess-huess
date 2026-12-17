@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useSceneStore } from '@/components/scene/game/sceneStore';
+import { useBoardStore } from '@/components/board/game/boardStore';
 import { CONFIRM_ARM_MS } from '@/components/game/ConfirmButton';
 
 // WebGL в jsdom нет — подменяем саму сцену.
-vi.mock('@/components/scene/SceneLoader', () => ({
-  SceneLoader: ({ orientation = 'w' }: { orientation?: string }) => (
+vi.mock('@/components/board/GameBoard', () => ({
+  GameBoard: ({ orientation = 'w' }: { orientation?: string }) => (
     <div data-testid="scene-stub" data-orientation={orientation} />
   ),
 }));
@@ -30,7 +30,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-const square = (sq: string) => act(() => useSceneStore.getState().onSquare?.(sq));
+const square = (sq: string) => act(() => useBoardStore.getState().onSquare?.(sq));
 const think = () => act(async () => vi.advanceTimersByTimeAsync(MIN_THINK_MS));
 
 describe('AiGame', () => {
@@ -61,7 +61,7 @@ describe('AiGame', () => {
     expect(screen.getByText('ИИ думает…')).toBeInTheDocument();
     expect(screen.getByTestId('plate-ai')).toHaveTextContent('думает');
     // Пока ИИ думает, доска не принимает ходы.
-    expect(useSceneStore.getState().onSquare).toBeNull();
+    expect(useBoardStore.getState().onSquare).toBeNull();
     await think();
     expect(bestMove).toHaveBeenCalledWith(expect.stringContaining(' b '), 4, expect.any(AbortSignal));
     expect(useAiStore.getState().moves.map((m) => m.san)).toEqual(['e4', 'e5']);

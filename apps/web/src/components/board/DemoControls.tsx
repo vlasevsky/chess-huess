@@ -1,16 +1,16 @@
 'use client';
 
 import { DEMO_TITLE } from './game/demoGame';
-import { DEMO_LENGTH, useSceneStore } from './game/sceneStore';
+import { DEMO_LENGTH, useBoardStore } from './game/boardStore';
 
-/** Панель поверх сцены: статус демо-партии, пауза, перезапуск, пресеты камеры. */
-export function SceneControls() {
-  const ply = useSceneStore((s) => s.ply);
-  const lastSan = useSceneStore((s) => s.lastSan);
-  const mated = useSceneStore((s) => s.mated);
-  const playing = useSceneStore((s) => s.playing);
-  const camera = useSceneStore((s) => s.camera);
-  const { togglePlay, reset, step, setCamera } = useSceneStore.getState();
+/** Панель под доской на главной: статус демо-партии, пауза, перезапуск, разворот доски. */
+export function DemoControls() {
+  const ply = useBoardStore((s) => s.ply);
+  const lastSan = useBoardStore((s) => s.lastSan);
+  const mated = useBoardStore((s) => s.mated);
+  const playing = useBoardStore((s) => s.playing);
+  const orientation = useBoardStore((s) => s.orientation);
+  const { togglePlay, reset, step, setOrientation } = useBoardStore.getState();
 
   const moveNo = Math.ceil(ply / 2);
   const status = ply === 0 ? 'Начальная позиция' : `${moveNo}${ply % 2 === 1 ? '.' : '…'} ${lastSan}${mated ? ' — мат' : ''}`;
@@ -32,11 +32,8 @@ export function SceneControls() {
           Заново
         </button>
         <span className="scene-sep" aria-hidden />
-        <button type="button" aria-pressed={camera === 'player'} onClick={() => setCamera('player')}>
-          Из-за белых
-        </button>
-        <button type="button" aria-pressed={camera === 'top'} onClick={() => setCamera('top')}>
-          Сверху
+        <button type="button" aria-pressed={orientation === 'b'} onClick={() => setOrientation(orientation === 'w' ? 'b' : 'w')}>
+          Перевернуть
         </button>
       </div>
     </div>

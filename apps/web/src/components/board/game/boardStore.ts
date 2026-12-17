@@ -3,15 +3,11 @@ import { create } from 'zustand';
 import { applyUci, initialPieces, type BoardPiece, type PieceColor } from './boardState';
 import { DEMO_MOVES } from './demoGame';
 import { clearDropped, isDropPending, markDropped, wasDropped } from './drop';
-import { DROP_IMPACT_DELAY, impactDelay } from './motion';
-import type { CameraPreset } from './camera';
 
-export type { CameraPreset };
+/** Ход для доски: UCI + SAN (по SAN видно шах и мат). */
+export type BoardMove = readonly [uci: string, san: string];
 
-/** Ход для сцены: UCI + SAN (по SAN видно шах и мат). */
-export type SceneMove = readonly [uci: string, san: string];
-
-export interface SceneInput {
+export interface BoardInput {
   /** Выбранная клетка (своя фигура). */
   selected: string | null;
   /** Клетки, куда можно сходить выбранной фигурой. */
@@ -25,16 +21,19 @@ export interface PromotionRequest {
   color: PieceColor;
 }
 
-interface SceneState {
+interface BoardState {
   generation: number;
   ply: number;
   pieces: BoardPiece[];
-  /** Фигура, взятая последним ходом: сцена доигрывает её «рассыпание». */
+  /** Фигура, взятая последним ходом: доска доигрывает её исчезновение. */
   captured: BoardPiece | null;
-  /** Через сколько секунд атакующий долетит до взятой фигуры. */
-  captureDelay: number;
-  /** Клетка, откуда пришёл атакующий. */
-  captureFrom: string;
+  /**
+   * Брошенная мышью фигура висит в точке отпускания (в клетках окна доски), пока доска
+   * не сыграет ход: так она садится с места, а не летит назад и снова вперёд.
+   */
+  held: { square: string; point: { x: number; y: number } } | null;
+  /** Последний ход брошен мышью: фигура уже над клеткой, нужна короткая посадка, а не перелёт. */
+  dropped: boolean;
   lastSan: string | null;
   /** Клетки последнего хода — подсветка. */
   lastMove: [from: string, to: string] | null;
@@ -42,34 +41,33 @@ interface SceneState {
   checked: PieceColor | null;
   mated: boolean;
   playing: boolean;
-  camera: CameraPreset;
   /**
    * Чьими глазами смотрим: 'w' — белые внизу, 'b' — доска развёрнута на 180°.
-   * Экраны задают её пропом `orientation` у `SceneLoader`, а не напрямую.
+   * Экраны задают её пропом `orientation` у `GameBoard`; кнопка «Перевернуть» — через setOrientation.
    */
   orientation: PieceColor;
-  input: SceneInput;
+  input: BoardInput;
   /** Клик по клетке доски (ставит экран игры; в демо — null). */
   onSquare: ((square: string) => void) | null;
-  /** Открытое меню превращения над клеткой `to` (одно на сцену). */
+  /** Открытое меню превращения над клеткой `to` (одно на доску). */
   promotion: PromotionRequest | null;
 
   /** Следующий ход демо-партии. */
   step: () => void;
   reset: () => void;
   togglePlay: () => void;
-  setCamera: (preset: CameraPreset) => void;
   setOrientation: (color: PieceColor) => void;
 
   /** Анимированно сыграть ход. */
-  playMove: (move: SceneMove) => void;
+  playMove: (move: BoardMove) => void;
   /** Мгновенно поставить позицию после списка ходов от начальной (восстановление партии). */
-  loadMoves: (moves: readonly SceneMove[]) => void;
-  setInput: (input: SceneInput) => void;
+  loadMoves: (moves: readonly BoardMove[]) => void;
+  setInput: (input: BoardInput) => void;
+  setHeld: (held: BoardState['held']) => void;
   setOnSquare: (handler: ((square: string) => void) | null) => void;
   /**
    * Показать меню превращения над клеткой. Промис отдаёт выбранную фигуру
-   * или null, если ход отменён (клик мимо, Esc, сброс сцены).
+   * или null, если ход отменён (клик мимо, Esc, сброс доски).
    */
   askPromotion: (request: PromotionRequest) => Promise<Promotion | null>;
   /** Ответ меню превращения: фигура или null (отмена хода). */
@@ -85,15 +83,15 @@ function settlePromotion(piece: Promotion | null) {
   resolve?.(piece);
 }
 
-const NO_INPUT: SceneInput = { selected: null, targets: [] };
+const NO_INPUT: BoardInput = { selected: null, targets: [] };
 
 const fresh = (generation: number) => ({
   generation,
   ply: 0,
   pieces: initialPieces(generation),
   captured: null,
-  captureDelay: 0,
-  captureFrom: 'a1',
+  dropped: false,
+  held: null,
   lastSan: null,
   lastMove: null,
   checked: null,
@@ -109,10 +107,9 @@ function flags(ply: number, san: string) {
   return { checked: check ? victim : null, mated: san.endsWith('#') };
 }
 
-export const useSceneStore = create<SceneState>((set, get) => ({
+export const useBoardStore = create<BoardState>((set, get) => ({
   ...fresh(0),
   playing: true,
-  camera: 'player',
   orientation: 'w',
   onSquare: null,
 
@@ -125,7 +122,6 @@ export const useSceneStore = create<SceneState>((set, get) => ({
     set((s) => fresh(s.generation + 1));
   },
   togglePlay: () => set((s) => ({ playing: !s.playing })),
-  setCamera: (camera) => set({ camera }),
   setOrientation: (orientation) => set({ orientation }),
 
   playMove: ([uci, san]) => {
@@ -138,9 +134,9 @@ export const useSceneStore = create<SceneState>((set, get) => ({
       ply: ply + 1,
       pieces: result.pieces,
       captured: result.captured,
-      // Брошенная мышью фигура уже над жертвой — удар сразу.
-      captureDelay: wasDropped(from, to) ? DROP_IMPACT_DELAY : impactDelay(from, to),
-      captureFrom: from,
+      // Брошенная мышью фигура уже над клеткой — только короткая посадка.
+      dropped: wasDropped(from, to),
+      held: null,
       lastSan: san,
       lastMove: [from, to],
       ...flags(ply, san),
@@ -166,6 +162,7 @@ export const useSceneStore = create<SceneState>((set, get) => ({
   },
 
   setInput: (input) => set({ input }),
+  setHeld: (held) => set({ held }),
   setOnSquare: (onSquare) => set({ onSquare }),
 
   askPromotion: (request) => {
@@ -184,7 +181,7 @@ export const useSceneStore = create<SceneState>((set, get) => ({
       if (piece) markDropped(request.from, request.to);
       else clearDropped();
     }
-    set({ promotion: null });
+    set(piece ? { promotion: null } : { promotion: null, held: null });
     settlePromotion(piece);
   },
 }));

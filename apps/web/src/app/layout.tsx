@@ -4,7 +4,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Магические шахматы',
-  description: '3D-шахматы в стиле волшебного замка',
+  description: 'Шахматы в стиле волшебного замка',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
