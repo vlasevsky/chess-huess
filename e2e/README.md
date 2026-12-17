@@ -7,3 +7,5 @@
 WebGL в headless идёт через SwiftShader: медленно (~2 fps), для проверки анимаций временно замедляй часы сцены.
 
 **CI** (`.github/workflows/ci.yml`, job `e2e`): на каждый PR и push в `main` собирает веб (`next build`) и гоняет `pnpm --filter @chess/e2e e2e` с `CI=1` — Playwright сам поднимает `next start`, один ретрай, при падении отчёт в артефакте `e2e-report`. Сервер для smoke не нужен.
+
+**Сценарии:** `smoke.spec.ts` — главная с 3D-сценой; `no-webgl.spec.ts` — Chromium с `--disable-webgl --disable-3d-apis`: на `/` и `/play/<id>` alert «3D-сцена недоступна» и 64 клетки 2D-доски. API сервера для `/play/<id>` подменяется `page.route` по контракту, STOMP-сокет глушится `routeWebSocket`.
