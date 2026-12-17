@@ -1,4 +1,4 @@
-# Контракт (черновик v0.4)
+# Контракт (черновик v0.5)
 
 Общий для всех ролей. Изменения — отдельным PR `contract: ...`. Типы дублируются в `packages/contract/src/index.ts` (TS) и в DTO сервера `server/` (Java).
 
@@ -21,8 +21,14 @@ type EndReason =
   | 'agreement' | 'abandoned';
 
 interface TimeControl { initialSec: number; incrementSec: number } // null = без часов
-type AiLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+type AiLevel = 1 | 2 | 3 | 4 | 5;        // Ученик, Подмастерье, Чародей, Мастер, Архимаг (§5)
+type AvatarId = 1 | 2 | 3;               // пресет аватара гостя
+type PresenceStatus = 'online' | 'idle' | 'offline';
 ```
+
+Пресеты контроля времени (минуты + секунды прибавки за ход): `1+1`, `3+2`, `5+0`, `10+0` и «Без лимита» (`timeControl: null`). Например, `3+2` = `{ initialSec: 180, incrementSec: 2 }`. Другие значения сервер не принимает (`invalid_params`).
+
+`abandoned` в v1.0 не используется: партию заканчивают только правила, часы, сдача и ничья (§4, «Присутствие»). Значение оставлено в `EndReason` на будущее.
 
 ## 2. Модели данных (PostgreSQL, JSON-представление в API)
 
@@ -31,7 +37,9 @@ interface Profile {
   id: UUID;
   username: string;
   isGuest: boolean;
-  avatarUrl: string | null;
+  displayName: string;      // ник для UI, 1–16 символов, по умолчанию «Игрок #NNN»
+  avatar: AvatarId;         // по умолчанию 1
+  avatarUrl: string | null; // задел под загруженные аватары, в v1.0 всегда null
   rating: number;           // по умолчанию 1200
   createdAt: ISODate;
 }
@@ -53,13 +61,17 @@ interface Game {
   endReason: EndReason | null;
   inviteCode: string | null; // для online, короткий код в ссылке
   drawOfferBy: Color | null; // online: кто предложил ничью и ждёт ответа
+  clock: { w: number; b: number } | null; // online: остаток в мс на момент clockRunningSince; null = без часов
+  clockRunningSince: ISODate | null;      // серверное время, когда пошли текущие часы; null, пока часы стоят
   createdAt: ISODate;
   updatedAt: ISODate;
 }
 
 interface PlayerInfo {
   id: UUID;
-  username: string;
+  username: string;         // технический (`guest_…`), в UI не показывается
+  displayName: string;
+  avatar: AvatarId;
   rating: number;
   isGuest: boolean;
 }
@@ -70,13 +82,13 @@ interface Move {
   san: SAN;
   uci: UCI;
   fenAfter: FEN;
-  clockMs: number | null;   // остаток времени у сходившего
+  clockMs: number | null;   // остаток у сходившего после прибавки, мс; null = без часов
   createdAt: ISODate;
 }
 
 interface Analysis {
   gameId: UUID;
-  engine: string;           // 'stockfish-17-wasm'
+  engine: string;           // 'stockfish-19-lite-wasm'
   depth: number;
   moves: MoveAnalysis[];
   accuracy: { w: number; b: number }; // 0..100
@@ -109,6 +121,7 @@ type MoveClass = 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blu
 | `POST /auth/login` | `{ email, password }` | `AuthTokens` | `invalid_credentials` |
 | `POST /auth/refresh` | `{ refreshToken }` | `AuthTokens` | `invalid_token` |
 | `GET  /me` | — | `Profile` | |
+| `PATCH /me` | `{ displayName?, avatar? }` | `Profile` | `invalid_params` |
 | `POST /games` | `{ mode, aiLevel?, timeControl?, color?: Color \| 'random' }` | `Game` | `invalid_params` |
 | `GET  /games/{id}/invite?code` | — | `InvitePreview` | `not_found` |
 | `POST /games/{id}/join` | `{ inviteCode }` | `Game` | `not_found`, `already_full` |
@@ -133,15 +146,18 @@ interface InvitePreview {
 }
 ```
 
+Серверное время: каждый ответ REST (и успешный, и с ошибкой) несёт заголовок `X-Server-Now: ISODate` (миллисекунды, UTC; сервер отдаёт его в `Access-Control-Expose-Headers`). По нему и по `serverNow` в событиях WebSocket клиент считает сдвиг своих часов от сервера (§4, «Часы»).
+
 Детали онлайн-партий:
-- **Создание:** `POST /games { mode: 'online', color }` → `status: 'waiting'`, создатель занимает выбранный цвет (`random` — случайный, по умолчанию), `inviteCode` — 8 символов `[a-z0-9]`. Ссылка-приглашение веба: `/play/{id}?code={inviteCode}`.
+- **Создание:** `POST /games { mode: 'online', color, timeControl? }` → `status: 'waiting'`, создатель занимает выбранный цвет (`random` — случайный, по умолчанию), `inviteCode` — 8 символов `[a-z0-9]`. Ссылка-приглашение веба: `/play/{id}?code={inviteCode}`.
+- **Срок приглашения:** партия в `waiting` живёт 24 часа с `createdAt`, потом сервер переводит её в `aborted` (`result: '*'`, `endReason: null`) и шлёт `game_over`. `GET /games/{id}/invite` у такой партии отдаёт `status: 'aborted'`, веб показывает «Приглашение устарело». Закрытая вкладка создателя ссылку не ломает: партия ждёт, пока не истечёт срок или создатель её не отменит.
 - **Превью:** `GET /games/{id}/invite?code=...` доступен любому вошедшему (в т.ч. гостю) с верным кодом, даже если он не участник. Неверный код → `not_found`.
 - **Вход:** `POST /games/{id}/join` занимает свободный цвет и переводит партию в `active`. Повторный вызов участником возвращает партию без изменений. Занято или партия не `waiting` → `already_full`.
 - **Отмена:** `POST /games/{id}/abort` — только создатель и только в `waiting`, иначе `forbidden`. Партия → `aborted`, в топик уходит `game_over`.
 - **Ход:** `ply` — номер полухода, который делает игрок (первый ход белых — 1). Не совпал с ожидаемым → `stale_ply`. Нелегальный ход, в том числе превращение без фигуры (`e7e8`) → `illegal_move`. Конец партии (мат, пат, недостаток материала, троекратное повторение, 50 ходов) сервер определяет сам.
 - **Ничья:** `offer` ставит `drawOfferBy`; повторное `offer` того же игрока ничего не меняет, встречное `offer` соперника = согласие. Любой ход снимает предложение. `accept`/`decline` — только соперник предложившего, иначе `no_offer`.
 - **Только online:** ходы, сдача и ничья через сервер есть только у `online`; для `vs_ai`/`local` → `forbidden`. Вошедший пользователь, который не играет в партии, получает `not_found`.
-- **Часы в онлайне пока не поддерживаются:** `timeControl` для `online` должен быть `null`, иначе `invalid_params`.
+- **Часы:** `timeControl` — один из пресетов §1 или `null`. Для `vs_ai` часов в v1.0 нет: `timeControl` с `mode: 'vs_ai'` → `invalid_params`. Для `local` (Pass & Play) `timeControl` сохраняется в партии, а часы целиком на клиенте (`chess-core`/стор): сервер в них не участвует, `clock` и `clockRunningSince` у такой партии `null`. Правила онлайн-часов — §4, «Часы».
 
 Детали аутентификации:
 - **Гость → аккаунт:** `POST /auth/register` с заголовком `Authorization: Bearer <accessToken гостя>` превращает гостя в обычный аккаунт: тот же `profile.id`, партии сохраняются, старые refresh-токены гостя отзываются. Без заголовка создаётся новый аккаунт.
@@ -149,6 +165,12 @@ interface InvitePreview {
 - **Refresh-токен одноразовый:** каждый `POST /auth/refresh` возвращает новую пару, старый refresh-токен больше не принимается (`invalid_token`).
 - Нет токена, он просрочен или неверен на защищённом эндпоинте → HTTP 401 `unauthorized`. Клиент делает `POST /auth/refresh` и повторяет запрос.
 - Чужая партия отдаётся как `not_found` (её существование не раскрывается).
+
+Профиль гостя:
+- **Поля:** `displayName` — ник для UI: 1–16 символов после trim (считаются символы Unicode, не байты), любые буквы, цифры, пробелы и знаки, без управляющих символов; не уникальный. Сервер хранит его уже обрезанным. По умолчанию при `POST /auth/guest` — «Игрок #NNN», `NNN` — случайное число 100–999. `avatar` — 1 из 3 пресетов, по умолчанию 1.
+- **`PATCH /me`** меняет только переданные поля и возвращает `Profile`. Пустой ник после trim, длиннее 16 символов, `avatar` не из `1 | 2 | 3` или неизвестное поле → `invalid_params`. Клиент вызывает его сразу после входа гостем (переносит ник и аватар из `localStorage`) и при сохранении профиля. На клиенте источник истины — `localStorage`.
+- `username` (`guest_…`) остаётся техническим и в UI не показывается. Фильтра мата в v1.0 нет. При регистрации гостя `displayName` и `avatar` переходят без изменений.
+- Плашки игроков берут `displayName` и `avatar` из `PlayerInfo` (`Game.white`/`Game.black`, `InvitePreview.creator`). Сервер берёт их из текущего профиля, копии в партии нет.
 
 Формат ошибки (HTTP 4xx): `{ error: { code: string; message: string } }`. Сервер публикует OpenAPI на `/v3/api-docs`.
 
@@ -158,22 +180,44 @@ Endpoint `/ws` (STOMP поверх WebSocket), токен в заголовке 
 
 - Подписка: `/topic/games/{gameId}` — события партии. Подписаться может только участник партии, иначе STOMP `ERROR`.
 - Ходы отправляются через REST (`POST /games/{id}/moves`), не через сокет: проще ретраи и ошибки.
+- Сигнал активности: клиент шлёт STOMP `SEND /app/games/{gameId}/activity` с телом `{ active: boolean }` (см. «Присутствие»). Слать может только участник партии, остальное сервер игнорирует.
 
-События от сервера:
+События от сервера (каждое несёт `serverNow` — серверное время отправки):
 
 ```ts
-type GameEvent =
-  | { type: 'move'; move: Move; game: Pick<Game, 'currentFen' | 'status' | 'result' | 'endReason'> }
+type GameEvent = (
+  | { type: 'move'; move: Move; game: Pick<Game, 'currentFen' | 'status' | 'result' | 'endReason' | 'clock' | 'clockRunningSince'> }
   | { type: 'joined'; game: Game }
   | { type: 'draw_offer'; by: Color }
   | { type: 'draw_declined'; by: Color }
   | { type: 'game_over'; game: Game }
-  | { type: 'presence'; online: { w: boolean; b: boolean } };
+  | { type: 'presence'; status: { w: PresenceStatus; b: PresenceStatus } }
+) & { serverNow: ISODate };
+
+interface ActivityMessage { active: boolean } // SEND /app/games/{gameId}/activity
 ```
 
-После переподключения клиент делает `GET /games/{id}` и сверяет `ply`.
+`draw_declined.by` — цвет отклонившего.
 
-`presence` отправляется при каждой подписке и отписке/разрыве: игрок онлайн, пока у него есть хотя бы одна подписка на топик партии. `draw_declined.by` — цвет отклонившего.
+### Часы (online)
+
+- **Источник истины — сервер.** Время истекает по серверному таймеру, клиент только рисует. Тиков по сокету нет.
+- **Синхронизация.** `Game.clock` — остаток обеих сторон в мс на момент `clockRunningSince`. Если `clockRunningSince !== null`, идут часы стороны, чей ход (по `currentFen`): её остаток сейчас = `clock[side] − (now − clockRunningSince)`. Клиент берёт `now` с поправкой на сдвиг: `offset = serverNow − Date.now()` по последнему ответу (`X-Server-Now`) или событию (`serverNow`), поэтому оба игрока видят одно и то же время. Поправки на пинг в v1.0 нет.
+- **Старт.** При `joined` `clock = { w: initial, b: initial }`, `clockRunningSince: null`. Часы стороны не идут до её первого хода: после хода белых `clockRunningSince` остаётся `null`, после первого хода чёрных пошли часы белых. С этого момента после каждого хода часы переключаются на соперника.
+- **Ход.** Сервер вычитает затраченное время из часов сходившего, прибавляет `incrementSec`, записывает результат в `Move.clockMs` и в `clock`, ставит `clockRunningSince` = время хода. Событие `move` несёт новые `clock` и `clockRunningSince`.
+- **30 с на первый ход.** Если сторона не сделала свой первый ход за 30 с (белые — от `joined`, чёрные — от первого хода белых), партия → `aborted`, `result: '*'`, `endReason: null`, событие `game_over`. Действует и в партиях без лимита.
+- **Флаг.** Остаток дошёл до 0 → `finished`, `endReason: 'timeout'`, победа соперника. Если у соперника недостаточно материала, чтобы поставить мат любой последовательностью ходов (только король; король и слон; король и конь), — ничья `1/2-1/2`, `endReason: 'timeout'`. Часы останавливаются (`clockRunningSince: null`, у проигравшего `0`), событие `game_over`.
+- **Ход «в последний момент».** Ход, пришедший после истечения часов по серверному времени, отклоняется с `game_over`.
+- **Обрыв связи часы не останавливает.** Конец партии (по любой причине) часы останавливает: `clockRunningSince: null`.
+- **Без лимита:** `clock: null`, `clockRunningSince: null`, `Move.clockMs: null`.
+
+### Присутствие и реконнект
+
+- **Возврат после обновления вкладки или обрыва.** Гость остаётся тем же игроком: токены хранятся в `localStorage`. Клиент переподключается к `/ws`, заново подписывается на `/topic/games/{id}`, затем делает `GET /games/{id}` и сверяет `ply` (число ходов) со своим: события, пропущенные за время обрыва, не повторяются. Порядок «подписка, потом `GET`» гарантирует, что ход между ними не потеряется (дубликат хода клиент отбрасывает по `ply`).
+- **Статус игрока** (`PresenceStatus`): `online` — есть подписка на топик партии и была активность за последние 60 с; `idle` — подписка есть, но 60 с не было активности или последний сигнал был `{ active: false }`; `offline` — нет ни одной подписки на топик партии.
+- **Активность.** Клиент шлёт `{ active: true }` при движении мыши, нажатии клавиш или возврате на вкладку — не чаще раза в 15 с; `{ active: false }` — сразу при скрытии вкладки. Новая подписка считается активностью.
+- **Событие `presence`** несёт статусы обоих цветов и уходит при каждом изменении любого из них (подписка, отписка/разрыв, сигнал активности, истечение 60 с), а также сразу после каждой новой подписки.
+- **Статус влияет только на UI:** плашка соперника и баннер «Соперник переподключается…» при `offline`. Никаких «забрать победу» и автопоражений: партию заканчивают только правила, часы, сдача и ничья. Партия без лимита ждёт сколько угодно, выйти можно через «Сдаться».
 
 ## 5. Интерфейс `packages/chess-core` (владелец — Frontend, изменения через Lord)
 
@@ -189,19 +233,37 @@ interface ChessGame {
 }
 
 // Движок (Web Worker со Stockfish WASM)
-createEngine(): Engine;
+createEngine(options?: EngineOptions): Engine;
+interface EngineOptions {
+  workerUrl?: string;                                 // URL скрипта движка, по умолчанию DEFAULT_ENGINE_URL
+  transport?: EngineTransport | (() => EngineTransport); // свой канал UCI (тесты, Node)
+  random?: () => number;                              // источник случайности для «зевков» младших уровней
+}
 interface Engine {
   bestMove(fen: FEN, level: AiLevel, signal?: AbortSignal): Promise<UCI>;
-  evaluate(fen: FEN, opts: { depth: number; multiPv?: number }): Promise<{ eval: Eval; lines: UCI[][] }>;
+  evaluate(fen: FEN, opts: { depth: number; multiPv?: number; signal?: AbortSignal }): Promise<{ eval: Eval; lines: UCI[][] }>;
   dispose(): void;
 }
+// Мат на доске → eval { type: 'mate', value: 0 }, пат → { type: 'cp', value: 0 }, lines: [].
+// Отмена через signal отклоняет промис с signal.reason (по умолчанию AbortError).
+// ENGINE_NAME = 'stockfish-19-lite-wasm' — значение Analysis.engine.
 
 // Разбор партии
 analyzeGame(pgn: string, opts: { depth: number; onProgress?: (ply: number, total: number) => void }): Promise<Analysis>;
 classifyMove(evalBefore: Eval, evalAfter: Eval, color: Color): MoveClass;
 ```
 
-Уровни ИИ: 1–8 маппятся на Stockfish `Skill Level` и ограничение времени/глубины; таблица — в `packages/chess-core/README.md`.
+Уровни ИИ: `AiLevel` 1–5 маппится на Stockfish `Skill Level` и предел глубины/времени (срабатывает тот, что раньше). Имена уровней — часть контракта (UX/UI §3.1), параметры — стартовые: Frontend подстраивает их по тесту силы, сохраняя порядок (каждый следующий уровень не слабее предыдущего) и требование «Ученик проигрывает новичку». Рабочая таблица — `AI_LEVEL_PARAMS` и `packages/chess-core/README.md`.
+
+| `AiLevel` | Имя | Skill Level | Глубина | Время, мс | Случайный ход |
+|---|---|---|---|---|---|
+| 1 | Ученик | 0 | 1 | 50 | 60% |
+| 2 | Подмастерье | 3 | 3 | 120 | 10% |
+| 3 | Чародей | 8 | 6 | 300 | — |
+| 4 | Мастер | 14 | 10 | 700 | — |
+| 5 | Архимаг | 20 | 18 | 1200 | — |
+
+Часы Pass & Play живут на клиенте (стор `apps/web`, при необходимости помощник в `chess-core`); интерфейс `chess-core` для них не меняется.
 
 ## 6. 3D-ассеты (владелец — UX/UI, потребитель — Frontend)
 

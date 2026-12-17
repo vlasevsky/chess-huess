@@ -2,7 +2,20 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
+  AI_LEVEL_NAMES,
   AI_LEVELS,
+  AVATAR_IDS,
+  DISPLAY_NAME_MAX_LENGTH,
+  FIRST_MOVE_TIMEOUT_MS,
+  IDLE_AFTER_MS,
+  ACTIVITY_THROTTLE_MS,
+  INVITE_TTL_MS,
+  PRESENCE_STATUSES,
+  SERVER_NOW_HEADER,
+  TIME_CONTROL_PRESETS,
+  gameActivityDestination,
+  isValidDisplayName,
+  timeControlLabel,
   API_ERROR_CODES,
   COLORS,
   CONTRACT_VERSION,
@@ -20,6 +33,9 @@ import {
   type Eval,
   type Game,
   type GameEvent,
+  type PlayerInfo,
+  type PresenceStatus,
+  type Profile,
   type GameEventType,
 } from '../src/index.js';
 
@@ -40,13 +56,50 @@ describe('перечисления совпадают с docs/contract.md', () =
     ['GameResult', GAME_RESULTS],
     ['EndReason', END_REASONS],
     ['MoveClass', MOVE_CLASSES],
+    ['PresenceStatus', PRESENCE_STATUSES],
   ] as const)('%s', (name, values) => {
     expect([...values]).toEqual(unionFromDoc(name));
   });
 
-  it('AiLevel', () => {
-    const m = doc.match(/type AiLevel = ([^;]+);/);
-    expect(m?.[1]?.split('|').map((s) => Number(s.trim()))).toEqual([...AI_LEVELS]);
+  it.each([
+    ['AiLevel', AI_LEVELS],
+    ['AvatarId', AVATAR_IDS],
+  ] as const)('%s', (name, values) => {
+    const m = doc.match(new RegExp(`type ${name} = ([^;]+);`));
+    expect(m?.[1]?.split('|').map((s) => Number(s.trim()))).toEqual([...values]);
+  });
+
+  it('имена уровней ИИ — как в таблице §5', () => {
+    const section = doc.split('## 5.')[1]!.split('## 6.')[0]!;
+    const rows = [...section.matchAll(/^\| (\d) \| ([^|]+) \|/gm)].map((m) => [Number(m[1]), m[2]!.trim()]);
+    expect(rows).toEqual(AI_LEVELS.map((l) => [l, AI_LEVEL_NAMES[l]]));
+  });
+
+  it('пресеты контроля времени', () => {
+    const labels = TIME_CONTROL_PRESETS.map(timeControlLabel);
+    expect(labels).toEqual(['1+1', '3+2', '5+0', '10+0']);
+    const line = doc.split('\n').find((l) => l.startsWith('Пресеты контроля времени'))!;
+    for (const l of labels) expect(line).toContain(`\`${l}\``);
+  });
+
+  it('таймеры и лимиты из документа', () => {
+    expect(doc).toContain(`за ${FIRST_MOVE_TIMEOUT_MS / 1000} с`);
+    expect(doc).toContain(`живёт ${INVITE_TTL_MS / 3_600_000} часа`);
+    expect(doc).toContain(`за последние ${IDLE_AFTER_MS / 1000} с`);
+    expect(doc).toContain(`не чаще раза в ${ACTIVITY_THROTTLE_MS / 1000} с`);
+    expect(doc).toContain(`1–${DISPLAY_NAME_MAX_LENGTH} символов после trim`);
+    expect(doc).toContain(`\`${SERVER_NOW_HEADER}: ISODate\``);
+    expect(doc).toContain('`SEND /app/games/{gameId}/activity`');
+    expect(gameActivityDestination('g1')).toBe('/app/games/g1/activity');
+  });
+
+  it('isValidDisplayName', () => {
+    expect(isValidDisplayName('  Игрок #482  ')).toBe(true);
+    expect(isValidDisplayName('Ёжик 🦔')).toBe(true);
+    expect(isValidDisplayName('a'.repeat(16))).toBe(true);
+    expect(isValidDisplayName('a'.repeat(17))).toBe(false);
+    expect(isValidDisplayName('   ')).toBe(false);
+    expect(isValidDisplayName('a\u0007b')).toBe(false);
   });
 
   it('коды ошибок API — ровно те, что в таблице §3', () => {
@@ -76,7 +129,7 @@ describe('перечисления совпадают с docs/contract.md', () =
 
   it('эндпоинты — ровно те, что в таблице §3', () => {
     const section = doc.split('## 3.')[1]!.split('## 4.')[0]!;
-    const endpoints = [...section.matchAll(/^\| `(GET|POST|PUT|DELETE)\s+(\S+)`/gm)].map(
+    const endpoints = [...section.matchAll(/^\| `(GET|POST|PUT|PATCH|DELETE)\s+(\S+)`/gm)].map(
       (m) => `${m[1]} ${m[2]!.split('?')[0]}`,
     );
     const keys: (keyof ApiEndpoints)[] = [
@@ -85,6 +138,7 @@ describe('перечисления совпадают с docs/contract.md', () =
       'POST /auth/login',
       'POST /auth/refresh',
       'GET /me',
+      'PATCH /me',
       'POST /games',
       'GET /games/{id}/invite',
       'POST /games/{id}/join',
@@ -102,7 +156,7 @@ describe('перечисления совпадают с docs/contract.md', () =
   });
 
   it('типы событий WebSocket', () => {
-    const block = doc.split('type GameEvent =')[1]!.split('```')[0]!;
+    const block = doc.split('type GameEvent = (')[1]!.split(') & {')[0]!;
     const types = [...block.matchAll(/type: '([a-z_]+)'/g)].map((m) => m[1]);
     const ours: GameEventType[] = ['move', 'joined', 'draw_offer', 'draw_declined', 'game_over', 'presence'];
     expect(ours).toEqual(types);
@@ -114,11 +168,31 @@ describe('типы', () => {
     expectTypeOf<Eval>().toEqualTypeOf<{ type: 'cp'; value: number } | { type: 'mate'; value: number }>();
   });
 
-  it('событие move несёт срез партии', () => {
+  it('событие move несёт срез партии с часами', () => {
     type MoveEvent = Extract<GameEvent, { type: 'move' }>;
     expectTypeOf<MoveEvent['game']>().toEqualTypeOf<
-      Pick<Game, 'currentFen' | 'status' | 'result' | 'endReason'>
+      Pick<Game, 'currentFen' | 'status' | 'result' | 'endReason' | 'clock' | 'clockRunningSince'>
     >();
+    expect(doc).toContain("'endReason' | 'clock' | 'clockRunningSince'>");
+  });
+
+  it('каждое событие несёт serverNow', () => {
+    expectTypeOf<GameEvent['serverNow']>().toEqualTypeOf<string>();
+    expect(doc).toContain(') & { serverNow: ISODate };');
+  });
+
+  it('presence — статусы обоих цветов', () => {
+    type PresenceEvent = Extract<GameEvent, { type: 'presence' }>;
+    expectTypeOf<PresenceEvent['status']>().toEqualTypeOf<{ w: PresenceStatus; b: PresenceStatus }>();
+  });
+
+  it('поля часов и профиля в Game/Profile/PlayerInfo', () => {
+    expectTypeOf<Game['clock']>().toEqualTypeOf<{ w: number; b: number } | null>();
+    expectTypeOf<Game['clockRunningSince']>().toEqualTypeOf<string | null>();
+    expectTypeOf<PlayerInfo['avatar']>().toEqualTypeOf<1 | 2 | 3>();
+    expectTypeOf<Profile['displayName']>().toEqualTypeOf<string>();
+    for (const f of ['clock: {', 'clockRunningSince: ISODate | null', 'displayName: string', 'avatar: AvatarId'])
+      expect(doc).toContain(f);
   });
 
   it('ошибки эндпоинта — подмножество кодов', () => {
