@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chess-Huess · Профиль и настройки (прототип CHE-36)</title>
+<!--
+  Статичный прототип модалки «Профиль и настройки» (docs/design/profile.md). Под ней — Home (iframe).
+  Состояние: ?state=
+    default — открыта, ничего не меняли (по умолчанию)
+    edited  — выбран Маг, ник изменён, фокус в поле
+    error   — пустой ник: ошибка под полем, «Сохранить» недоступна
+    saving  — сохраняем на сервер
+  Клики по аватаркам и переключателям работают, счётчик символов живой.
+-->
+<link rel="stylesheet" href="master-hall.css" />
+<style>
+  .behind { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 16px 14px 24px; border-bottom: 1px solid var(--gold-line-soft); }
+  .modal-head .h2 { font-size: 26px; }
+  .x { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--fg-muted); }
+  .x:hover { color: var(--fg); border-color: var(--gold-line-soft); background: rgba(244, 232, 204, 0.06); }
+  .modal-body { display: flex; flex-direction: column; gap: 20px; padding: 20px 24px 22px; overflow-y: auto; }
+  .avatars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .av { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px 12px; border-radius: var(--radius-m);
+    border: 1px solid rgba(226, 191, 106, 0.16); background: var(--surface-2); transition: background-color var(--t-fast), border-color var(--t-fast), transform var(--t-fast) var(--ease-out); }
+  .av:hover { background: var(--surface-3); border-color: var(--gold-line); }
+  .av:active { transform: scale(0.98); }
+  .av img { width: 104px; height: 104px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5)); transition: transform var(--t-base) var(--ease-out); }
+  .av .nm { font: 700 18px/1 var(--font-display); color: var(--fg-muted); }
+  .av[aria-checked='true'] { border-color: var(--gold); background: radial-gradient(ellipse at 50% 35%, rgba(246, 210, 120, 0.28), transparent 70%), linear-gradient(180deg, rgba(110, 80, 36, 0.62), rgba(64, 44, 22, 0.72));
+    box-shadow: inset 0 0 0 1px rgba(246, 220, 148, 0.25), 0 0 20px rgba(226, 191, 106, 0.2); }
+  .av[aria-checked='true'] img { transform: translateY(-2px) scale(1.04); }
+  .av[aria-checked='true'] .nm { color: var(--fg); }
+  .av .tick { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%; display: none; place-items: center; color: var(--fg-on-gold); background: var(--gold-hi); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4); }
+  .av[aria-checked='true'] .tick { display: grid; }
+  .av .tick svg { width: 15px; height: 15px; }
+  .toggles { display: flex; flex-direction: column; border-radius: var(--radius-m); background: var(--surface-2); border: 1px solid rgba(226, 191, 106, 0.14); }
+  .toggle { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; padding: 12px 14px; cursor: pointer; }
+  .toggle + .toggle { border-top: 1px solid rgba(226, 191, 106, 0.12); }
+  .toggle b { display: block; font-weight: 500; font-size: 16px; }
+  .toggle small { display: block; margin-top: 2px; font-size: 14px; color: var(--fg-muted); }
+  .switch { position: relative; width: 46px; height: 26px; border-radius: 999px; border: 1px solid rgba(226, 191, 106, 0.3); background: var(--surface-sunk); transition: background-color var(--t-base) var(--ease-out); }
+  .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #9c8763; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); transition: transform var(--t-base) var(--ease-out), background-color var(--t-base); }
+  .switch[aria-checked='true'] { background: linear-gradient(#d9b45c, #a8802e); border-color: var(--gold-hi); }
+  .switch[aria-checked='true']::after { transform: translateX(20px); background: #fff6dc; }
+  .modal-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 24px 18px; border-top: 1px solid var(--gold-line-soft); }
+  .modal-foot .note { font-size: 14px; color: var(--fg-faint); }
+  .modal-foot .row { flex: none; }
+  .modal-foot .btn.primary { min-height: 46px; min-width: 168px; font-size: 19px; }
+  @media (max-height: 800px) {
+    .modal-body { gap: 14px; padding: 14px 24px 16px; }
+    .av img { width: 76px; height: 76px; } .av { padding: 10px 8px; }
+    .modal-head { padding: 12px 12px 10px 24px; } .modal-head .h2 { font-size: 23px; }
+    .toggle { padding: 9px 14px; }
+  }
+</style>
+</head>
+<body>
+<iframe class="behind" src="home.html" title="Главная" tabindex="-1" aria-hidden="true"></iframe>
+<div class="scrim">
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="ttl" id="modal"></section>
+</div>
+<script src="master-hall.js"></script>
+<script>
+  const state = params.get('state') || 'default';
+  const S = {
+    avatar: state === 'default' ? 1 : 2,
+    name: { default: 'Игрок #482', edited: 'Звездочёт', error: '', saving: 'Звездочёт' }[state] ?? 'Игрок #482',
+    showMoves: true, autoQueen: false, saving: state === 'saving', focus: state === 'edited' || state === 'error',
+  };
+  const len = (s) => [...s.trim()].length;
+  function render() {
+    const n = len(S.name), bad = n === 0 || n > 16;
+    const cls = ['field', bad ? 'invalid' : '', S.focus ? 'focus' : ''].join(' ');
+    document.getElementById('modal').innerHTML = `
+      <header class="modal-head"><h2 class="h2" id="ttl">Профиль и настройки</h2>
+        <button class="x" type="button" aria-label="Закрыть" onclick="location.href='home.html'"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+      <div class="modal-body">
+        <fieldset class="group"><legend class="label" style="margin-bottom:8px">Аватарка</legend>
+          <div class="avatars" role="radiogroup" aria-label="Аватарка">${[1, 2, 3].map((id) =>
+            `<button type="button" class="av" role="radio" aria-checked="${S.avatar === id}" data-av="${id}"><span class="tick">${ICON.check}</span>
+              <img src="${AVATARS[id]}" alt=""><span class="nm">${AVATAR_NAMES[id]}</span></button>`).join('')}</div></fieldset>
+        <div class="group"><label class="label" for="nick">Ник</label>
+          <div class="${cls}"><input id="nick" value="${S.name}" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Например, Игрок #482" aria-invalid="${bad}" aria-describedby="nick-help">
+            <span class="count" aria-hidden="true">${n}/16</span></div>
+          ${bad ? `<p class="err" id="nick-help" role="alert">${ICON.alert.replace('width="22" height="22"', 'width="16" height="16"')}${n === 0 ? 'Введите ник: от 1 до 16 символов.' : 'Слишком длинный ник: не больше 16 символов.'}</p>`
+                : '<p class="hint-text" id="nick-help">Его видят соперники на плашке. От 1 до 16 символов.</p>'}</div>
+        <div class="group"><span class="label">Игра</span>
+          <div class="toggles">
+            <label class="toggle"><span><b>Показывать доступные ходы</b><small>Точки на клетках, куда может пойти фигура.</small></span>
+              <button type="button" class="switch" role="switch" aria-checked="${S.showMoves}" data-t="showMoves" aria-label="Показывать доступные ходы"></button></label>
+            <label class="toggle"><span><b>Сразу превращать пешку в ферзя</b><small>Без меню выбора фигуры.</small></span>
+              <button type="button" class="switch" role="switch" aria-checked="${S.autoQueen}" data-t="autoQueen" aria-label="Сразу превращать пешку в ферзя"></button></label>
+          </div></div>
+      </div>
+      <footer class="modal-foot"><span class="note">Хранится на этом устройстве.</span>
+        <div class="row"><button class="btn ghost" type="button" onclick="location.href='home.html'">Отмена</button>
+        <button class="btn primary" type="button" ${bad || S.saving ? 'disabled' : ''} ${S.saving ? 'aria-busy="true"' : ''}>${S.saving ? '<span class="spin" aria-hidden="true"></span>Сохраняем…' : 'Сохранить'}</button></div></footer>`;
+    const inp = document.getElementById('nick');
+    inp.addEventListener('input', () => { S.name = inp.value; S.focus = true; render(); const i = document.getElementById('nick'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); });
+  }
+  document.addEventListener('click', (e) => {
+    const av = e.target.closest('[data-av]'); if (av) { S.avatar = +av.dataset.av; render(); return; }
+    const t = e.target.closest('[data-t]'); if (t) { e.preventDefault(); S[t.dataset.t] = !S[t.dataset.t]; render(); }
+  });
+  render();
+</script>
+</body>
+</html>

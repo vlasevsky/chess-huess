@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chess-Huess · Лобби дуэли (прототип CHE-36)</title>
+<!--
+  Статичный прототип Lobby (docs/design/lobby.md). Состояние: ?state=
+    waiting     — создатель ждёт соперника (по умолчанию)
+    copied      — только что нажал «Скопировать»
+    joined      — соперник открыл ссылку, через миг стартует партия
+    cancelled   — приглашение отменено или истекло (24 ч)
+    invite      — экран друга, открывшего ссылку: «Вас вызывают на партию»
+    joining     — друг нажал «Принять вызов», подключаемся
+    invite-gone — друг открыл ссылку, а партии уже нет / занята
+-->
+<link rel="stylesheet" href="master-hall.css" />
+<style>
+  .facts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .fact { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 999px; background: var(--surface-2);
+    border: 1px solid rgba(226, 191, 106, 0.2); font-size: 15px; color: var(--fg-muted); }
+  .fact b { color: var(--fg); font-weight: 700; font-variant-numeric: var(--num); }
+  .fact img, .fact svg { width: 22px; height: 22px; color: var(--gold); }
+  .link-box { display: flex; flex-direction: column; gap: 8px; }
+  .field.link input { font-size: 16px; color: var(--fg-muted); text-overflow: ellipsis; }
+  .field.link .btn { min-height: 38px; padding: 6px 14px; font-size: 15px; }
+  .field.link .btn.done { color: #e9f8df; border-color: rgba(143, 207, 122, 0.7); background: linear-gradient(180deg, #3c5a2c, #2a4020); }
+  .wait {
+    display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: center; padding: 16px; border-radius: var(--radius-m);
+    background: radial-gradient(ellipse at 0% 50%, rgba(226, 191, 106, 0.14), transparent 70%), var(--surface-2); border: 1px solid rgba(226, 191, 106, 0.22);
+  }
+  .wait .glass { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--gold-hi); border: 2px solid var(--gold-lo);
+    background: radial-gradient(circle at 35% 30%, #5a4430, #2a1d13 70%); }
+  .wait .glass svg { animation: flip-glass 2.4s var(--ease-out) infinite; }
+  @keyframes flip-glass { 0%, 70% { transform: rotate(0); } 100% { transform: rotate(180deg); } }
+  .wait b { display: block; font: 700 19px/1.2 var(--font-display); color: var(--fg); }
+  .wait p { margin: 3px 0 0; font-size: 15px; color: var(--fg-muted); }
+  .wait.ok { background: radial-gradient(ellipse at 0% 50%, rgba(143, 207, 122, 0.16), transparent 70%), var(--surface-2); border-color: rgba(143, 207, 122, 0.4); }
+  .wait.ok .glass { color: var(--ok); border-color: var(--ok); }
+  .dots::after { content: '…'; }
+  .challenger { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 12px 16px; text-align: center; border-radius: var(--radius-m);
+    background: radial-gradient(ellipse at 50% 0%, rgba(226, 191, 106, 0.16), transparent 70%), var(--surface-2); border: 1px solid rgba(226, 191, 106, 0.22); }
+  .challenger img { width: 96px; height: 96px; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.5)); }
+  .challenger b { font: 700 22px/1.1 var(--font-display); color: var(--fg); }
+  .challenger span { font-size: 15px; color: var(--fg-muted); font-variant-numeric: var(--num); }
+  .back { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin: -4px 0 -6px -6px; padding: 4px 8px 4px 4px; border-radius: var(--radius-s);
+    color: var(--fg-muted); font-size: 15px; text-decoration: none; }
+  .back:hover { color: var(--fg); background: rgba(244, 232, 204, 0.06); }
+  @media (max-height: 800px) { .challenger img { width: 72px; height: 72px; } .challenger { padding: 12px; } }
+</style>
+</head>
+<body>
+<div class="table" aria-hidden="true"></div>
+<main class="app">
+  <section class="stage" aria-label="Доска">
+    <div class="board-col">
+      <div class="plate-row" id="top"></div>
+      <div id="board"></div>
+      <div class="plate-row" id="bottom"></div>
+    </div>
+  </section>
+  <aside class="panel" aria-label="Дуэль по ссылке" id="panel"></aside>
+</main>
+<script src="master-hall.js"></script>
+<script>
+  const state = params.get('state') || 'waiting';
+  const guestSide = ['invite', 'joining', 'invite-gone'].includes(state);
+  const LINK = 'chess-huess.app/play/k7Fq2x?i=Rt8wQm';
+  const ME = { avatar: 1, name: 'Игрок #482', rating: 1200 };
+  const FRIEND = { avatar: 3, name: 'Тихий Филин', rating: 1240 };
+  // Создатель играет белыми, друг — чёрными. На стороне друга «я» = Тихий Филин.
+  const me = guestSide ? FRIEND : ME, opp = guestSide ? ME : FRIEND;
+  const myColor = guestSide ? 'b' : 'w';
+
+  const ghost = `<div class="plate ghost" aria-label="Место соперника свободно"><span class="socket">?</span>
+    <div class="info"><div class="name"><span style="color:var(--fg-muted)">Ждём соперника</span></div><div class="meta"><span class="muted">Место свободно</span></div></div></div>`;
+  const pl = (p, tag, presence) => plateHtml({ avatar: p.avatar, name: p.name, tag, presence, sub: `<span class="muted">Рейтинг ${p.rating}</span>` });
+  const showOpp = state === 'joined' || guestSide && state !== 'invite-gone';
+  document.getElementById('top').innerHTML = (showOpp ? pl(opp, '', 'on') : ghost) + clockHtml('5:00');
+  document.getElementById('bottom').innerHTML = pl(me, 'вы') + clockHtml('5:00');
+  renderBoard(document.getElementById('board'), { flip: myColor === 'b' });
+
+  const facts = `<div class="facts">
+      <span class="fact"><img src="${PIECE(myColor, 'k')}" alt="">Вы играете <b>${myColor === 'w' ? 'белыми' : 'чёрными'}</b></span>
+      <span class="fact">${ICON.hourglass}<b>5+0</b></span></div>`;
+  let body = '', foot = '';
+  if (state === 'waiting' || state === 'copied' || state === 'joined') {
+    const copied = state === 'copied';
+    body = `<a class="back" href="home.html">${ICON.back}Новая партия</a>
+      <div><h1 class="h2">Позовите друга</h1><p class="lede">Отправьте ссылку любым способом.</p></div>
+      ${facts}
+      <div class="link-box">
+        <span class="label" id="lbl-link">Ссылка-приглашение</span>
+        <div class="field link"><input readonly value="${LINK}" aria-labelledby="lbl-link">
+          <button class="btn ${copied ? 'done' : 'gold'}" type="button">${copied ? ICON.check + 'Скопировано' : ICON.copy + 'Скопировать'}</button></div>
+      </div>
+      ${state === 'joined'
+        ? `<div class="wait ok" role="status"><span class="glass">${ICON.check}</span><div><b>${FRIEND.name} с вами</b><p>Начинаем партию<span class="dots"></span></p></div></div>`
+        : `<div class="wait" role="status" aria-live="polite"><span class="glass">${ICON.hourglass}</span><div><b>Ждём соперника<span class="dots"></span></b><p>Партия начнётся сама, как только друг откроет ссылку.</p></div></div>`}
+      <p class="hint-text">Приглашение действует 24 часа.</p>`;
+    foot = `<button class="btn ghost block" type="button" ${state === 'joined' ? 'disabled' : ''}>Отменить приглашение</button>`;
+  } else if (state === 'cancelled') {
+    body = `<div><h1 class="h2">Приглашение закрыто</h1></div>
+      <div class="notice info">${ICON.info}<div><b>Приглашение больше не действует</b><p>Его отменили или прошло 24 часа. Создайте новую ссылку.</p></div></div>`;
+    foot = `<button class="btn primary block" onclick="location.href='home.html?state=friend'">Создать новую ссылку</button><a class="btn ghost block" href="home.html">На главную</a>`;
+  } else if (state === 'invite' || state === 'joining') {
+    const busy = state === 'joining';
+    body = `<div><h1 class="h2">Вас вызывают на партию</h1></div>
+      <div class="challenger"><img src="${AVATARS[opp.avatar]}" alt="${AVATAR_NAMES[opp.avatar]}"><b>${opp.name}</b><span>Рейтинг ${opp.rating}</span></div>
+      ${facts}
+      <p class="hint-text">После принятия партия начнётся сразу. Белые ходят первыми.</p>`;
+    foot = `<button class="btn primary block" ${busy ? 'disabled aria-busy="true"' : ''}>${busy ? '<span class="spin" aria-hidden="true"></span>Подключаемся…' : 'Принять вызов'}</button>
+      <a class="btn ghost block" href="home.html">Не сейчас</a>`;
+  } else {
+    body = `<div><h1 class="h2">Не получилось</h1></div>
+      <div class="notice" role="alert">${ICON.alert}<div><b>Приглашение не найдено</b><p>Возможно, его отменили или к партии уже подключились.</p></div></div>`;
+    foot = `<button class="btn primary block" onclick="location.href='home.html?state=friend'">Создать свою партию</button><a class="btn ghost block" href="home.html">На главную</a>`;
+  }
+  document.getElementById('panel').innerHTML = panelHead(me) + `<div class="panel-body">${body}</div><footer class="panel-foot">${foot}</footer>`;
+</script>
+</body>
+</html>

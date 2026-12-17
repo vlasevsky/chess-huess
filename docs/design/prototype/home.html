@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chess-Huess · Главная (прототип CHE-36)</title>
+<!--
+  Статичный прототип Home (docs/design/home.md). Состояние: ?state=
+    ai        — режим «Против ИИ» (по умолчанию)
+    ai-black  — «Против ИИ», выбран цвет «Чёрные»: доска повёрнута
+    friend    — «С другом по ссылке»
+    local     — «На одном экране»
+    creating  — «С другом»: создаём ссылку (загрузка)
+    error     — «С другом»: сервер недоступен
+  Клики по режимам, чипам и сегментам работают.
+-->
+<link rel="stylesheet" href="master-hall.css" />
+<style>
+  .level-note { display: flex; gap: 8px; align-items: baseline; margin: 2px 0 0; font-size: 15px; color: var(--fg-muted); }
+  .level-note b { font: 700 16px/1 var(--font-display); color: var(--gold); }
+  .foot-note { margin: 0; text-align: center; font-size: 14px; color: var(--fg-faint); }
+  .foot-note a { color: var(--fg-muted); text-underline-offset: 3px; }
+</style>
+</head>
+<body>
+<div class="table" aria-hidden="true"></div>
+<main class="app">
+  <section class="stage" aria-label="Доска">
+    <div class="board-col">
+      <div class="plate-row"></div>
+      <div id="board"></div>
+      <div class="plate-row"></div>
+    </div>
+  </section>
+  <aside class="panel" aria-label="Новая партия" id="panel"></aside>
+</main>
+<script src="master-hall.js"></script>
+<script>
+  const LEVELS = [
+    [1, 'Ученик', 'Только учится и часто ошибается.'],
+    [2, 'Подмастерье', 'Знает основы, но зевает фигуры.'],
+    [3, 'Чародей', 'Играет крепко, ловит грубые ошибки.'],
+    [4, 'Мастер', 'Редко ошибается. Нужен план.'],
+    [5, 'Архимаг', 'Самый сильный. Удачи.'],
+  ];
+  const TIMES = [['1+1'], ['3+2'], ['5+0'], ['10+0'], ['Без лимита']];
+  const initial = params.get('state') || 'ai';
+  const S = {
+    mode: { ai: 'ai', 'ai-black': 'ai', friend: 'friend', local: 'local', creating: 'friend', error: 'friend' }[initial] || 'ai',
+    level: 3, color: initial === 'ai-black' ? 'b' : 'w', fcolor: 'r', time: '5+0', ltime: '10+0',
+    busy: initial === 'creating', error: initial === 'error',
+  };
+
+  const radio = (on) => `role="radio" aria-checked="${on}"`;
+  const MODES = [
+    ['ai', ICON.orb, 'Против ИИ', '5 уровней сложности'],
+    ['friend', ICON.link, 'С другом по ссылке', 'Партия по ссылке-приглашению'],
+    ['local', ICON.duo, 'На одном экране', 'Вдвоём, по очереди'],
+  ];
+
+  function colorSeg(key) {
+    const v = S[key];
+    return `<div class="group"><span class="label" id="lbl-${key}">Цвет</span>
+      <div class="segment" role="radiogroup" aria-labelledby="lbl-${key}">
+        <button type="button" ${radio(v === 'w')} data-k="${key}" data-v="w"><img src="${PIECE('w', 'k')}" alt="">Белые</button>
+        <button type="button" ${radio(v === 'r')} data-k="${key}" data-v="r"><span class="rnd" aria-hidden="true"></span>Случайно</button>
+        <button type="button" ${radio(v === 'b')} data-k="${key}" data-v="b"><img src="${PIECE('b', 'k')}" alt="">Чёрные</button>
+      </div></div>`;
+  }
+  function timeChips(key) {
+    return `<div class="group"><span class="label" id="lbl-${key}">Время на партию</span>
+      <div class="chips time" role="radiogroup" aria-labelledby="lbl-${key}">${TIMES.map(([t]) =>
+        `<button type="button" class="chip" ${radio(S[key] === t)} data-k="${key}" data-v="${t}">${t}</button>`).join('')}</div>
+      <p class="hint-text">Минуты на партию + секунды за каждый ход.</p></div>`;
+  }
+
+  function render() {
+    const lv = LEVELS[S.level - 1];
+    let settings = '';
+    if (S.mode === 'ai') {
+      settings = `<div class="group"><span class="label" id="lbl-level">Сложность</span>
+        <div class="levels" role="radiogroup" aria-labelledby="lbl-level">${LEVELS.map(([n, name]) =>
+          `<button type="button" class="level" ${radio(S.level === n)} data-k="level" data-v="${n}">
+            <span class="pips" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>${name}</button>`).join('')}</div>
+        <p class="level-note"><b>${lv[1]}</b>${lv[2]}</p></div>` + colorSeg('color');
+    } else if (S.mode === 'friend') {
+      settings = colorSeg('fcolor') + timeChips('time');
+      if (S.error) settings += `<div class="notice" role="alert">${ICON.alert}<div><b>Не удалось создать ссылку</b><p>Сервер недоступен. Проверьте интернет и попробуйте ещё раз.</p></div></div>`;
+    } else {
+      settings = timeChips('ltime') + `<p class="hint-text">Ходите по очереди. Часы переключаются сами после каждого хода.</p>`;
+    }
+    const cta = S.mode === 'friend'
+      ? (S.busy ? `<button class="btn primary block" disabled aria-busy="true"><span class="spin" aria-hidden="true"></span>Создаём ссылку…</button>`
+        : `<button class="btn primary block" onclick="location.href='lobby.html'">${S.error ? 'Попробовать ещё раз' : 'Создать ссылку'}</button>`)
+      : `<button class="btn primary block" onclick="location.href='match.html?state=${S.mode === 'ai' ? 'ai' : 'local'}'">Начать партию</button>`;
+
+    document.getElementById('panel').innerHTML = panelHead() + `
+      <div class="panel-body">
+        <div><h1 class="h2">Новая партия</h1><p class="lede">Выберите, с кем играть.</p></div>
+        <div class="modes" role="radiogroup" aria-label="Режим">${MODES.map(([id, ico, t, d]) =>
+          `<button type="button" class="mode" ${radio(S.mode === id)} data-k="mode" data-v="${id}">
+            <span class="medal">${ico}</span><span><span class="t">${t}</span><span class="d">${d}</span></span><span class="radio" aria-hidden="true"></span></button>`).join('')}</div>
+        ${settings}
+      </div>
+      <footer class="panel-foot">${cta}<p class="foot-note"><a href="#">О проекте</a></p></footer>`;
+
+    // Доска «живая» в покое: стартовая позиция, повёрнута к выбранному цвету.
+    const flip = (S.mode === 'ai' && S.color === 'b') || (S.mode === 'friend' && S.fcolor === 'b');
+    renderBoard(document.getElementById('board'), { flip });
+  }
+
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-k]');
+    if (!b || S.busy) return;
+    const k = b.dataset.k, v = b.dataset.v;
+    S[k] = k === 'level' ? +v : v;
+    if (k === 'mode') S.error = false;
+    render();
+  });
+  render();
+</script>
+</body>
+</html>
