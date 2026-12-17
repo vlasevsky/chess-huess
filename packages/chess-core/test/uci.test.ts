@@ -48,6 +48,6 @@ describe('таблица уровней ИИ', () => {
       expect(b.movetimeMs).toBeGreaterThan(a.movetimeMs);
       expect(b.randomMoveChance).toBeLessThanOrEqual(a.randomMoveChance);
     }
-    expect(AI_LEVEL_PARAMS[8]).toMatchObject({ skill: 20, randomMoveChance: 0 });
+    expect(AI_LEVEL_PARAMS[5]).toMatchObject({ skill: 20, randomMoveChance: 0 });
   });
 });

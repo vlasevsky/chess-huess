@@ -98,8 +98,8 @@ describe.runIf(process.env.ENGINE_STRENGTH)('сила уровней ИИ', () =
     expect(await match(3, 'novice', 6)).toBeGreaterThan(3);
   }, 600_000);
 
-  it('уровень 8 обыгрывает уровень 5 и не проигрывает «новичку»', async () => {
-    expect(await match(8, 5, 4)).toBeGreaterThan(2);
-    expect(await match(8, 'novice', 4)).toBe(4);
+  it('уровень 5 обыгрывает уровень 3 и не проигрывает «новичку»', async () => {
+    expect(await match(5, 3, 4)).toBeGreaterThan(2);
+    expect(await match(5, 'novice', 4)).toBe(4);
   }, 900_000);
 });
