@@ -100,9 +100,11 @@ function captured(fen) {
   return out;
 }
 function capsHtml(list, color) {
-  return `<span class="caps">${list.map(([t, n]) => `<span class="grp">${Array.from({ length: n }, () => `<img src="${PIECE(color, t)}" alt="">`).join('')}</span>`).join('')}</span>`;
+  // До 3 одинаковых фигур — стопкой, больше — одна фигура и «×N», чтобы строка влезала в плашку.
+  return `<span class="caps">${list.map(([t, n]) => `<span class="grp">${n > 3
+    ? `<img src="${PIECE(color, t)}" alt=""><span class="x">×${n}</span>`
+    : Array.from({ length: n }, () => `<img src="${PIECE(color, t)}" alt="">`).join('')}</span>`).join('')}</span>`;
 }
-
 /** Плашка игрока. p: { avatar, name, tag, presence, active, sub, caps:{list,color}, adv } */
 function plateHtml(p) {
   const sub = p.sub ?? `${p.caps ? capsHtml(p.caps.list, p.caps.color) : ''}${p.adv ? `<span>+${p.adv}</span>` : ''}`;

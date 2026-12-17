@@ -44,4 +44,4 @@
 - Статус системы виден: плашка «Место свободно» на сцене и карточка ожидания в панели говорят одно и то же.
 
 ## Скриншоты
-`prototype/shots/lobby-1440x900.png`, `lobby-1280x720.png`, `lobby-invite-1440x900.png`, `lobby-joined-1280x720.png`.
+`prototype/shots/lobby-*.jpg` — `waiting`, `invite`, `joined`, `cancelled` в 1440×900, `waiting` в 1280×720 (остальные — в прототипе по `?state=`).

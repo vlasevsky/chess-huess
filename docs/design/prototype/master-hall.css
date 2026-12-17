@@ -110,27 +110,28 @@ button { cursor: pointer; }
 /* ════════ Плашки игроков ════════ */
 .plate-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 1.5%; }
 .plate {
-  position: relative; height: var(--plate-h); aspect-ratio: 1024 / 204; flex: none;
+  position: relative; height: var(--plate-h); aspect-ratio: 1024 / 230; flex: none;
   background: url('../../../apps/web/public/assets/theme/master-hall/plate-frame.webp') center / 100% 100% no-repeat;
   filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
   transition: filter var(--t-base) var(--ease-out);
 }
 .plate.active { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 10px var(--gold-glow)); }
-.plate .ava { position: absolute; left: 12.2%; top: 50%; width: calc(var(--plate-h) * 0.9); aspect-ratio: 1; transform: translate(-50%, -50%); }
-.plate .info { position: absolute; left: 25.5%; right: 5%; top: 14%; bottom: 14%; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
+.plate .ava { position: absolute; left: 15%; top: 50%; width: calc(var(--plate-h) * 0.95); aspect-ratio: 1; transform: translate(-50%, -50%); }
+.plate .info { position: absolute; left: 29%; right: 5%; top: 14%; bottom: 14%; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
 .plate .name { display: flex; align-items: baseline; gap: 8px; min-width: 0; font: 700 calc(var(--plate-h) * 0.27) / 1.1 var(--font-ui); color: var(--fg); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
 .plate .name span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plate .tag { flex: none; font: 500 calc(var(--plate-h) * 0.2) / 1 var(--font-ui); color: var(--fg-muted); }
-.plate .meta { display: flex; align-items: center; gap: 6px; height: calc(var(--plate-h) * 0.33); font: 700 calc(var(--plate-h) * 0.2) / 1 var(--font-ui); font-variant-numeric: var(--num); color: var(--gold-hi); }
+.plate .meta { overflow: hidden; display: flex; align-items: center; gap: 6px; height: calc(var(--plate-h) * 0.33); font: 700 calc(var(--plate-h) * 0.2) / 1 var(--font-ui); font-variant-numeric: var(--num); color: var(--gold-hi); }
 .plate .meta .muted { font-weight: 500; color: var(--fg-muted); }
 .caps { display: flex; height: 100%; }
-.caps img { height: 100%; margin-right: -0.32em; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
-.caps .grp { display: flex; margin-right: 0.45em; }
+.caps img { height: 100%; margin-right: -0.55em; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
+.caps .grp { display: flex; align-items: center; margin-right: 0.6em; }
+.caps .x { margin-left: 0.6em; font-size: 0.95em; color: var(--fg-muted); }
 .presence { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 6px var(--ok); flex: none; align-self: center; }
 .presence.off { background: #8d7b63; box-shadow: none; }
 /* Пустая плашка: ждём соперника (Lobby). */
 .plate.ghost { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.4)) saturate(0.6) brightness(0.8); }
-.plate.ghost .socket { position: absolute; left: 12.2%; top: 50%; width: calc(var(--plate-h) * 0.58); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
+.plate.ghost .socket { position: absolute; left: 15%; top: 50%; width: calc(var(--plate-h) * 0.58); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
   border: 2px dashed rgba(244, 232, 204, 0.35); display: grid; place-items: center; color: rgba(244, 232, 204, 0.6); }
 
 /* Часы: каменная капсула справа, у правого края доски. */
