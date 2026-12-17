@@ -34,11 +34,15 @@ describe('модалка профиля', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Маг/ }));
     fireEvent.click(screen.getByLabelText('Показывать доступные ходы'));
     fireEvent.click(screen.getByLabelText('Сразу превращать пешку в ферзя'));
+    const premoves = screen.getByRole('switch', { name: 'Предходы' });
+    expect(premoves).not.toBeChecked();
+    expect(premoves).toHaveAccessibleDescription('Запланировать свой ход, пока думает соперник.');
+    fireEvent.click(premoves);
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(useProfile.getState()).toMatchObject({ displayName: 'Ночная Сова', avatar: 2 });
-    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).state).toEqual({ showMoves: false, autoQueen: true });
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).state).toEqual({ showMoves: false, autoQueen: true, premoves: true });
     expect(syncProfile).toHaveBeenCalledWith({ createGuest: false });
     expect(screen.getByRole('button', { name: 'Профиль: Ночная Сова' })).toBeInTheDocument();
   });

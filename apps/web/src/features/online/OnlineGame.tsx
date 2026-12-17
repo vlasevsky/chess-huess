@@ -14,6 +14,8 @@ import { DrawOfferNotice, OfferDrawButton, ResignButton } from '@/components/gam
 import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ReviewSlot, useCheckedSide } from '@/components/game/Match';
 import { AlertIcon, BackIcon, CheckIcon, CopyIcon, HourglassIcon, ShareIcon } from '@/components/ui/icons';
 import { choosePromotion } from '@/features/game/promotion';
+import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
+import { useSettings } from '@/features/settings/settingsStore';
 import { LOW_TIME_MS } from '@/features/local/clock';
 import { onlineRemaining, serverNow, timeControlText } from './clock';
 import { firstMoveBanner, firstMoveDeadline, type FirstMoveBanner } from './firstMove';
@@ -100,6 +102,17 @@ function useSceneSync() {
     seenSync.current = synced;
     if (!resynced && target.length === scene.ply + 1) scene.playMove(target.at(-1)!);
     else if (target.length !== scene.ply) scene.loadMoves(target);
+    // Пришёл ход соперника — предход уходит на сервер сразу, если ещё легален (CHE-62).
+    // После сверки позиции (loadMoves) предхода уже нет.
+    const s = useOnlineStore.getState();
+    const color = myColor(s.game, s.me);
+    if (s.game && color && s.phase === 'playing') {
+      const rules = rulesFor(s.game, moves);
+      if (rules.turn() === color) {
+        const uci = takePremove(rules);
+        if (uci) void s.move(uci);
+      }
+    }
   }, [moves, synced]);
 
   useEffect(() => {
@@ -118,14 +131,29 @@ function useSceneSync() {
     // Партия закончилась (сдача, ничья) — открытое меню превращения закрываем.
     if (phase !== 'playing' && scene.promotion) scene.answerPromotion(null);
   }, [phase]);
+
+  // Предход живёт только при включённой настройке, в идущей партии и при живом соединении:
+  // при реконнекте локальный предход сбрасывается (CHE-62).
+  const premoves = useSettings((s) => s.premoves);
+  const socket = useOnlineStore((s) => s.socket);
+  useEffect(() => {
+    if (!premoves || phase !== 'playing' || socket === 'reconnecting') clearPremove();
+  }, [premoves, phase, socket]);
 }
 
 function onSquare(square: string) {
-  const { game, moves, me, move, sending } = useOnlineStore.getState();
-  if (!game || sending) return;
-  const scene = useBoardStore.getState();
+  const { game, moves, me, move, sending, socket } = useOnlineStore.getState();
+  if (!game) return;
   const color = myColor(game, me);
-  const r = clickSquare(rulesFor(game, moves), color, scene.input, square);
+  const rules = rulesFor(game, moves);
+  // Очередь соперника (в том числе пока свой ход ещё летит на сервер) — предход.
+  if (color && rules.turn() !== color) {
+    if (premovesEnabled() && socket !== 'reconnecting' && !rules.status().over) premoveClick(rules.fen(), color, square);
+    return;
+  }
+  if (sending) return;
+  const scene = useBoardStore.getState();
+  const r = clickSquare(rules, color, scene.input, square);
   scene.setInput(r.input);
   if (r.kind === 'move') void move(r.uci);
   if (r.kind === 'promote' && color) void promote(r.from, r.to, color);

@@ -11,7 +11,8 @@ import { CheckIcon, CloseIcon } from '@/components/ui/icons';
 import { Avatar } from './Avatar';
 
 /**
- * Модалка профиля и настроек (docs/design/profile.md): аватарка, ник, «доступные ходы», «автоферзь».
+ * Модалка профиля и настроек (docs/design/profile.md): аватарка, ник, «доступные ходы», «автоферзь»,
+ * «предходы» (CHE-62).
  * Правки живут в черновике и применяются только по «Сохранить»; Esc и клик мимо — отмена.
  */
 export function ProfileModal({ onClose }: { onClose: () => void }) {
@@ -21,6 +22,8 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
   const [avatar, setAvatar] = useState<AvatarId>(profile.avatar);
   const [showMoves, setShowMoves] = useState(settings.showMoves);
   const [autoQueen, setAutoQueen] = useState(settings.autoQueen);
+  const [premoves, setPremoves] = useState(settings.premoves);
+  const premovesHintId = useId();
   const error = nameError(name);
   const titleId = useId();
   const nameId = useId();
@@ -37,7 +40,7 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
   const save = () => {
     if (error) return;
     useProfile.getState().setProfile({ displayName: name, avatar });
-    useSettings.getState().setSettings({ showMoves, autoQueen });
+    useSettings.getState().setSettings({ showMoves, autoQueen, premoves });
     // Ник и аватар уходят сопернику через сервер; без сервера остаются локально.
     void syncProfile({ createGuest: false });
     onClose();
@@ -161,6 +164,21 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
                     aria-label="Сразу превращать пешку в ферзя"
                     checked={autoQueen}
                     onChange={(e) => setAutoQueen(e.target.checked)}
+                  />
+                </label>
+                <label className="toggle">
+                  <span>
+                    <b>Предходы</b>
+                    <small id={premovesHintId}>Запланировать свой ход, пока думает соперник.</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="switch"
+                    aria-label="Предходы"
+                    aria-describedby={premovesHintId}
+                    checked={premoves}
+                    onChange={(e) => setPremoves(e.target.checked)}
                   />
                 </label>
               </div>

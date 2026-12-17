@@ -11,6 +11,8 @@ export interface BoardInput {
   selected: string | null;
   /** Клетки, куда можно сходить выбранной фигурой. */
   targets: string[];
+  /** Выбор для предхода (чужая очередь): цели по геометрии, подсветка янтарная. */
+  premove?: boolean;
 }
 
 /** Ход пешки на последнюю горизонталь ждёт выбора фигуры. */
@@ -49,6 +51,11 @@ interface BoardState {
   onSquare: ((square: string) => void) | null;
   /** Открытое меню превращения над клеткой `to` (одно на доску). */
   promotion: PromotionRequest | null;
+  /**
+   * Запланированный предход (CHE-62). Переживает ход соперника; сбрасывается при загрузке
+   * позиции целиком (восстановление, реконнект) и при сбросе доски.
+   */
+  premove: readonly [from: string, to: string] | null;
 
   /** Начальная позиция, без ввода и меню (уход с экрана партии). */
   reset: () => void;
@@ -61,6 +68,9 @@ interface BoardState {
   setInput: (input: BoardInput) => void;
   setHeld: (held: BoardState['held']) => void;
   setOnSquare: (handler: ((square: string) => void) | null) => void;
+  setPremove: (premove: BoardState['premove']) => void;
+  /** Снять предход и выбор под него (ПКМ, Esc). false — снимать было нечего. */
+  cancelPremove: () => boolean;
   /**
    * Показать меню превращения над клеткой. Промис отдаёт выбранную фигуру
    * или null, если ход отменён (клик мимо, Esc, сброс доски).
@@ -94,6 +104,7 @@ const fresh = (generation: number) => ({
   mated: false,
   input: NO_INPUT,
   promotion: null,
+  premove: null,
 });
 
 /** Белые ходят на чётных полуходах (0, 2, …), шах получает соперник. */
@@ -154,6 +165,13 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   setInput: (input) => set({ input }),
   setHeld: (held) => set({ held }),
   setOnSquare: (onSquare) => set({ onSquare }),
+  setPremove: (premove) => set({ premove }),
+  cancelPremove: () => {
+    const { premove, input } = get();
+    if (!premove && !input.premove) return false;
+    set({ premove: null, input: input.premove ? NO_INPUT : input });
+    return true;
+  },
 
   askPromotion: (request) => {
     settlePromotion(null); // предыдущее меню, если было, отменяется

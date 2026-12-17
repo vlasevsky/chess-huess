@@ -81,7 +81,8 @@ async function mockServer(page: Page) {
 }
 
 async function expect2DScene(page: Page) {
-  await expect(page.getByRole('alert')).toHaveCount(0);
+  // Пустой role=alert — это анонсер маршрутов Next.js (next-route-announcer), он есть на любой странице.
+  await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0);
   const board = page.getByRole('group', { name: 'Шахматная доска' });
   await expect(board.locator('[data-square]')).toHaveCount(64);
   await expect(page.locator('canvas')).toHaveCount(0);
