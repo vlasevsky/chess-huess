@@ -43,8 +43,9 @@ public sealed interface GameEventDto {
         }
     }
 
-    record Presence(String type, Map<String, Boolean> online) implements GameEventDto {
-        public Presence(boolean w, boolean b) {
+    /** Статусы присутствия обоих цветов: {@code online} / {@code idle} / {@code offline}. */
+    record Presence(String type, Map<String, String> status) implements GameEventDto {
+        public Presence(String w, String b) {
             this("presence", Map.of("w", w, "b", b));
         }
     }

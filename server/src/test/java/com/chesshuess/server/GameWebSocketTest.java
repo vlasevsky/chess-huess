@@ -70,8 +70,8 @@ class GameWebSocketTest {
         StompSession ws = connect(white);
         BlockingQueue<JsonNode> whiteEvents = subscribe(ws, topic);
         JsonNode presence = next(whiteEvents, "presence");
-        assertThat(presence.path("online").path("w").asBoolean()).isTrue();
-        assertThat(presence.path("online").path("b").asBoolean()).isFalse();
+        assertThat(presence.path("status").path("w").asText()).isEqualTo("online");
+        assertThat(presence.path("status").path("b").asText()).isEqualTo("offline");
 
         call(black, HttpMethod.POST, "/api/v1/games/" + id + "/join",
                 "{\"inviteCode\":\"" + g.path("inviteCode").asText() + "\"}");
@@ -82,9 +82,9 @@ class GameWebSocketTest {
         StompSession bs = connect(black);
         BlockingQueue<JsonNode> blackEvents = subscribe(bs, topic);
         presence = next(blackEvents, "presence");
-        assertThat(presence.path("online").path("b").asBoolean()).isTrue();
-        assertThat(presence.path("online").path("w").asBoolean()).isTrue();
-        assertThat(next(whiteEvents, "presence").path("online").path("b").asBoolean()).isTrue();
+        assertThat(presence.path("status").path("b").asText()).isEqualTo("online");
+        assertThat(presence.path("status").path("w").asText()).isEqualTo("online");
+        assertThat(next(whiteEvents, "presence").path("status").path("b").asText()).isEqualTo("online");
 
         call(white, HttpMethod.POST, "/api/v1/games/" + id + "/moves", "{\"uci\":\"e2e4\",\"ply\":1}");
         JsonNode move = next(blackEvents, "move");
@@ -104,7 +104,7 @@ class GameWebSocketTest {
 
         bs.disconnect();
         presence = next(whiteEvents, "presence");
-        assertThat(presence.path("online").path("b").asBoolean()).isFalse();
+        assertThat(presence.path("status").path("b").asText()).isEqualTo("offline");
     }
 
     @Test

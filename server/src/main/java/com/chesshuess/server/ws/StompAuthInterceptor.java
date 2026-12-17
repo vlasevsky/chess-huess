@@ -2,6 +2,9 @@ package com.chesshuess.server.ws;
 
 import com.chesshuess.server.domain.Game;
 import com.chesshuess.server.repository.GameRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
 import java.security.Principal;
 import java.util.Optional;
 import java.util.UUID;
@@ -22,22 +25,28 @@ import org.springframework.stereotype.Component;
 
 /**
  * CONNECT — проверка JWT из заголовка Authorization; SUBSCRIBE — только участник партии
- * и только на /topic/games/{id}; SEND запрещён. После обработки брокером сообщает
- * {@link PresenceTracker} о подписках, чтобы новый подписчик сам получил событие presence.
+ * и только на /topic/games/{id}; SEND принимается только как сигнал активности
+ * {@code /app/games/{id}/activity} и до брокера не доходит (остальные SEND молча отбрасываются,
+ * ходы идут через REST). После обработки брокером сообщает {@link PresenceTracker} о подписках,
+ * чтобы новый подписчик сам получил событие presence.
  */
 @Component
 public class StompAuthInterceptor implements ExecutorChannelInterceptor {
 
     private static final Pattern GAME_TOPIC = Pattern.compile("^/topic/games/([0-9a-fA-F-]{36})$");
+    private static final Pattern ACTIVITY = Pattern.compile("^/app/games/([0-9a-fA-F-]{36})/activity$");
 
     private final JwtDecoder jwt;
     private final GameRepository games;
     private final PresenceTracker presence;
+    private final ObjectMapper json;
 
-    public StompAuthInterceptor(JwtDecoder jwt, GameRepository games, PresenceTracker presence) {
+    public StompAuthInterceptor(JwtDecoder jwt, GameRepository games, PresenceTracker presence,
+                                ObjectMapper json) {
         this.jwt = jwt;
         this.games = games;
         this.presence = presence;
+        this.json = json;
     }
 
     public record UserPrincipal(UUID id) implements Principal {
@@ -63,7 +72,10 @@ public class StompAuthInterceptor implements ExecutorChannelInterceptor {
                 acc.setHeader(PresenceTracker.COLOR_HEADER, g.colorOf(userId));
                 acc.setHeader(PresenceTracker.GAME_HEADER, g.getId());
             }
-            case SEND -> throw new MessageDeliveryException("forbidden: moves go through REST");
+            case SEND -> {
+                activity(acc, message.getPayload());
+                return null; // ни один SEND не уходит брокеру
+            }
             default -> {
             }
         }
@@ -100,6 +112,25 @@ public class StompAuthInterceptor implements ExecutorChannelInterceptor {
             return UUID.fromString(jwt.decode(header.substring(7)).getSubject());
         } catch (JwtException | IllegalArgumentException e) {
             throw new MessageDeliveryException("unauthorized");
+        }
+    }
+
+    /**
+     * {@code SEND /app/games/{id}/activity} с телом {@code { active: boolean }}. Чужие партии,
+     * сессии без подписки на топик, неверные адреса и тела игнорируются без ошибки.
+     */
+    private void activity(StompHeaderAccessor acc, Object payload) {
+        Matcher m = acc.getDestination() == null ? null : ACTIVITY.matcher(acc.getDestination());
+        if (m == null || !m.matches() || !(payload instanceof byte[] body)) {
+            return;
+        }
+        try {
+            JsonNode active = json.readTree(body).get("active");
+            if (active != null && active.isBoolean()) {
+                presence.activity(acc.getSessionId(), UUID.fromString(m.group(1)), active.booleanValue());
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            // неверное тело или id — игнорируем (contract §4)
         }
     }
 
