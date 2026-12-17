@@ -14,4 +14,9 @@ describe('HomePage', () => {
     expect(screen.getByRole('heading', { name: 'Магические шахматы' })).toBeInTheDocument();
     expect(screen.getByLabelText('3D-сцена')).toContainElement(screen.getByTestId('scene-stub'));
   });
+
+  it('кнопка «Вдвоём» ведёт на /local', () => {
+    render(<HomePage />);
+    expect(screen.getByRole('link', { name: 'Вдвоём' })).toHaveAttribute('href', '/local');
+  });
 });
