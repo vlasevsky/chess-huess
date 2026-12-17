@@ -30,7 +30,8 @@ chesslib берётся с JitPack (`jitpack.io`). Если он недосту�
 
 ## Устройство
 - `api` — контроллеры, DTO (имена полей = контракт), формат ошибок `{ error: { code, message } }`.
-- `service` — `AuthService` (гость, регистрация, вход, refresh), `TokenService` (JWT + refresh-токены с ротацией), `GameAccessService` (партию видят только участники), `GameService` (онлайн-партии: приглашение, ходы, сдача, ничья; строка партии блокируется на время хода), `ChessRules` (правила на chesslib, сверяются с `fixtures/positions.json` в `RulesFixturesTest`), `GameEvents` (события в `/topic/games/{id}` после коммита).
+- `service` — `AuthService` (гость, регистрация, вход, refresh), `TokenService` (JWT + refresh-токены с ротацией), `GameAccessService` (партию видят только участники), `GameService` (онлайн-партии: приглашение, ходы, сдача, ничья, часы; строка партии блокируется на время хода), `GameClockSweeper` (серверный таймер: флаг, 30 с на первый ход, 24 ч на `waiting`), `ChessRules` (правила на chesslib, сверяются с `fixtures/positions.json` в `RulesFixturesTest`), `GameEvents` (события в `/topic/games/{id}` после коммита).
+- Часы (contract §4 «Часы»): остаток обеих сторон, `clock_running_since` и срок партии `deadline_at` лежат в `games`. Время хода — момент, когда сервер обработал запрос под блокировкой строки; ход после срока отклоняется `game_over`, а партия кончается по часам. Без запросов партии закрывает `GameClockSweeper` (опрос `deadline_at` раз в `app.clock.sweep-interval-ms`, по умолчанию 250 мс) — переживает рестарт и безопасен при нескольких инстансах. Каждый ответ несёт `X-Server-Now`, каждое событие STOMP — `serverNow`.
 - `ws` — STOMP на `/ws`: `StompAuthInterceptor` проверяет JWT в `CONNECT` и пускает в топик только участников, `PresenceTracker` рассылает `presence` (в памяти одного инстанса: при нескольких репликах нужен внешний брокер).
 - `repository`, `domain` — Spring Data JPA, `ddl-auto=validate`.
 

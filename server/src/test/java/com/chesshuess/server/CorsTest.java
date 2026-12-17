@@ -1,6 +1,7 @@
 package com.chesshuess.server;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -33,6 +34,15 @@ class CorsTest extends IntegrationTest {
         preflight(origin)
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", origin));
+    }
+
+    @Test
+    void exposesServerNowHeader() throws Exception {
+        mvc.perform(post("/api/v1/auth/guest")
+                        .header("Origin", "http://localhost:3000"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Expose-Headers", "X-Server-Now"))
+                .andExpect(header().exists("X-Server-Now"));
     }
 
     @Test

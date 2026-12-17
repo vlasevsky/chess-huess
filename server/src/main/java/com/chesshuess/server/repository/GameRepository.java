@@ -1,6 +1,8 @@
 package com.chesshuess.server.repository;
 
 import com.chesshuess.server.domain.Game;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import jakarta.persistence.LockModeType;
@@ -25,4 +27,12 @@ public interface GameRepository extends JpaRepository<Game, UUID> {
     Optional<Game> findForUpdate(@Param("id") UUID id);
 
     boolean existsByInviteCode(String inviteCode);
+
+    /** Партии, чей срок (флаг, 30 с на первый ход, 24 ч в waiting) уже наступил. */
+    @Query("""
+            select g.id from Game g
+            where g.deadlineAt <= :now and g.status in ('waiting', 'active')
+            order by g.deadlineAt
+            """)
+    List<UUID> findDueIds(@Param("now") Instant now);
 }
