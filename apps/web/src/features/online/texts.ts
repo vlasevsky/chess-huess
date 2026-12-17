@@ -1,18 +1,21 @@
 import type { Color, EndReason, Game } from '@chess/contract';
 
 const REASONS: Record<EndReason, string> = {
-  checkmate: 'мат',
-  resign: 'сдача',
-  timeout: 'время вышло',
-  stalemate: 'пат',
-  insufficient_material: 'недостаточно материала',
-  threefold: 'троекратное повторение',
-  fifty_moves: 'правило 50 ходов',
-  agreement: 'по согласию',
-  abandoned: 'соперник ушёл',
+  checkmate: 'Мат',
+  resign: 'Сдача',
+  timeout: 'Время вышло',
+  stalemate: 'Пат',
+  insufficient_material: 'Недостаточно материала',
+  threefold: 'Троекратное повторение',
+  fifty_moves: 'Правило 50 ходов',
+  agreement: 'По согласию',
+  abandoned: 'Соперник ушёл',
 };
 
-/** Заголовок и подпись итога партии с точки зрения игрока (или зрителя, если me = null). */
+/**
+ * Итог онлайн-партии для карточки «Итог партии» (UX/UI §3.4): заголовок и причина
+ * с точки зрения игрока (или зрителя, если me = null). Все тексты итога — только здесь.
+ */
 export function resultText(game: Game, me: Color | null): { title: string; detail: string } {
   if (game.status === 'aborted') return { title: 'Партия отменена', detail: 'Приглашение больше не действует.' };
   const reason = game.endReason ? REASONS[game.endReason] : '';

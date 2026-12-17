@@ -65,6 +65,7 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
         {phase === 'invite' && <InviteCard />}
         {phase === 'waiting' && <WaitingCard />}
         {(phase === 'playing' || phase === 'over') && game && <GameHud color={color} />}
+        {phase === 'over' && game && <ResultCard color={color} />}
       </div>
     </section>
   );
@@ -237,7 +238,6 @@ function GameHud({ color }: { color: Color | null }) {
   const offerByOpp = game.drawOfferBy === opp;
   const offerByMe = game.drawOfferBy === me;
   const over = phase === 'over';
-  const result = over ? resultText(game, color) : null;
   const now = useServerTicker(!over && game.clockRunningSince !== null);
   const clockOf = (c: Color) => onlineRemaining(game, c, now);
   const flagged = !over && game.clockRunningSince !== null && clockOf(turn) === 0;
@@ -253,7 +253,7 @@ function GameHud({ color }: { color: Color | null }) {
 
       <aside className="play-panel" aria-label="Партия">
         <p className="play-status" aria-live="polite">
-          {over ? `${result!.title}${result!.detail ? ` · ${result!.detail}` : ''}` : turn === me ? 'Ваш ход' : 'Ход соперника'}
+          {over ? 'Партия окончена' : turn === me ? 'Ваш ход' : 'Ход соперника'}
         </p>
         <ol className="play-moves">
           {pairs(moves.map((m) => m.san)).map(([w, b], i) => (
@@ -292,15 +292,30 @@ function GameHud({ color }: { color: Color | null }) {
             Сверху
           </button>
           <SettingsButton />
-          {over && (
-            <Link className="btn primary" href="/play">
-              Новая партия
-            </Link>
-          )}
         </div>
       </aside>
 
     </>
+  );
+}
+
+/** Карточка итога поверх доски, как в «Против ИИ» и «Вдвоём»: заголовок, причина, что дальше. */
+function ResultCard({ color }: { color: Color | null }) {
+  const game = useOnlineStore((s) => s.game)!;
+  const { title, detail } = resultText(game, color);
+  return (
+    <div className="play-card local-result" role="dialog" aria-label="Итог партии">
+      <h2>{title}</h2>
+      {detail && <p>{detail}</p>}
+      <div className="play-actions">
+        <Link className="btn primary" href="/play">
+          Новая партия
+        </Link>
+        <Link className="btn" href="/">
+          На главную
+        </Link>
+      </div>
+    </div>
   );
 }
 
