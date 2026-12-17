@@ -1,0 +1,76 @@
+/*
+ * Дизайн-токены темы «Зал Мастера» (v1.0). Владелец — UX/UI (CHE-36).
+ * Источник: docs/art-direction.md, docs/design/theme-master-hall.md, docs/design/{home,lobby,match,profile}.md.
+ * Прототипы docs/design/prototype/*.html подключают этот файл напрямую; приложение подключает его в globals.css.
+ */
+:root {
+  /* ── Шрифты ── Alegreya SC — заголовки и имена, Alegreya Sans — интерфейс (оба SIL OFL, есть кириллица). */
+  --font-display: 'Alegreya SC', Georgia, serif;
+  --font-ui: 'Alegreya Sans', system-ui, sans-serif;
+  --num: lining-nums tabular-nums; /* font-variant-numeric для часов, счётчиков, номеров ходов */
+
+  /* ── Поверхности (от тёмного к светлому) ── */
+  --bg: #120c08;            /* под фоном-картинкой и за краем экрана */
+  --vignette: radial-gradient(ellipse 75% 70% at 38% 50%, rgba(18, 12, 8, 0) 0%, rgba(18, 12, 8, 0.35) 62%, rgba(10, 6, 4, 0.82) 100%);
+  --surface: rgba(24, 16, 11, 0.9);       /* правая панель */
+  --surface-2: rgba(44, 31, 21, 0.86);    /* карточки и поля внутри панели */
+  --surface-3: rgba(66, 47, 31, 0.9);     /* наведение */
+  --surface-sunk: rgba(10, 7, 5, 0.55);   /* утопленные поля: ввод, список ходов */
+  --scrim: rgba(10, 6, 4, 0.62);          /* затемнение под модалкой и итогом партии */
+
+  /* ── Текст ── */
+  --fg: #f4e8cc;            /* основной, пергамент: 15:1 на --surface */
+  --fg-muted: #c9b48f;      /* вторичный: 9:1 */
+  --fg-faint: #9c8763;      /* подписи, плейсхолдер: 5.3:1 на --surface, 4.6:1 на --surface-2 */
+  --fg-on-gold: #2a1a08;    /* текст на золотой кнопке */
+
+  /* ── Золото (акцент, выделение, победа) ── */
+  --gold: #e2bf6a;
+  --gold-hi: #f6dc94;
+  --gold-lo: #a8802e;
+  --gold-line: rgba(226, 191, 106, 0.42);   /* рамки */
+  --gold-line-soft: rgba(226, 191, 106, 0.18);
+  --gold-glow: rgba(246, 210, 120, 0.35);
+
+  /* ── Сигналы ── */
+  --ok: #8fcf7a;            /* в сети, успешно */
+  --danger: #e5604a;        /* сдаться, ошибка ввода */
+  --danger-bg: rgba(120, 36, 24, 0.55);
+  --clock-low-bg: #7a2418;  /* часы < 30 с */
+  --clock-low-fg: #ffe2d8;
+
+  /* ── Доска: подсветки поверх текстуры клеток ── */
+  --sq-last: rgba(236, 196, 84, 0.42);      /* последний ход: тёплый жёлтый */
+  --sq-selected: rgba(255, 214, 102, 0.62); /* выбранная фигура: ярче и с внутренним свечением */
+  --sq-hint: rgba(30, 20, 8, 0.5);          /* точка доступного хода, кольцо взятия */
+  --sq-check: rgba(226, 52, 36, 0.85);      /* шах: радиальное свечение под королём */
+  --coord: #f3e2b4;                         /* координаты на рамке */
+
+  /* ── Оценки хода (Art §5): «Проверка хода» и Game Review ── */
+  --rate-brilliant: #2fe0d8; /* !!  бирюза + сияние */
+  --rate-great: #3d7bff;     /* !   насыщенный синий */
+  --rate-good: #8fbf6a;      /* ✓   спокойный зелёный */
+  --rate-mistake: #f2a531;   /* ?   янтарный */
+  --rate-blunder: #ec4030;   /* ??  красный */
+
+  /* ── Форма ── */
+  --radius-s: 8px;
+  --radius-m: 12px;
+  --radius-l: 16px;
+  --shadow-panel: 0 24px 60px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
+  --shadow-btn: 0 4px 12px rgba(0, 0, 0, 0.35);
+  --shadow-board: 0 30px 70px rgba(0, 0, 0, 0.6);
+
+  /* ── Раскладка (десктоп) ── */
+  --pad: 20px;                                  /* поля экрана */
+  --panel-w: clamp(344px, 27vw, 392px);         /* правая панель */
+  --plate-h: clamp(54px, 7.6vh, 68px);          /* плашка игрока (картинка 1024×230) */
+  --plate-gap: 8px;                             /* плашка ↔ доска */
+  --frame-inset: 11.8%;                         /* окно рамки board-frame.webp */
+
+  /* ── Движение ── */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --t-fast: 140ms;
+  --t-base: 220ms;
+  --t-vfx: 360ms;           /* VFX 0.2–0.45 с, прерываемые */
+}

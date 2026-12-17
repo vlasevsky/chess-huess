@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chess-Huess · Партия (прототип CHE-36)</title>
+<!--
+  Статичный прототип Match (docs/design/match.md). Состояние: ?state=
+    my-turn     — онлайн, мой ход, выбрана фигура, видны доступные ходы (по умолчанию)
+    opp-turn    — я сходил, ждём соперника; «Проверить ход» активна (M3)
+    reviewed    — проверка хода показана: бейдж над клеткой, кнопка «Использовано (1/1)» (M3)
+    check       — мне шах
+    low-time    — у меня < 30 с: часы красные и пульсируют
+    promotion   — превращение пешки: меню над клеткой
+    resign      — «Сдаться» нажата один раз: ждём подтверждения
+    draw-offer  — соперник предлагает ничью
+    reconnect   — связь потеряна, баннер у верхнего края
+    over        — партия окончена: победа, оверлей итога поверх доски
+    ai          — против ИИ: без часов, ИИ думает
+    local       — на одном экране: оба игрока за одним компьютером
+-->
+<link rel="stylesheet" href="master-hall.css" />
+<style>
+  .status { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: center; }
+  .turn-orb { grid-row: span 2; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-sunk); border: 1px solid var(--gold-line); }
+  .turn-orb img { width: 28px; height: 28px; }
+  .status .s1 { font: 700 22px/1.1 var(--font-display); color: var(--fg); }
+  .status .s1.alert { color: #ff8f78; }
+  .status .s2 { font-size: 14px; color: var(--fg-muted); font-variant-numeric: var(--num); }
+  .moves { flex: 1; min-height: 96px; overflow-y: auto; margin: 0; padding: 6px; border-radius: var(--radius-m); background: var(--surface-sunk); border: 1px solid rgba(226, 191, 106, 0.14);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.4); scrollbar-width: thin; scrollbar-color: var(--gold-lo) transparent; list-style: none; }
+  .moves li { display: grid; grid-template-columns: 2.6em 1fr 1fr; align-items: baseline; font-size: 16px; font-variant-numeric: var(--num); border-radius: 6px; }
+  .moves li:nth-child(odd) { background: rgba(244, 232, 204, 0.035); }
+  .moves .n { padding-left: 6px; color: var(--fg-faint); font-size: 14px; }
+  .moves span.m { padding: 4px 8px; border-radius: 6px; color: var(--fg); }
+  .moves span.m:hover { background: rgba(244, 232, 204, 0.08); }
+  .moves span.m.cur { color: var(--fg-on-gold); font-weight: 700; background: linear-gradient(#f6dc94, #d9b45c); }
+  /* «Проверка хода» (M3): отдельная акцентная кнопка под списком ходов. */
+  .review { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; min-height: 52px; padding: 8px 10px 8px 14px; border-radius: var(--radius-m); text-align: left;
+    color: #e9fbff; border: 1px solid rgba(47, 224, 216, 0.55); background: linear-gradient(180deg, #1d4a54, #12323a);
+    box-shadow: inset 0 1px 0 rgba(180, 255, 250, 0.18), 0 0 18px rgba(47, 224, 216, 0.18), var(--shadow-btn); transition: filter var(--t-fast); }
+  .review:hover { filter: brightness(1.12); }
+  .review .lbl { display: flex; align-items: center; gap: 10px; font: 700 18px/1.1 var(--font-ui); }
+  .review .lbl svg { color: var(--rate-brilliant); }
+  .review .cnt { padding: 4px 9px; border-radius: 999px; font: 700 13px/1 var(--font-ui); font-variant-numeric: var(--num); color: #0f2e33; background: var(--rate-brilliant); }
+  .review[disabled] { cursor: not-allowed; color: var(--fg-muted); border-color: rgba(226, 191, 106, 0.2); background: var(--surface-2); box-shadow: none; filter: none; }
+  .review[disabled] .lbl svg { color: var(--fg-faint); }
+  .review[disabled] .cnt { color: var(--fg-muted); background: rgba(244, 232, 204, 0.1); }
+  .review-note { margin: -8px 0 0; font-size: 13.5px; color: var(--fg-faint); }
+  .offer { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: var(--radius-m); background: rgba(226, 191, 106, 0.12); border: 1px solid var(--gold-line); }
+  .offer b { font-weight: 700; } .offer p { margin: 0; color: var(--fg-muted); font-size: 15px; }
+  .offer .row .btn { min-height: 38px; font-size: 15px; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr 42px; gap: 8px; }
+  .actions.two { grid-template-columns: 1fr 42px; }
+  .actions.confirm { grid-template-columns: 1fr 1fr; }
+  .confirm-note { margin: 0; font-size: 14px; color: #ffb4a3; text-align: center; }
+  /* Слои поверх окна доски. */
+  .over-layer { position: absolute; inset: var(--frame-inset); z-index: 3; pointer-events: none; }
+  .over-layer > * { pointer-events: auto; }
+  .at { position: absolute; width: 12.5%; height: 12.5%; }
+  .loser-badge { position: absolute; z-index: 4; right: -8%; top: -8%; width: 38%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; color: #fff;
+    background: radial-gradient(circle at 35% 30%, #f0624e, #a3271a); border: 2px solid #ffd9cf; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5); }
+  .loser-badge svg { width: 58%; height: 58%; }
+  .result { position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 74%; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 0 6% 6%; border-radius: var(--radius-l); text-align: center; animation: result-in 360ms var(--ease-out);
+    background: linear-gradient(180deg, rgba(38, 26, 17, 0.96), rgba(22, 15, 10, 0.97)); border: 1px solid var(--gold-line); outline: 1px solid var(--gold-line-soft); outline-offset: -6px;
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.7); }
+  @keyframes result-in { from { transform: translate(-50%, -46%) scale(0.96); opacity: 0; } }
+  .ribbon { position: relative; width: 118%; margin-top: -15%; aspect-ratio: 1024 / 213; display: grid; place-items: center; }
+  .ribbon img { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.5)); }
+  .ribbon span { position: relative; margin-top: 3%; font: 700 calc(var(--board) * 0.06) / 1 var(--font-display); color: #fff3d6; letter-spacing: 0.03em; text-shadow: 0 2px 0 #6e1a10, 0 0 12px rgba(0, 0, 0, 0.35); }
+  .result .why { font: 500 19px/1.3 var(--font-ui); color: var(--fg); }
+  .result .why small { display: block; font-size: 15px; color: var(--fg-muted); font-variant-numeric: var(--num); }
+  .result .acts { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .ai-socket { position: absolute; left: 15%; top: 50%; width: calc(var(--plate-h) * 0.8); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center;
+    color: var(--gold-hi); background: radial-gradient(circle at 35% 30%, #3d4f7a, #151b30 75%); box-shadow: inset 0 0 0 2px var(--gold-lo); }
+  .ai-socket svg { width: 62%; height: 62%; }
+  .thinking { display: inline-flex; gap: 3px; } .thinking i { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); animation: think 1.2s infinite ease-in-out; }
+  .thinking i:nth-child(2) { animation-delay: 0.15s; } .thinking i:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes think { 0%, 60%, 100% { opacity: 0.25; transform: none; } 30% { opacity: 1; transform: translateY(-2px); } }
+  @media (max-height: 800px) {
+    .status .s1 { font-size: 20px; } .turn-orb { width: 30px; height: 30px; } .turn-orb img { width: 24px; height: 24px; }
+    .moves li { font-size: 15px; } .moves span.m { padding: 3px 8px; }
+    .review { min-height: 46px; } .review .lbl { font-size: 17px; }
+    .result .acts { margin-top: 8px; gap: 6px; } .result .why { font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+<div class="table" aria-hidden="true"></div>
+<main class="app">
+  <section class="stage" aria-label="Партия">
+    <div class="board-col">
+      <div class="plate-row" id="top"></div>
+      <div id="board" style="position:relative"></div>
+      <div class="plate-row" id="bottom"></div>
+    </div>
+  </section>
+  <aside class="panel" aria-label="Партия" id="panel"></aside>
+</main>
+<script src="master-hall.js"></script>
+<script>
+  const state = params.get('state') || 'my-turn';
+  // Партия: двухконевая защита, я — белые. Позиции сняты chess.js (см. match.md).
+  const LINE = 'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 Bb5+ c6 dxc6 bxc6 Be2 h6 Nf3 e4 Ne5 Bd6 d4 exd3 Nxd3 Qc7 h3 O-O O-O Bf5 Nc3 Rad8'.split(' ');
+  const P30 = { fen: '3r1rk1/p1q2pp1/2pb1n1p/n4b2/8/2NN3P/PPP1BPP1/R1BQ1RK1 w - - 5 16', san: LINE, last: ['a8', 'd8'] };
+  const P31 = { fen: '3r1rk1/p1q2pp1/2pb1n1p/n4b2/8/2NNB2P/PPP1BPP1/R2Q1RK1 b - - 6 16', san: [...LINE, 'Be3'], last: ['c1', 'e3'] };
+  const P34 = { fen: '3r1rk1/p1q2pp1/2p2n1p/n7/8/2NBB2P/PPP2PPb/R2Q1RK1 w - - 1 18', san: [...LINE, 'Be3', 'Bxd3', 'Bxd3', 'Bh2+'], last: ['d6', 'h2'], check: 'g1' };
+  // Эндшпиль для превращения: последние ходы, нумерация с 44-го.
+  const PEND = { fen: '6k1/4P1p1/7p/8/5K2/8/r7/8 w - - 0 47', san: ['Kf3', 'Ra3+', 'Kf4', 'Ra2', 'e6', 'Kf8', 'e7+', 'Kg8'], start: 43, last: ['f8', 'g8'] };
+
+  const ME = { avatar: 1, name: 'Игрок #482' }, OPP = { avatar: 3, name: 'Тихий Филин' };
+  const ST = {
+    'my-turn':   { pos: P30, turn: 'me', sel: 'd3', hints: ['b4', 'c5', 'e5', 'f4', 'e1'], clocks: ['4:05', '3:42'] },
+    'opp-turn':  { pos: P31, turn: 'opp', review: 'ready', clocks: ['4:05', '3:31'] },
+    'reviewed':  { pos: P31, turn: 'opp', review: 'used', badge: { sq: 'e3', mark: '✓', text: 'Хороший', rate: 'good' }, clocks: ['3:58', '3:31'] },
+    'check':     { pos: P34, turn: 'me', clocks: ['3:12', '2:58'] },
+    'low-time':  { pos: P30, turn: 'me', clocks: ['1:47', '0:24'], low: true },
+    'promotion': { pos: PEND, turn: 'me', sel: 'e7', promo: 'e8', clocks: ['0:52', '1:05'] },
+    'resign':    { pos: P30, turn: 'me', clocks: ['4:05', '3:40'], resign: true },
+    'draw-offer':{ pos: P30, turn: 'me', clocks: ['4:05', '3:38'], offer: true },
+    'reconnect': { pos: P30, turn: 'me', clocks: ['4:05', '3:36'], banner: 'Соединение потеряно. Переподключаемся…' },
+    'over':      { pos: P31, turn: null, clocks: ['3:58', '3:31'], over: true },
+    'ai':        { pos: P31, turn: 'opp', mode: 'ai', review: 'ready' },
+    'local':     { pos: P30, turn: 'me', mode: 'local', clocks: ['8:14', '7:52'] },
+  }[state] || {};
+  const mode = ST.mode || 'online';
+  const pos = ST.pos;
+  const caps = captured(pos.fen);
+  const myTurn = ST.turn === 'me';
+
+  // ── Плашки ──
+  const oppPlate = mode === 'ai'
+    ? `<div class="plate${!myTurn && !ST.over ? ' active' : ''}" aria-label="Чародей, ИИ"><span class="ai-socket">${ICON.orb}</span>
+        <div class="info"><div class="name"><span>Чародей</span><span class="tag">ИИ · уровень 3</span></div>
+        <div class="meta">${capsHtml(caps.b, 'w')}${caps.adv.b ? `<span>+${caps.adv.b}</span>` : ''}${!myTurn ? '<span class="muted">думает</span><span class="thinking"><i></i><i></i><i></i></span>' : ''}</div></div></div>`
+    : plateHtml({ avatar: mode === 'local' ? 2 : OPP.avatar, name: mode === 'local' ? 'Чёрные' : OPP.name, presence: mode === 'online' ? (ST.banner ? 'off' : 'on') : null,
+        active: !myTurn && !ST.over, caps: { list: caps.b, color: 'w' }, adv: caps.adv.b });
+  const mePlate = plateHtml({ avatar: ME.avatar, name: mode === 'local' ? 'Белые' : ME.name, tag: mode === 'local' ? '' : 'вы', active: myTurn && !ST.over,
+    caps: { list: caps.w, color: 'b' }, adv: caps.adv.w });
+  const clk = (i, mine) => (ST.clocks ? clockHtml(ST.clocks[i], ST.over ? '' : (mine ? (myTurn ? (ST.low ? 'low' : 'run') : '') : (!myTurn ? 'run' : ''))) : '');
+  document.getElementById('top').innerHTML = oppPlate + clk(0, false);
+  document.getElementById('bottom').innerHTML = mePlate + clk(1, true);
+
+  // ── Доска ──
+  const boardEl = document.getElementById('board');
+  renderBoard(boardEl, { fen: pos.fen, last: pos.last, sel: ST.sel, hints: ST.hints, check: pos.check, me: 'w', interactive: myTurn });
+  let layer = '';
+  if (ST.badge) {
+    const b = squareBox(ST.badge.sq);
+    layer += `<div class="at" style="left:${b.left}%;top:${b.top}%"><div class="rate-badge" style="--rate:var(--rate-${ST.badge.rate})" role="status"><b>${ST.badge.mark}</b>${ST.badge.text}</div></div>`;
+  }
+  if (ST.promo) {
+    const b = squareBox(ST.promo);
+    layer += `<div class="board-dim" style="inset:0"></div><div class="promo" role="menu" aria-label="Превращение пешки" style="left:${b.left}%">
+      ${['q', 'r', 'b', 'n'].map((t, i) => `<button type="button" role="menuitem" class="${i === 0 ? 'hover' : ''}" aria-label="${PIECE_NAMES[t]}"><img src="${PIECE('w', t)}" alt=""></button>`).join('')}</div>`;
+  }
+  if (ST.over) {
+    const k = squareBox('g8');
+    layer += `<div class="board-dim" style="inset:0"></div>
+      <div class="at" style="left:${k.left}%;top:${k.top}%;z-index:4"><span class="loser-badge" title="Сдался">${ICON.flag}</span></div>
+      <div class="result" role="dialog" aria-label="Итог партии">
+        <div class="ribbon"><img src="${THEME}banner.webp" alt=""><span>Победа!</span></div>
+        <div class="why">Соперник сдался<small>16 ходов · 5+0</small></div>
+        <div class="acts">
+          <button class="btn primary block future" data-future="M3">Разобрать партию</button>
+          <div class="row"><button class="btn">Реванш</button><button class="btn" onclick="location.href='home.html'">Новая партия</button></div>
+        </div>
+      </div>`;
+  }
+  if (layer) boardEl.insertAdjacentHTML('beforeend', `<div class="over-layer">${layer}</div>`);
+  // Слот баннера свисает с верхней кромки рамки доски: не задевает клетки и плашки.
+  boardEl.insertAdjacentHTML('beforeend', `<div class="banner-slot" aria-live="polite">${ST.banner ? `<div class="banner" role="status"><span class="spin" aria-hidden="true"></span>${ST.banner}</div>` : ''}</div>`);
+  if (ST.over) { // король проигравшего — бейдж сдачи (на g8)
+    boardEl.querySelector('[data-sq="g8"]').classList.add('dim');
+  }
+
+  // ── Панель ──
+  const start = pos.start || 0;
+  let rows = '';
+  for (let i = 0; i < pos.san.length; i += 2) {
+    const n = start + i / 2 + 1, a = pos.san[i], b = pos.san[i + 1];
+    const cur = (j) => (j === pos.san.length - 1 ? ' cur' : '');
+    rows += `<li><span class="n">${n}.</span><span class="m${cur(i)}">${a}</span>${b ? `<span class="m${cur(i + 1)}">${b}</span>` : '<span></span>'}</li>`;
+  }
+  const sideImg = PIECE(ST.turn === 'opp' ? 'b' : 'w', 'k');
+  let s1, s2;
+  if (ST.over) { s1 = 'Партия окончена'; s2 = 'Победа · соперник сдался'; }
+  else if (ST.promo) { s1 = 'Превращение'; s2 = 'Выберите фигуру. Клик мимо отменит ход.'; }
+  else if (pos.check && myTurn) { s1 = '<span class="s1 alert">Шах!</span>'; s2 = 'Защитите короля.'; }
+  else if (mode === 'local') { s1 = 'Ход белых'; s2 = 'На одном экране · 10+0'; }
+  else if (mode === 'ai') { s1 = myTurn ? 'Ваш ход' : 'Ход ИИ'; s2 = 'Против ИИ · Чародей'; }
+  else { s1 = myTurn ? 'Ваш ход' : 'Ход соперника'; s2 = ST.low ? 'Осталось меньше 30 секунд' : 'С другом по ссылке · 5+0'; }
+  const s1html = s1.startsWith('<') ? s1 : `<span class="s1">${s1}</span>`;
+
+  let review = '';
+  if (mode !== 'local' && !ST.over) {
+    if (ST.review === 'used') review = `<button class="review future" data-future="M3" disabled><span class="lbl">${ICON.lens}Использовано</span><span class="cnt">1/1</span></button>
+      <p class="review-note">Полный разбор откроется после партии.</p>`;
+    else review = `<button class="review future" data-future="M3" ${ST.review === 'ready' ? '' : 'disabled'} title="${ST.review === 'ready' ? '' : 'Доступна после вашего хода'}">
+      <span class="lbl">${ICON.lens}Проверить ход</span><span class="cnt">1/1 бесплатно</span></button>${ST.review === 'ready' ? '' : '<p class="review-note">Станет доступна после вашего хода.</p>'}`;
+  }
+  let offer = '';
+  if (ST.offer) offer = `<div class="offer" role="alert"><p><b>${OPP.name}</b> предлагает ничью.</p>
+    <div class="row"><button class="btn gold">Принять ничью</button><button class="btn">Отклонить</button></div></div>`;
+
+  let actions;
+  if (ST.over) actions = '';
+  else if (ST.resign) actions = `<p class="confirm-note">Точно сдаться? Партия будет проиграна.</p>
+    <div class="actions confirm"><button class="btn danger armed">${ICON.flag}Да, сдаться</button><button class="btn">Нет, играть</button></div>`;
+  else if (mode === 'local') actions = `<div class="actions two"><button class="btn" onclick="location.href='home.html?state=local'">Новая партия</button><button class="btn icon" aria-label="Перевернуть доску" title="Перевернуть доску">${ICON.flip}</button></div>`;
+  else if (mode === 'ai') actions = `<div class="actions two"><button class="btn danger">${ICON.flag}Сдаться</button><button class="btn icon" aria-label="Перевернуть доску" title="Перевернуть доску">${ICON.flip}</button></div>`;
+  else actions = `<div class="actions"><button class="btn" ${ST.offer ? 'disabled' : ''}>Ничья</button><button class="btn danger">${ICON.flag}Сдаться</button>
+    <button class="btn icon" aria-label="Перевернуть доску" title="Перевернуть доску">${ICON.flip}</button></div>`;
+
+  document.getElementById('panel').innerHTML = panelHead(ME) + `
+    <div class="panel-body">
+      <div class="status" aria-live="polite"><span class="turn-orb"><img src="${sideImg}" alt=""></span>${s1html}<span class="s2">${s2}</span></div>
+      ${offer}
+      <ol class="moves" id="moves" aria-label="История ходов">${rows}</ol>
+      ${review}
+    </div>
+    ${actions || ST.over ? `<footer class="panel-foot">${actions || '<button class="btn ghost block" onclick="location.href=\'home.html\'">На главную</button>'}</footer>` : ''}`;
+  const ml = document.getElementById('moves'); ml.scrollTop = ml.scrollHeight;
+</script>
+</body>
+</html>
