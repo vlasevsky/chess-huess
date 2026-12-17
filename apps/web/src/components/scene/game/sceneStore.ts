@@ -2,10 +2,11 @@ import type { Promotion } from '@chess/chess-core';
 import { create } from 'zustand';
 import { applyUci, initialPieces, type BoardPiece, type PieceColor } from './boardState';
 import { DEMO_MOVES } from './demoGame';
-import { wasDropped } from './drop';
+import { clearDropped, isDropPending, markDropped, wasDropped } from './drop';
 import { DROP_IMPACT_DELAY, impactDelay } from './motion';
+import type { CameraPreset } from './camera';
 
-export type CameraPreset = 'player' | 'top';
+export type { CameraPreset };
 
 /** Ход для сцены: UCI + SAN (по SAN видно шах и мат). */
 export type SceneMove = readonly [uci: string, san: string];
@@ -42,7 +43,10 @@ interface SceneState {
   mated: boolean;
   playing: boolean;
   camera: CameraPreset;
-  /** Чьими глазами смотрим: белые внизу или чёрные. */
+  /**
+   * Чьими глазами смотрим: 'w' — белые внизу, 'b' — доска развёрнута на 180°.
+   * Экраны задают её пропом `orientation` у `SceneLoader`, а не напрямую.
+   */
   orientation: PieceColor;
   input: SceneInput;
   /** Клик по клетке доски (ставит экран игры; в демо — null). */
@@ -172,6 +176,14 @@ export const useSceneStore = create<SceneState>((set, get) => ({
     });
   },
   answerPromotion: (piece) => {
+    const request = get().promotion;
+    // Пешку бросили на клетку превращения и она висела над ней, пока открыто меню:
+    // выбор фигуры — посадка с места (отметка дропа обновляется, сколько бы ни думали),
+    // отмена — пешка возвращается на исходную клетку.
+    if (request && isDropPending(request.from, request.to)) {
+      if (piece) markDropped(request.from, request.to);
+      else clearDropped();
+    }
     set({ promotion: null });
     settlePromotion(piece);
   },

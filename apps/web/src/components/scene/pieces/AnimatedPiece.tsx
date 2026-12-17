@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { BoardPiece } from '../game/boardState';
 import { BOARD_TOP, DRAG_LIFT, squareToWorld, worldToSquare } from '../game/coords';
 import { useDragStore, dragPoint, resolvePressSquare } from '../game/dragStore';
-import { wasDropped } from '../game/drop';
+import { isDropPending, wasDropped } from '../game/drop';
 import { useSceneStore } from '../game/sceneStore';
 import {
   angleDelta,
@@ -146,6 +146,10 @@ export function AnimatedPiece({ piece, spawnDelay, mated = false, lifted = false
     let lean = 0;
     let targetYaw = restYaw(piece.color, piece.kind, lastSquare.current);
     const dragged = useDragStore.getState().dragging === lastSquare.current;
+    // Пешку бросили на клетку превращения: висит над ней, пока открыто меню.
+    const promo = useSceneStore.getState().promotion;
+    const held =
+      promo !== null && promo.from === lastSquare.current && isDropPending(promo.from, promo.to) ? promo.to : null;
     const cur = (pos.current ??= new THREE.Vector3(x, y, z));
 
     const m = motion.current;
@@ -180,6 +184,13 @@ export function AnimatedPiece({ piece, spawnDelay, mated = false, lifted = false
       cur.z += (dragPoint.z - cur.z) * k;
       cur.y += (BOARD_TOP + DRAG_LIFT - cur.y) * damp(18, dt);
       [x, y, z] = [cur.x, cur.y, cur.z];
+      returning.current = true;
+    } else if (held) {
+      const [hx, hz] = squareToWorld(held);
+      const k = damp(16, dt);
+      x = cur.x + (hx - cur.x) * k;
+      y = cur.y + (BOARD_TOP + LIFT - cur.y) * k;
+      z = cur.z + (hz - cur.z) * k;
       returning.current = true;
     } else if (returning.current) {
       // Нелегальный дроп или отмена — фигура возвращается на свою клетку.
