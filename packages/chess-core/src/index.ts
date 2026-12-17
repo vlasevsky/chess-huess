@@ -9,6 +9,7 @@ export {
   type LegalMove,
   type Promotion,
 } from './rules';
+export { PIECE_VALUES, materialOf, type CapturedPiece, type Material } from './material';
 export {
   DEFAULT_ENGINE_URL,
   ENGINE_NAME,

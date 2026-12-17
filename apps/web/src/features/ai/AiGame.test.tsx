@@ -127,4 +127,19 @@ describe('AiGame', () => {
     expect(useAiStore.getState().moves.map((m) => m.san)).toEqual(['e4', 'e5']);
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('взятие ИИ: фигура и перевес на плашке ИИ', async () => {
+    bestMove.mockResolvedValueOnce('d7d5').mockResolvedValueOnce('d5e4');
+    render(<AiGame />);
+    click('Начать партию');
+    square('e2');
+    square('e4');
+    await think();
+    square('g1');
+    square('f3');
+    await think();
+    expect(useAiStore.getState().moves.map((m) => m.san)).toEqual(['e4', 'd5', 'Nf3', 'dxe4']);
+    expect(screen.getByTestId('plate-ai')).toContainElement(screen.getByRole('img', { name: 'Взято: пешка. Перевес +1' }));
+    expect(screen.queryByTestId('material-w')).toBeNull();
+  });
 });

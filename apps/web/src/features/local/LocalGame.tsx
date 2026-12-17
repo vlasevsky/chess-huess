@@ -2,10 +2,12 @@
 
 import type { Color } from '@chess/contract';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { SceneLoader } from '@/components/scene/SceneLoader';
 import { useSceneStore } from '@/components/scene/game/sceneStore';
 import { SettingsButton } from '@/components/profile/GuestBadge';
+import { PlateMaterial, useMaterial } from '@/components/game/Material';
+import type { Material } from '@chess/chess-core';
 import { AgreeDrawButton, ResignButton } from '@/components/game/GameActions';
 import { choosePromotion } from '@/features/game/promotion';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
@@ -169,11 +171,13 @@ function LocalHud() {
   const now = useTicker(!over && clock?.runningSince != null);
   const store = useLocalStore.getState();
   const clockOf = (c: Color) => (clock ? remaining(clock, c, turn, now) : null);
+  const fen = useMemo(() => rulesOf(moves).fen(), [moves]);
+  const material = useMaterial(fen);
 
   return (
     <>
-      <Plate color="b" ms={clockOf('b')} active={!over && turn === 'b'} pos="top" />
-      <Plate color="w" ms={clockOf('w')} active={!over && turn === 'w'} pos="bottom" />
+      <Plate color="b" ms={clockOf('b')} active={!over && turn === 'b'} pos="top" material={material} />
+      <Plate color="w" ms={clockOf('w')} active={!over && turn === 'w'} pos="bottom" material={material} />
 
       <aside className="play-panel" aria-label="Партия">
         <p className="play-status" aria-live="polite">
@@ -209,12 +213,25 @@ function LocalHud() {
   );
 }
 
-function Plate({ color, ms, active, pos }: { color: Color; ms: number | null; active: boolean; pos: 'top' | 'bottom' }) {
+function Plate({
+  color,
+  ms,
+  active,
+  pos,
+  material,
+}: {
+  color: Color;
+  ms: number | null;
+  active: boolean;
+  pos: 'top' | 'bottom';
+  material: Material;
+}) {
   const low = ms !== null && ms < LOW_TIME_MS;
   return (
     <div className={`play-plate ${pos}${active ? ' active' : ''}`} data-testid={`plate-${color}`}>
       <span className={`play-orb ${color}`} aria-hidden />
       <span className="play-name">{sideName(color)}</span>
+      <PlateMaterial color={color} material={material} />
       {ms !== null && (
         <span
           className={`play-clock${low ? ' low' : ''}${low && active ? ' pulse' : ''}`}
