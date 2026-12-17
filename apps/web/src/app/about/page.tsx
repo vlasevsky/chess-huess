@@ -1,0 +1,48 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { ENGINE_LICENSE, STOCKFISH_JS_VERSION, STOCKFISH_VERSION } from '@/features/about/engineLicense';
+
+export const metadata: Metadata = { title: 'О проекте — Магические шахматы' };
+
+export default function AboutPage() {
+  return (
+    <main>
+      <header className="home-header">
+        <h1>Магические шахматы</h1>
+        <Link className="quiet-link" href="/">
+          ← К доске
+        </Link>
+      </header>
+      <div className="about">
+        <h2>О проекте</h2>
+        <p>Шахматы в волшебном замке: играйте в браузере, без регистрации.</p>
+
+        <section className="about-credit" aria-labelledby="about-engine">
+          <h3 id="about-engine">Шахматный движок: Stockfish (GPLv3)</h3>
+          <p>
+            Бот и анализ работают на Stockfish {STOCKFISH_VERSION} (сборка stockfish.js {STOCKFISH_JS_VERSION}). Движок
+            запускается прямо в браузере отдельным файлом, мы его не меняем. Он распространяется по лицензии GNU GPL
+            версии 3.
+          </p>
+          <ul className="about-links">
+            <li>
+              <a href={ENGINE_LICENSE.stockfishSource} target="_blank" rel="noopener noreferrer">
+                Исходники Stockfish {STOCKFISH_VERSION}
+              </a>
+            </li>
+            <li>
+              <a href={ENGINE_LICENSE.stockfishJsSource} target="_blank" rel="noopener noreferrer">
+                Исходники сборки для браузера (stockfish.js {STOCKFISH_JS_VERSION})
+              </a>
+            </li>
+            <li>
+              <a href={ENGINE_LICENSE.copying} target="_blank" rel="noopener noreferrer">
+                Текст лицензии (COPYING)
+              </a>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </main>
+  );
+}

@@ -19,4 +19,9 @@ describe('HomePage', () => {
     render(<HomePage />);
     expect(screen.getByRole('link', { name: 'Вдвоём' })).toHaveAttribute('href', '/local');
   });
+
+  it('ссылка «О проекте» (исходники Stockfish, GPLv3) видна на главной', () => {
+    render(<HomePage />);
+    expect(screen.getByRole('link', { name: 'О проекте' })).toHaveAttribute('href', '/about');
+  });
 });

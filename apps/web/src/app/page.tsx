@@ -14,6 +14,9 @@ export default function HomePage() {
             Вдвоём
           </Link>
         </nav>
+        <Link className="quiet-link home-about" href="/about">
+          О проекте
+        </Link>
       </header>
       <section className="scene" aria-label="3D-сцена">
         <SceneLoader />
