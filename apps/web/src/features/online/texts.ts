@@ -1,4 +1,5 @@
 import type { Color, EndReason, Game } from '@chess/contract';
+import { fenTurn } from './clock';
 
 const REASONS: Record<EndReason, string> = {
   checkmate: 'Мат',
@@ -17,13 +18,24 @@ const REASONS: Record<EndReason, string> = {
  * с точки зрения игрока (или зрителя, если me = null). Все тексты итога — только здесь.
  */
 export function resultText(game: Game, me: Color | null): { title: string; detail: string } {
-  if (game.status === 'aborted') return { title: 'Партия отменена', detail: 'Приглашение больше не действует.' };
+  if (game.status === 'aborted') return { title: 'Партия отменена', detail: abortDetail(game, me) };
   const reason = game.endReason ? REASONS[game.endReason] : '';
   if (game.result === '1/2-1/2') return { title: 'Ничья', detail: reason };
   const winner: Color | null = game.result === '1-0' ? 'w' : game.result === '0-1' ? 'b' : null;
   if (!winner) return { title: 'Партия идёт', detail: '' };
   if (!me) return { title: winner === 'w' ? 'Победили белые' : 'Победили чёрные', detail: reason };
   return { title: winner === me ? 'Вы победили' : 'Вы проиграли', detail: reason };
+}
+
+/**
+ * Почему отменена (docs/design/first-move.md, «Партия отменена»): оба цвета заняты — сторона,
+ * чей ход, не сделала первый ход за 30 с; иначе отменено приглашение (создателем или по сроку 24 ч).
+ */
+function abortDetail(game: Game, me: Color | null): string {
+  if (!game.white || !game.black) return 'Приглашение больше не действует.';
+  const late = fenTurn(game.currentFen);
+  const who = !me ? (late === 'w' ? 'Белые не сделали' : 'Чёрные не сделали') : late === me ? 'Вы не сделали' : 'Соперник не сделал';
+  return `${who} первый ход за 30\u00a0секунд`;
 }
 
 export const ERRORS: Record<string, string> = {
