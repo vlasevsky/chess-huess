@@ -20,10 +20,13 @@ class ProfileDtoTest {
 
     @Test
     void serializesWithContractFieldNames() throws Exception {
-        User u = User.registered("a@b.c", "hash", "alice", Instant.parse("2026-12-10T12:00:00Z"));
+        User u = User.registered("a@b.c", "hash", "alice", "Игрок #123", Instant.parse("2026-12-10T12:00:00Z"));
         JsonNode node = mapper.valueToTree(ProfileDto.from(u));
         assertThat(node.fieldNames()).toIterable()
-                .containsExactlyInAnyOrder("id", "username", "isGuest", "avatarUrl", "rating", "createdAt");
+                .containsExactlyInAnyOrder("id", "username", "isGuest", "displayName", "avatar", "avatarUrl", "rating",
+                        "createdAt");
+        assertThat(node.path("displayName").asText()).isEqualTo("Игрок #123");
+        assertThat(node.path("avatar").asInt()).isEqualTo(1);
         assertThat(node.path("createdAt").asText()).isEqualTo("2026-12-10T12:00:00Z");
     }
 }

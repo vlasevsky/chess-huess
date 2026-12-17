@@ -46,6 +46,15 @@ class CorsTest extends IntegrationTest {
     }
 
     @Test
+    void allowsPatchForProfile() throws Exception {
+        mvc.perform(options("/api/v1/me")
+                        .header("Origin", "http://localhost:3000")
+                        .header("Access-Control-Request-Method", "PATCH"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:3000"));
+    }
+
+    @Test
     void rejectsForeignOrigin() throws Exception {
         preflight("https://evil.example.com").andExpect(status().isForbidden());
     }

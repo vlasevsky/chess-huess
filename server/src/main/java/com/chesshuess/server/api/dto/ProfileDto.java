@@ -1,6 +1,7 @@
 package com.chesshuess.server.api.dto;
 
 import com.chesshuess.server.domain.User;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -9,11 +10,14 @@ public record ProfileDto(
         UUID id,
         String username,
         boolean isGuest,
+        String displayName,
+        @Schema(allowableValues = {"1", "2", "3"}) int avatar,
         String avatarUrl,
         int rating,
         Instant createdAt) {
 
     public static ProfileDto from(User u) {
-        return new ProfileDto(u.getId(), u.getUsername(), u.isGuest(), u.getAvatarUrl(), u.getRating(), u.getCreatedAt());
+        return new ProfileDto(u.getId(), u.getUsername(), u.isGuest(), u.getDisplayName(), u.getAvatar(),
+                u.getAvatarUrl(), u.getRating(), u.getCreatedAt());
     }
 }
