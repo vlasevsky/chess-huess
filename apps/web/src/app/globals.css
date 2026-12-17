@@ -109,6 +109,19 @@ header h1 { margin: 0; font-size: 18px; color: var(--accent); }
   border: calc(var(--side) * 0.006) solid var(--sq-hint);
   box-shadow: inset 0 0 0 calc(var(--side) * 0.003) rgba(255, 220, 130, 0.6);
 }
+/* Предход (CHE-62): янтарный, отличим от выбора (золото) и последнего хода.
+   Цвета здесь, а не в tokens.css (зона UX/UI): перенести в токены при сборке экранов CHE-40. */
+.cb { --sq-premove: rgba(232, 96, 32, 0.5); --sq-premove-hint: rgba(214, 84, 20, 0.75); }
+.cb-sq.premove::before {
+  background: var(--sq-premove);
+  box-shadow: inset 0 0 0 3px rgba(255, 140, 40, 0.85);
+}
+.cb-sq.selected.pre::before {
+  background: var(--sq-premove);
+  box-shadow: inset 0 0 0 3px rgba(255, 150, 60, 0.95), inset 0 0 18px rgba(255, 120, 30, 0.7);
+}
+.cb-sq.target.pre::after { background: var(--sq-premove-hint); box-shadow: none; }
+.cb-sq.target.capture.pre::after { background: none; border-color: var(--sq-premove-hint); box-shadow: none; }
 .cb-sq:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: -3px; z-index: 1; }
 
 .cb-coords {
@@ -680,6 +693,8 @@ header h1 { margin: 0; font-size: 18px; color: var(--accent); }
 .avatar-option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .profile-settings { display: grid; gap: 10px; }
 .profile-settings .setting-toggle { font-size: 14px; opacity: 1; }
+.setting-text { display: grid; gap: 2px; }
+.setting-text small { font-size: 12px; opacity: 0.7; }
 
 .visually-hidden {
   position: absolute;
