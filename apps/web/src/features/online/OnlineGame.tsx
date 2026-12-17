@@ -33,11 +33,12 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
     return subscribeGame(gameId, { onEvent: s.handleEvent, onStatus: s.setSocket, onConnected: s.resync });
   }, [gameId, participant]);
 
-  useSceneSync(color);
+  useSceneSync();
 
   return (
     <section className="scene" aria-label="3D-сцена">
-      <SceneLoader mode="play" />
+      {/* Наблюдатель смотрит за белых; игрок — со своей стороны (за чёрных доска развёрнута). */}
+      <SceneLoader mode="play" orientation={color ?? 'w'} />
       <div className="play-overlay">
         {phase === 'loading' && <Card title="Расставляем фигуры…" />}
         {phase === 'error' && <ErrorCard />}
@@ -50,7 +51,7 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
 }
 
 /** Позиция сцены следует за ходами партии; ввод хода — через onSquare. */
-function useSceneSync(color: Color | null) {
+function useSceneSync() {
   const moves = useOnlineStore((s) => s.moves);
   const phase = useOnlineStore((s) => s.phase);
 
@@ -60,10 +61,6 @@ function useSceneSync(color: Color | null) {
     if (target.length === scene.ply + 1) scene.playMove(target.at(-1)!);
     else if (target.length !== scene.ply) scene.loadMoves(target);
   }, [moves]);
-
-  useEffect(() => {
-    useSceneStore.getState().setOrientation(color ?? 'w');
-  }, [color]);
 
   useEffect(() => {
     const scene = useSceneStore.getState();

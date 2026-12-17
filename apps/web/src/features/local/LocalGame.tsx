@@ -38,7 +38,8 @@ export function LocalGame() {
 
   return (
     <section className="scene" aria-label="3D-сцена">
-      <SceneLoader mode="play" />
+      {/* Pass & Play: белые всегда внизу, доска не поворачивается. */}
+      <SceneLoader mode="play" orientation="w" />
       <div className="play-overlay">
         {loaded && phase === 'setup' && <SetupCard />}
         {phase !== 'setup' && <LocalHud />}
@@ -62,7 +63,6 @@ function useSceneSync() {
 
   useEffect(() => {
     const scene = useSceneStore.getState();
-    scene.setOrientation('w');
     scene.loadMoves([]);
     return () => {
       scene.setOnSquare(null);

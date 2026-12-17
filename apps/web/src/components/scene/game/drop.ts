@@ -21,3 +21,11 @@ export function clearDropped() {
 export function wasDropped(from: string, to: string): boolean {
   return dropped !== null && dropped.from === from && dropped.to === to && now() - dropped.at < DROP_TTL_MS;
 }
+
+/**
+ * Ход from→to бросили мышью и он ещё не сыгран (например, ждёт выбора фигуры превращения).
+ * Без срока годности: отметку снимает следующее нажатие или отмена превращения.
+ */
+export function isDropPending(from: string, to: string): boolean {
+  return dropped !== null && dropped.from === from && dropped.to === to;
+}
