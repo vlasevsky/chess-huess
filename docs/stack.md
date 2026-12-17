@@ -40,9 +40,9 @@
 
 - Stockfish.js 19 (npm `stockfish`, lite single-threaded) лежит в `apps/web/public/engine/` как есть: `stockfish-19-lite-single.js`, `.wasm` и текст лицензии `COPYING.txt`. Файлы копируются из npm-пакета при `dev`/`build`, в git их нет, мы их не меняем.
 - Наш код (`packages/chess-core`) не импортирует движок, а запускает его в Web Worker по URL и общается текстовым протоколом UCI через `postMessage`. Это взаимодействие двух отдельных программ, а не линковка, поэтому GPLv3 распространяется только на файлы движка, а не на код приложения.
-- Обязательства при раздаче этих файлов: рядом лежит `COPYING.txt`; до релиза добавить в «О проекте» строку «Шахматный движок: Stockfish (GPLv3)» со ссылками на исходники github.com/nmrugg/stockfish.js и github.com/official-stockfish/Stockfish (тег версии из `pnpm-lock.yaml`).
+- Обязательства при раздаче этих файлов: рядом лежит `COPYING.txt`; в «О проекте» (`/about`) строка «Шахматный движок: Stockfish (GPLv3)» со ссылками на исходники github.com/nmrugg/stockfish.js и github.com/official-stockfish/Stockfish на теге версии (`apps/web/src/features/about/engineLicense.ts`, версию сверяет тест).
 - В Node (тесты) движок так же запускается отдельным процессом (`@chess/chess-core/node`).
 - Не делать: импортировать файл движка в бандл, патчить его, отдавать без текста лицензии.
 
 ## Открытые вопросы
-- Ссылка на исходники Stockfish в «О проекте» — сделать до релиза (экран «О проекте» ещё не существует).
+- ~~Ссылка на исходники Stockfish в «О проекте»~~ — сделано в CHE-47, `/about`.
