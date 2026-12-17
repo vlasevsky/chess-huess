@@ -7,7 +7,10 @@ export default function HomePage() {
       <header className="home-header">
         <h1>Магические шахматы</h1>
         <nav aria-label="Режимы" className="home-modes">
-          <Link className="btn primary" href="/play">
+          <Link className="btn primary" href="/ai">
+            Против ИИ
+          </Link>
+          <Link className="btn" href="/play">
             Играть с другом
           </Link>
           <Link className="btn" href="/local">
