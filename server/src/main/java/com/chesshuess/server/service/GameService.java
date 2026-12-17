@@ -6,6 +6,7 @@ import com.chesshuess.server.api.dto.GameRequests;
 import com.chesshuess.server.api.dto.GameResponses;
 import com.chesshuess.server.api.dto.MoveDto;
 import com.chesshuess.server.api.dto.PlayerInfoDto;
+import com.chesshuess.server.api.dto.TimeControlDto;
 import com.chesshuess.server.domain.Game;
 import com.chesshuess.server.domain.GameMove;
 import com.chesshuess.server.domain.User;
@@ -19,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -27,12 +29,24 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Онлайн-партии: создание, приглашение, ходы, сдача, ничья (contract §3–4). */
+/**
+ * Онлайн-партии: создание, приглашение, ходы, сдача, ничья, часы (contract §3–4).
+ *
+ * <p>Часы: перед любым действием с заблокированной партией сервер сначала проверяет её срок
+ * ({@link #settle}): истёк — партия заканчивается (флаг или отмена), действие отклоняется.
+ * Поэтому мутирующие методы не откатывают транзакцию на {@link ApiException}: все такие ошибки
+ * бросаются до записи хода, и в БД остаётся только итог по часам. Без запросов партии
+ * заканчивает {@code GameClockSweeper}.
+ */
 @Service
 public class GameService {
 
     private static final String CODE_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
     private static final int CODE_LENGTH = 8;
+    /** contract §1: 1+1, 3+2, 5+0, 10+0. */
+    private static final Set<TimeControlDto> PRESETS = Set.of(
+            new TimeControlDto(60, 1), new TimeControlDto(180, 2),
+            new TimeControlDto(300, 0), new TimeControlDto(600, 0));
 
     private final GameRepository games;
     private final GameMoveRepository moves;
@@ -54,20 +68,27 @@ public class GameService {
 
     @Transactional
     public GameDto create(UUID userId, GameRequests.Create req) {
-        Instant now = clock.instant();
+        Instant now = ServerTime.now(clock);
+        TimeControlDto tc = req.timeControl();
+        if (tc != null && !PRESETS.contains(tc)) {
+            throw invalid("timeControl must be one of 1+1, 3+2, 5+0, 10+0 or null");
+        }
         String color = req.color() == null || "random".equals(req.color())
                 ? (random.nextBoolean() ? "w" : "b") : req.color();
         Game g;
         switch (req.mode()) {
             case "online" -> {
-                if (req.aiLevel() != null || req.timeControl() != null) {
-                    throw invalid("online: aiLevel and timeControl must be null");
+                if (req.aiLevel() != null) {
+                    throw invalid("online: aiLevel must be null");
                 }
                 g = Game.createOnline(userId, "w".equals(color), newInviteCode(), now);
             }
             case "vs_ai" -> {
                 if (req.aiLevel() == null) {
                     throw invalid("vs_ai requires aiLevel");
+                }
+                if (tc != null) {
+                    throw invalid("vs_ai: no clock in v1.0, timeControl must be null");
                 }
                 boolean white = "w".equals(color);
                 g = Game.create(userId, "vs_ai", white ? userId : null, white ? null : userId,
@@ -80,6 +101,9 @@ public class GameService {
                 g = Game.create(userId, "local", userId, null, null, now);
             }
             default -> throw invalid("unknown mode");
+        }
+        if (tc != null) {
+            g.setTimeControl(tc.initialSec(), tc.incrementSec());
         }
         return dto(games.save(g));
     }
@@ -99,43 +123,52 @@ public class GameService {
                 .orElseThrow(ApiException::notFound);
         User creator = users.findById(g.getCreatedBy()).orElseThrow(ApiException::notFound);
         String creatorColor = g.getCreatedBy().equals(g.getWhiteId()) ? "w" : "b";
+        TimeControlDto tc = g.getTimeInitialSec() == null ? null
+                : new TimeControlDto(g.getTimeInitialSec(), g.getTimeIncrementSec());
         return new GameResponses.InvitePreview(g.getId(), g.getStatus(), PlayerInfoDto.from(creator), creatorColor,
-                null);
+                tc);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ApiException.class)
     public GameDto join(UUID gameId, UUID userId, String code) {
         Game g = games.findForUpdate(gameId)
                 .filter(x -> "online".equals(x.getMode()) && Objects.equals(x.getInviteCode(), code))
                 .orElseThrow(ApiException::notFound);
+        Instant now = ServerTime.now(clock);
+        settle(g, now);
         if (g.colorOf(userId) != null) {
             return dto(g); // повторный вход участника
         }
         if (!"waiting".equals(g.getStatus())) {
             throw new ApiException(HttpStatus.CONFLICT, "already_full", "Game already has two players");
         }
-        g.join(userId, clock.instant());
+        g.join(userId, now);
         GameDto out = dto(g);
         events.publish(gameId, new GameEventDto.Joined(out));
         return out;
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ApiException.class)
     public GameDto abort(UUID gameId, UUID userId) {
         Game g = lockVisible(gameId, userId);
+        Instant now = ServerTime.now(clock);
+        settle(g, now);
         if (!userId.equals(g.getCreatedBy()) || !"waiting".equals(g.getStatus())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "forbidden", "Only the creator can abort a waiting game");
         }
-        g.abort(clock.instant());
+        g.abort(now);
         GameDto out = dto(g);
         events.publish(gameId, new GameEventDto.GameOver(out));
         return out;
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ApiException.class)
     public GameResponses.MakeMove move(UUID gameId, UUID userId, String uci, int ply) {
         Game g = lockOnlinePlayer(gameId, userId);
-        if (g.isOver()) {
+        // Время хода — момент, когда сервер его обработал (под блокировкой строки партии).
+        // Пришёл после истечения часов — партия кончается по часам, ход отклоняется (contract §4).
+        Instant now = ServerTime.now(clock);
+        if (settle(g, now) || g.isOver()) {
             throw gameOver();
         }
         List<GameMove> history = moves.findByGameIdOrderByPlyAsc(gameId);
@@ -152,11 +185,11 @@ public class GameService {
         ChessRules.Applied applied = rules.apply(uci)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "illegal_move", "Illegal move"));
 
-        Instant now = clock.instant();
-        GameMove m = moves.save(new GameMove(gameId, ply, applied.san(), applied.uci(), applied.fenAfter(), null, now));
         List<String> sans = new ArrayList<>(history.stream().map(GameMove::getSan).toList());
         sans.add(applied.san());
-        g.applyMove(applied.fenAfter(), ChessRules.movetext(g.getInitialFen(), sans), now);
+        Long clockMs = g.applyMove(ply, applied.fenAfter(), ChessRules.movetext(g.getInitialFen(), sans), now);
+        GameMove m = moves.save(
+                new GameMove(gameId, ply, applied.san(), applied.uci(), applied.fenAfter(), clockMs, now));
         if (applied.status().over()) {
             g.finish(applied.status().result(), applied.status().reason(), now);
         }
@@ -169,27 +202,28 @@ public class GameService {
         return new GameResponses.MakeMove(out, moveDto);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ApiException.class)
     public GameDto resign(UUID gameId, UUID userId) {
         Game g = lockOnlinePlayer(gameId, userId);
-        if (!"active".equals(g.getStatus())) {
+        Instant now = ServerTime.now(clock);
+        if (settle(g, now) || !"active".equals(g.getStatus())) {
             throw gameOver();
         }
-        g.finish("w".equals(g.colorOf(userId)) ? "0-1" : "1-0", "resign", clock.instant());
+        g.finish("w".equals(g.colorOf(userId)) ? "0-1" : "1-0", "resign", now);
         GameDto out = dto(g);
         events.publish(gameId, new GameEventDto.GameOver(out));
         return out;
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ApiException.class)
     public GameDto draw(UUID gameId, UUID userId, String action) {
         Game g = lockOnlinePlayer(gameId, userId);
-        if (!"active".equals(g.getStatus())) {
+        Instant now = ServerTime.now(clock);
+        if (settle(g, now) || !"active".equals(g.getStatus())) {
             throw gameOver();
         }
         String me = g.colorOf(userId);
         String pending = g.getDrawOfferBy();
-        Instant now = clock.instant();
         switch (action) {
             case "offer" -> {
                 if (pending == null) {
@@ -220,6 +254,34 @@ public class GameService {
             events.publish(gameId, new GameEventDto.GameOver(out));
         }
         return out;
+    }
+
+    /**
+     * Заканчивает партию, если её срок истёк (для {@code GameClockSweeper}).
+     *
+     * @return true, если партия закончилась сейчас
+     */
+    @Transactional
+    public boolean expireIfDue(UUID gameId) {
+        return games.findForUpdate(gameId).map(g -> settle(g, ServerTime.now(clock))).orElse(false);
+    }
+
+    /**
+     * Срок партии истёк к {@code now}: 24 ч в waiting или 30 с на первый ход → aborted,
+     * часы дошли до 0 → флаг (contract §3–4). Шлёт game_over.
+     *
+     * @return true, если партия закончилась сейчас
+     */
+    private boolean settle(Game g, Instant now) {
+        switch (g.expiry(now)) {
+            case NONE -> {
+                return false;
+            }
+            case ABORT -> g.abort(now);
+            case FLAG -> g.flag(ChessRules.canMate(g.getCurrentFen(), Game.opposite(g.sideToMove())), now);
+        }
+        events.publish(g.getId(), new GameEventDto.GameOver(dto(g)));
+        return true;
     }
 
     /** Участник онлайн-партии с цветом, иначе not_found / forbidden. */

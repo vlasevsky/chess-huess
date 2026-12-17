@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -18,6 +19,14 @@ import java.util.UUID;
 public class Game {
 
     public static final String START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+    /** contract §3: партия в waiting живёт 24 ч с createdAt. */
+    public static final Duration WAITING_TTL = Duration.ofHours(24);
+    /** contract §4: 30 с на первый ход каждой стороны. */
+    public static final Duration FIRST_MOVE_TIMEOUT = Duration.ofSeconds(30);
+
+    /** Что случится с партией, когда наступит {@link #getDeadlineAt()}. */
+    public enum Expiry { NONE, ABORT, FLAG }
 
     @Id
     private UUID id;
@@ -67,6 +76,21 @@ public class Game {
     @Column(name = "draw_offer_by")
     private String drawOfferBy;
 
+    /** Остаток белых, мс, на момент clockRunningSince (online с часами, иначе null). */
+    @Column(name = "clock_w_ms")
+    private Long clockWMs;
+
+    @Column(name = "clock_b_ms")
+    private Long clockBMs;
+
+    /** Когда пошли часы стороны, чей ход; null, пока часы стоят. */
+    @Column(name = "clock_running_since")
+    private Instant clockRunningSince;
+
+    /** Служебное: когда партия закончится сама (флаг, 30 с на первый ход, 24 ч в waiting). */
+    @Column(name = "deadline_at")
+    private Instant deadlineAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -99,7 +123,51 @@ public class Game {
         Game g = create(createdBy, "online",
                 creatorWhite ? createdBy : null, creatorWhite ? null : createdBy, null, now);
         g.inviteCode = inviteCode;
+        g.deadlineAt = now.plus(WAITING_TTL);
         return g;
+    }
+
+    /** Контроль времени (пресет уже проверен сервисом); null — без лимита. */
+    public void setTimeControl(Integer initialSec, Integer incrementSec) {
+        this.timeInitialSec = initialSec;
+        this.timeIncrementSec = incrementSec;
+    }
+
+    /** Онлайн-партия с часами: у неё есть timeControl. */
+    public boolean isTimed() {
+        return "online".equals(mode) && timeInitialSec != null;
+    }
+
+    /** Чей ход по currentFen: 'w' или 'b'. */
+    public String sideToMove() {
+        String[] parts = currentFen.split(" ");
+        return parts.length > 1 && "b".equals(parts[1]) ? "b" : "w";
+    }
+
+    public static String opposite(String color) {
+        return "w".equals(color) ? "b" : "w";
+    }
+
+    /** Остаток стороны в мс на момент clockRunningSince; null — без часов. */
+    public Long clockOf(String color) {
+        return "w".equals(color) ? clockWMs : clockBMs;
+    }
+
+    private void setClock(String color, long ms) {
+        if ("w".equals(color)) {
+            clockWMs = ms;
+        } else {
+            clockBMs = ms;
+        }
+    }
+
+    /** Наступил ли срок партии к моменту {@code now} и чем он кончается. */
+    public Expiry expiry(Instant now) {
+        if (deadlineAt == null || isOver() || now.isBefore(deadlineAt)) {
+            return Expiry.NONE;
+        }
+        // Пока часы стоят (waiting или первый ход стороны), срок — это отмена, а не флаг.
+        return "waiting".equals(status) || clockRunningSince == null ? Expiry.ABORT : Expiry.FLAG;
     }
 
     /** Цвет игрока ('w'/'b') или null, если он не играет за доской. */
@@ -131,17 +199,72 @@ public class Game {
             blackId = userId;
         }
         status = "active";
+        if (isTimed()) {
+            clockWMs = timeInitialSec * 1000L;
+            clockBMs = timeInitialSec * 1000L;
+        }
+        clockRunningSince = null;
+        deadlineAt = now.plus(FIRST_MOVE_TIMEOUT); // белым 30 с на первый ход
         updatedAt = now;
     }
 
-    public void applyMove(String fenAfter, String pgn, Instant now) {
+    /**
+     * Ход {@code ply} (1, 2, ...). Вызывать, только если {@link #expiry} == NONE.
+     * Списывает время у сходившего, прибавляет инкремент, переключает часы (contract §4 «Часы»).
+     *
+     * @return остаток сходившего после прибавки (Move.clockMs) или null без часов
+     */
+    public Long applyMove(int ply, String fenAfter, String pgn, Instant now) {
+        String mover = sideToMove();
+        Long clockMs = null;
+        if (isTimed()) {
+            long left = clockOf(mover);
+            if (clockRunningSince != null) {
+                left -= Duration.between(clockRunningSince, now).toMillis();
+            }
+            left = Math.max(0, left) + timeIncrementSec * 1000L;
+            setClock(mover, left);
+            clockMs = left;
+        }
         this.currentFen = fenAfter;
         this.pgn = pgn;
         this.drawOfferBy = null;
         this.updatedAt = now;
+        if (ply == 1) {
+            // Часы белых не пошли до хода чёрных; у чёрных 30 с на первый ход.
+            clockRunningSince = null;
+            deadlineAt = now.plus(FIRST_MOVE_TIMEOUT);
+        } else if (isTimed()) {
+            clockRunningSince = now;
+            deadlineAt = now.plusMillis(clockOf(sideToMove()));
+        } else {
+            clockRunningSince = null;
+            deadlineAt = null;
+        }
+        return clockMs;
+    }
+
+    /** Флаг: у стороны, чей ход, кончилось время. {@code winnerCanMate} — хватает ли сопернику материала. */
+    public void flag(boolean winnerCanMate, Instant now) {
+        String loser = sideToMove();
+        setClock(loser, 0);
+        clockRunningSince = null;
+        String result = !winnerCanMate ? "1/2-1/2" : "w".equals(loser) ? "0-1" : "1-0";
+        finish(result, "timeout", now);
+    }
+
+    /** Останавливает часы: списывает у стороны, чей ход, время с clockRunningSince. */
+    private void stopClock(Instant now) {
+        if (clockRunningSince != null && clockOf(sideToMove()) != null) {
+            String side = sideToMove();
+            setClock(side, Math.max(0, clockOf(side) - Duration.between(clockRunningSince, now).toMillis()));
+        }
+        clockRunningSince = null;
+        deadlineAt = null;
     }
 
     public void finish(String result, String endReason, Instant now) {
+        stopClock(now);
         this.status = "finished";
         this.result = result;
         this.endReason = endReason;
@@ -150,6 +273,7 @@ public class Game {
     }
 
     public void abort(Instant now) {
+        stopClock(now);
         this.status = "aborted";
         this.updatedAt = now;
     }
@@ -180,6 +304,10 @@ public class Game {
     public String getEndReason() { return endReason; }
     public String getInviteCode() { return inviteCode; }
     public String getDrawOfferBy() { return drawOfferBy; }
+    public Long getClockWMs() { return clockWMs; }
+    public Long getClockBMs() { return clockBMs; }
+    public Instant getClockRunningSince() { return clockRunningSince; }
+    public Instant getDeadlineAt() { return deadlineAt; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

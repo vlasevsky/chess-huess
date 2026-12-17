@@ -1,15 +1,21 @@
 package com.chesshuess.server.api.dto;
 
+import java.time.Instant;
 import java.util.Map;
 
-/** События WebSocket в /topic/games/{id} (contract §4). Поле {@code type} — дискриминатор. */
+/**
+ * События WebSocket в /topic/games/{id} (contract §4). Поле {@code type} — дискриминатор.
+ * {@code serverNow} добавляет {@link com.chesshuess.server.service.GameEvents} в момент отправки.
+ */
 public sealed interface GameEventDto {
 
     String type();
 
-    record GameSlice(String currentFen, String status, String result, String endReason) {
+    record GameSlice(String currentFen, String status, String result, String endReason, ClockDto clock,
+                     Instant clockRunningSince) {
         public static GameSlice of(GameDto g) {
-            return new GameSlice(g.currentFen(), g.status(), g.result(), g.endReason());
+            return new GameSlice(g.currentFen(), g.status(), g.result(), g.endReason(), g.clock(),
+                    g.clockRunningSince());
         }
     }
 
