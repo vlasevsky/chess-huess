@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "pnpm engine && next dev",
+    "build": "pnpm engine && next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "engine": "node scripts/copy-engine.mjs"
   },
   "dependencies": {
     "@chess/chess-core": "workspace:*",
@@ -22,6 +23,7 @@
     "postprocessing": "^6.39.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "stockfish": "^19.0.2",
     "three": "^0.187.0",
     "zustand": "^5.1.0"
   },

@@ -14,6 +14,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 - `src/app/` — страницы.
 - `src/components/scene/` — 3D-сцена. Грузится лениво без SSR (`SceneLoader`), пока грузится — `SceneFallback`.
+- `public/engine/` — Stockfish (GPLv3) для `createEngine()` из `@chess/chess-core`. Не в git: копируется из npm-пакета `stockfish` командой `pnpm engine`, она же запускается перед `dev` и `build`.
 
 ## 3D-сцена
 
