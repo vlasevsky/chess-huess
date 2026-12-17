@@ -5,10 +5,9 @@ const config = [
   ...nextVitals,
   ...nextTs,
   {
-    // 3D-сцена: three.js-объекты (материалы, буферы частиц) по задумке R3F
-    // мутируются покадрово в useFrame, а не через React-состояние.
-    files: ['src/components/scene/**/*.tsx'],
-    rules: { 'react-hooks/immutability': 'off', 'react-hooks/purity': 'off' },
+    // Арт темы — уже сжатые WebP и SVG фигур фиксированного размера: next/image им ничего не даёт,
+    // а у фигур, которые двигаются transform-ом, лишняя обёртка только мешает.
+    rules: { '@next/next/no-img-element': 'off' },
   },
   { ignores: ['.next/**', 'next-env.d.ts', 'node_modules/**', 'public/engine/**'] },
 ];

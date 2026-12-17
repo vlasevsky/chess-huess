@@ -5,10 +5,10 @@
 | Слой | Выбор | Почему |
 |---|---|---|
 | Веб | Next.js (App Router) + TypeScript strict | деплой на Vercel, превью на каждый PR |
-| 2.5D-сцена | three.js + @react-three/fiber + drei | вариант А из документа 3D\*: уже работает в репо, low-poly модели под фиксированной камерой |
+| Доска | DOM + CSS (2D, вид сверху) | решение Бориса 2026-12-17 (CHE-38): 3D пока нет, фигуры плоские cburnett; three.js/R3F удалены |
 | Анимации сцены | собственные твины в `useFrame` | короткие (0.2–0.45 с) и прерываемые |
 | Анимации UI | CSS / Motion по скилу `emil-design-eng` | кнопки, панели, бейджи оценок |
-| Состояние UI | Zustand | работает и в R3F, и в React |
+| Состояние UI | Zustand | простые сторы без провайдеров |
 | Правила | chess.js (`packages/chess-core`) | ходы, FEN/PGN, конец партии |
 | Бот и анализ | Stockfish WASM в Web Worker (npm `stockfish`, lite-сборка) | 0 ₽ на сервер, считает браузер игрока |
 | Бэкенд | Java 21 + Spring Boot 3 (Web, Security, Data JPA, WebSocket/STOMP) | онлайн-партии, проверка ходов, часы, реконнект |

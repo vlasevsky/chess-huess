@@ -14,31 +14,42 @@ const GLYPHS: Record<Color, Record<Promotion, string>> = {
 };
 
 /**
- * Компактное меню превращения (UX/UI §4): 4 фигуры. Esc отменяет ход.
- * Положение над клеткой задаёт сцена; клик мимо ловит PromotionBackdrop.
+ * Компактное меню превращения (UX/UI §4): 4 фигуры колонкой. Esc отменяет ход, стрелки двигают фокус.
+ * Положение над клеткой задаёт доска; клик мимо ловит PromotionBackdrop.
+ * `pieceSrc` — картинки фигур из темы; без него — глифы.
  */
 export function PromotionPicker({
   color,
   onPick,
   onCancel,
+  pieceSrc,
 }: {
   color: Color;
   onPick: (piece: Promotion) => void;
   onCancel: () => void;
+  pieceSrc?: (piece: Promotion) => string;
 }) {
   const first = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     first.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCancel();
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const buttons = [...(menu.current?.querySelectorAll('button') ?? [])];
+        const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        const next = buttons[(i + (e.key === 'ArrowDown' ? 1 : buttons.length - 1)) % buttons.length];
+        next?.focus();
+        e.preventDefault();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onCancel]);
 
   return (
-    <div className={`promo ${color}`} role="dialog" aria-modal="true" aria-label="Превращение пешки">
+    <div ref={menu} className={`promo ${color}`} role="dialog" aria-modal="true" aria-label="Превращение пешки">
       {PROMOTION_PIECES.map((p, i) => (
         <button
           key={p}
@@ -49,7 +60,11 @@ export function PromotionPicker({
           title={PIECE_NAMES[p]}
           onClick={() => onPick(p)}
         >
-          <span aria-hidden>{GLYPHS[color][p]}</span>
+          {pieceSrc ? (
+            <img src={pieceSrc(p)} alt="" draggable={false} />
+          ) : (
+            <span aria-hidden>{GLYPHS[color][p]}</span>
+          )}
         </button>
       ))}
     </div>

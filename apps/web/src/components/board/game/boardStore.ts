@@ -1,0 +1,207 @@
+import type { Promotion } from '@chess/chess-core';
+import { create } from 'zustand';
+import { applyUci, initialPieces, type BoardPiece, type PieceColor } from './boardState';
+import { DEMO_MOVES } from './demoGame';
+import { clearDropped, isDropPending, markDropped, wasDropped } from './drop';
+
+/** Ход для доски: UCI + SAN (по SAN видно шах и мат). */
+export type BoardMove = readonly [uci: string, san: string];
+
+export interface BoardInput {
+  /** Выбранная клетка (своя фигура). */
+  selected: string | null;
+  /** Клетки, куда можно сходить выбранной фигурой. */
+  targets: string[];
+  /** Выбор для предхода (чужая очередь): цели по геометрии, подсветка янтарная. */
+  premove?: boolean;
+}
+
+/** Ход пешки на последнюю горизонталь ждёт выбора фигуры. */
+export interface PromotionRequest {
+  from: string;
+  to: string;
+  color: PieceColor;
+}
+
+interface BoardState {
+  generation: number;
+  ply: number;
+  pieces: BoardPiece[];
+  /** Фигура, взятая последним ходом: доска доигрывает её исчезновение. */
+  captured: BoardPiece | null;
+  /**
+   * Брошенная мышью фигура висит в точке отпускания (в клетках окна доски), пока доска
+   * не сыграет ход: так она садится с места, а не летит назад и снова вперёд.
+   */
+  held: { square: string; point: { x: number; y: number } } | null;
+  /** Последний ход брошен мышью: фигура уже над клеткой, нужна короткая посадка, а не перелёт. */
+  dropped: boolean;
+  lastSan: string | null;
+  /** Клетки последнего хода — подсветка. */
+  lastMove: [from: string, to: string] | null;
+  /** Цвет короля под шахом (по SAN последнего хода). */
+  checked: PieceColor | null;
+  mated: boolean;
+  playing: boolean;
+  /**
+   * Чьими глазами смотрим: 'w' — белые внизу, 'b' — доска развёрнута на 180°.
+   * Экраны задают её пропом `orientation` у `GameBoard`; кнопка «Перевернуть» — через setOrientation.
+   */
+  orientation: PieceColor;
+  input: BoardInput;
+  /** Клик по клетке доски (ставит экран игры; в демо — null). */
+  onSquare: ((square: string) => void) | null;
+  /** Открытое меню превращения над клеткой `to` (одно на доску). */
+  promotion: PromotionRequest | null;
+  /**
+   * Запланированный предход (CHE-62). Переживает ход соперника; сбрасывается при загрузке
+   * позиции целиком (восстановление, реконнект) и при сбросе доски.
+   */
+  premove: readonly [from: string, to: string] | null;
+
+  /** Следующий ход демо-партии. */
+  step: () => void;
+  reset: () => void;
+  togglePlay: () => void;
+  setOrientation: (color: PieceColor) => void;
+
+  /** Анимированно сыграть ход. */
+  playMove: (move: BoardMove) => void;
+  /** Мгновенно поставить позицию после списка ходов от начальной (восстановление партии). */
+  loadMoves: (moves: readonly BoardMove[]) => void;
+  setInput: (input: BoardInput) => void;
+  setHeld: (held: BoardState['held']) => void;
+  setOnSquare: (handler: ((square: string) => void) | null) => void;
+  setPremove: (premove: BoardState['premove']) => void;
+  /** Снять предход и выбор под него (ПКМ, Esc). false — снимать было нечего. */
+  cancelPremove: () => boolean;
+  /**
+   * Показать меню превращения над клеткой. Промис отдаёт выбранную фигуру
+   * или null, если ход отменён (клик мимо, Esc, сброс доски).
+   */
+  askPromotion: (request: PromotionRequest) => Promise<Promotion | null>;
+  /** Ответ меню превращения: фигура или null (отмена хода). */
+  answerPromotion: (piece: Promotion | null) => void;
+}
+
+/** Ожидающий ответа запрос превращения (вне стора: функции не сериализуем в состояние). */
+let promotionResolve: ((piece: Promotion | null) => void) | null = null;
+
+function settlePromotion(piece: Promotion | null) {
+  const resolve = promotionResolve;
+  promotionResolve = null;
+  resolve?.(piece);
+}
+
+const NO_INPUT: BoardInput = { selected: null, targets: [] };
+
+const fresh = (generation: number) => ({
+  generation,
+  ply: 0,
+  pieces: initialPieces(generation),
+  captured: null,
+  dropped: false,
+  held: null,
+  lastSan: null,
+  lastMove: null,
+  checked: null,
+  mated: false,
+  input: NO_INPUT,
+  promotion: null,
+  premove: null,
+});
+
+/** Белые ходят на чётных полуходах (0, 2, …), шах получает соперник. */
+function flags(ply: number, san: string) {
+  const victim: PieceColor = ply % 2 === 0 ? 'b' : 'w';
+  const check = san.endsWith('+') || san.endsWith('#');
+  return { checked: check ? victim : null, mated: san.endsWith('#') };
+}
+
+export const useBoardStore = create<BoardState>((set, get) => ({
+  ...fresh(0),
+  playing: true,
+  orientation: 'w',
+  onSquare: null,
+
+  step: () => {
+    const move = DEMO_MOVES[get().ply];
+    if (move) get().playMove(move);
+  },
+  reset: () => {
+    settlePromotion(null);
+    set((s) => fresh(s.generation + 1));
+  },
+  togglePlay: () => set((s) => ({ playing: !s.playing })),
+  setOrientation: (orientation) => set({ orientation }),
+
+  playMove: ([uci, san]) => {
+    settlePromotion(null);
+    const { ply, pieces } = get();
+    const from = uci.slice(0, 2);
+    const to = uci.slice(2, 4);
+    const result = applyUci(pieces, uci);
+    set({
+      ply: ply + 1,
+      pieces: result.pieces,
+      captured: result.captured,
+      // Брошенная мышью фигура уже над клеткой — только короткая посадка.
+      dropped: wasDropped(from, to),
+      held: null,
+      lastSan: san,
+      lastMove: [from, to],
+      ...flags(ply, san),
+      input: NO_INPUT,
+      promotion: null,
+    });
+  },
+
+  loadMoves: (moves) => {
+    settlePromotion(null);
+    const generation = get().generation + 1;
+    let pieces = initialPieces(generation);
+    for (const [uci] of moves) pieces = applyUci(pieces, uci).pieces;
+    const last = moves.at(-1);
+    set({
+      ...fresh(generation),
+      ply: moves.length,
+      pieces,
+      lastSan: last?.[1] ?? null,
+      lastMove: last ? [last[0].slice(0, 2), last[0].slice(2, 4)] : null,
+      ...(last ? flags(moves.length - 1, last[1]) : {}),
+    });
+  },
+
+  setInput: (input) => set({ input }),
+  setHeld: (held) => set({ held }),
+  setOnSquare: (onSquare) => set({ onSquare }),
+  setPremove: (premove) => set({ premove }),
+  cancelPremove: () => {
+    const { premove, input } = get();
+    if (!premove && !input.premove) return false;
+    set({ premove: null, input: input.premove ? NO_INPUT : input });
+    return true;
+  },
+
+  askPromotion: (request) => {
+    settlePromotion(null); // предыдущее меню, если было, отменяется
+    set({ promotion: request });
+    return new Promise((resolve) => {
+      promotionResolve = resolve;
+    });
+  },
+  answerPromotion: (piece) => {
+    const request = get().promotion;
+    // Пешку бросили на клетку превращения и она висела над ней, пока открыто меню:
+    // выбор фигуры — посадка с места (отметка дропа обновляется, сколько бы ни думали),
+    // отмена — пешка возвращается на исходную клетку.
+    if (request && isDropPending(request.from, request.to)) {
+      if (piece) markDropped(request.from, request.to);
+      else clearDropped();
+    }
+    set(piece ? { promotion: null } : { promotion: null, held: null });
+    settlePromotion(piece);
+  },
+}));
+
+export const DEMO_LENGTH = DEMO_MOVES.length;

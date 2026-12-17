@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useSceneStore } from '@/components/scene/game/sceneStore';
+import { useBoardStore } from '@/components/board/game/boardStore';
 import { CONFIRM_ARM_MS } from '@/components/game/ConfirmButton';
 
 // WebGL в jsdom нет — подменяем саму сцену.
-vi.mock('@/components/scene/SceneLoader', () => ({
-  SceneLoader: ({ orientation = 'w' }: { orientation?: string }) => (
+vi.mock('@/components/board/GameBoard', () => ({
+  GameBoard: ({ orientation = 'w' }: { orientation?: string }) => (
     <div data-testid="scene-stub" data-orientation={orientation} />
   ),
 }));
@@ -17,11 +17,13 @@ vi.mock('./engine', () => ({
 }));
 
 import { AiGame, MIN_THINK_MS } from './AiGame';
+import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/settingsStore';
 import { useAiStore } from './aiStore';
 
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
+  useSettings.getState().setSettings(DEFAULT_SETTINGS);
   bestMove.mockReset();
   useAiStore.getState().toSetup();
   useAiStore.getState().setLevel(2);
@@ -30,7 +32,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-const square = (sq: string) => act(() => useSceneStore.getState().onSquare?.(sq));
+const square = (sq: string) => act(() => useBoardStore.getState().onSquare?.(sq));
 const think = () => act(async () => vi.advanceTimersByTimeAsync(MIN_THINK_MS));
 
 describe('AiGame', () => {
@@ -61,11 +63,77 @@ describe('AiGame', () => {
     expect(screen.getByText('ИИ думает…')).toBeInTheDocument();
     expect(screen.getByTestId('plate-ai')).toHaveTextContent('думает');
     // Пока ИИ думает, доска не принимает ходы.
-    expect(useSceneStore.getState().onSquare).toBeNull();
+    expect(useBoardStore.getState().onSquare).toBeNull();
     await think();
     expect(bestMove).toHaveBeenCalledWith(expect.stringContaining(' b '), 4, expect.any(AbortSignal));
     expect(useAiStore.getState().moves.map((m) => m.san)).toEqual(['e4', 'e5']);
     expect(screen.getByText('Ваш ход')).toBeInTheDocument();
+  });
+
+  it('предходы выкл. (по умолчанию): во время хода ИИ доска не принимает клики', () => {
+    bestMove.mockResolvedValue('e7e5');
+    render(<AiGame />);
+    click('Начать партию');
+    square('e2');
+    square('e4');
+    expect(useBoardStore.getState().onSquare).toBeNull();
+    expect(useBoardStore.getState().premove).toBeNull();
+  });
+
+  it('предход: ставится во время хода ИИ и играется сразу после его ответа', async () => {
+    useSettings.getState().setPremoves(true);
+    bestMove.mockResolvedValueOnce('e7e5').mockResolvedValueOnce('b8c6');
+    render(<AiGame />);
+    click('Начать партию');
+    square('e2');
+    square('e4');
+    expect(screen.getByText('ИИ думает…')).toBeInTheDocument();
+    square('g1');
+    expect(useBoardStore.getState().input).toMatchObject({ selected: 'g1', premove: true });
+    square('f3');
+    expect(useBoardStore.getState().premove).toEqual(['g1', 'f3']);
+    await think();
+    expect(useAiStore.getState().moves.map((m) => m.san)).toEqual(['e4', 'e5', 'Nf3']);
+    expect(useBoardStore.getState().premove).toBeNull();
+    await think();
+    expect(useAiStore.getState().moves.map((m) => m.san)).toEqual(['e4', 'e5', 'Nf3', 'Nc6']);
+  });
+
+  it('нелегальный после ответа ИИ предход тихо сбрасывается, ход за игроком', async () => {
+    useSettings.getState().setPremoves(true);
+    bestMove.mockResolvedValueOnce('e7e5');
+    render(<AiGame />);
+    click('Начать партию');
+    square('e2');
+    square('e4');
+    // e4 x d5? После e5 на d5 никого — взятие нелегально.
+    square('e4');
+    square('d5');
+    expect(useBoardStore.getState().premove).toEqual(['e4', 'd5']);
+    await think();
+    expect(useAiStore.getState().moves.map((m) => m.san)).toEqual(['e4', 'e5']);
+    expect(useBoardStore.getState().premove).toBeNull();
+    expect(screen.getByText('Ваш ход')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('предход снимается выключением настройки и концом партии', () => {
+    useSettings.getState().setPremoves(true);
+    bestMove.mockReturnValue(new Promise(() => {}));
+    render(<AiGame />);
+    click('Начать партию');
+    square('e2');
+    square('e4');
+    square('d2');
+    square('d4');
+    expect(useBoardStore.getState().premove).toEqual(['d2', 'd4']);
+    act(() => useSettings.getState().setPremoves(false));
+    expect(useBoardStore.getState().premove).toBeNull();
+    act(() => useSettings.getState().setPremoves(true));
+    square('d2');
+    square('d4');
+    act(() => useAiStore.getState().resign());
+    expect(useBoardStore.getState().premove).toBeNull();
   });
 
   it('за чёрных: ИИ ходит первым, доска развёрнута', async () => {

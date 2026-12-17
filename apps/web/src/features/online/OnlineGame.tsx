@@ -3,8 +3,9 @@
 import { invitePath, type Color, type PlayerInfo, type PresenceStatus } from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SceneLoader } from '@/components/scene/SceneLoader';
-import { useSceneStore } from '@/components/scene/game/sceneStore';
+import { GameBoard } from '@/components/board/GameBoard';
+import { FlipButton } from '@/components/board/FlipButton';
+import { useBoardStore } from '@/components/board/game/boardStore';
 import { SettingsButton } from '@/components/profile/GuestBadge';
 import { Avatar } from '@/components/profile/Avatar';
 import { useProfile } from '@/features/profile/profileStore';
@@ -12,6 +13,8 @@ import { PlateMaterial, useMaterial } from '@/components/game/Material';
 import type { Material } from '@chess/chess-core';
 import { DrawOfferNotice, OfferDrawButton, ResignButton } from '@/components/game/GameActions';
 import { choosePromotion } from '@/features/game/promotion';
+import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
+import { useSettings } from '@/features/settings/settingsStore';
 import { formatClock, LOW_TIME_MS } from '@/features/local/clock';
 import { onlineRemaining, serverNow, timeControlText } from './clock';
 import { firstMoveBanner, firstMoveDeadline, type FirstMoveBanner } from './firstMove';
@@ -57,9 +60,9 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
   useSceneSync();
 
   return (
-    <section className="scene" aria-label="3D-сцена">
+    <section className="scene" aria-label="Доска">
       {/* Наблюдатель смотрит за белых; игрок — со своей стороны (за чёрных доска развёрнута). */}
-      <SceneLoader mode="play" orientation={color ?? 'w'} />
+      <GameBoard mode="play" orientation={color ?? 'w'} />
       <div className="play-overlay">
         {phase === 'loading' && <Card title="Расставляем фигуры…" />}
         {phase === 'error' && <ErrorCard />}
@@ -80,7 +83,7 @@ function useSceneSync() {
   const seenSync = useRef(synced);
 
   useEffect(() => {
-    const scene = useSceneStore.getState();
+    const scene = useBoardStore.getState();
     const target = moves.map((m) => [m.uci, m.san] as const);
     // После сверки с сервером (обновление вкладки, реконнект) — сразу актуальная позиция,
     // пропущенные ходы не проигрываются (3D* §4). Иначе — анимация одного нового хода.
@@ -88,10 +91,21 @@ function useSceneSync() {
     seenSync.current = synced;
     if (!resynced && target.length === scene.ply + 1) scene.playMove(target.at(-1)!);
     else if (target.length !== scene.ply) scene.loadMoves(target);
+    // Пришёл ход соперника — предход уходит на сервер сразу, если ещё легален (CHE-62).
+    // После сверки позиции (loadMoves) предхода уже нет.
+    const s = useOnlineStore.getState();
+    const color = myColor(s.game, s.me);
+    if (s.game && color && s.phase === 'playing') {
+      const rules = rulesFor(s.game, moves);
+      if (rules.turn() === color) {
+        const uci = takePremove(rules);
+        if (uci) void s.move(uci);
+      }
+    }
   }, [moves, synced]);
 
   useEffect(() => {
-    const scene = useSceneStore.getState();
+    const scene = useBoardStore.getState();
     scene.loadMoves([]);
     return () => {
       scene.setOnSquare(null);
@@ -101,19 +115,34 @@ function useSceneSync() {
   }, []);
 
   useEffect(() => {
-    const scene = useSceneStore.getState();
+    const scene = useBoardStore.getState();
     scene.setOnSquare(phase === 'playing' ? onSquare : null);
     // Партия закончилась (сдача, ничья) — открытое меню превращения закрываем.
     if (phase !== 'playing' && scene.promotion) scene.answerPromotion(null);
   }, [phase]);
+
+  // Предход живёт только при включённой настройке, в идущей партии и при живом соединении:
+  // при реконнекте локальный предход сбрасывается (CHE-62).
+  const premoves = useSettings((s) => s.premoves);
+  const socket = useOnlineStore((s) => s.socket);
+  useEffect(() => {
+    if (!premoves || phase !== 'playing' || socket === 'reconnecting') clearPremove();
+  }, [premoves, phase, socket]);
 }
 
 function onSquare(square: string) {
-  const { game, moves, me, move, sending } = useOnlineStore.getState();
-  if (!game || sending) return;
-  const scene = useSceneStore.getState();
+  const { game, moves, me, move, sending, socket } = useOnlineStore.getState();
+  if (!game) return;
   const color = myColor(game, me);
-  const r = clickSquare(rulesFor(game, moves), color, scene.input, square);
+  const rules = rulesFor(game, moves);
+  // Очередь соперника (в том числе пока свой ход ещё летит на сервер) — предход.
+  if (color && rules.turn() !== color) {
+    if (premovesEnabled() && socket !== 'reconnecting' && !rules.status().over) premoveClick(rules.fen(), color, square);
+    return;
+  }
+  if (sending) return;
+  const scene = useBoardStore.getState();
+  const r = clickSquare(rules, color, scene.input, square);
   scene.setInput(r.input);
   if (r.kind === 'move') void move(r.uci);
   if (r.kind === 'promote' && color) void promote(r.from, r.to, color);
@@ -122,7 +151,7 @@ function onSquare(square: string) {
 /** Превращение: меню над клеткой (или автоферзь). Отмена снимает выделение, ход не отправляется. */
 async function promote(from: string, to: string, color: Color) {
   const piece = await choosePromotion({ from, to, color });
-  useSceneStore.getState().setInput(EMPTY_INPUT);
+  useBoardStore.getState().setInput(EMPTY_INPUT);
   if (piece && useOnlineStore.getState().phase === 'playing') void useOnlineStore.getState().move(from + to + piece);
 }
 
@@ -229,8 +258,6 @@ function GameHud({ color }: { color: Color | null }) {
   const presence = useOnlineStore((s) => s.presence);
   const socket = useOnlineStore((s) => s.socket);
   const phase = useOnlineStore((s) => s.phase);
-  const camera = useSceneStore((s) => s.camera);
-  const orientation = useSceneStore((s) => s.orientation);
   const me = color ?? 'w';
   const opp: Color = me === 'w' ? 'b' : 'w';
   const player = (c: Color): PlayerInfo | null => (c === 'w' ? game.white : game.black);
@@ -304,21 +331,7 @@ function GameHud({ color }: { color: Color | null }) {
               <ResignButton onResign={() => void store.resign()} />
             </>
           )}
-          <button
-            type="button"
-            className="btn"
-            onClick={() => useSceneStore.getState().setOrientation(orientation === 'w' ? 'b' : 'w')}
-          >
-            Перевернуть
-          </button>
-          <button
-            type="button"
-            className="btn"
-            aria-pressed={camera === 'top'}
-            onClick={() => useSceneStore.getState().setCamera(camera === 'top' ? 'player' : 'top')}
-          >
-            Сверху
-          </button>
+          <FlipButton />
           <SettingsButton />
         </div>
       </aside>

@@ -2,7 +2,7 @@ import type { PlayerInfo } from '@chess/contract';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/components/scene/SceneLoader', () => ({ SceneLoader: () => null }));
+vi.mock('@/components/board/GameBoard', () => ({ GameBoard: () => null }));
 
 import { useProfile } from '@/features/profile/profileStore';
 import { Plate } from './OnlineGame';

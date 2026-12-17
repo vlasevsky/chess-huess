@@ -1,0 +1,316 @@
+'use client';
+
+import { memo, useEffect, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { PromotionBackdrop, PromotionPicker } from '@/components/game/PromotionPicker';
+import { useSettings } from '@/features/settings/settingsStore';
+import type { BoardPiece, PieceColor, PieceKind } from './game/boardState';
+import { useBoardStore } from './game/boardStore';
+import { boardSquares, isLightSquare, squareToView, viewToSquare } from './game/coords';
+import { cancelDrag, movePointer, pressSquare, releasePointer, useDragStore } from './game/dragStore';
+import { CAPTURE_FADE_MS, captureDelayMs, DROP_SETTLE_MS, moveDurationMs } from './game/motion';
+import { useBoardTheme, type BoardLayer, type PieceSet } from './theme';
+
+export { boardSquares };
+
+const NAMES: Record<PieceKind, string> = { k: 'король', q: 'ферзь', r: 'ладья', b: 'слон', n: 'конь', p: 'пешка' };
+const COLOR_NAMES: Record<PieceColor, string> = { w: 'белый', b: 'чёрный' };
+const FILES = 'abcdefgh';
+
+/** Брошенная мышью фигура висит, пока ход не сыгран; если ход так и не пришёл — возвращается. */
+const HELD_TIMEOUT_MS = 1500;
+
+function setCursor(cursor: string) {
+  if (typeof document !== 'undefined') document.body.style.cursor = cursor;
+}
+
+/**
+ * 2D-доска темы (слои «доска» и «фигуры»). Одна на все режимы: читает позицию, подсветку и ввод
+ * из boardStore. Клетки — кнопки (клик-клик, клавиатура, e2e по `data-square`), фигуры — отдельный
+ * слой поверх: каждая фигура едет к своей клетке CSS-переходом transform (композитор, 60 FPS,
+ * прерываемо, в покое ничего не анимируется). Перетаскивание — указатель на всём окне.
+ */
+export function ChessBoard() {
+  const theme = useBoardTheme((s) => s.theme);
+  const orientation = useBoardStore((s) => s.orientation);
+  const interactive = useBoardStore((s) => s.onSquare !== null);
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  // Указатель ведём на всём окне: фигура не теряется, если курсор ушёл с доски.
+  useEffect(() => {
+    const locate = (e: PointerEvent) => {
+      const grid = gridRef.current;
+      if (!grid) return { point: null, square: null };
+      const r = grid.getBoundingClientRect();
+      const point = { x: ((e.clientX - r.left) / r.width) * 8, y: ((e.clientY - r.top) / r.height) * 8 };
+      return { point, square: viewToSquare(point.x, point.y, useBoardStore.getState().orientation) };
+    };
+    const move = (e: PointerEvent) => {
+      const { point, square } = locate(e);
+      movePointer({ pointerId: e.pointerId, x: e.clientX, y: e.clientY }, point, square);
+    };
+    const up = (e: PointerEvent) => {
+      releasePointer({ pointerId: e.pointerId }, locate(e).square);
+      setCursor('');
+    };
+    const cancel = () => {
+      cancelDrag();
+      setCursor('');
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    // Esc снимает предход (CHE-62); меню превращения закрывается своим Esc.
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || useBoardStore.getState().promotion) return;
+      if (useBoardStore.getState().cancelPremove()) cancelDrag();
+    };
+    window.addEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('keydown', key);
+      cancel();
+    };
+  }, []);
+
+  // ПКМ по доске снимает предход вместо контекстного меню; без предхода меню обычное.
+  const onContextMenu = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (useBoardStore.getState().cancelPremove()) {
+      e.preventDefault();
+      cancelDrag();
+    }
+  };
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const square = (e.target as HTMLElement).closest<HTMLElement>('[data-square]')?.dataset.square;
+    if (!square) return;
+    // Без выделения текста и «призрака» картинки при перетаскивании.
+    e.preventDefault();
+    if (pressSquare(square, { pointerId: e.pointerId, x: e.clientX, y: e.clientY })) setCursor('grabbing');
+  };
+
+  const style = { '--inset': `${theme.board.inset}%`, '--coord': theme.board.coords } as CSSProperties;
+
+  return (
+    <div
+      className={`cb${interactive ? ' interactive' : ''}`}
+      style={style}
+      data-orientation={orientation}
+      onContextMenu={onContextMenu}
+    >
+      <Squares layer={theme.board} gridRef={gridRef} onPointerDown={onPointerDown} />
+      {theme.board.frame && <img className="cb-frame" src={theme.board.frame} alt="" draggable={false} />}
+      <Coords orientation={orientation} />
+      <Pieces set={theme.pieces} />
+      <Promotion set={theme.pieces} />
+    </div>
+  );
+}
+
+function Squares({
+  layer,
+  gridRef,
+  onPointerDown,
+}: {
+  layer: BoardLayer;
+  gridRef: React.RefObject<HTMLDivElement | null>;
+  onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => void;
+}) {
+  const pieces = useBoardStore((s) => s.pieces);
+  const orientation = useBoardStore((s) => s.orientation);
+  const lastMove = useBoardStore((s) => s.lastMove);
+  const checked = useBoardStore((s) => s.checked);
+  const mated = useBoardStore((s) => s.mated);
+  const input = useBoardStore((s) => s.input);
+  const onSquare = useBoardStore((s) => s.onSquare);
+  const premove = useBoardStore((s) => s.premove);
+  const hover = useDragStore((s) => s.hover);
+  const dragging = useDragStore((s) => s.dragging);
+  // «Показывать доступные ходы» выкл. — цели не рисуем, но ход в них по-прежнему проходит.
+  const showMoves = useSettings((s) => s.showMoves);
+
+  const bySquare = new Map(pieces.map((p) => [p.square, p]));
+  const light = { backgroundImage: `url('${layer.light}')` };
+  const dark = { backgroundImage: `url('${layer.dark}')` };
+
+  return (
+    <div className="cb-grid" role="group" aria-label="Шахматная доска" ref={gridRef} onPointerDown={onPointerDown}>
+      {boardSquares(orientation).map((sq, i) => {
+        const piece = bySquare.get(sq);
+        const label = piece ? `${sq}, ${COLOR_NAMES[piece.color]} ${NAMES[piece.kind]}` : sq;
+        const isTarget = showMoves && input.targets.includes(sq);
+        const cls = [
+          'cb-sq',
+          isLightSquare(sq) ? 'light' : 'dark',
+          lastMove?.includes(sq) ? 'last' : '',
+          premove?.includes(sq) ? 'premove' : '',
+          input.selected === sq ? 'selected' : '',
+          input.premove && (input.selected === sq || isTarget) ? 'pre' : '',
+          isTarget ? (piece ? 'target capture' : 'target') : '',
+          dragging && hover === sq && hover !== dragging && input.targets.includes(sq) ? 'hover' : '',
+          piece?.kind === 'k' && piece.color === checked ? (mated ? 'check mate' : 'check') : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        // Каждая клетка показывает свой кусок текстуры 4×4, чтобы клетки не выглядели одинаковыми.
+        const col = i % 8;
+        const row = Math.floor(i / 8);
+        return (
+          <button
+            key={sq}
+            type="button"
+            className={cls}
+            style={{ ...(isLightSquare(sq) ? light : dark), backgroundPosition: `${(col % 4) * 33.333}% ${(row % 4) * 33.333}%` }}
+            aria-label={label}
+            aria-pressed={input.selected === sq}
+            data-square={sq}
+            data-premove={premove?.[0] === sq ? 'from' : premove?.[1] === sq ? 'to' : undefined}
+            disabled={!onSquare}
+            // Мышь и палец идут через pointerdown (клик-клик и drag); здесь — только клавиатура.
+            onClick={(e) => {
+              if (e.detail === 0) onSquare?.(sq);
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function Coords({ orientation }: { orientation: PieceColor }) {
+  const files = orientation === 'w' ? FILES.split('') : FILES.split('').reverse();
+  const ranks = orientation === 'w' ? ['8', '7', '6', '5', '4', '3', '2', '1'] : ['1', '2', '3', '4', '5', '6', '7', '8'];
+  return (
+    <>
+      <div className="cb-coords files" aria-hidden>
+        {files.map((f) => (
+          <span key={f}>{f}</span>
+        ))}
+      </div>
+      <div className="cb-coords ranks" aria-hidden>
+        {ranks.map((r) => (
+          <span key={r}>{r}</span>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Pieces({ set }: { set: PieceSet }) {
+  const pieces = useBoardStore((s) => s.pieces);
+  const captured = useBoardStore((s) => s.captured);
+  const lastMove = useBoardStore((s) => s.lastMove);
+  const dropped = useBoardStore((s) => s.dropped);
+  const ply = useBoardStore((s) => s.ply);
+  const held = useBoardStore((s) => s.held);
+  const promotionOpen = useBoardStore((s) => s.promotion !== null);
+
+  // Ход так и не пришёл (сервер отказал, позиция сменилась) — фигура возвращается на клетку.
+  useEffect(() => {
+    if (!held || promotionOpen) return;
+    const id = window.setTimeout(() => useBoardStore.getState().setHeld(null), HELD_TIMEOUT_MS);
+    return () => window.clearTimeout(id);
+  }, [held, promotionOpen]);
+
+  const duration = lastMove ? (dropped ? DROP_SETTLE_MS : moveDurationMs(lastMove[0], lastMove[1])) : 0;
+
+  return (
+    <div className="cb-pieces" aria-hidden>
+      {pieces.map((p) => (
+        <Piece key={p.id} piece={p} src={set.src(p.color, p.kind)} duration={duration} mover={p.square === lastMove?.[1]} />
+      ))}
+      {captured && lastMove && (
+        <Vanishing
+          key={`${captured.id}-${ply}`}
+          piece={captured}
+          src={set.src(captured.color, captured.kind)}
+          delay={captureDelayMs(lastMove[0], lastMove[1], dropped)}
+        />
+      )}
+    </div>
+  );
+}
+
+const translate = (x: number, y: number) => `translate(${x * 100}%, ${y * 100}%)`;
+
+/** Одна фигура. Позиция — transform (в долях своей клетки), поэтому перелёт идёт на композиторе. */
+const Piece = memo(function Piece({
+  piece,
+  src,
+  duration,
+  mover,
+}: {
+  piece: BoardPiece;
+  src: string;
+  duration: number;
+  /** Фигура последнего хода летит поверх остальных. */
+  mover: boolean;
+}) {
+  const orientation = useBoardStore((s) => s.orientation);
+  const selected = useBoardStore((s) => s.input.selected === piece.square);
+  const held = useBoardStore((s) => (s.held?.square === piece.square ? s.held.point : null));
+  const drag = useDragStore((s) => (s.dragging === piece.square ? s.point : null));
+  const { col, row } = squareToView(piece.square, orientation);
+  const free = drag ?? held;
+  const style: CSSProperties = free
+    ? { transform: translate(free.x - 0.5, free.y - 0.5), transitionDuration: '0ms' }
+    : { transform: translate(col, row), transitionDuration: `${duration}ms` };
+  const cls = ['cb-piece', selected ? 'lifted' : '', mover ? 'mover' : '', drag ? 'dragging' : ''].filter(Boolean).join(' ');
+  return (
+    <div className={cls} style={style} data-piece={`${piece.color}${piece.kind}`}>
+      <img src={src} alt="" draggable={false} />
+    </div>
+  );
+});
+
+/** Взятая фигура тает на своей клетке к прилёту атакующего. */
+function Vanishing({ piece, src, delay }: { piece: BoardPiece; src: string; delay: number }) {
+  const orientation = useBoardStore((s) => s.orientation);
+  const { col, row } = squareToView(piece.square, orientation);
+  return (
+    <div
+      className="cb-piece vanishing"
+      style={
+        {
+          '--at': translate(col, row),
+          transform: translate(col, row),
+          animationDelay: `${delay}ms`,
+          animationDuration: `${CAPTURE_FADE_MS}ms`,
+        } as CSSProperties
+      }
+    >
+      <img src={src} alt="" draggable={false} />
+    </div>
+  );
+}
+
+/** Меню превращения прямо над клеткой: колонка из 4 фигур от края доски внутрь (UX/UI §4). */
+function Promotion({ set }: { set: PieceSet }) {
+  const promotion = useBoardStore((s) => s.promotion);
+  const orientation = useBoardStore((s) => s.orientation);
+  if (!promotion) return null;
+  const { col, row } = squareToView(promotion.to, orientation);
+  const fromBottom = row === 7;
+  return (
+    <>
+      <PromotionBackdrop onCancel={cancelPromotion} />
+      <div
+        className={`cb-promo-anchor${fromBottom ? ' bottom' : ''}`}
+        style={{ left: `calc(var(--inset) + (100% - 2 * var(--inset)) * ${col / 8})` }}
+      >
+        <PromotionPicker
+          color={promotion.color}
+          onPick={(p) => useBoardStore.getState().answerPromotion(p)}
+          onCancel={cancelPromotion}
+          pieceSrc={(kind) => set.src(promotion.color, kind)}
+        />
+      </div>
+    </>
+  );
+}
+
+function cancelPromotion() {
+  useBoardStore.getState().answerPromotion(null);
+}

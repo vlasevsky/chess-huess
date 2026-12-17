@@ -29,7 +29,7 @@
 
 ## Структура
 ```
-apps/web/              Next.js + react-three-fiber (2.5D-сцена, UI)
+apps/web/              Next.js (2D-доска темы, UI)
 packages/contract/     общие TS-типы из docs/contract.md
 packages/chess-core/   правила (chess.js), Stockfish WASM, анализ и разметка ходов
 server/                Java 21 + Spring Boot: онлайн-партии, WebSocket, PostgreSQL
