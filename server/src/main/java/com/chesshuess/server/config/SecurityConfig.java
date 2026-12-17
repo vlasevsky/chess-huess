@@ -66,7 +66,7 @@ public class SecurityConfig {
         // Паттерны, а не точные origin: превью Vercel получают домен на каждую ветку
         // (https://chess-huess-git-<ветка>-<scope>.vercel.app), перечислить их заранее нельзя.
         cors.setAllowedOriginPatterns(origins);
-        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         cors.setExposedHeaders(List.of(ServerTimeFilter.HEADER));
         cors.setMaxAge(3600L);

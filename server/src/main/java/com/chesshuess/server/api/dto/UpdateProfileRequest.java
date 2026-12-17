@@ -1,0 +1,52 @@
+package com.chesshuess.server.api.dto;
+
+import com.chesshuess.server.service.ApiException;
+import com.fasterxml.jackson.databind.JsonNode;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.Iterator;
+import java.util.Set;
+import org.springframework.http.HttpStatus;
+
+/**
+ * contract §3 {@code PATCH /me { displayName?, avatar? }}. Отсутствующее поле ({@code null}) не меняется.
+ * Разбирается вручную из JSON: неизвестное поле, {@code null} или неверный тип → {@code invalid_params}.
+ */
+public record UpdateProfileRequest(
+        @Schema(minLength = 1, maxLength = 16) String displayName,
+        @Schema(allowableValues = {"1", "2", "3"}) Integer avatar) {
+
+    private static final Set<String> FIELDS = Set.of("displayName", "avatar");
+
+    public static UpdateProfileRequest parse(JsonNode body) {
+        if (body == null || !body.isObject()) {
+            throw invalid("Body must be a JSON object");
+        }
+        for (Iterator<String> it = body.fieldNames(); it.hasNext(); ) {
+            String field = it.next();
+            if (!FIELDS.contains(field)) {
+                throw invalid("Unknown field: " + field);
+            }
+        }
+        String displayName = null;
+        if (body.has("displayName")) {
+            JsonNode n = body.get("displayName");
+            if (!n.isTextual()) {
+                throw invalid("displayName must be a string");
+            }
+            displayName = n.textValue();
+        }
+        Integer avatar = null;
+        if (body.has("avatar")) {
+            JsonNode n = body.get("avatar");
+            if (!n.isIntegralNumber() || !n.canConvertToInt()) {
+                throw invalid("avatar must be one of 1, 2, 3");
+            }
+            avatar = n.intValue();
+        }
+        return new UpdateProfileRequest(displayName, avatar);
+    }
+
+    private static ApiException invalid(String message) {
+        return new ApiException(HttpStatus.BAD_REQUEST, "invalid_params", message);
+    }
+}

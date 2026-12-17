@@ -1,13 +1,18 @@
-import type {
-  ApiError,
-  AuthTokens,
-  Color,
-  DrawAction,
-  Game,
-  GameWithMoves,
-  InvitePreview,
-  MakeMoveResponse,
+import {
+  SERVER_NOW_HEADER,
+  type ApiError,
+  type AuthTokens,
+  type Color,
+  type DrawAction,
+  type Game,
+  type GameWithMoves,
+  type InvitePreview,
+  type MakeMoveResponse,
+  type TimeControl,
+  type Profile,
+  type UpdateProfileRequest,
 } from '@chess/contract';
+import { noteServerNow } from './clock';
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1').replace(/\/$/, '');
 const STORAGE_KEY = 'chess.auth';
@@ -54,6 +59,8 @@ async function raw<T>(method: string, path: string, body?: unknown, token?: stri
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  // Сдвиг часов от сервера — по каждому ответу, и успешному, и с ошибкой (контракт §3).
+  noteServerNow(res.headers?.get(SERVER_NOW_HEADER));
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
   if (!res.ok) {
@@ -125,9 +132,28 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
 }
 
+/** Токены, если гость уже вошёл; нового гостя не создаёт. */
+export function currentAuth(): AuthTokens | null {
+  auth ??= load();
+  return auth;
+}
+
+/** Запоминает свежий профиль рядом с токенами (после `PATCH /me`). */
+function rememberProfile(profile: Profile) {
+  if (!auth) return;
+  auth = { ...auth, profile };
+  save(auth);
+}
+
 export const api = {
   me: () => ensureAuth().then((t) => t.profile),
-  createOnline: (color: Color | 'random') => request<Game>('POST', '/games', { mode: 'online', color }),
+  updateMe: (req: UpdateProfileRequest) =>
+    request<Profile>('PATCH', '/me', req).then((p) => {
+      rememberProfile(p);
+      return p;
+    }),
+  createOnline: (color: Color | 'random', timeControl: TimeControl | null) =>
+    request<Game>('POST', '/games', { mode: 'online', color, timeControl }),
   getGame: (id: string) => request<GameWithMoves>('GET', `/games/${id}`),
   invite: (id: string, code: string) =>
     request<InvitePreview>('GET', `/games/${id}/invite?code=${encodeURIComponent(code)}`),

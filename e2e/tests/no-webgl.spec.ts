@@ -86,6 +86,21 @@ async function expect2DScene(page: Page) {
   const board = page.getByRole('group', { name: 'Шахматная доска' });
   await expect(board.locator('[data-square]')).toHaveCount(64);
   await expect(page.locator('canvas')).toHaveCount(0);
+  await expectSquareCells(page);
+}
+
+/** Все 64 клетки — одинаковые квадраты при любой расстановке (CHE-52). */
+async function expectSquareCells(page: Page) {
+  const boxes = await page
+    .locator('[data-square]')
+    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ w: r.width, h: r.height })));
+  expect(boxes).toHaveLength(64);
+  const side = boxes[0]!.w;
+  expect(side).toBeGreaterThan(0);
+  for (const { w, h } of boxes) {
+    expect(Math.abs(w - side)).toBeLessThanOrEqual(1);
+    expect(Math.abs(h - side)).toBeLessThanOrEqual(1);
+  }
 }
 
 test('без WebGL главная показывает 2D-доску и сообщение', async ({ page }) => {

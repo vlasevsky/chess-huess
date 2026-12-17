@@ -43,3 +43,21 @@ describe('sceneStore для игры', () => {
     expect(worldToSquare(4.2, 0)).toBeNull();
   });
 });
+
+describe('превращение после дропа', () => {
+  it('выбор фигуры сохраняет отметку дропа (посадка с места), отмена — снимает', async () => {
+    const { markDropped, isDropPending, wasDropped } = await import('./drop');
+    const s = useSceneStore.getState;
+    markDropped('e7', 'e8');
+    const picked = s().askPromotion({ from: 'e7', to: 'e8', color: 'w' });
+    expect(isDropPending('e7', 'e8')).toBe(true);
+    s().answerPromotion('q');
+    await expect(picked).resolves.toBe('q');
+    expect(wasDropped('e7', 'e8')).toBe(true);
+
+    const cancelled = s().askPromotion({ from: 'e7', to: 'e8', color: 'w' });
+    s().answerPromotion(null);
+    await expect(cancelled).resolves.toBeNull();
+    expect(isDropPending('e7', 'e8')).toBe(false);
+  });
+});

@@ -4,6 +4,8 @@ import type { Color } from '@chess/contract';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { DEFAULT_PRESET, PRESETS, presetById, type PresetId } from '@/features/local/clock';
+import { syncProfile } from '@/features/profile/sync';
 import { api, ApiRequestError } from './api';
 
 const OPTIONS: { value: Color | 'random'; label: string }[] = [
@@ -12,10 +14,11 @@ const OPTIONS: { value: Color | 'random'; label: string }[] = [
   { value: 'b', label: 'Чёрными' },
 ];
 
-/** Настройка онлайн-партии: цвет → создать → экран ожидания с ссылкой. */
+/** Настройка онлайн-партии: таймер и цвет → создать → экран ожидания с ссылкой. */
 export function CreateGame() {
   const router = useRouter();
   const [color, setColor] = useState<Color | 'random'>('random');
+  const [preset, setPreset] = useState<PresetId>(DEFAULT_PRESET);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,7 +26,8 @@ export function CreateGame() {
     setBusy(true);
     setError(null);
     try {
-      const game = await api.createOnline(color);
+      await syncProfile();
+      const game = await api.createOnline(color, presetById(preset)?.timeControl ?? null);
       router.push(`/play/${game.id}`);
     } catch (e) {
       setError(e instanceof ApiRequestError && e.code !== 'network' ? e.message : 'Сервер недоступен. Попробуйте ещё раз.');
@@ -34,7 +38,16 @@ export function CreateGame() {
   return (
     <div className="play-card" role="form" aria-label="Игра с другом">
       <h2>Игра с другом</h2>
-      <p>Создайте партию и отправьте другу ссылку. Часов пока нет.</p>
+      <p>Создайте партию и отправьте другу ссылку.</p>
+      <fieldset className="chips" aria-label="Контроль времени">
+        <legend>Контроль времени</legend>
+        {PRESETS.map((p) => (
+          <label key={p.id} className={`chip${preset === p.id ? ' on' : ''}`}>
+            <input type="radio" name="preset" value={p.id} checked={preset === p.id} onChange={() => setPreset(p.id)} />
+            {p.label}
+          </label>
+        ))}
+      </fieldset>
       <fieldset className="play-colors">
         <legend>Играть</legend>
         {OPTIONS.map((o) => (

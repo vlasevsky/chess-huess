@@ -28,9 +28,9 @@ class GameAccessTest extends IntegrationTest {
     @Test
     void onlyParticipantsCanReadGame() {
         Instant now = Instant.now();
-        User creator = users.save(User.guest("g_" + suffix(), now));
-        User black = users.save(User.guest("g_" + suffix(), now));
-        User stranger = users.save(User.guest("g_" + suffix(), now));
+        User creator = users.save(User.guest("g_" + suffix(), "Игрок #100", now));
+        User black = users.save(User.guest("g_" + suffix(), "Игрок #100", now));
+        User stranger = users.save(User.guest("g_" + suffix(), "Игрок #100", now));
 
         Game online = games.save(Game.create(creator.getId(), "online", creator.getId(), black.getId(), null, now));
         Game vsAi = games.save(Game.create(creator.getId(), "vs_ai", creator.getId(), null, (short) 3, now));

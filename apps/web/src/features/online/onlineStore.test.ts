@@ -12,6 +12,7 @@ vi.mock('./api', () => ({
   },
   api: {
     me: vi.fn(),
+    updateMe: vi.fn(),
     getGame: vi.fn(),
     invite: vi.fn(),
     join: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('./api', () => ({
 }));
 
 import { api, ApiRequestError } from './api';
+import { __resetServerOffset, serverNow } from './clock';
 import { myColor, useOnlineStore } from './onlineStore';
 import { resultText } from './texts';
 
@@ -179,5 +181,34 @@ describe('onlineStore', () => {
     s().handleEvent({ type: 'game_over', game: game({ status: 'finished', result: '0-1', endReason: 'resign' }), serverNow: NOW });
     expect(s().phase).toBe('over');
     expect(resultText(s().game!, 'w')).toEqual({ title: 'Вы проиграли', detail: 'сдача' });
+  });
+
+  it('реконнект: GET заменяет ходы целиком и помечает сверку — сцена ставит позицию без анимации', async () => {
+    mocked.getGame.mockResolvedValue({ game: game(), moves: [mv(1, 'e2e4', 'e4')] });
+    await useOnlineStore.getState().open('g1', null);
+    const opened = useOnlineStore.getState().synced;
+    expect(opened).toBeGreaterThan(0);
+    expect(useOnlineStore.getState().presence).toBeNull();
+
+    // За время обрыва соперник ответил и мы ещё раз сходили — события пропущены.
+    const missed = [mv(1, 'e2e4', 'e4'), mv(2, 'e7e5', 'e5'), mv(3, 'g1f3', 'Nf3')];
+    mocked.getGame.mockResolvedValue({ game: game(), moves: missed });
+    await useOnlineStore.getState().resync();
+    expect(useOnlineStore.getState().moves).toEqual(missed);
+    expect(useOnlineStore.getState().synced).toBe(opened + 1);
+
+    // Ход соперника по сокету — обычное событие, не сверка.
+    useOnlineStore.getState().handleEvent({ type: 'move', move: mv(4, 'b8c6', 'Nc6'), game: { currentFen: '', status: 'active', result: '*', endReason: null, clock: null, clockRunningSince: null }, serverNow: NOW });
+    expect(useOnlineStore.getState().synced).toBe(opened + 1);
+  });
+
+  it('serverNow из события сдвигает часы клиента', async () => {
+    __resetServerOffset();
+    mocked.getGame.mockResolvedValue({ game: game(), moves: [] });
+    await useOnlineStore.getState().open('g1', null);
+    const ahead = new Date(Date.now() + 60_000).toISOString();
+    useOnlineStore.getState().handleEvent({ type: 'presence', status: { w: 'online', b: 'offline' }, serverNow: ahead });
+    expect(serverNow() - Date.now()).toBeGreaterThan(59_000);
+    __resetServerOffset();
   });
 });
