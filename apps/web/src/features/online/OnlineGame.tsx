@@ -1,6 +1,6 @@
 'use client';
 
-import { invitePath, type Color, type PlayerInfo } from '@chess/contract';
+import { invitePath, type Color, type PlayerInfo, type PresenceStatus } from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { SceneLoader } from '@/components/scene/SceneLoader';
@@ -135,7 +135,7 @@ function InviteCard() {
   return (
     <Card title="Вас вызывают на партию">
       <p className="play-opponent">
-        <strong>{preview.creator.username}</strong> · {preview.creator.rating}
+        <strong>{preview.creator.displayName}</strong> · {preview.creator.rating}
       </p>
       <p>Вы играете {colorName(mine, 'inst')} · без часов</p>
       <div className="play-actions">
@@ -220,8 +220,8 @@ function GameHud({ color }: { color: Color | null }) {
           Связь потеряна. Переподключаемся…
         </div>
       )}
-      <Plate info={player(opp)} color={opp} online={presence[opp]} active={!over && turn === opp} pos="top" />
-      <Plate info={player(me)} color={me} online={presence[me]} active={!over && turn === me} pos="bottom" you />
+      <Plate info={player(opp)} color={opp} presence={presence[opp]} active={!over && turn === opp} pos="top" />
+      <Plate info={player(me)} color={me} presence={presence[me]} active={!over && turn === me} pos="bottom" you />
 
       <aside className="play-panel" aria-label="Партия">
         <p className="play-status" aria-live="polite">
@@ -279,27 +279,33 @@ function GameHud({ color }: { color: Color | null }) {
 function Plate({
   info,
   color,
-  online,
+  presence,
   active,
   pos,
   you = false,
 }: {
   info: PlayerInfo | null;
   color: Color;
-  online: boolean;
+  presence: PresenceStatus;
   active: boolean;
   pos: 'top' | 'bottom';
   you?: boolean;
 }) {
   return (
     <div className={`play-plate ${pos}${active ? ' active' : ''}`}>
-      <span className={`play-orb ${color}${online ? ' online' : ''}`} aria-hidden />
-      <span className="play-name">{you ? 'Вы' : (info?.username ?? 'Соперник')}</span>
+      <span className={`play-orb ${color}${presence === 'offline' ? '' : ` ${presence}`}`} aria-hidden />
+      <span className="play-name">{you ? 'Вы' : (info?.displayName ?? 'Соперник')}</span>
       {info && <span className="play-rating">{info.rating}</span>}
-      {!you && <span className="play-presence">{online ? 'в сети' : 'не в сети'}</span>}
+      {!you && <span className="play-presence">{PRESENCE_TEXT[presence]}</span>}
     </div>
   );
 }
+
+const PRESENCE_TEXT: Record<PresenceStatus, string> = {
+  online: 'в сети',
+  idle: 'отошёл',
+  offline: 'не в сети',
+};
 
 export function pairs(sans: string[]): [string, string | undefined][] {
   const out: [string, string | undefined][] = [];

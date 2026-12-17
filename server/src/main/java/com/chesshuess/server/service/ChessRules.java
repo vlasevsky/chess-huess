@@ -1,7 +1,10 @@
 package com.chesshuess.server.service;
 
 import com.github.bhlangonijr.chesslib.Board;
+import com.github.bhlangonijr.chesslib.Piece;
+import com.github.bhlangonijr.chesslib.PieceType;
 import com.github.bhlangonijr.chesslib.Side;
+import com.github.bhlangonijr.chesslib.Square;
 import com.github.bhlangonijr.chesslib.move.Move;
 import com.github.bhlangonijr.chesslib.move.MoveList;
 import java.util.List;
@@ -98,6 +101,33 @@ public final class ChessRules {
             return new Status(true, "1/2-1/2", "fifty_moves", inCheck);
         }
         return new Status(false, "*", null, inCheck);
+    }
+
+    /**
+     * Хватает ли стороне {@code color} материала для мата (contract §4 «Флаг»): не хватает,
+     * если у неё только король, король и слон или король и конь.
+     */
+    public static boolean canMate(String fen, String color) {
+        Board b = new Board();
+        b.loadFromFen(fen);
+        Side side = "w".equals(color) ? Side.WHITE : Side.BLACK;
+        int minors = 0;
+        for (Square sq : Square.values()) {
+            if (sq == Square.NONE) {
+                continue;
+            }
+            Piece p = b.getPiece(sq);
+            if (p == Piece.NONE || p.getPieceSide() != side) {
+                continue;
+            }
+            PieceType t = p.getPieceType();
+            if (t == PieceType.KNIGHT || t == PieceType.BISHOP) {
+                minors++;
+            } else if (t != PieceType.KING) {
+                return true; // пешка, ладья или ферзь
+            }
+        }
+        return minors >= 2;
     }
 
     /** Текст PGN без заголовков: "1. e4 e5 2. Nf3". Первый ход чёрных — "1... e5". */

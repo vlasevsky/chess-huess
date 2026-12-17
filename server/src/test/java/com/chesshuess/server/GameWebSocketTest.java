@@ -92,6 +92,12 @@ class GameWebSocketTest {
         assertThat(move.path("move").path("createdAt").asText()).contains("T");
         assertThat(move.path("game").path("status").asText()).isEqualTo("active");
         assertThat(move.path("game").has("endReason")).isTrue();
+        // contract §4: часы в событии хода и serverNow в каждом событии.
+        assertThat(move.path("game").has("clock")).isTrue();
+        assertThat(move.path("game").has("clockRunningSince")).isTrue();
+        assertThat(move.path("serverNow").asText()).matches(GameApiTest.SERVER_NOW);
+        assertThat(joined.path("serverNow").asText()).matches(GameApiTest.SERVER_NOW);
+        assertThat(presence.path("serverNow").asText()).matches(GameApiTest.SERVER_NOW);
 
         call(black, HttpMethod.POST, "/api/v1/games/" + id + "/draw", "{\"action\":\"offer\"}");
         assertThat(next(whiteEvents, "draw_offer").path("by").asText()).isEqualTo("b");

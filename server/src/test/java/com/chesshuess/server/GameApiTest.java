@@ -3,6 +3,8 @@ package com.chesshuess.server;
 import static org.assertj.core.api.Assertions.assertThat;
 
 
+import static org.hamcrest.Matchers.matchesPattern;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -16,6 +18,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 class GameApiTest extends IntegrationTest {
+
+    static final String SERVER_NOW = "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z";
 
     @Autowired
     MockMvc mvc;
@@ -172,6 +176,21 @@ class GameApiTest extends IntegrationTest {
         Player p = guest();
         post(p, "/api/v1/games", "{\"mode\":\"online\",\"timeControl\":{\"initialSec\":300,\"incrementSec\":2}}")
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("invalid_params"));
+        // contract §1: только пресеты 1+1, 3+2, 5+0, 10+0; у vs_ai часов нет.
+        post(p, "/api/v1/games", "{\"mode\":\"online\",\"timeControl\":{\"initialSec\":180,\"incrementSec\":2}}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.timeControl.initialSec").value(180))
+                .andExpect(jsonPath("$.timeControl.incrementSec").value(2))
+                .andExpect(jsonPath("$.clock").isEmpty())
+                .andExpect(jsonPath("$.clockRunningSince").isEmpty());
+        post(p, "/api/v1/games", "{\"mode\":\"vs_ai\",\"aiLevel\":2,\"timeControl\":{\"initialSec\":300,\"incrementSec\":0}}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("invalid_params"));
+        post(p, "/api/v1/games", "{\"mode\":\"local\",\"timeControl\":{\"initialSec\":60,\"incrementSec\":0}}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("invalid_params"));
+        post(p, "/api/v1/games", "{\"mode\":\"local\",\"timeControl\":{\"initialSec\":60,\"incrementSec\":1}}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.timeControl.initialSec").value(60))
+                .andExpect(jsonPath("$.clock").isEmpty());
         post(p, "/api/v1/games", "{\"mode\":\"chess960\"}").andExpect(status().isBadRequest());
         post(p, "/api/v1/games", "{\"mode\":\"vs_ai\"}").andExpect(status().isBadRequest());
         post(p, "/api/v1/games", "{\"mode\":\"vs_ai\",\"aiLevel\":3,\"color\":\"w\"}").andExpect(status().isOk())
@@ -180,7 +199,8 @@ class GameApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.inviteCode").isEmpty());
         mvc.perform(MockMvcRequestBuilders.post("/api/v1/games")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"mode\":\"online\"}"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("X-Server-Now", matchesPattern(SERVER_NOW)));
     }
 
     // ── помощники ──
