@@ -2,12 +2,13 @@
 
 import { AI_LEVEL_NAMES, AI_LEVELS, type Color } from '@chess/contract';
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { SceneLoader } from '@/components/scene/SceneLoader';
 import { useSceneStore } from '@/components/scene/game/sceneStore';
 import { SettingsButton } from '@/components/profile/GuestBadge';
 import { Avatar } from '@/components/profile/Avatar';
 import { useProfile } from '@/features/profile/profileStore';
+import { PlateMaterial, useMaterial } from '@/components/game/Material';
 import { ResignButton } from '@/components/game/GameActions';
 import { choosePromotion } from '@/features/game/promotion';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
@@ -207,6 +208,8 @@ function AiHud() {
   const turn = turnOf(moves);
   const ai: Color = me === 'w' ? 'b' : 'w';
   const store = useAiStore.getState();
+  const fen = useMemo(() => rulesOf(moves).fen(), [moves]);
+  const material = useMaterial(fen);
 
   const status = over
     ? 'Партия окончена'
@@ -222,6 +225,7 @@ function AiHud() {
         <span className={`play-orb ${ai}`} aria-hidden />
         <span className="play-name">{AI_LEVEL_NAMES[level]}</span>
         <span className="play-rating">ИИ · уровень {level}</span>
+        <PlateMaterial color={ai} material={material} />
         {thinking && (
           <span className="play-thinking" role="status">
             думает<span className="dots" aria-hidden />
@@ -234,6 +238,7 @@ function AiHud() {
         <span className="play-name">{myName}</span>
         <span className="play-you">вы</span>
         <span className="play-rating">{me === 'w' ? 'белые' : 'чёрные'}</span>
+        <PlateMaterial color={me} material={material} />
       </div>
 
       <aside className="play-panel" aria-label="Партия">

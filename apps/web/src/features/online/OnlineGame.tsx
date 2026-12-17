@@ -8,6 +8,8 @@ import { useSceneStore } from '@/components/scene/game/sceneStore';
 import { SettingsButton } from '@/components/profile/GuestBadge';
 import { Avatar } from '@/components/profile/Avatar';
 import { useProfile } from '@/features/profile/profileStore';
+import { PlateMaterial, useMaterial } from '@/components/game/Material';
+import type { Material } from '@chess/chess-core';
 import { DrawOfferNotice, OfferDrawButton, ResignButton } from '@/components/game/GameActions';
 import { choosePromotion } from '@/features/game/promotion';
 import { formatClock, LOW_TIME_MS } from '@/features/local/clock';
@@ -241,12 +243,13 @@ function GameHud({ color }: { color: Color | null }) {
   const flagged = !over && game.clockRunningSince !== null && clockOf(turn) === 0;
   useFlagResync(flagged);
   const oppOffline = !over && color !== null && socket === 'online' && presence?.[opp] === 'offline';
+  const material = useMaterial(game.currentFen, game.initialFen);
 
   return (
     <>
       <ReconnectBanner text={socket === 'reconnecting' ? 'Соединение потеряно, переподключаемся…' : oppOffline ? 'Соперник переподключается…' : null} />
-      <Plate info={player(opp)} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={clockOf(opp)} />
-      <Plate info={player(me)} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={clockOf(me)} />
+      <Plate info={player(opp)} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={clockOf(opp)} material={material} />
+      <Plate info={player(me)} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={clockOf(me)} material={material} />
 
       <aside className="play-panel" aria-label="Партия">
         <p className="play-status" aria-live="polite">
@@ -309,6 +312,7 @@ export function Plate({
   pos,
   you = false,
   ms = null,
+  material,
 }: {
   info: PlayerInfo | null;
   color: Color;
@@ -318,6 +322,8 @@ export function Plate({
   you?: boolean;
   /** Остаток часов, мс; `null` — без лимита, часы скрыты. */
   ms?: number | null;
+  /** Взятые фигуры и перевес; нет — не показываются. */
+  material?: Material;
 }) {
   // Свой ник и аватар — из localStorage (источник истины), соперника — из PlayerInfo сервера.
   const myName = useProfile((s) => s.displayName);
@@ -332,6 +338,7 @@ export function Plate({
       {you && <span className="play-you">вы</span>}
       {info && <span className="play-rating">{info.rating}</span>}
       {!you && <span className="play-presence">{PRESENCE_TEXT[presence]}</span>}
+      {material && <PlateMaterial color={color} material={material} />}
       {ms !== null && (
         <span
           className={`play-clock${low ? ' low' : ''}${low && active ? ' pulse' : ''}`}

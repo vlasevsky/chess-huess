@@ -271,6 +271,12 @@ header h1 { margin: 0; font-size: 18px; color: var(--accent); }
 .play-name { font-weight: 600; }
 .play-thinking { font-size: 12px; color: var(--accent); }
 .play-rating, .play-presence { opacity: 0.65; font-size: 12px; }
+/* Взятые фигуры (цвета соперника) группами по типу и перевес «+3» — UX/UI §3.3. */
+.play-material { display: inline-flex; align-items: center; gap: 6px; min-height: 18px; }
+.play-captured { font-size: 17px; line-height: 1; letter-spacing: -0.38em; padding-right: 0.38em; white-space: nowrap; }
+.play-captured.w { color: #efe6d2; }
+.play-captured.b { color: #3a3748; -webkit-text-stroke: 1px rgba(241, 233, 210, 0.85); paint-order: stroke fill; }
+.play-advantage { font-size: 12px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
 
 .play-panel {
   position: absolute;

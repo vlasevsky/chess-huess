@@ -93,4 +93,17 @@ describe('LocalGame', () => {
     expect(screen.getByText('Ход чёрных')).toBeInTheDocument();
     expect(screen.getByRole('timer', { name: 'Часы: белые' })).toHaveTextContent('3:02');
   });
+
+  it('взятые фигуры и перевес на плашке взявшего', () => {
+    render(<LocalGame />);
+    click('Начать партию');
+    expect(screen.queryByTestId('material-w')).toBeNull();
+    act(() => {
+      for (const m of ['e2e4', 'd7d5', 'e4d5', 'd8d5', 'b1c3', 'd5g2', 'f1g2']) useLocalStore.getState().move(m);
+    });
+    expect(screen.getByTestId('plate-w')).toContainElement(screen.getByTestId('material-w'));
+    expect(screen.getByRole('img', { name: 'Взято: пешка, ферзь. Перевес +8' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Взято: пешка ×2' })).toBeInTheDocument();
+    expect(screen.getByTestId('plate-b')).toContainElement(screen.getByTestId('material-b'));
+  });
 });

@@ -80,4 +80,11 @@ describe('онлайн-HUD: часы и баннеры', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.getByText('отошёл')).toBeInTheDocument();
   });
+
+  it('взятые фигуры и перевес — по currentFen, на плашке взявшего', async () => {
+    // Чёрные взяли коня: у соперника (сверху) конь и +3.
+    await open(game({ currentFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/R1BQKBNR w KQkq - 0 1' }));
+    expect(screen.getByTestId('plate-top')).toContainElement(screen.getByRole('img', { name: 'Взято: конь. Перевес +3' }));
+    expect(screen.getByTestId('plate-bottom').querySelector('.play-material')).toBeNull();
+  });
 });
