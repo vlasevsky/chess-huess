@@ -15,6 +15,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 - `src/app/` — страницы.
 - `src/components/scene/` — 3D-сцена. Грузится лениво без SSR (`SceneLoader`), пока грузится — `SceneFallback`.
 - `public/engine/` — Stockfish (GPLv3) для `createEngine()` из `@chess/chess-core`. Не в git: копируется из npm-пакета `stockfish` командой `pnpm engine`, она же запускается перед `dev` и `build`.
+- `/about` — «О проекте»: строка «Шахматный движок: Stockfish (GPLv3)», ссылки на исходники на тегах версии и на `/engine/COPYING.txt` (CHE-47). Версии — в `src/features/about/engineLicense.ts`; при обновлении пакета `stockfish` тест `about/page.test.tsx` упадёт, пока их не поправить.
 
 ### Без WebGL (CHE-28)
 `SceneLoader` до монтирования сцены проверяет WebGL (`webgl.ts`). Белого экрана нет ни в одном случае:
