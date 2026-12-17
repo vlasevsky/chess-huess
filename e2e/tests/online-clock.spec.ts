@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { NO_WEBGL, play } from './board2d';
 
 /**
  * Онлайн-партия в двух контекстах браузера против настоящего сервера (CHE-34):
@@ -6,10 +7,16 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
  * обновление вкладки, флаг по времени.
  *
  * Нужен запущенный сервер (`server/`) и веб, собранный с тем же `NEXT_PUBLIC_API_URL`.
- * Адрес API передаётся в `E2E_API_URL`; без него сценарий пропускается (в CI-джобе e2e сервера нет).
- *   E2E_API_URL=http://localhost:8080/api/v1 BASE_URL=http://localhost:3000 pnpm --filter @chess/e2e e2e -- online-clock
+ * Адрес API передаётся в `E2E_API_URL`; без него сценарий пропускается. В CI сервер поднимает джоба e2e (ci.yml).
+ *   E2E_API_URL=http://localhost:8080/api/v1 BASE_URL=http://localhost:3000 pnpm --filter @chess/e2e e2e online-clock
  * Скриншоты для PR: `E2E_SHOTS=1` → e2e/screenshots/online-*.png.
+ *
+ * Обе вкладки — без WebGL, ходы кликами по 2D-доске (CHE-35): две 3D-сцены на SwiftShader в одном
+ * браузере грузят CPU так, что клики и сокет второго игрока опаздывают на десятки секунд,
+ * а часы в 1+1 за это время успевают уйти. 3D-сцену проверяет smoke.spec.ts.
  */
+test.use(NO_WEBGL);
+
 const API = process.env.E2E_API_URL;
 const SHOTS = !!process.env.E2E_SHOTS;
 
@@ -17,24 +24,6 @@ test.skip(!API, 'нужен сервер: задайте E2E_API_URL');
 
 async function shot(page: Page, name: string) {
   if (SHOTS) await page.screenshot({ path: `screenshots/online-${name}.png` });
-}
-
-/** Ход через REST (контракт §3): ввод мышью в 3D проверяют другие сценарии, здесь важны часы и связь. */
-async function move(page: Page, uci: string, ply: number) {
-  const status = await page.evaluate(
-    async ({ api, uci, ply }) => {
-      const auth = JSON.parse(localStorage.getItem('chess.auth')!);
-      const id = location.pathname.split('/').pop();
-      const res = await fetch(`${api}/games/${id}/moves`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth.accessToken}` },
-        body: JSON.stringify({ uci, ply }),
-      });
-      return res.status;
-    },
-    { api: API!, uci, ply },
-  );
-  expect(status, `ход ${uci}`).toBe(200);
 }
 
 const moveList = (page: Page) => page.locator('.play-moves');
@@ -78,10 +67,10 @@ test('два игрока: часы, обрыв и возврат, обновл�
   await expect(w.getByText('Ваш ход')).toBeVisible();
 
   // Первые ходы (30 с на первый ход): часы белых пошли после первого хода чёрных.
-  // Сокет второго контекста в dev-режиме и на SwiftShader может подняться не сразу: ход дойдёт событием или сверкой.
-  await move(w, 'e2e4', 1);
+  // Сокет второго контекста в dev-режиме может подняться не сразу: ход дойдёт событием или сверкой.
+  await play(w, 'e2e4');
   await expect(moveList(b)).toContainText('e4', { timeout: 30_000 });
-  await move(b, 'e7e5', 2);
+  await play(b, 'e7e5');
   await expect(moveList(w)).toContainText('e5');
   // Белые получили прибавку за первый ход, теперь идут их часы.
   await expect(timer(b, 'Ваши часы')).toHaveText('1:01');
@@ -96,7 +85,7 @@ test('два игрока: часы, обрыв и возврат, обновл�
   await shot(b, 'reconnecting');
 
   // Пока чёрных нет, белые ходят (теперь идут часы чёрных) и видят «Соперник переподключается…».
-  await move(w, 'g1f3', 3);
+  await play(w, 'g1f3');
   await expect(banner(w)).toHaveText('Соперник переподключается…', { timeout: 40_000 });
   await shot(w, 'opponent-offline');
 
@@ -111,7 +100,8 @@ test('два игрока: часы, обрыв и возврат, обновл�
   await w.reload();
   await expect(moveList(w)).toContainText('Nf3');
   await expect(w.getByText('Ход соперника')).toBeVisible();
-  await expect(timer(w, 'Ваши часы')).toHaveText(/^0:\d\d$/);
+  // Остаток белых после Nf3 (+1 с прибавки) — около минуты, часы стоят.
+  await expect(timer(w, 'Ваши часы')).toHaveText(/^(1:0[01]|0:5\d)$/);
 
   // Чёрные не ходят: меньше 30 с — тревожный цвет и пульсация, затем флаг.
   await expect(timer(b, 'Ваши часы')).toHaveClass(/low/, { timeout: 45_000 });

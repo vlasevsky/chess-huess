@@ -27,14 +27,45 @@ jobs:
       - run: pnpm build
 
   e2e:
-    # Smoke-сценарии Playwright: Chromium headless, WebGL через SwiftShader (см. e2e/playwright.config.ts).
+    # Сценарии Playwright: Chromium headless, WebGL через SwiftShader (см. e2e/playwright.config.ts).
+    # Онлайн-сценарии идут против настоящего сервера: Postgres-сервис + jar из server/ (CHE-35).
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: chess
+          POSTGRES_USER: chess
+          POSTGRES_PASSWORD: chess
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U chess"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       TURBO_TELEMETRY_DISABLED: 1
       NEXT_TELEMETRY_DISABLED: 1
+      # Веб собирается с адресом API (NEXT_PUBLIC_* вшивается при сборке), e2e ходит туда же.
+      NEXT_PUBLIC_API_URL: http://localhost:8080/api/v1
+      E2E_API_URL: http://localhost:8080/api/v1
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Сервер (jar)
+        working-directory: server
+        run: ./gradlew bootJar --console=plain
+      # Профиль local: dev-ключ JWT; база и CORS (http://localhost:3000) — по умолчанию.
+      - name: Запуск сервера
+        working-directory: server
+        run: |
+          nohup java -jar build/libs/*.jar --spring.profiles.active=local > "$RUNNER_TEMP/server.log" 2>&1 &
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -57,7 +88,18 @@ jobs:
         run: pnpm --filter @chess/e2e exec playwright install-deps chromium
       # Прод-сборка веба: в CI playwright поднимает `next start` (webServer в конфиге).
       - run: pnpm turbo run build --filter=@chess/web
+      - name: Ждём сервер
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/actuator/health && exit 0
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/server.log"
+          exit 1
       - run: pnpm --filter @chess/e2e e2e
+      - name: Лог сервера
+        if: failure()
+        run: mkdir -p e2e/test-results && cp "$RUNNER_TEMP/server.log" e2e/test-results/server.log
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
