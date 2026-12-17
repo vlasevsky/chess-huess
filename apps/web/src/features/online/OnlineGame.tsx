@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { SceneLoader } from '@/components/scene/SceneLoader';
 import { useSceneStore } from '@/components/scene/game/sceneStore';
-import { clickSquare, EMPTY_INPUT, PROMOTIONS } from './moveInput';
+import { AutoQueenToggle } from '@/components/game/AutoQueenToggle';
+import { DrawOfferNotice, OfferDrawButton, ResignButton } from '@/components/game/GameActions';
+import { choosePromotion } from '@/features/game/promotion';
+import { clickSquare, EMPTY_INPUT } from './moveInput';
 import { myColor, rulesFor, useOnlineStore } from './onlineStore';
 import { subscribeGame } from './socket';
 import { colorName, ERRORS, resultText } from './texts';
-
-const PIECE_NAMES = { q: 'Ферзь', r: 'Ладья', b: 'Слон', n: 'Конь' } as const;
 
 /** Экран онлайн-партии: приглашение, игра, итог. Маршрут /play/{id}?code=… */
 export function OnlineGame({ gameId, code }: { gameId: string; code: string | null }) {
@@ -75,21 +76,29 @@ function useSceneSync(color: Color | null) {
   }, []);
 
   useEffect(() => {
-    useSceneStore.getState().setOnSquare(phase === 'playing' ? onSquare : null);
+    const scene = useSceneStore.getState();
+    scene.setOnSquare(phase === 'playing' ? onSquare : null);
+    // Партия закончилась (сдача, ничья) — открытое меню превращения закрываем.
+    if (phase !== 'playing' && scene.promotion) scene.answerPromotion(null);
   }, [phase]);
 }
-
-/** Промоушен ждёт выбора фигуры: от этого состояния зависит карточка выбора. */
-let promotionListener: ((p: { from: string; to: string } | null) => void) | null = null;
 
 function onSquare(square: string) {
   const { game, moves, me, move, sending } = useOnlineStore.getState();
   if (!game || sending) return;
   const scene = useSceneStore.getState();
-  const r = clickSquare(rulesFor(game, moves), myColor(game, me), scene.input, square);
+  const color = myColor(game, me);
+  const r = clickSquare(rulesFor(game, moves), color, scene.input, square);
   scene.setInput(r.input);
   if (r.kind === 'move') void move(r.uci);
-  if (r.kind === 'promote') promotionListener?.({ from: r.from, to: r.to });
+  if (r.kind === 'promote' && color) void promote(r.from, r.to, color);
+}
+
+/** Превращение: меню над клеткой (или автоферзь). Отмена снимает выделение, ход не отправляется. */
+async function promote(from: string, to: string, color: Color) {
+  const piece = await choosePromotion({ from, to, color });
+  useSceneStore.getState().setInput(EMPTY_INPUT);
+  if (piece && useOnlineStore.getState().phase === 'playing') void useOnlineStore.getState().move(from + to + piece);
 }
 
 function Card({ title, children }: { title: string; children?: React.ReactNode }) {
@@ -194,16 +203,6 @@ function GameHud({ color }: { color: Color | null }) {
   const phase = useOnlineStore((s) => s.phase);
   const camera = useSceneStore((s) => s.camera);
   const orientation = useSceneStore((s) => s.orientation);
-  const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
-  const [confirmResign, setConfirmResign] = useState(false);
-
-  useEffect(() => {
-    promotionListener = setPromotion;
-    return () => {
-      promotionListener = null;
-    };
-  }, []);
-
   const me = color ?? 'w';
   const opp: Color = me === 'w' ? 'b' : 'w';
   const player = (c: Color): PlayerInfo | null => (c === 'w' ? game.white : game.black);
@@ -213,13 +212,6 @@ function GameHud({ color }: { color: Color | null }) {
   const offerByMe = game.drawOfferBy === me;
   const over = phase === 'over';
   const result = over ? resultText(game, color) : null;
-
-  const pick = (p: (typeof PROMOTIONS)[number]) => {
-    if (!promotion) return;
-    setPromotion(null);
-    useSceneStore.getState().setInput(EMPTY_INPUT);
-    void store.move(promotion.from + promotion.to + p);
-  };
 
   return (
     <>
@@ -244,38 +236,16 @@ function GameHud({ color }: { color: Color | null }) {
           ))}
         </ol>
         {offerByOpp && !over && (
-          <div className="play-offer" role="status">
-            Соперник предлагает ничью
-            <div className="play-actions">
-              <button type="button" className="btn primary" onClick={() => void store.draw('accept')}>
-                Принять
-              </button>
-              <button type="button" className="btn" onClick={() => void store.draw('decline')}>
-                Отклонить
-              </button>
-            </div>
-          </div>
+          <DrawOfferNotice onAccept={() => void store.draw('accept')} onDecline={() => void store.draw('decline')} />
         )}
         <div className="play-buttons">
           {!over && color && (
             <>
-              <button type="button" className="btn" disabled={offerByMe} onClick={() => void store.draw('offer')}>
-                {offerByMe ? 'Ничья предложена' : 'Предложить ничью'}
-              </button>
-              {confirmResign ? (
-                <>
-                  <button type="button" className="btn danger" onClick={() => void store.resign()}>
-                    Да, сдаться
-                  </button>
-                  <button type="button" className="btn" onClick={() => setConfirmResign(false)}>
-                    Нет
-                  </button>
-                </>
-              ) : (
-                <button type="button" className="btn" onClick={() => setConfirmResign(true)}>
-                  Сдаться
-                </button>
-              )}
+              <OfferDrawButton
+                offer={offerByMe ? 'mine' : offerByOpp ? 'theirs' : null}
+                onOffer={() => void store.draw('offer')}
+              />
+              <ResignButton onResign={() => void store.resign()} />
             </>
           )}
           <button
@@ -299,20 +269,9 @@ function GameHud({ color }: { color: Color | null }) {
             </Link>
           )}
         </div>
+        {!over && color && <AutoQueenToggle />}
       </aside>
 
-      {promotion && (
-        <div className="play-promotion" role="dialog" aria-label="Превращение пешки">
-          {PROMOTIONS.map((p) => (
-            <button key={p} type="button" className="btn" onClick={() => pick(p)}>
-              {PIECE_NAMES[p]}
-            </button>
-          ))}
-          <button type="button" className="btn" onClick={() => setPromotion(null)}>
-            Отмена
-          </button>
-        </div>
-      )}
     </>
   );
 }

@@ -1,3 +1,4 @@
+import type { Promotion } from '@chess/chess-core';
 import { create } from 'zustand';
 import { applyUci, initialPieces, type BoardPiece, type PieceColor } from './boardState';
 import { DEMO_MOVES } from './demoGame';
@@ -13,6 +14,13 @@ export interface SceneInput {
   selected: string | null;
   /** Клетки, куда можно сходить выбранной фигурой. */
   targets: string[];
+}
+
+/** Ход пешки на последнюю горизонталь ждёт выбора фигуры. */
+export interface PromotionRequest {
+  from: string;
+  to: string;
+  color: PieceColor;
 }
 
 interface SceneState {
@@ -38,6 +46,8 @@ interface SceneState {
   input: SceneInput;
   /** Клик по клетке доски (ставит экран игры; в демо — null). */
   onSquare: ((square: string) => void) | null;
+  /** Открытое меню превращения над клеткой `to` (одно на сцену). */
+  promotion: PromotionRequest | null;
 
   /** Следующий ход демо-партии. */
   step: () => void;
@@ -52,6 +62,22 @@ interface SceneState {
   loadMoves: (moves: readonly SceneMove[]) => void;
   setInput: (input: SceneInput) => void;
   setOnSquare: (handler: ((square: string) => void) | null) => void;
+  /**
+   * Показать меню превращения над клеткой. Промис отдаёт выбранную фигуру
+   * или null, если ход отменён (клик мимо, Esc, сброс сцены).
+   */
+  askPromotion: (request: PromotionRequest) => Promise<Promotion | null>;
+  /** Ответ меню превращения: фигура или null (отмена хода). */
+  answerPromotion: (piece: Promotion | null) => void;
+}
+
+/** Ожидающий ответа запрос превращения (вне стора: функции не сериализуем в состояние). */
+let promotionResolve: ((piece: Promotion | null) => void) | null = null;
+
+function settlePromotion(piece: Promotion | null) {
+  const resolve = promotionResolve;
+  promotionResolve = null;
+  resolve?.(piece);
 }
 
 const NO_INPUT: SceneInput = { selected: null, targets: [] };
@@ -68,6 +94,7 @@ const fresh = (generation: number) => ({
   checked: null,
   mated: false,
   input: NO_INPUT,
+  promotion: null,
 });
 
 /** Белые ходят на чётных полуходах (0, 2, …), шах получает соперник. */
@@ -88,12 +115,16 @@ export const useSceneStore = create<SceneState>((set, get) => ({
     const move = DEMO_MOVES[get().ply];
     if (move) get().playMove(move);
   },
-  reset: () => set((s) => fresh(s.generation + 1)),
+  reset: () => {
+    settlePromotion(null);
+    set((s) => fresh(s.generation + 1));
+  },
   togglePlay: () => set((s) => ({ playing: !s.playing })),
   setCamera: (camera) => set({ camera }),
   setOrientation: (orientation) => set({ orientation }),
 
   playMove: ([uci, san]) => {
+    settlePromotion(null);
     const { ply, pieces } = get();
     const from = uci.slice(0, 2);
     const to = uci.slice(2, 4);
@@ -108,10 +139,12 @@ export const useSceneStore = create<SceneState>((set, get) => ({
       lastMove: [from, to],
       ...flags(ply, san),
       input: NO_INPUT,
+      promotion: null,
     });
   },
 
   loadMoves: (moves) => {
+    settlePromotion(null);
     const generation = get().generation + 1;
     let pieces = initialPieces(generation);
     for (const [uci] of moves) pieces = applyUci(pieces, uci).pieces;
@@ -128,6 +161,18 @@ export const useSceneStore = create<SceneState>((set, get) => ({
 
   setInput: (input) => set({ input }),
   setOnSquare: (onSquare) => set({ onSquare }),
+
+  askPromotion: (request) => {
+    settlePromotion(null); // предыдущее меню, если было, отменяется
+    set({ promotion: request });
+    return new Promise((resolve) => {
+      promotionResolve = resolve;
+    });
+  },
+  answerPromotion: (piece) => {
+    set({ promotion: null });
+    settlePromotion(piece);
+  },
 }));
 
 export const DEMO_LENGTH = DEMO_MOVES.length;
