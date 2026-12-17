@@ -2,15 +2,17 @@
 
 import { invitePath, type Color, type PlayerInfo, type PresenceStatus } from '@chess/contract';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SceneLoader } from '@/components/scene/SceneLoader';
 import { useSceneStore } from '@/components/scene/game/sceneStore';
 import { AutoQueenToggle } from '@/components/game/AutoQueenToggle';
 import { DrawOfferNotice, OfferDrawButton, ResignButton } from '@/components/game/GameActions';
 import { choosePromotion } from '@/features/game/promotion';
+import { formatClock, LOW_TIME_MS } from '@/features/local/clock';
+import { onlineRemaining, serverNow, timeControlText } from './clock';
 import { clickSquare, EMPTY_INPUT } from './moveInput';
 import { myColor, rulesFor, useOnlineStore } from './onlineStore';
-import { subscribeGame } from './socket';
+import { subscribeGame, trackActivity } from './socket';
 import { colorName, ERRORS, resultText } from './texts';
 
 /** Экран онлайн-партии: приглашение, игра, итог. Маршрут /play/{id}?code=… */
@@ -30,7 +32,21 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
   useEffect(() => {
     if (!participant) return;
     const s = useOnlineStore.getState();
-    return subscribeGame(gameId, { onEvent: s.handleEvent, onStatus: s.setSocket, onConnected: s.resync });
+    let activity: ReturnType<typeof trackActivity> | null = null;
+    const socket = subscribeGame(gameId, {
+      onEvent: s.handleEvent,
+      onStatus: s.setSocket,
+      onConnected: () => {
+        // Новая подписка — уже активность; затем сверка позиции через GET.
+        activity?.reset();
+        void s.resync();
+      },
+    });
+    activity = trackActivity(socket.activity);
+    return () => {
+      activity.stop();
+      socket.close();
+    };
   }, [gameId, participant]);
 
   useSceneSync(color);
@@ -53,13 +69,19 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
 function useSceneSync(color: Color | null) {
   const moves = useOnlineStore((s) => s.moves);
   const phase = useOnlineStore((s) => s.phase);
+  const synced = useOnlineStore((s) => s.synced);
+  const seenSync = useRef(synced);
 
   useEffect(() => {
     const scene = useSceneStore.getState();
     const target = moves.map((m) => [m.uci, m.san] as const);
-    if (target.length === scene.ply + 1) scene.playMove(target.at(-1)!);
+    // После сверки с сервером (обновление вкладки, реконнект) — сразу актуальная позиция,
+    // пропущенные ходы не проигрываются (3D* §4). Иначе — анимация одного нового хода.
+    const resynced = seenSync.current !== synced;
+    seenSync.current = synced;
+    if (!resynced && target.length === scene.ply + 1) scene.playMove(target.at(-1)!);
     else if (target.length !== scene.ply) scene.loadMoves(target);
-  }, [moves]);
+  }, [moves, synced]);
 
   useEffect(() => {
     useSceneStore.getState().setOrientation(color ?? 'w');
@@ -137,7 +159,9 @@ function InviteCard() {
       <p className="play-opponent">
         <strong>{preview.creator.displayName}</strong> · {preview.creator.rating}
       </p>
-      <p>Вы играете {colorName(mine, 'inst')} · без часов</p>
+      <p>
+        Вы играете {colorName(mine, 'inst')} · {timeControlText(preview.timeControl)}
+      </p>
       <div className="play-actions">
         <button type="button" className="btn primary" disabled={busy} onClick={() => void useOnlineStore.getState().join()}>
           {busy ? 'Подключаемся…' : 'Принять вызов'}
@@ -181,7 +205,7 @@ function WaitingCard() {
         </button>
       )}
       <p>
-        Вы играете {color ? colorName(color, 'inst') : ''} · без часов
+        Вы играете {color ? colorName(color, 'inst') : ''} · {timeControlText(game.timeControl)}
       </p>
       <p className="play-wait" aria-live="polite">
         Ждём соперника<span className="dots" />
@@ -212,16 +236,17 @@ function GameHud({ color }: { color: Color | null }) {
   const offerByMe = game.drawOfferBy === me;
   const over = phase === 'over';
   const result = over ? resultText(game, color) : null;
+  const now = useServerTicker(!over && game.clockRunningSince !== null);
+  const clockOf = (c: Color) => onlineRemaining(game, c, now);
+  const flagged = !over && game.clockRunningSince !== null && clockOf(turn) === 0;
+  useFlagResync(flagged);
+  const oppOffline = !over && color !== null && socket === 'online' && presence?.[opp] === 'offline';
 
   return (
     <>
-      {socket === 'reconnecting' && (
-        <div className="play-banner warn" role="status">
-          Связь потеряна. Переподключаемся…
-        </div>
-      )}
-      <Plate info={player(opp)} color={opp} presence={presence[opp]} active={!over && turn === opp} pos="top" />
-      <Plate info={player(me)} color={me} presence={presence[me]} active={!over && turn === me} pos="bottom" you />
+      <ReconnectBanner text={socket === 'reconnecting' ? 'Соединение потеряно, переподключаемся…' : oppOffline ? 'Соперник переподключается…' : null} />
+      <Plate info={player(opp)} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={clockOf(opp)} />
+      <Plate info={player(me)} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={clockOf(me)} />
 
       <aside className="play-panel" aria-label="Партия">
         <p className="play-status" aria-live="polite">
@@ -283,6 +308,7 @@ function Plate({
   active,
   pos,
   you = false,
+  ms = null,
 }: {
   info: PlayerInfo | null;
   color: Color;
@@ -290,13 +316,64 @@ function Plate({
   active: boolean;
   pos: 'top' | 'bottom';
   you?: boolean;
+  /** Остаток часов, мс; `null` — без лимита, часы скрыты. */
+  ms?: number | null;
 }) {
+  const low = ms !== null && ms < LOW_TIME_MS;
   return (
     <div className={`play-plate ${pos}${active ? ' active' : ''}`}>
       <span className={`play-orb ${color}${presence === 'offline' ? '' : ` ${presence}`}`} aria-hidden />
       <span className="play-name">{you ? 'Вы' : (info?.displayName ?? 'Соперник')}</span>
       {info && <span className="play-rating">{info.rating}</span>}
       {!you && <span className="play-presence">{PRESENCE_TEXT[presence]}</span>}
+      {ms !== null && (
+        <span
+          className={`play-clock${low ? ' low' : ''}${low && active ? ' pulse' : ''}`}
+          role="timer"
+          aria-label={you ? 'Ваши часы' : 'Часы соперника'}
+        >
+          {formatClock(ms)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Серверное время, пока идут часы: перерисовка 10 раз в секунду. */
+const TICK_MS = 100;
+function useServerTicker(running: boolean): number {
+  const [now, setNow] = useState(() => serverNow());
+  useEffect(() => {
+    if (!running) return;
+    const id = window.setInterval(() => setNow(serverNow()), TICK_MS);
+    return () => window.clearInterval(id);
+  }, [running]);
+  return now;
+}
+
+/**
+ * Флаг фиксирует сервер и присылает `game_over`. Если по нашим часам время вышло,
+ * а события нет (оборвалась связь), через 2 с сверяемся через GET.
+ */
+const FLAG_RESYNC_MS = 2000;
+function useFlagResync(flagged: boolean) {
+  useEffect(() => {
+    if (!flagged) return;
+    const id = window.setTimeout(() => void useOnlineStore.getState().resync(), FLAG_RESYNC_MS);
+    return () => window.clearTimeout(id);
+  }, [flagged]);
+}
+
+/** Баннер связи поверх верхней границы сцены: не блокирует доску и не уводит из партии. */
+function ReconnectBanner({ text }: { text: string | null }) {
+  return (
+    <div className="play-banner-slot" aria-live="polite">
+      {text && (
+        <div key={text} className="play-banner warn" role="status">
+          <span className="play-banner-spinner" aria-hidden />
+          {text}
+        </div>
+      )}
     </div>
   );
 }

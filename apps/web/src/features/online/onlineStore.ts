@@ -2,6 +2,7 @@ import { createGame, type ChessGame } from '@chess/chess-core';
 import type { Color, Game, GameEvent, InvitePreview, Move, PresenceStatus, Profile } from '@chess/contract';
 import { create } from 'zustand';
 import { api, ApiRequestError } from './api';
+import { noteServerNow } from './clock';
 import type { SocketStatus } from './socket';
 
 export type Phase =
@@ -24,8 +25,13 @@ export interface OnlineState {
   preview: InvitePreview | null;
   /** Код ошибки из контракта (not_found, already_full …) для экрана ошибки. */
   error: string | null;
-  /** Статус игроков из события `presence` (контракт §4, «Присутствие»). */
-  presence: { w: PresenceStatus; b: PresenceStatus };
+  /** Статус игроков из события `presence` (контракт §4, «Присутствие»); `null` — события ещё не было. */
+  presence: { w: PresenceStatus; b: PresenceStatus } | null;
+  /**
+   * Счётчик сверок с сервером (открытие, `GET` после реконнекта): ходы заменены целиком,
+   * сцена ставит позицию мгновенно, без проигрывания пропущенных ходов (3D* §4).
+   */
+  synced: number;
   socket: SocketStatus;
   busy: boolean;
   /** Ход отправлен, ждём ответа сервера. */
@@ -52,7 +58,8 @@ const initial = {
   moves: [],
   preview: null,
   error: null,
-  presence: { w: 'offline' as PresenceStatus, b: 'offline' as PresenceStatus },
+  presence: null as { w: PresenceStatus; b: PresenceStatus } | null,
+  synced: 0,
   socket: 'connecting' as SocketStatus,
   busy: false,
   sending: false,
@@ -92,7 +99,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
       set({ me });
       try {
         const { game, moves } = await api.getGame(gameId);
-        set({ game, moves, phase: phaseOf(game) });
+        set({ game, moves, phase: phaseOf(game), synced: get().synced + 1 });
       } catch (e) {
         if (errorCode(e) !== 'not_found' || !code) throw e;
         // Не участник: показываем превью приглашения.
@@ -182,13 +189,14 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     if (!gameId || phase === 'invite' || phase === 'error' || phase === 'loading') return;
     try {
       const { game, moves } = await api.getGame(gameId);
-      set({ game, moves, phase: phaseOf(game) });
+      set({ game, moves, phase: phaseOf(game), synced: get().synced + 1 });
     } catch {
       // сеть: попробуем при следующем событии/переподключении
     }
   },
 
   handleEvent: (e) => {
+    noteServerNow(e.serverNow);
     const { game, moves } = get();
     if (!game) return;
     switch (e.type) {
