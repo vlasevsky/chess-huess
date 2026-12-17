@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { SceneLoader } from '@/components/scene/SceneLoader';
 import { useSceneStore } from '@/components/scene/game/sceneStore';
-import { AutoQueenToggle } from '@/components/game/AutoQueenToggle';
+import { SettingsButton } from '@/components/profile/GuestBadge';
 import { AgreeDrawButton, ResignButton } from '@/components/game/GameActions';
 import { choosePromotion } from '@/features/game/promotion';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
@@ -202,8 +202,8 @@ function LocalHud() {
           >
             Сверху
           </button>
+          <SettingsButton />
         </div>
-        {!over && <AutoQueenToggle />}
       </aside>
     </>
   );

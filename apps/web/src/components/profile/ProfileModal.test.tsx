@@ -1,0 +1,73 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/features/profile/sync', () => ({ syncProfile: vi.fn(() => Promise.resolve()) }));
+
+import { syncProfile } from '@/features/profile/sync';
+import { useProfile } from '@/features/profile/profileStore';
+import { DEFAULT_SETTINGS, SETTINGS_KEY, useSettings } from '@/features/settings/settingsStore';
+import { GuestBadge } from './GuestBadge';
+
+const open = () => {
+  render(<GuestBadge />);
+  fireEvent.click(screen.getByRole('button', { name: /Профиль/ }));
+  return screen.getByRole('dialog', { name: 'Профиль и настройки' });
+};
+
+describe('модалка профиля', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(syncProfile).mockClear();
+    useProfile.getState().setProfile({ displayName: 'Игрок #482', avatar: 1 });
+    useSettings.setState(DEFAULT_SETTINGS);
+  });
+
+  it('плашка гостя показывает ник и аватар', () => {
+    render(<GuestBadge />);
+    expect(screen.getByRole('button', { name: 'Профиль: Игрок #482' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Аватар: Страж' })).toBeInTheDocument();
+  });
+
+  it('«Сохранить» пишет ник, аватар и настройки в localStorage и отправляет профиль на сервер', () => {
+    open();
+    fireEvent.change(screen.getByLabelText('Ник'), { target: { value: ' Ночная Сова ' } });
+    fireEvent.click(screen.getByRole('radio', { name: /Алхимик/ }));
+    fireEvent.click(screen.getByLabelText('Показывать доступные ходы'));
+    fireEvent.click(screen.getByLabelText('Автоматически превращать пешку в ферзя'));
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(useProfile.getState()).toMatchObject({ displayName: 'Ночная Сова', avatar: 2 });
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).state).toEqual({ showMoves: false, autoQueen: true });
+    expect(syncProfile).toHaveBeenCalledWith({ createGuest: false });
+    expect(screen.getByRole('button', { name: 'Профиль: Ночная Сова' })).toBeInTheDocument();
+  });
+
+  it('«Отмена» и Esc ничего не меняют', () => {
+    open();
+    fireEvent.change(screen.getByLabelText('Ник'), { target: { value: 'Другой' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+    expect(useProfile.getState().displayName).toBe('Игрок #482');
+
+    fireEvent.click(screen.getByRole('button', { name: /Профиль/ }));
+    fireEvent.click(screen.getByLabelText('Автоматически превращать пешку в ферзя'));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(useSettings.getState().autoQueen).toBe(false);
+    expect(syncProfile).not.toHaveBeenCalled();
+  });
+
+  it('пустой или длинный ник не сохраняется', () => {
+    open();
+    const input = screen.getByLabelText('Ник');
+    fireEvent.change(input, { target: { value: '   ' } });
+    expect(screen.getByText('Введите ник')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Сохранить' })).toBeDisabled();
+    fireEvent.change(input, { target: { value: 'x'.repeat(17) } });
+    expect(screen.getByText('Не длиннее 16 символов')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Сохранить' })).toBeDisabled();
+    fireEvent.change(input, { target: { value: 'x'.repeat(16) } });
+    expect(screen.getByText('16/16')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Сохранить' })).toBeEnabled();
+  });
+});

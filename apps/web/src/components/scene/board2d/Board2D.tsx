@@ -1,6 +1,7 @@
 'use client';
 
 import type { PieceColor, PieceKind } from '../game/boardState';
+import { useSettings } from '@/features/settings/settingsStore';
 import { useSceneStore } from '../game/sceneStore';
 
 const FILES = 'abcdefgh';
@@ -29,6 +30,7 @@ export function Board2D() {
   const checked = useSceneStore((s) => s.checked);
   const input = useSceneStore((s) => s.input);
   const onSquare = useSceneStore((s) => s.onSquare);
+  const showMoves = useSettings((s) => s.showMoves);
 
   const bySquare = new Map(pieces.map((p) => [p.square, p]));
   const squares = boardSquares(orientation);
@@ -45,7 +47,7 @@ export function Board2D() {
           isLight(sq) ? 'light' : 'dark',
           lastMove?.includes(sq) ? 'last' : '',
           input.selected === sq ? 'selected' : '',
-          input.targets.includes(sq) ? (piece ? 'target capture' : 'target') : '',
+          showMoves && input.targets.includes(sq) ? (piece ? 'target capture' : 'target') : '',
           piece?.kind === 'k' && piece.color === checked ? 'check' : '',
         ]
           .filter(Boolean)
