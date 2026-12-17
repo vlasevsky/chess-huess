@@ -41,7 +41,7 @@ public class AuthService {
             RANDOM.nextBytes(b);
             username = "guest_" + HexFormat.of().formatHex(b);
         } while (users.existsByUsernameExcept(username, NO_USER));
-        User user = users.save(User.guest(username, clock.instant()));
+        User user = users.save(User.guest(username, ProfileService.defaultDisplayName(RANDOM), clock.instant()));
         return new Result(user, tokens.issue(user));
     }
 
@@ -69,7 +69,8 @@ public class AuthService {
             user.upgrade(normalizedEmail, hash, username, clock.instant());
             tokens.revokeAll(user.getId());
         } else {
-            user = User.registered(normalizedEmail, hash, username, clock.instant());
+            user = User.registered(normalizedEmail, hash, username,
+                    ProfileService.defaultDisplayName(RANDOM), clock.instant());
         }
         user = users.saveAndFlush(user);
         return new Result(user, tokens.issue(user));

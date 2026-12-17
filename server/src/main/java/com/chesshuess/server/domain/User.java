@@ -12,6 +12,7 @@ import java.util.UUID;
 public class User {
 
     public static final int DEFAULT_RATING = 1200;
+    public static final int DEFAULT_AVATAR = 1;
 
     @Id
     private UUID id;
@@ -26,6 +27,12 @@ public class User {
 
     @Column(name = "is_guest", nullable = false)
     private boolean guest;
+
+    @Column(name = "display_name", nullable = false)
+    private String displayName;
+
+    @Column(nullable = false)
+    private short avatar;
 
     @Column(name = "avatar_url")
     private String avatarUrl;
@@ -42,10 +49,12 @@ public class User {
     protected User() {
     }
 
-    public static User guest(String username, Instant now) {
+    public static User guest(String username, String displayName, Instant now) {
         User u = new User();
         u.id = UUID.randomUUID();
         u.username = username;
+        u.displayName = displayName;
+        u.avatar = (short) DEFAULT_AVATAR;
         u.guest = true;
         u.rating = DEFAULT_RATING;
         u.createdAt = now;
@@ -53,8 +62,9 @@ public class User {
         return u;
     }
 
-    public static User registered(String email, String passwordHash, String username, Instant now) {
-        User u = guest(username, now);
+    public static User registered(String email, String passwordHash, String username, String displayName,
+            Instant now) {
+        User u = guest(username, displayName, now);
         u.upgrade(email, passwordHash, username, now);
         return u;
     }
@@ -68,11 +78,20 @@ public class User {
         this.updatedAt = now;
     }
 
+    /** Меняет ник и/или аватар; {@code null} — поле не трогаем. Значения уже проверены сервисом. */
+    public void updateProfile(String displayName, Integer avatar, Instant now) {
+        if (displayName != null) this.displayName = displayName;
+        if (avatar != null) this.avatar = avatar.shortValue();
+        this.updatedAt = now;
+    }
+
     public UUID getId() { return id; }
     public String getEmail() { return email; }
     public String getPasswordHash() { return passwordHash; }
     public String getUsername() { return username; }
     public boolean isGuest() { return guest; }
+    public String getDisplayName() { return displayName; }
+    public int getAvatar() { return avatar; }
     public String getAvatarUrl() { return avatarUrl; }
     public int getRating() { return rating; }
     public Instant getCreatedAt() { return createdAt; }
