@@ -30,6 +30,8 @@ export interface LocalState {
   endReason: EndReason | null;
   /** Сторона, у которой упал флаг (для подписи ничьей по времени). */
   flaggedSide: Color | null;
+  /** localStorage уже прочитан (до этого экран настройки не показываем, чтобы не мигал). */
+  loaded: boolean;
 
   setPreset: (preset: PresetId) => void;
   start: (preset?: PresetId, now?: number) => void;
@@ -66,6 +68,7 @@ const initial = {
   result: '*' as GameResult,
   endReason: null as EndReason | null,
   flaggedSide: null as Color | null,
+  loaded: false,
 };
 
 /** Позиция по списку ходов (правила chess-core). */
@@ -121,7 +124,7 @@ export const useLocalStore = create<LocalState>((set, get) => {
 
     start: (preset = get().preset, now = Date.now()) => {
       const p = presetById(preset) ?? presetById(DEFAULT_PRESET)!;
-      set({ ...initial, phase: 'playing', preset: p.id, clock: startClock(p.timeControl) });
+      set({ ...initial, loaded: true, phase: 'playing', preset: p.id, clock: startClock(p.timeControl) });
       get().save(now);
     },
 
@@ -158,10 +161,11 @@ export const useLocalStore = create<LocalState>((set, get) => {
 
     toSetup: () => {
       clearSaved();
-      set({ ...initial, preset: get().preset });
+      set({ ...initial, loaded: true, preset: get().preset });
     },
 
     restore: (now = Date.now()) => {
+      set({ loaded: true });
       const raw = storage()?.getItem(LOCAL_GAME_KEY);
       if (!raw) return false;
       try {
@@ -181,7 +185,7 @@ export const useLocalStore = create<LocalState>((set, get) => {
         const clock: Clock | null = saved.clock
           ? { w: saved.clock.w, b: saved.clock.b, runningSince: saved.clock.running ? now : null }
           : null;
-        set({ ...initial, phase: 'playing', preset: preset.id, moves, clock });
+        set({ ...initial, loaded: true, phase: 'playing', preset: preset.id, moves, clock });
         checkFlag(now);
         return true;
       } catch {

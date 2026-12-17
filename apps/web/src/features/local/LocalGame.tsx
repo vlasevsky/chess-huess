@@ -19,11 +19,10 @@ const TICK_MS = 100;
 /** «Вдвоём на одном экране» (Pass & Play): настройка таймера, партия, итог. Маршрут /local. */
 export function LocalGame() {
   const phase = useLocalStore((s) => s.phase);
-  const [ready, setReady] = useState(false);
+  const loaded = useLocalStore((s) => s.loaded);
 
   useEffect(() => {
     useLocalStore.getState().restore();
-    setReady(true);
     // Закрытие или перезагрузка вкладки: сохраняем остатки часов на этот момент.
     const save = () => useLocalStore.getState().save();
     window.addEventListener('pagehide', save);
@@ -39,7 +38,7 @@ export function LocalGame() {
     <section className="scene" aria-label="3D-сцена">
       <SceneLoader mode="play" />
       <div className="play-overlay">
-        {ready && phase === 'setup' && <SetupCard />}
+        {loaded && phase === 'setup' && <SetupCard />}
         {phase !== 'setup' && <LocalHud />}
         {phase === 'over' && <ResultCard />}
       </div>

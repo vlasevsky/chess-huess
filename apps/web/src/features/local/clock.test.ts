@@ -11,6 +11,7 @@ import {
   remaining,
   startClock,
   stopClock,
+  type Clock,
 } from './clock';
 
 const TC = { initialSec: 180, incrementSec: 2 };
@@ -37,7 +38,7 @@ describe('часы', () => {
   });
 
   it('идут часы стороны, чей ход; сходивший получает прибавку', () => {
-    let c = { w: 100_000, b: 100_000, runningSince: 0 };
+    let c: Clock = { w: 100_000, b: 100_000, runningSince: 0 };
     expect(remaining(c, 'w', 'w', 30_000)).toBe(70_000);
     expect(remaining(c, 'b', 'w', 30_000)).toBe(100_000);
     c = afterMove(c, TC, 'w', 3, 30_000);
