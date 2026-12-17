@@ -1,9 +1,10 @@
 import { materialOf, type CapturedPiece, type Material } from '@chess/chess-core';
 import type { Color, FEN } from '@chess/contract';
 import { useMemo } from 'react';
+import { useBoardTheme } from '@/components/board/theme';
 
-// U+FE0E — текстовое начертание: без него ♟ на части систем рисуется эмодзи.
-const GLYPHS: Record<CapturedPiece, string> = { p: '♟\uFE0E', n: '♞\uFE0E', b: '♝\uFE0E', r: '♜\uFE0E', q: '♛\uFE0E' };
+/** Больше стольких одинаковых — одна фигура и «×N», чтобы строка влезала в плашку (docs/design/match.md). */
+const STACK_MAX = 3;
 const NAMES: Record<CapturedPiece, string> = { p: 'пешка', n: 'конь', b: 'слон', r: 'ладья', q: 'ферзь' };
 
 /** Взятые фигуры и перевес по позиции; пересчёт только при смене FEN. */
@@ -35,6 +36,7 @@ function group(captured: readonly CapturedPiece[]): [CapturedPiece, number][] {
  * взятые ею фигуры — цвета соперника, сгруппированы по типу. Перевес — только у ведущей стороны.
  */
 export function PlateMaterial({ color, material }: { color: Color; material: Material }) {
+  const pieces = useBoardTheme((s) => s.theme.pieces);
   const captured = material.captured[color];
   const advantage = material.advantage[color];
   if (!captured.length && advantage <= 0) return null;
@@ -42,8 +44,11 @@ export function PlateMaterial({ color, material }: { color: Color; material: Mat
   return (
     <span className="play-material" role="img" aria-label={materialLabel(captured, advantage)} data-testid={`material-${color}`}>
       {group(captured).map(([k, n]) => (
-        <span key={k} className={`play-captured ${pieceColor}`} aria-hidden>
-          {GLYPHS[k].repeat(n)}
+        <span key={k} className={`play-captured ${pieceColor}`} data-piece={k} data-count={n} aria-hidden>
+          {Array.from({ length: n > STACK_MAX ? 1 : n }, (_, i) => (
+            <img key={i} src={pieces.src(pieceColor, k)} alt="" draggable={false} />
+          ))}
+          {n > STACK_MAX && <span className="x">×{n}</span>}
         </span>
       ))}
       {advantage > 0 && (

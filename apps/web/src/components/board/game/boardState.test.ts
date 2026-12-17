@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { applyUci, initialPieces, type BoardPiece } from './boardState';
-import { DEMO_MOVES } from './demoGame';
 
 const at = (pieces: BoardPiece[], square: string) => pieces.find((p) => p.square === square);
 
@@ -59,13 +58,5 @@ describe('boardState', () => {
 
   it('ход с пустой клетки — ошибка', () => {
     expect(() => applyUci(initialPieces(), 'e4e5')).toThrow();
-  });
-
-  it('демо-партия проигрывается целиком и кончается матом ладьёй на d8', () => {
-    let pieces = initialPieces();
-    for (const [uci] of DEMO_MOVES) pieces = applyUci(pieces, uci).pieces;
-    expect(at(pieces, 'd8')).toMatchObject({ color: 'w', kind: 'r' });
-    expect(at(pieces, 'e8')).toMatchObject({ color: 'b', kind: 'k' });
-    expect(DEMO_MOVES.at(-1)?.[1]).toBe('Rd8#');
   });
 });

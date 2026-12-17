@@ -11,7 +11,7 @@ import { moveList, NO_WEBGL, play, resign, square } from './board2d';
 test.use(NO_WEBGL);
 
 const SHOTS = !!process.env.E2E_SHOTS;
-const status = (page: Page) => page.locator('.play-status');
+const status = (page: Page) => page.locator('.play-status .s1');
 const result = (page: Page) => page.getByRole('dialog', { name: 'Итог партии' });
 
 test('ИИ: мат в один ход из сохранённой партии', async ({ page }) => {
@@ -59,12 +59,12 @@ test('ИИ: партия белыми с ответами движка, пере
   await play(page, 'e2e4');
   // ИИ думает не меньше 500 мс, затем отвечает.
   await expect(moveList(page).locator('li')).toHaveCount(1);
-  await expect(moveList(page).locator('li').first().locator('span').nth(1)).not.toBeEmpty({ timeout: 20_000 });
+  await expect(moveList(page).locator('li').first().locator('.m').nth(1)).not.toBeEmpty({ timeout: 20_000 });
   await expect(status(page)).toHaveText('Ваш ход');
 
   // После любого первого хода чёрных d2-d4 легален.
   await play(page, 'd2d4');
-  await expect(moveList(page).locator('li').nth(1).locator('span').nth(1)).not.toBeEmpty({ timeout: 20_000 });
+  await expect(moveList(page).locator('li').nth(1).locator('.m').nth(1)).not.toBeEmpty({ timeout: 20_000 });
   await expect(status(page)).toHaveText('Ваш ход');
   const moves = await moveList(page).locator('li').allTextContents();
 
@@ -92,12 +92,12 @@ test('ИИ: за чёрных движок ходит первым, доска �
 
   // Чёрные внизу: первая клетка в верхнем левом углу — h1.
   await expect(page.locator('[data-square]').first()).toHaveAttribute('data-square', 'h1');
-  await expect(moveList(page).locator('li').first().locator('span').first()).not.toBeEmpty({ timeout: 20_000 });
+  await expect(moveList(page).locator('li').first().locator('.m').first()).not.toBeEmpty({ timeout: 20_000 });
   await expect(status(page)).toHaveText('Ваш ход');
   // e7-e6 легален после любого первого хода белых.
   await play(page, 'e7e6');
-  await expect(moveList(page).locator('li').first().locator('span').nth(1)).toHaveText('e6');
-  await expect(moveList(page).locator('li').nth(1).locator('span').first()).not.toBeEmpty({ timeout: 20_000 });
+  await expect(moveList(page).locator('li').first().locator('.m').nth(1)).toHaveText('e6');
+  await expect(moveList(page).locator('li').nth(1).locator('.m').first()).not.toBeEmpty({ timeout: 20_000 });
 
   await resign(page);
   await expect(result(page)).toContainText('Поражение');

@@ -1,0 +1,125 @@
+import type { ReactNode } from 'react';
+
+/** Иконки интерфейса: свои SVG одной толщины, currentColor (docs/design/prototype/master-hall.js). */
+function Svg({ size = 20, width = 1.9, children }: { size?: number; width?: number; children: ReactNode }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={width}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable="false"
+    >
+      {children}
+    </svg>
+  );
+}
+
+type P = { size?: number };
+
+export const ChevronIcon = ({ size = 16 }: P) => (
+  <Svg size={size} width={2}>
+    <path d="m6 9 6 6 6-6" />
+  </Svg>
+);
+export const BackIcon = ({ size = 18 }: P) => (
+  <Svg size={size} width={2}>
+    <path d="M15 18 9 12l6-6" />
+  </Svg>
+);
+/** Против ИИ: хрустальный шар на подставке. */
+export const OrbIcon = ({ size = 26 }: P) => (
+  <Svg size={size} width={1.75}>
+    <circle cx="12" cy="10" r="7" />
+    <path d="M9 7.5a3.5 3.5 0 0 1 3-1.5" />
+    <path d="M7 21h10l-1.5-3.5h-7z" />
+  </Svg>
+);
+/** С другом по ссылке: два звена. */
+export const LinkIcon = ({ size = 26 }: P) => (
+  <Svg size={size} width={1.75}>
+    <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6" />
+    <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2" />
+  </Svg>
+);
+/** На одном экране: двое за одним столом. */
+export const DuoIcon = ({ size = 26 }: P) => (
+  <Svg size={size} width={1.75}>
+    <circle cx="7" cy="8" r="2.6" />
+    <circle cx="17" cy="8" r="2.6" />
+    <path d="M2.5 17.5c.6-2.8 2.4-4.3 4.5-4.3s3.9 1.5 4.5 4.3" />
+    <path d="M12.5 17.5c.6-2.8 2.4-4.3 4.5-4.3s3.9 1.5 4.5 4.3" />
+    <path d="M2 20.5h20" />
+  </Svg>
+);
+export const CopyIcon = ({ size = 18 }: P) => (
+  <Svg size={size} width={2}>
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M5 15V5a2 2 0 0 1 2-2h8" />
+  </Svg>
+);
+export const CheckIcon = ({ size = 18 }: P) => (
+  <Svg size={size} width={2.5}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </Svg>
+);
+export const ShareIcon = ({ size = 18 }: P) => (
+  <Svg size={size} width={2}>
+    <path d="M12 15V3" />
+    <path d="m7 8 5-5 5 5" />
+    <path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+  </Svg>
+);
+export const FlipIcon = ({ size = 20 }: P) => (
+  <Svg size={size}>
+    <path d="M7 4v16" />
+    <path d="m3 8 4-4 4 4" />
+    <path d="M17 20V4" />
+    <path d="m21 16-4 4-4-4" />
+  </Svg>
+);
+export const FlagIcon = ({ size = 18 }: P) => (
+  <Svg size={size} width={2}>
+    <path d="M5 21V4" />
+    <path d="M5 4h11l-2 4 2 4H5" />
+  </Svg>
+);
+export const AlertIcon = ({ size = 22 }: P) => (
+  <Svg size={size} width={2}>
+    <circle cx="12" cy="12" r="9.5" />
+    <path d="M12 7v6" />
+    <path d="M12 16.5v.5" />
+  </Svg>
+);
+export const InfoIcon = ({ size = 22 }: P) => (
+  <Svg size={size} width={2}>
+    <circle cx="12" cy="12" r="9.5" />
+    <path d="M12 11v6" />
+    <path d="M12 7.5v.5" />
+  </Svg>
+);
+/** Проверка хода: лупа с искрой. */
+export const LensIcon = ({ size = 20 }: P) => (
+  <Svg size={size} width={2}>
+    <circle cx="10.5" cy="10.5" r="6.5" />
+    <path d="m20 20-4.8-4.8" />
+    <path d="M10.5 7.5v6M7.5 10.5h6" />
+  </Svg>
+);
+export const HourglassIcon = ({ size = 20 }: P) => (
+  <Svg size={size}>
+    <path d="M6 3h12M6 21h12" />
+    <path d="M7 3c0 5 10 5 10 9s-10 4-10 9" />
+    <path d="M17 3c0 5-10 5-10 9s10 4 10 9" />
+  </Svg>
+);
+export const CloseIcon = ({ size = 20 }: P) => (
+  <Svg size={size} width={2}>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </Svg>
+);

@@ -2,18 +2,19 @@
 
 import { invitePath, type Color, type PlayerInfo, type PresenceStatus } from '@chess/contract';
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
-import { FlipButton } from '@/components/board/FlipButton';
 import { useBoardStore } from '@/components/board/game/boardStore';
-import { SettingsButton } from '@/components/profile/GuestBadge';
+import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { Avatar } from '@/components/profile/Avatar';
 import { useProfile } from '@/features/profile/profileStore';
-import { PlateMaterial, useMaterial } from '@/components/game/Material';
+import { useMaterial } from '@/components/game/Material';
 import type { Material } from '@chess/chess-core';
 import { DrawOfferNotice, OfferDrawButton, ResignButton } from '@/components/game/GameActions';
+import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ReviewSlot, useCheckedSide } from '@/components/game/Match';
+import { AlertIcon, BackIcon, CheckIcon, CopyIcon, HourglassIcon, ShareIcon } from '@/components/ui/icons';
 import { choosePromotion } from '@/features/game/promotion';
-import { formatClock, LOW_TIME_MS } from '@/features/local/clock';
+import { LOW_TIME_MS } from '@/features/local/clock';
 import { onlineRemaining, serverNow, timeControlText } from './clock';
 import { firstMoveBanner, firstMoveDeadline, type FirstMoveBanner } from './firstMove';
 import { clickSquare, EMPTY_INPUT } from './moveInput';
@@ -21,10 +22,11 @@ import { myColor, rulesFor, useOnlineStore } from './onlineStore';
 import { subscribeGame, trackActivity } from './socket';
 import { colorName, ERRORS, resultText } from './texts';
 
-/** Экран онлайн-партии: приглашение, игра, итог. Маршрут /play/{id}?code=… */
+/** Экран онлайн-партии: лобби (приглашение, ожидание), игра, итог. Маршрут /play/{id}?code=… */
 export function OnlineGame({ gameId, code }: { gameId: string; code: string | null }) {
   const phase = useOnlineStore((s) => s.phase);
   const game = useOnlineStore((s) => s.game);
+  const preview = useOnlineStore((s) => s.preview);
   const me = useOnlineStore((s) => s.me);
   const color = myColor(game, me);
   const participant = color !== null;
@@ -57,19 +59,28 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
 
   useSceneSync();
 
+  // Друг, открывший ссылку, видит доску со своей стороны ещё до принятия вызова.
+  const inviteColor: Color | null = phase === 'invite' && preview ? (preview.creatorColor === 'w' ? 'b' : 'w') : null;
+  // Наблюдатель смотрит за белых; игрок — со своей стороны (за чёрных доска развёрнута).
+  const orientation: Color = color ?? inviteColor ?? 'w';
+  const inGame = (phase === 'playing' || phase === 'over') && game;
+
+  if (inGame) return <GameScreen color={color} orientation={orientation} />;
+  if (phase === 'waiting') return <WaitingScreen orientation={orientation} />;
+
+  let view: { top?: ReactNode; bottom?: ReactNode; panel: ReactNode; label: string };
+  if (phase === 'invite') view = { ...invitePlates(), panel: <InvitePanel />, label: 'Вас вызывают на партию' };
+  else if (phase === 'error') view = { panel: <ErrorPanel />, label: 'Не получилось' };
+  else view = { panel: <LoadingPanel />, label: 'Загрузка' };
+
   return (
-    <section className="scene" aria-label="Доска">
-      {/* Наблюдатель смотрит за белых; игрок — со своей стороны (за чёрных доска развёрнута). */}
-      <GameBoard mode="play" orientation={color ?? 'w'} />
-      <div className="play-overlay">
-        {phase === 'loading' && <Card title="Расставляем фигуры…" />}
-        {phase === 'error' && <ErrorCard />}
-        {phase === 'invite' && <InviteCard />}
-        {phase === 'waiting' && <WaitingCard />}
-        {(phase === 'playing' || phase === 'over') && game && <GameHud color={color} />}
-        {phase === 'over' && game && <ResultCard color={color} />}
-      </div>
-    </section>
+    <AppShell
+      board={<GameBoard orientation={orientation} />}
+      top={view.top}
+      bottom={view.bottom}
+      panel={view.panel}
+      panelLabel={view.label}
+    />
   );
 }
 
@@ -127,59 +138,176 @@ async function promote(from: string, to: string, color: Color) {
   if (piece && useOnlineStore.getState().phase === 'playing') void useOnlineStore.getState().move(from + to + piece);
 }
 
-function Card({ title, children }: { title: string; children?: React.ReactNode }) {
+function LoadingPanel() {
   return (
-    <div className="play-card" role="dialog" aria-label={title}>
-      <h2>{title}</h2>
-      {children}
+    <PanelBody>
+      <div className="loading" role="status">
+        <span className="spin" aria-hidden />
+        Расставляем фигуры…
+      </div>
+    </PanelBody>
+  );
+}
+
+function ErrorPanel() {
+  const error = useOnlineStore((s) => s.error) ?? 'network';
+  return (
+    <>
+      <PanelBody>
+        <h1 className="h2">Не получилось</h1>
+        <div className="notice" role="alert">
+          <AlertIcon />
+          <div>
+            <b>Приглашение не сработало</b>
+            <p>{ERRORS[error] ?? ERRORS.network}</p>
+          </div>
+        </div>
+      </PanelBody>
+      <PanelFoot>
+        <Link className="btn primary block" href="/play">
+          Создать свою партию
+        </Link>
+        <Link className="btn ghost block" href="/">
+          На главную
+        </Link>
+      </PanelFoot>
+    </>
+  );
+}
+
+/** Плашки до принятия вызова: сверху вызывающий (в сети), снизу я. */
+function invitePlates() {
+  return { top: <InviteCreatorPlate />, bottom: <MyLobbyPlate pos="bottom" /> };
+}
+
+function InviteCreatorPlate() {
+  const preview = useOnlineStore((s) => s.preview);
+  if (!preview) return null;
+  return (
+    <PlayerPlate
+      avatar={preview.creator.avatar}
+      name={preview.creator.displayName || 'Соперник'}
+      presence="online"
+      active={false}
+      color={preview.creatorColor}
+      pos="top"
+    >
+      <span className="muted">Рейтинг {preview.creator.rating}</span>
+    </PlayerPlate>
+  );
+}
+
+/** Моя плашка в лобби: ник, «вы», рейтинг. */
+function MyLobbyPlate({ pos, color = 'w' }: { pos: 'top' | 'bottom'; color?: Color }) {
+  const name = useProfile((s) => s.displayName);
+  const avatar = useProfile((s) => s.avatar);
+  const rating = useOnlineStore((s) => s.me?.rating);
+  return (
+    <PlayerPlate avatar={avatar} name={name} tag="вы" active={false} color={color} pos={pos}>
+      {rating !== undefined && <span className="muted">Рейтинг {rating}</span>}
+    </PlayerPlate>
+  );
+}
+
+function Facts({ color, control }: { color: Color; control: string }) {
+  return (
+    <div className="facts">
+      <span className="fact">
+        <img src={`/assets/pieces/cburnett/${color}K.svg`} alt="" />
+        <span>
+          Вы играете <b>{colorName(color, 'inst')}</b>
+        </span>
+      </span>
+      <span className="fact">
+        <HourglassIcon />
+        <b>{control}</b>
+      </span>
     </div>
   );
 }
 
-function ErrorCard() {
-  const error = useOnlineStore((s) => s.error) ?? 'network';
-  return (
-    <Card title="Не получилось">
-      <p>{ERRORS[error] ?? ERRORS.network}</p>
-      <div className="play-actions">
-        <Link className="btn primary" href="/play">
-          Создать свою партию
-        </Link>
-        <Link className="btn" href="/">
-          На главную
-        </Link>
-      </div>
-    </Card>
-  );
-}
-
-function InviteCard() {
+function InvitePanel() {
   const preview = useOnlineStore((s) => s.preview);
   const busy = useOnlineStore((s) => s.busy);
   if (!preview) return null;
   const mine: Color = preview.creatorColor === 'w' ? 'b' : 'w';
   return (
-    <Card title="Вас вызывают на партию">
-      <p className="play-opponent">
-        <Avatar id={preview.creator.avatar} size={28} />
-        <strong>{preview.creator.displayName || 'Соперник'}</strong> · {preview.creator.rating}
-      </p>
-      <p>
-        Вы играете {colorName(mine, 'inst')} · {timeControlText(preview.timeControl)}
-      </p>
-      <div className="play-actions">
-        <button type="button" className="btn primary" disabled={busy} onClick={() => void useOnlineStore.getState().join()}>
+    <>
+      <PanelBody>
+        <div>
+          <h1 className="h2">Вас вызывают на партию</h1>
+        </div>
+        <div className="challenger">
+          <Avatar id={preview.creator.avatar} size={96} />
+          <b>{preview.creator.displayName || 'Соперник'}</b>
+          <span>Рейтинг {preview.creator.rating}</span>
+        </div>
+        <Facts color={mine} control={timeControlText(preview.timeControl)} />
+        <p className="hint-text">После принятия партия начнётся сразу. Белые ходят первыми.</p>
+      </PanelBody>
+      <PanelFoot>
+        <button
+          type="button"
+          className="btn primary block"
+          disabled={busy}
+          aria-busy={busy}
+          onClick={() => void useOnlineStore.getState().join()}
+        >
+          {busy && <span className="spin" aria-hidden />}
           {busy ? 'Подключаемся…' : 'Принять вызов'}
         </button>
-        <Link className="btn" href="/">
+        <Link className="btn ghost block" href="/">
           Не сейчас
         </Link>
-      </div>
-    </Card>
+      </PanelFoot>
+    </>
   );
 }
 
-function WaitingCard() {
+/** Лобби создателя (docs/design/lobby.md): пустая плашка соперника, ссылка, ожидание. */
+function WaitingScreen({ orientation }: { orientation: Color }) {
+  const game = useOnlineStore((s) => s.game);
+  const me = useOnlineStore((s) => s.me);
+  const color = myColor(game, me) ?? 'w';
+  const opp: Color = color === 'w' ? 'b' : 'w';
+  const initial = game?.timeControl ? game.timeControl.initialSec * 1000 : null;
+  return (
+    <AppShell
+      board={<GameBoard orientation={orientation} />}
+      top={
+        <>
+          <div className="plate ghost top" data-testid="plate-ghost">
+            <span className="socket" aria-hidden>
+              ?
+            </span>
+            <div className="info">
+              <div className="name">
+                <span className="nm">Ждём соперника</span>
+              </div>
+              <div className="meta">
+                <span className="muted">Место свободно</span>
+              </div>
+            </div>
+          </div>
+          {initial !== null && <Clock ms={initial} running={false} label={`Часы: ${colorName(opp)}`} />}
+        </>
+      }
+      bottom={
+        <>
+          <MyLobbyPlate pos="bottom" color={color} />
+          {initial !== null && <Clock ms={initial} running={false} label="Ваши часы" />}
+        </>
+      }
+      panel={<WaitingPanel />}
+      panelLabel="Позовите друга"
+    />
+  );
+}
+
+/** Сколько держим «✓ Скопировано». */
+const COPIED_MS = 2000;
+
+function WaitingPanel() {
   const game = useOnlineStore((s) => s.game);
   const me = useOnlineStore((s) => s.me);
   const busy = useOnlineStore((s) => s.busy);
@@ -189,42 +317,77 @@ function WaitingCard() {
     [game],
   );
   if (!game) return null;
-  const color = myColor(game, me);
+  const color = myColor(game, me) ?? 'w';
   const copy = async () => {
-    await navigator.clipboard?.writeText(link);
+    try {
+      await navigator.clipboard?.writeText(link);
+    } catch {
+      // Нет доступа к буферу — ссылку можно скопировать из поля вручную.
+    }
     setCopied(true);
-    window.setTimeout(() => setCopied(false), 2000);
+    window.setTimeout(() => setCopied(false), COPIED_MS);
   };
   const share = typeof navigator !== 'undefined' && 'share' in navigator;
+  const cancel = () => void useOnlineStore.getState().abort();
   return (
-    <Card title="Позовите друга">
-      <div className="play-link">
-        <input readOnly value={link} aria-label="Ссылка-приглашение" onFocus={(e) => e.currentTarget.select()} />
-        <button type="button" className="btn primary" onClick={() => void copy()}>
-          {copied ? 'Скопировано ✓' : 'Скопировать'}
+    <>
+      <PanelBody>
+        <Link className="back" href="/" onClick={cancel}>
+          <BackIcon />
+          Новая партия
+        </Link>
+        <div>
+          <h1 className="h2">Позовите друга</h1>
+          <p className="lede">Отправьте ссылку любым способом.</p>
+        </div>
+        <Facts color={color} control={timeControlText(game.timeControl)} />
+        <div className="group">
+          <label className="label" htmlFor="invite-link">
+            Ссылка-приглашение
+          </label>
+          <div className="field link">
+            <input id="invite-link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
+            <button type="button" className={`btn gold${copied ? ' done' : ''}`} onClick={() => void copy()}>
+              {copied ? <CheckIcon /> : <CopyIcon />}
+              {copied ? 'Скопировано' : 'Скопировать'}
+            </button>
+          </div>
+          <span className="visually-hidden" aria-live="polite">
+            {copied ? 'Ссылка скопирована' : ''}
+          </span>
+          {share && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void navigator.share({ title: 'Партия в шахматы', url: link }).catch(() => {})}
+            >
+              <ShareIcon />
+              Поделиться
+            </button>
+          )}
+        </div>
+        <div className="wait" role="status" aria-live="polite">
+          <span className="glass" aria-hidden>
+            <HourglassIcon size={22} />
+          </span>
+          <div>
+            <b>Ждём соперника…</b>
+            <p>Партия начнётся сама, как только друг откроет ссылку.</p>
+          </div>
+        </div>
+        <p className="hint-text">Приглашение действует 24 часа.</p>
+      </PanelBody>
+      <PanelFoot>
+        <button type="button" className="btn ghost block" disabled={busy} onClick={cancel}>
+          Отменить приглашение
         </button>
-      </div>
-      {share && (
-        <button type="button" className="btn" onClick={() => void navigator.share({ title: 'Партия в шахматы', url: link })}>
-          Поделиться
-        </button>
-      )}
-      <p>
-        Вы играете {color ? colorName(color, 'inst') : ''} · {timeControlText(game.timeControl)}
-      </p>
-      <p className="play-wait" aria-live="polite">
-        Ждём соперника<span className="dots" />
-      </p>
-      <div className="play-actions">
-        <button type="button" className="btn" disabled={busy} onClick={() => void useOnlineStore.getState().abort()}>
-          Отменить
-        </button>
-      </div>
-    </Card>
+      </PanelFoot>
+    </>
   );
 }
 
-function GameHud({ color }: { color: Color | null }) {
+/** Match онлайн: плашки с часами, баннер связи / первого хода, панель партии, итог поверх доски. */
+function GameScreen({ color, orientation }: { color: Color | null; orientation: Color }) {
   const game = useOnlineStore((s) => s.game)!;
   const moves = useOnlineStore((s) => s.moves);
   const presence = useOnlineStore((s) => s.presence);
@@ -234,9 +397,6 @@ function GameHud({ color }: { color: Color | null }) {
   const opp: Color = me === 'w' ? 'b' : 'w';
   const player = (c: Color): PlayerInfo | null => (c === 'w' ? game.white : game.black);
   const turn: Color = moves.length % 2 === 0 ? 'w' : 'b';
-  const store = useOnlineStore.getState();
-  const offerByOpp = game.drawOfferBy === opp;
-  const offerByMe = game.drawOfferBy === me;
   const over = phase === 'over';
   // Срок первого хода (полуходы 0 и 1); дальше — обычные часы.
   const deadline = over ? null : firstMoveDeadline(game, moves);
@@ -251,87 +411,103 @@ function GameHud({ color }: { color: Color | null }) {
   const connection = socket === 'reconnecting' ? 'Соединение потеряно, переподключаемся…' : oppOffline ? 'Соперник переподключается…' : null;
   // Слот баннера один: баннер связи важнее подсказки о первом ходе.
   const firstMove = !connection && deadline !== null ? firstMoveBanner(turn, color, deadline, now) : null;
+  const running = !over && game.clockRunningSince !== null;
+  const myMs = clockOf(me);
+
+  return (
+    <AppShell
+      board={<GameBoard orientation={orientation} />}
+      banner={connection ? <ReconnectBanner key={connection} text={connection} /> : firstMove && <FirstMoveNotice key={deadline} banner={firstMove} />}
+      top={<Plate info={player(opp)} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={clockOf(opp)} running={running && turn === opp} material={material} />}
+      bottom={<Plate info={player(me)} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={myMs} running={running && turn === me} material={material} />}
+      dim={over}
+      overlay={over && <OnlineResult color={color} />}
+      panelLabel="Партия"
+      panel={<GamePanel color={color} lowTime={!over && myMs !== null && myMs < LOW_TIME_MS && turn === me} />}
+    />
+  );
+}
+
+function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }) {
+  const game = useOnlineStore((s) => s.game)!;
+  const moves = useOnlineStore((s) => s.moves);
+  const phase = useOnlineStore((s) => s.phase);
+  const checked = useCheckedSide();
+  const me = color ?? 'w';
+  const opp: Color = me === 'w' ? 'b' : 'w';
+  const turn: Color = moves.length % 2 === 0 ? 'w' : 'b';
+  const store = useOnlineStore.getState();
+  const offerByOpp = game.drawOfferBy === opp;
+  const offerByMe = game.drawOfferBy === me;
+  const over = phase === 'over';
   const aborted = over && game.status === 'aborted';
+  const check = !over && color !== null && checked === turn && turn === me;
+  const control = `С другом по ссылке · ${timeControlText(game.timeControl)}`;
 
   return (
     <>
-      <BannerSlot>
-        {connection ? (
-          <ReconnectBanner key={connection} text={connection} />
-        ) : (
-          firstMove && <FirstMoveNotice key={deadline} banner={firstMove} />
-        )}
-      </BannerSlot>
-      <Plate info={player(opp)} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={clockOf(opp)} material={material} />
-      <Plate info={player(me)} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={clockOf(me)} material={material} />
-
-      <aside className="play-panel" aria-label="Партия">
-        <p className="play-status" aria-live="polite">
-          {aborted ? (
-            <>
-              Партия отменена<small>{resultText(game, color).detail}</small>
-            </>
-          ) : over ? (
-            'Партия окончена'
-          ) : turn === me ? (
-            'Ваш ход'
-          ) : (
-            'Ход соперника'
-          )}
-        </p>
-        <ol className="play-moves">
-          {pairs(moves.map((m) => m.san)).map(([w, b], i) => (
-            <li key={i}>
-              <span>{w}</span>
-              <span>{b ?? ''}</span>
-            </li>
-          ))}
-        </ol>
+      <PanelBody>
+        <MatchStatus
+          turn={over ? me : turn}
+          title={aborted ? 'Партия отменена' : over ? 'Партия окончена' : !color ? `Ход ${turn === 'w' ? 'белых' : 'чёрных'}` : turn === me ? 'Ваш ход' : 'Ход соперника'}
+          detail={aborted ? resultText(game, color).detail : check ? 'Шах! Защитите короля.' : lowTime ? 'Осталось меньше 30 секунд' : control}
+          alert={check || lowTime}
+        />
         {offerByOpp && !over && (
           <DrawOfferNotice onAccept={() => void store.draw('accept')} onDecline={() => void store.draw('decline')} />
         )}
-        <div className="play-buttons">
-          {!over && color && (
-            <>
-              {/* До первых ходов обеих сторон ничья не нужна, а её предложение сдвинуло бы `updatedAt` — срок белых. */}
-              {moves.length >= 2 && (
-                <OfferDrawButton
-                  offer={offerByMe ? 'mine' : offerByOpp ? 'theirs' : null}
-                  onOffer={() => void store.draw('offer')}
-                />
-              )}
-              <ResignButton onResign={() => void store.resign()} />
-            </>
-          )}
-          <FlipButton />
-          <SettingsButton />
-        </div>
-      </aside>
-
+        <MoveList sans={moves.map((m) => m.san)} />
+        {!over && color && <ReviewSlot />}
+      </PanelBody>
+      <PanelFoot>
+        {!over && color ? (
+          <div className={`actions${moves.length >= 2 ? '' : ' two'}`}>
+            {/* До первых ходов обеих сторон ничья не нужна, а её предложение сдвинуло бы `updatedAt` — срок белых. */}
+            {moves.length >= 2 && (
+              <OfferDrawButton offer={offerByMe ? 'mine' : offerByOpp ? 'theirs' : null} onOffer={() => void store.draw('offer')} />
+            )}
+            <ResignButton onResign={() => void store.resign()} />
+            <FlipBoardButton />
+          </div>
+        ) : (
+          <div className="actions two">
+            <Link className="btn ghost" href="/">
+              На главную
+            </Link>
+            <FlipBoardButton />
+          </div>
+        )}
+      </PanelFoot>
     </>
   );
 }
 
-/** Карточка итога поверх доски, как в «Против ИИ» и «Вдвоём»: заголовок, причина, что дальше. */
-function ResultCard({ color }: { color: Color | null }) {
+/** Карточка итога поверх доски: лента у победы и ничьей, у поражения и отмены — без ленты. */
+function OnlineResult({ color }: { color: Color | null }) {
   const game = useOnlineStore((s) => s.game)!;
+  const plies = useOnlineStore((s) => s.moves.length);
   const { title, detail } = resultText(game, color);
+  const aborted = game.status === 'aborted';
+  const ribbon = !aborted && title !== 'Вы проиграли';
+  const inviteGone = aborted && (!game.white || !game.black);
   return (
-    <div className="play-card local-result" role="dialog" aria-label="Итог партии">
-      <h2>{title}</h2>
-      {detail && <p>{detail}</p>}
-      <div className="play-actions">
-        <Link className="btn primary" href="/play">
-          Новая партия
-        </Link>
-        <Link className="btn" href="/">
-          На главную
-        </Link>
-      </div>
-    </div>
+    <ResultCard
+      title={inviteGone ? 'Приглашение закрыто' : title}
+      ribbon={ribbon}
+      detail={detail}
+      meta={aborted ? undefined : movesMeta(plies, timeControlText(game.timeControl))}
+    >
+      <Link className="btn primary block" href="/play">
+        {inviteGone ? 'Создать новую ссылку' : 'Новая партия'}
+      </Link>
+      <Link className="btn block" href="/">
+        На главную
+      </Link>
+    </ResultCard>
   );
 }
 
+/** Плашка онлайн-игрока и его часы. Свой ник и аватар — из localStorage, соперника — из PlayerInfo. */
 export function Plate({
   info,
   color,
@@ -340,6 +516,7 @@ export function Plate({
   pos,
   you = false,
   ms = null,
+  running = false,
   material,
 }: {
   info: PlayerInfo | null;
@@ -350,33 +527,31 @@ export function Plate({
   you?: boolean;
   /** Остаток часов, мс; `null` — без лимита, часы скрыты. */
   ms?: number | null;
+  /** Часы идут. */
+  running?: boolean;
   /** Взятые фигуры и перевес; нет — не показываются. */
   material?: Material;
 }) {
-  // Свой ник и аватар — из localStorage (источник истины), соперника — из PlayerInfo сервера.
   const myName = useProfile((s) => s.displayName);
   const myAvatar = useProfile((s) => s.avatar);
   const name = you ? myName : info?.displayName || 'Соперник';
-  const low = ms !== null && ms < LOW_TIME_MS;
   return (
-    <div className={`play-plate ${pos}${active ? ' active' : ''}`} data-testid={`plate-${pos}`}>
-      <span className={`play-orb ${color}${presence === 'offline' ? '' : ` ${presence}`}`} aria-hidden />
-      <Avatar id={you ? myAvatar : info?.avatar} size={30} />
-      <span className="play-name">{name}</span>
-      {you && <span className="play-you">вы</span>}
-      {info && <span className="play-rating">{info.rating}</span>}
-      {!you && <span className="play-presence">{PRESENCE_TEXT[presence]}</span>}
-      {material && <PlateMaterial color={color} material={material} />}
-      {ms !== null && (
-        <span
-          className={`play-clock${low ? ' low' : ''}${low && active ? ' pulse' : ''}`}
-          role="timer"
-          aria-label={you ? 'Ваши часы' : 'Часы соперника'}
-        >
-          {formatClock(ms)}
-        </span>
-      )}
-    </div>
+    <>
+      <PlayerPlate
+        avatar={you ? myAvatar : info?.avatar}
+        name={name}
+        tag={you ? 'вы' : undefined}
+        presence={you ? undefined : presence}
+        active={active}
+        color={color}
+        material={material}
+        testId={`plate-${pos}`}
+        pos={pos}
+      >
+        {!you && presence !== 'online' && <span className="muted play-presence">{PRESENCE_TEXT[presence]}</span>}
+      </PlayerPlate>
+      {ms !== null && <Clock ms={ms} running={running} active={active} label={you ? 'Ваши часы' : 'Часы соперника'} />}
+    </>
   );
 }
 
@@ -405,20 +580,11 @@ function useFlagResync(flagged: boolean) {
   }, [flagged]);
 }
 
-/** Слот баннера поверх верхней границы сцены: не блокирует доску и не уводит из партии. */
-function BannerSlot({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="play-banner-slot" aria-live="polite">
-      {children}
-    </div>
-  );
-}
-
 /** Баннер связи: «Соединение потеряно…», «Соперник переподключается…». */
 function ReconnectBanner({ text }: { text: string }) {
   return (
-    <div className="play-banner warn" role="status">
-      <span className="play-banner-spinner" aria-hidden />
+    <div className="banner play-banner warn" role="status">
+      <span className="spin" aria-hidden />
       {text}
     </div>
   );
@@ -430,7 +596,7 @@ function ReconnectBanner({ text }: { text: string }) {
  */
 function FirstMoveNotice({ banner }: { banner: FirstMoveBanner }) {
   return (
-    <div className={`play-banner ${banner.kind}`} role="status" data-testid="first-move-banner">
+    <div className={`banner play-banner ${banner.kind}`} role="status" data-testid="first-move-banner">
       <span className="play-hourglass" aria-hidden />
       <span aria-hidden>
         {banner.mine ? <b>{banner.lead}</b> : banner.lead} Партия отменится через <span className="play-banner-num">{banner.sec}</span>
@@ -446,9 +612,3 @@ const PRESENCE_TEXT: Record<PresenceStatus, string> = {
   idle: 'отошёл',
   offline: 'не в сети',
 };
-
-export function pairs(sans: string[]): [string, string | undefined][] {
-  const out: [string, string | undefined][] = [];
-  for (let i = 0; i < sans.length; i += 2) out.push([sans[i]!, sans[i + 1]]);
-  return out;
-}

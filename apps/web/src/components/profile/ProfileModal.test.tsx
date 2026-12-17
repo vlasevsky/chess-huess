@@ -25,15 +25,15 @@ describe('модалка профиля', () => {
   it('плашка гостя показывает ник и аватар', () => {
     render(<GuestBadge />);
     expect(screen.getByRole('button', { name: 'Профиль: Игрок #482' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Аватар: Страж' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Аватар: Рыцарь' })).toBeInTheDocument();
   });
 
   it('«Сохранить» пишет ник, аватар и настройки в localStorage и отправляет профиль на сервер', () => {
     open();
     fireEvent.change(screen.getByLabelText('Ник'), { target: { value: ' Ночная Сова ' } });
-    fireEvent.click(screen.getByRole('radio', { name: /Алхимик/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Маг/ }));
     fireEvent.click(screen.getByLabelText('Показывать доступные ходы'));
-    fireEvent.click(screen.getByLabelText('Автоматически превращать пешку в ферзя'));
+    fireEvent.click(screen.getByLabelText('Сразу превращать пешку в ферзя'));
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -50,7 +50,7 @@ describe('модалка профиля', () => {
     expect(useProfile.getState().displayName).toBe('Игрок #482');
 
     fireEvent.click(screen.getByRole('button', { name: /Профиль/ }));
-    fireEvent.click(screen.getByLabelText('Автоматически превращать пешку в ферзя'));
+    fireEvent.click(screen.getByLabelText('Сразу превращать пешку в ферзя'));
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(useSettings.getState().autoQueen).toBe(false);

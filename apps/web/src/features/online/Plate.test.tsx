@@ -28,7 +28,7 @@ describe('плашки онлайн-партии', () => {
     useProfile.getState().setProfile({ displayName: 'Страж ворот', avatar: 1 });
     render(<Plate info={{ ...opponent, displayName: 'старое' }} color="w" presence="online" active pos="bottom" you />);
     expect(screen.getByText('Страж ворот')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Аватар: Страж' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Аватар: Рыцарь' })).toBeInTheDocument();
   });
 
   it('сервер без displayName/avatar — «Соперник» и нейтральный кружок', () => {
