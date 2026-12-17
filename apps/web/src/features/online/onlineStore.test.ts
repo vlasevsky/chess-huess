@@ -180,7 +180,7 @@ describe('onlineStore', () => {
 
     s().handleEvent({ type: 'game_over', game: game({ status: 'finished', result: '0-1', endReason: 'resign' }), serverNow: NOW });
     expect(s().phase).toBe('over');
-    expect(resultText(s().game!, 'w')).toEqual({ title: 'Вы проиграли', detail: 'сдача' });
+    expect(resultText(s().game!, 'w')).toEqual({ title: 'Вы проиграли', detail: 'Сдача' });
   });
 
   it('реконнект: GET заменяет ходы целиком и помечает сверку — сцена ставит позицию без анимации', async () => {

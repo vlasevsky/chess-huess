@@ -109,8 +109,12 @@ test('два игрока: часы, обрыв и возврат, обновл�
   await expect(timer(w, 'Часы соперника')).toHaveClass(/low/, { timeout: 15_000 });
   await shot(b, 'low-time');
 
-  await expect(w.getByText('Вы победили · время вышло')).toBeVisible({ timeout: 45_000 });
-  await expect(b.getByText('Вы проиграли · время вышло')).toBeVisible();
+  // Итог — карточкой, как в «Против ИИ» и «Вдвоём» (CHE-57).
+  const result = (p: Page) => p.getByRole('dialog', { name: 'Итог партии' });
+  await expect(result(w)).toContainText('Вы победили', { timeout: 45_000 });
+  await expect(result(w)).toContainText('Время вышло');
+  await expect(result(b)).toContainText('Вы проиграли');
+  await expect(result(b)).toContainText('Время вышло');
   await expect(timer(b, 'Ваши часы')).toHaveText('0.0');
   await shot(w, 'flag');
 
