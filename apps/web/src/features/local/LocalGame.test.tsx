@@ -1,0 +1,96 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useSceneStore } from '@/components/scene/game/sceneStore';
+import { CONFIRM_ARM_MS } from '@/components/game/ConfirmButton';
+
+// WebGL в jsdom нет — подменяем саму сцену.
+vi.mock('@/components/scene/SceneLoader', () => ({
+  SceneLoader: () => <div data-testid="scene-stub" />,
+}));
+
+import { LocalGame } from './LocalGame';
+import { LOCAL_GAME_KEY, useLocalStore } from './localStore';
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  localStorage.clear();
+  useLocalStore.getState().toSetup();
+  useLocalStore.getState().setPreset('5+0');
+});
+afterEach(() => vi.useRealTimers());
+
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+describe('LocalGame', () => {
+  it('настройка: чипсы таймера, по умолчанию 5+0, старт партии с часами', () => {
+    render(<LocalGame />);
+    const chips = screen.getAllByRole('radio');
+    expect(chips.map((c) => c.parentElement?.textContent)).toEqual(['1+1', '3+2', '5+0', '10+0', 'Без лимита']);
+    expect(screen.getByRole('radio', { name: '5+0' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: '3+2' }));
+    click('Начать партию');
+    expect(screen.getByRole('timer', { name: 'Часы: белые' })).toHaveTextContent('3:00');
+    expect(screen.getByRole('timer', { name: 'Часы: чёрные' })).toHaveTextContent('3:00');
+    expect(screen.getByText('Ход белых')).toBeInTheDocument();
+    // Белые всегда внизу.
+    expect(screen.getByTestId('plate-w')).toHaveClass('bottom');
+    expect(useSceneStore.getState().orientation).toBe('w');
+  });
+
+  it('«Без лимита» — часы скрыты', () => {
+    render(<LocalGame />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Без лимита' }));
+    click('Начать партию');
+    expect(screen.queryByRole('timer')).toBeNull();
+  });
+
+  it('ход кликами по доске, часы идут после первых ходов обеих сторон', () => {
+    render(<LocalGame />);
+    click('Начать партию');
+    const square = (sq: string) => act(() => useSceneStore.getState().onSquare?.(sq));
+    square('e2');
+    square('e4');
+    square('e7');
+    square('e5');
+    expect(useLocalStore.getState().moves.map((m) => m.san)).toEqual(['e4', 'e5']);
+    expect(screen.getByText('Ход белых')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(31_000));
+    expect(screen.getByRole('timer', { name: 'Часы: белые' })).toHaveTextContent('4:29');
+    expect(screen.getByRole('timer', { name: 'Часы: чёрные' })).toHaveTextContent('5:00');
+  });
+
+  it('сдача в 2 клика → итог поверх доски → «Сменить таймер»', () => {
+    render(<LocalGame />);
+    click('Начать партию');
+    click('Сдаться');
+    act(() => vi.advanceTimersByTime(CONFIRM_ARM_MS));
+    click('Точно сдаться?');
+    expect(screen.getByRole('dialog', { name: 'Итог партии' })).toHaveTextContent('Белые сдались');
+    expect(screen.queryByRole('button', { name: 'Сдаться' })).toBeNull();
+    click('Сменить таймер');
+    expect(screen.getByRole('form', { name: 'Вдвоём на одном экране' })).toBeInTheDocument();
+  });
+
+  it('флаг: итог «Победа чёрных — время»', () => {
+    render(<LocalGame />);
+    fireEvent.click(screen.getByRole('radio', { name: '1+1' }));
+    click('Начать партию');
+    act(() => {
+      useLocalStore.getState().move('e2e4');
+      useLocalStore.getState().move('e7e5');
+    });
+    act(() => vi.advanceTimersByTime(61_200));
+    expect(screen.getByRole('dialog', { name: 'Итог партии' })).toHaveTextContent('Победа чёрных — время');
+    expect(screen.getByRole('timer', { name: 'Часы: белые' })).toHaveTextContent('0.0');
+  });
+
+  it('незаконченная партия восстанавливается при открытии /local', () => {
+    localStorage.setItem(
+      LOCAL_GAME_KEY,
+      JSON.stringify({ v: 1, preset: '3+2', moves: ['e2e4'], clock: { w: 182_000, b: 180_000, running: false } }),
+    );
+    render(<LocalGame />);
+    expect(screen.getByText('Ход чёрных')).toBeInTheDocument();
+    expect(screen.getByRole('timer', { name: 'Часы: белые' })).toHaveTextContent('3:02');
+  });
+});
