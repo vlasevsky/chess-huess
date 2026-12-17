@@ -484,3 +484,121 @@ header h1 { margin: 0; font-size: 18px; color: var(--accent); }
 .about-links a { color: var(--accent); text-underline-offset: 3px; }
 .about-links a:hover { color: #dcb95b; }
 .about-links a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+
+/* ───── Профиль гостя и настройки (CHE-33) ───── */
+
+.avatar { display: block; flex: none; border-radius: 50%; }
+.avatar-empty { background: rgba(241, 233, 210, 0.12); box-shadow: inset 0 0 0 2px rgba(201, 165, 74, 0.35); }
+
+.guest-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 220px;
+  margin-left: 12px;
+  padding: 4px 12px 4px 4px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--fg);
+  background: rgba(13, 15, 23, 0.6);
+  border: 1px solid rgba(201, 165, 74, 0.35);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 140ms ease-out, background-color 140ms ease-out;
+}
+.guest-badge:hover { border-color: var(--accent); background: rgba(201, 165, 74, 0.12); }
+.guest-badge:active { transform: scale(0.97); }
+.guest-badge:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.guest-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.play-plate .avatar { margin-left: -2px; }
+.play-you { font-size: 12px; opacity: 0.6; }
+.play-opponent { display: flex; align-items: center; gap: 8px; }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(5, 6, 10, 0.6);
+  animation: modal-fade 160ms ease-out;
+}
+.modal {
+  width: min(440px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 22px 24px;
+  border-radius: 14px;
+  border: 1px solid rgba(201, 165, 74, 0.5);
+  background: rgba(20, 18, 26, 0.96);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  animation: modal-in 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.modal h2 { margin: 0 0 16px; color: var(--accent); font-size: 20px; }
+@keyframes modal-fade { from { opacity: 0; } }
+@keyframes modal-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
+
+.field-label { display: block; margin: 0 0 6px; padding: 0; font-size: 13px; opacity: 0.7; }
+.text-input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 15px;
+  color: var(--fg);
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(201, 165, 74, 0.35);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.text-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.text-input[aria-invalid='true'] { border-color: #d0614d; }
+.profile-name { display: flex; align-items: center; gap: 10px; }
+.field-hint { min-width: 44px; font-size: 12px; opacity: 0.6; text-align: right; font-variant-numeric: tabular-nums; }
+.field-hint.error { opacity: 1; color: #ffb3a5; }
+
+.profile-avatars, .profile-settings { margin: 18px 0 0; padding: 0; border: 0; }
+.profile-avatars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.profile-avatars legend { grid-column: 1 / -1; }
+.avatar-option {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px 6px;
+  font-size: 13px;
+  border: 1px solid rgba(201, 165, 74, 0.2);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color 140ms ease-out, background-color 140ms ease-out, transform 140ms ease-out;
+}
+.avatar-option:hover { border-color: rgba(201, 165, 74, 0.55); }
+.avatar-option:active { transform: scale(0.97); }
+.avatar-option.checked { border-color: var(--accent); background: rgba(201, 165, 74, 0.14); }
+.avatar-option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.profile-settings { display: grid; gap: 10px; }
+.profile-settings .setting-toggle { font-size: 14px; opacity: 1; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal, .modal-backdrop { animation: none; }
+}
+
+@media (max-width: 760px) {
+  /* Узкий экран: в первой строке заголовок и плашка гостя справа, режимы — второй строкой. */
+  .home-header { flex-wrap: wrap; row-gap: 8px; }
+  .home-header h1 { flex: 1 1 auto; }
+  .home-header .guest-badge { order: 1; margin-left: 0; padding-right: 4px; }
+  .home-header .home-modes, .home-header .home-about { order: 2; }
+  .home-header .home-modes { margin-left: 0; }
+  .guest-name { display: none; }
+}

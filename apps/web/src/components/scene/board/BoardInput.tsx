@@ -5,6 +5,7 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { BOARD_TOP, DRAG_LIFT, squareToWorld, worldToSquare } from '../game/coords';
 import { cancelDrag, movePointer, releasePointer, useDragStore } from '../game/dragStore';
+import { useSettings } from '@/features/settings/settingsStore';
 import { useSceneStore } from '../game/sceneStore';
 import { pressFromEvent, setCursor } from './press';
 
@@ -19,6 +20,8 @@ export function BoardInput() {
   const lastMove = useSceneStore((s) => s.lastMove);
   const pieces = useSceneStore((s) => s.pieces);
   const hover = useDragStore((s) => s.hover);
+  // «Показывать доступные ходы» выкл. — цели не рисуем, но ход в них по-прежнему проходит.
+  const showMoves = useSettings((s) => s.showMoves);
   const occupied = useMemo(() => new Set(pieces.map((p) => p.square)), [pieces]);
 
   if (!onSquare) return null;
@@ -49,10 +52,9 @@ export function BoardInput() {
       ))}
       {selected && <Tile square={selected} color="#7fd3ff" opacity={0.45} />}
       {/* Клетка, куда сядет перетаскиваемая фигура: только легальная цель. */}
-      {hover && hover !== selected && targets.includes(hover) && <Tile square={hover} color="#ffd27a" opacity={0.32} />}
-      {targets.map((sq) =>
-        occupied.has(sq) ? <Ring key={sq} square={sq} /> : <Dot key={sq} square={sq} />,
-      )}
+      {showMoves && hover && hover !== selected && targets.includes(hover) && <Tile square={hover} color="#ffd27a" opacity={0.32} />}
+      {showMoves &&
+        targets.map((sq) => (occupied.has(sq) ? <Ring key={sq} square={sq} /> : <Dot key={sq} square={sq} />))}
     </group>
   );
 }

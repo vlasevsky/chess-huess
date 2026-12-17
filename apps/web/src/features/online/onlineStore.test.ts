@@ -12,6 +12,7 @@ vi.mock('./api', () => ({
   },
   api: {
     me: vi.fn(),
+    updateMe: vi.fn(),
     getGame: vi.fn(),
     invite: vi.fn(),
     join: vi.fn(),

@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SceneLoader } from '@/components/scene/SceneLoader';
 import { useSceneStore } from '@/components/scene/game/sceneStore';
-import { AutoQueenToggle } from '@/components/game/AutoQueenToggle';
+import { SettingsButton } from '@/components/profile/GuestBadge';
+import { Avatar } from '@/components/profile/Avatar';
+import { useProfile } from '@/features/profile/profileStore';
 import { DrawOfferNotice, OfferDrawButton, ResignButton } from '@/components/game/GameActions';
 import { choosePromotion } from '@/features/game/promotion';
 import { formatClock, LOW_TIME_MS } from '@/features/local/clock';
@@ -157,7 +159,8 @@ function InviteCard() {
   return (
     <Card title="Вас вызывают на партию">
       <p className="play-opponent">
-        <strong>{preview.creator.displayName}</strong> · {preview.creator.rating}
+        <Avatar id={preview.creator.avatar} size={28} />
+        <strong>{preview.creator.displayName || 'Соперник'}</strong> · {preview.creator.rating}
       </p>
       <p>
         Вы играете {colorName(mine, 'inst')} · {timeControlText(preview.timeControl)}
@@ -288,20 +291,20 @@ function GameHud({ color }: { color: Color | null }) {
           >
             Сверху
           </button>
+          <SettingsButton />
           {over && (
             <Link className="btn primary" href="/play">
               Новая партия
             </Link>
           )}
         </div>
-        {!over && color && <AutoQueenToggle />}
       </aside>
 
     </>
   );
 }
 
-function Plate({
+export function Plate({
   info,
   color,
   presence,
@@ -319,11 +322,17 @@ function Plate({
   /** Остаток часов, мс; `null` — без лимита, часы скрыты. */
   ms?: number | null;
 }) {
+  // Свой ник и аватар — из localStorage (источник истины), соперника — из PlayerInfo сервера.
+  const myName = useProfile((s) => s.displayName);
+  const myAvatar = useProfile((s) => s.avatar);
+  const name = you ? myName : info?.displayName || 'Соперник';
   const low = ms !== null && ms < LOW_TIME_MS;
   return (
-    <div className={`play-plate ${pos}${active ? ' active' : ''}`}>
+    <div className={`play-plate ${pos}${active ? ' active' : ''}`} data-testid={`plate-${pos}`}>
       <span className={`play-orb ${color}${presence === 'offline' ? '' : ` ${presence}`}`} aria-hidden />
-      <span className="play-name">{you ? 'Вы' : (info?.displayName ?? 'Соперник')}</span>
+      <Avatar id={you ? myAvatar : info?.avatar} size={30} />
+      <span className="play-name">{name}</span>
+      {you && <span className="play-you">вы</span>}
       {info && <span className="play-rating">{info.rating}</span>}
       {!you && <span className="play-presence">{PRESENCE_TEXT[presence]}</span>}
       {ms !== null && (

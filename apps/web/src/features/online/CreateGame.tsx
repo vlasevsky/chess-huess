@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { DEFAULT_PRESET, PRESETS, presetById, type PresetId } from '@/features/local/clock';
+import { syncProfile } from '@/features/profile/sync';
 import { api, ApiRequestError } from './api';
 
 const OPTIONS: { value: Color | 'random'; label: string }[] = [
@@ -25,6 +26,7 @@ export function CreateGame() {
     setBusy(true);
     setError(null);
     try {
+      await syncProfile();
       const game = await api.createOnline(color, presetById(preset)?.timeControl ?? null);
       router.push(`/play/${game.id}`);
     } catch (e) {

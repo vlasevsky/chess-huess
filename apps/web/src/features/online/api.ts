@@ -9,6 +9,8 @@ import {
   type InvitePreview,
   type MakeMoveResponse,
   type TimeControl,
+  type Profile,
+  type UpdateProfileRequest,
 } from '@chess/contract';
 import { noteServerNow } from './clock';
 
@@ -130,8 +132,26 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
 }
 
+/** Токены, если гость уже вошёл; нового гостя не создаёт. */
+export function currentAuth(): AuthTokens | null {
+  auth ??= load();
+  return auth;
+}
+
+/** Запоминает свежий профиль рядом с токенами (после `PATCH /me`). */
+function rememberProfile(profile: Profile) {
+  if (!auth) return;
+  auth = { ...auth, profile };
+  save(auth);
+}
+
 export const api = {
   me: () => ensureAuth().then((t) => t.profile),
+  updateMe: (req: UpdateProfileRequest) =>
+    request<Profile>('PATCH', '/me', req).then((p) => {
+      rememberProfile(p);
+      return p;
+    }),
   createOnline: (color: Color | 'random', timeControl: TimeControl | null) =>
     request<Game>('POST', '/games', { mode: 'online', color, timeControl }),
   getGame: (id: string) => request<GameWithMoves>('GET', `/games/${id}`),
