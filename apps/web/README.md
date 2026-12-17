@@ -16,6 +16,14 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 - `src/components/scene/` — 3D-сцена. Грузится лениво без SSR (`SceneLoader`), пока грузится — `SceneFallback`.
 - `public/engine/` — Stockfish (GPLv3) для `createEngine()` из `@chess/chess-core`. Не в git: копируется из npm-пакета `stockfish` командой `pnpm engine`, она же запускается перед `dev` и `build`.
 
+### Без WebGL (CHE-28)
+`SceneLoader` до монтирования сцены проверяет WebGL (`webgl.ts`). Белого экрана нет ни в одном случае:
+- **WebGL выключен или недоступен** (флаг браузера, нет драйвера, GPU в чёрном списке) — сообщение «3D-сцена недоступна» и 2D-доска (`board2d/Board2D.tsx`).
+- **Canvas упал при создании рендера** — то же самое через error boundary вокруг сцены.
+- **Контекст потерян по ходу** (`webglcontextlost`) — сообщение «3D-сцена сбросилась», 2D-доска и кнопка «Перезапустить 3D».
+
+2D-доска читает тот же `sceneStore`, что и 3D: позиция, последний ход, шах, выбор и цели хода; клик по клетке уходит в `onSquare`, поэтому партию можно и смотреть, и играть (клик-клик). Панели партии (`children` в режиме `play`) остаются поверх. Проверить руками: Chromium с флагами `--disable-webgl --disable-3d-apis`.
+
 ## 3D-сцена
 
 ```
