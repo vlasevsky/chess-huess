@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useEffect } from 'react';
 import { SceneLoader } from '@/components/scene/SceneLoader';
 import { useSceneStore } from '@/components/scene/game/sceneStore';
-import { AutoQueenToggle } from '@/components/game/AutoQueenToggle';
+import { SettingsButton } from '@/components/profile/GuestBadge';
+import { Avatar } from '@/components/profile/Avatar';
+import { useProfile } from '@/features/profile/profileStore';
 import { ResignButton } from '@/components/game/GameActions';
 import { choosePromotion } from '@/features/game/promotion';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
@@ -28,6 +30,7 @@ const COLOR_CHOICES: { id: ColorChoice; label: string }[] = [
 /** «Против ИИ»: выбор уровня и цвета, партия с движком в браузере, итог. Маршрут /ai. Без сервера. */
 export function AiGame() {
   const phase = useAiStore((s) => s.phase);
+  const me = useAiStore((s) => s.me);
   const loaded = useAiStore((s) => s.loaded);
 
   useEffect(() => {
@@ -40,7 +43,7 @@ export function AiGame() {
 
   return (
     <section className="scene" aria-label="3D-сцена">
-      <SceneLoader mode="play" />
+      <SceneLoader mode="play" orientation={phase === 'setup' ? 'w' : me} />
       <div className="play-overlay">
         {loaded && phase === 'setup' && <SetupCard />}
         {phase !== 'setup' && <AiHud />}
@@ -54,7 +57,6 @@ export function AiGame() {
 function useSceneSync() {
   const moves = useAiStore((s) => s.moves);
   const phase = useAiStore((s) => s.phase);
-  const me = useAiStore((s) => s.me);
   const thinking = useAiStore((s) => s.thinking);
 
   useEffect(() => {
@@ -63,10 +65,6 @@ function useSceneSync() {
     if (target.length === scene.ply + 1) scene.playMove(target.at(-1)!);
     else if (target.length !== scene.ply) scene.loadMoves(target);
   }, [moves]);
-
-  useEffect(() => {
-    useSceneStore.getState().setOrientation(phase === 'setup' ? 'w' : me);
-  }, [me, phase]);
 
   useEffect(() => {
     const scene = useSceneStore.getState();
@@ -196,6 +194,8 @@ function SetupCard() {
 }
 
 function AiHud() {
+  const myName = useProfile((s) => s.displayName);
+  const myAvatar = useProfile((s) => s.avatar);
   const moves = useAiStore((s) => s.moves);
   const phase = useAiStore((s) => s.phase);
   const me = useAiStore((s) => s.me);
@@ -230,7 +230,9 @@ function AiHud() {
       </div>
       <div className={`play-plate bottom${!over && turn === me ? ' active' : ''}`} data-testid="plate-me">
         <span className={`play-orb ${me}`} aria-hidden />
-        <span className="play-name">Вы</span>
+        <Avatar id={myAvatar} size={30} />
+        <span className="play-name">{myName}</span>
+        <span className="play-you">вы</span>
         <span className="play-rating">{me === 'w' ? 'белые' : 'чёрные'}</span>
       </div>
 
@@ -267,7 +269,7 @@ function AiHud() {
             Сверху
           </button>
         </div>
-        {!over && <AutoQueenToggle />}
+        {!over && <SettingsButton />}
       </aside>
     </>
   );

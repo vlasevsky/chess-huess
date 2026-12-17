@@ -5,7 +5,9 @@ import { CONFIRM_ARM_MS } from '@/components/game/ConfirmButton';
 
 // WebGL в jsdom нет — подменяем саму сцену.
 vi.mock('@/components/scene/SceneLoader', () => ({
-  SceneLoader: () => <div data-testid="scene-stub" />,
+  SceneLoader: ({ orientation = 'w' }: { orientation?: string }) => (
+    <div data-testid="scene-stub" data-orientation={orientation} />
+  ),
 }));
 
 const bestMove = vi.fn<(fen: string, level: number, signal?: AbortSignal) => Promise<string>>();
@@ -71,7 +73,7 @@ describe('AiGame', () => {
     render(<AiGame />);
     fireEvent.click(screen.getByRole('radio', { name: 'Чёрные' }));
     click('Начать партию');
-    expect(useSceneStore.getState().orientation).toBe('b');
+    expect(screen.getByTestId('scene-stub')).toHaveAttribute('data-orientation', 'b');
     await think();
     expect(useAiStore.getState().moves.map((m) => m.san)).toEqual(['d4']);
     expect(screen.getByTestId('plate-me')).toHaveTextContent('чёрные');
