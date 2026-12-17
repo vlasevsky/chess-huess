@@ -298,16 +298,42 @@ header h1 { margin: 0; font-size: 18px; color: var(--accent); }
 .play-moves li { display: grid; grid-template-columns: 1fr 1fr; padding: 2px 0; }
 .play-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .play-offer { padding: 10px; border-radius: 8px; background: rgba(201, 165, 74, 0.15); }
-.play-banner {
+/* Баннер связи (CHE-34): свисает с верхней границы сцены, доску не перекрывает и клики не ловит. */
+.play-banner-slot {
   position: absolute;
-  top: 12px;
+  top: 0;
   left: 50%;
+  z-index: 20;
   transform: translateX(-50%);
-  padding: 8px 14px;
-  border-radius: 8px;
-  font-size: 14px;
+  pointer-events: none;
 }
-.play-banner.warn { background: #6b5514; color: #fff3c4; }
+.play-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px 9px;
+  border-radius: 0 0 10px 10px;
+  font-size: 14px;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  animation: banner-in 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.play-banner.warn {
+  background: rgba(107, 85, 20, 0.94);
+  border: 1px solid rgba(201, 165, 74, 0.55);
+  border-top: 0;
+  color: #fff3c4;
+}
+.play-banner-spinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 243, 196, 0.3);
+  border-top-color: #fff3c4;
+  animation: banner-spin 0.9s linear infinite;
+}
+@keyframes banner-in { from { transform: translateY(-100%); opacity: 0.4; } }
+@keyframes banner-spin { to { transform: rotate(360deg); } }
 
 /* ───── Вдвоём на одном экране (CHE-25) ───── */
 
@@ -415,13 +441,15 @@ header h1 { margin: 0; font-size: 18px; color: var(--accent); }
 .setting-toggle input { accent-color: var(--accent); }
 
 @media (prefers-reduced-motion: reduce) {
-  .promo, .promo-backdrop, .play-clock.pulse, .play-card.local-result { animation: none; }
+  .promo, .promo-backdrop, .play-clock.pulse, .play-card.local-result, .play-banner { animation: none; }
+  .play-banner-spinner { animation-duration: 2.4s; }
 }
 
 @media (max-width: 760px) {
   .promo-piece { width: 46px; height: 46px; font-size: 30px; }
   .play-panel { top: auto; left: 8px; right: 8px; bottom: 56px; width: auto; max-height: 38%; }
   .play-plate.bottom { bottom: auto; top: 56px; }
+  .play-banner { white-space: normal; max-width: calc(100vw - 24px); font-size: 13px; }
   .play-moves { max-height: 80px; }
   .scene-2d .board2d-wrap { padding: 12px 8px; }
   .scene-2d .scene-notice { order: -1; margin: 8px 0 0; padding: 8px 12px; font-size: 13px; }
