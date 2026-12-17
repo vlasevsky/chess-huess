@@ -26,8 +26,18 @@ import { api, ApiRequestError } from './api';
 import { myColor, useOnlineStore } from './onlineStore';
 import { resultText } from './texts';
 
+const NOW = '2026-01-01T00:00:00.000Z';
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-const me: Profile = { id: 'me', username: 'guest_me', isGuest: true, avatarUrl: null, rating: 1200, createdAt: '' };
+const me: Profile = {
+  id: 'me',
+  username: 'guest_me',
+  displayName: 'Игрок #101',
+  avatar: 1,
+  isGuest: true,
+  avatarUrl: null,
+  rating: 1200,
+  createdAt: '',
+};
 
 function game(over: Partial<Game> = {}): Game {
   return {
@@ -36,10 +46,12 @@ function game(over: Partial<Game> = {}): Game {
     status: 'active',
     whiteId: 'me',
     blackId: 'opp',
-    white: { id: 'me', username: 'guest_me', rating: 1200, isGuest: true },
-    black: { id: 'opp', username: 'guest_opp', rating: 1200, isGuest: true },
+    white: { id: 'me', username: 'guest_me', displayName: 'Игрок #101', avatar: 1, rating: 1200, isGuest: true },
+    black: { id: 'opp', username: 'guest_opp', displayName: 'Игрок #202', avatar: 1, rating: 1200, isGuest: true },
     aiLevel: null,
     timeControl: null,
+    clock: null,
+    clockRunningSince: null,
     initialFen: START,
     currentFen: START,
     pgn: '',
@@ -85,7 +97,7 @@ describe('onlineStore', () => {
     mocked.invite.mockResolvedValue({
       gameId: 'g1',
       status: 'waiting',
-      creator: { id: 'opp', username: 'guest_opp', rating: 1200, isGuest: true },
+      creator: { id: 'opp', username: 'guest_opp', displayName: 'Игрок #202', avatar: 1, rating: 1200, isGuest: true },
       creatorColor: 'b',
       timeControl: null,
     });
@@ -103,7 +115,7 @@ describe('onlineStore', () => {
     mocked.invite.mockResolvedValue({
       gameId: 'g1',
       status: 'active',
-      creator: { id: 'opp', username: 'x', rating: 1200, isGuest: true },
+      creator: { id: 'opp', username: 'x', displayName: 'Игрок #202', avatar: 1, rating: 1200, isGuest: true },
       creatorColor: 'b',
       timeControl: null,
     });
@@ -121,7 +133,7 @@ describe('onlineStore', () => {
     expect(useOnlineStore.getState().moves).toHaveLength(1);
     expect(mocked.move).toHaveBeenCalledWith('g1', 'e2e4', 1);
     // Событие сокета о собственном ходе приходит раньше ответа — не дублируется.
-    useOnlineStore.getState().handleEvent({ type: 'move', move: confirmed, game: { currentFen: '', status: 'active', result: '*', endReason: null } });
+    useOnlineStore.getState().handleEvent({ type: 'move', move: confirmed, game: { currentFen: '', status: 'active', result: '*', endReason: null, clock: null, clockRunningSince: null }, serverNow: NOW });
     expect(useOnlineStore.getState().moves).toHaveLength(1);
     resolve({ game: game(), move: confirmed });
     await p;
@@ -149,22 +161,22 @@ describe('onlineStore', () => {
     await useOnlineStore.getState().open('g1', null);
     const s = () => useOnlineStore.getState();
 
-    s().handleEvent({ type: 'move', move: mv(2, 'e7e5', 'e5'), game: { currentFen: 'x', status: 'active', result: '*', endReason: null } });
+    s().handleEvent({ type: 'move', move: mv(2, 'e7e5', 'e5'), game: { currentFen: 'x', status: 'active', result: '*', endReason: null, clock: null, clockRunningSince: null }, serverNow: NOW });
     expect(s().moves.map((m) => m.san)).toEqual(['e4', 'e5']);
     expect(s().game?.currentFen).toBe('x');
 
-    s().handleEvent({ type: 'move', move: mv(5, 'a2a3', 'a3'), game: { currentFen: '', status: 'active', result: '*', endReason: null } });
+    s().handleEvent({ type: 'move', move: mv(5, 'a2a3', 'a3'), game: { currentFen: '', status: 'active', result: '*', endReason: null, clock: null, clockRunningSince: null }, serverNow: NOW });
     expect(mocked.getGame).toHaveBeenCalledTimes(2); // разрыв → сверка
 
-    s().handleEvent({ type: 'draw_offer', by: 'b' });
+    s().handleEvent({ type: 'draw_offer', by: 'b', serverNow: NOW });
     expect(s().game?.drawOfferBy).toBe('b');
-    s().handleEvent({ type: 'draw_declined', by: 'w' });
+    s().handleEvent({ type: 'draw_declined', by: 'w', serverNow: NOW });
     expect(s().game?.drawOfferBy).toBeNull();
 
-    s().handleEvent({ type: 'presence', online: { w: true, b: false } });
-    expect(s().presence).toEqual({ w: true, b: false });
+    s().handleEvent({ type: 'presence', status: { w: 'online', b: 'idle' }, serverNow: NOW });
+    expect(s().presence).toEqual({ w: 'online', b: 'idle' });
 
-    s().handleEvent({ type: 'game_over', game: game({ status: 'finished', result: '0-1', endReason: 'resign' }) });
+    s().handleEvent({ type: 'game_over', game: game({ status: 'finished', result: '0-1', endReason: 'resign' }), serverNow: NOW });
     expect(s().phase).toBe('over');
     expect(resultText(s().game!, 'w')).toEqual({ title: 'Вы проиграли', detail: 'сдача' });
   });

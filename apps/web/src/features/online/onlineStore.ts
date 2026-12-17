@@ -1,5 +1,5 @@
 import { createGame, type ChessGame } from '@chess/chess-core';
-import type { Color, Game, GameEvent, InvitePreview, Move, Profile } from '@chess/contract';
+import type { Color, Game, GameEvent, InvitePreview, Move, PresenceStatus, Profile } from '@chess/contract';
 import { create } from 'zustand';
 import { api, ApiRequestError } from './api';
 import type { SocketStatus } from './socket';
@@ -24,7 +24,8 @@ export interface OnlineState {
   preview: InvitePreview | null;
   /** Код ошибки из контракта (not_found, already_full …) для экрана ошибки. */
   error: string | null;
-  presence: { w: boolean; b: boolean };
+  /** Статус игроков из события `presence` (контракт §4, «Присутствие»). */
+  presence: { w: PresenceStatus; b: PresenceStatus };
   socket: SocketStatus;
   busy: boolean;
   /** Ход отправлен, ждём ответа сервера. */
@@ -51,7 +52,7 @@ const initial = {
   moves: [],
   preview: null,
   error: null,
-  presence: { w: false, b: false },
+  presence: { w: 'offline' as PresenceStatus, b: 'offline' as PresenceStatus },
   socket: 'connecting' as SocketStatus,
   busy: false,
   sending: false,
@@ -213,7 +214,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
         set({ game: { ...game, drawOfferBy: null } });
         return;
       case 'presence':
-        set({ presence: e.online });
+        set({ presence: e.status });
         return;
     }
   },

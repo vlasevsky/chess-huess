@@ -75,9 +75,9 @@ describe('createEngine (поддельный транспорт)', () => {
   it('запросы идут по очереди, отменённый в очереди не запускается', async () => {
     const f = fakeTransport();
     const engine = createEngine({ transport: f.t, random: () => 0.99 });
-    const first = engine.bestMove(START_FEN, 8);
+    const first = engine.bestMove(START_FEN, 5);
     const ac = new AbortController();
-    const second = engine.bestMove(START_FEN, 8, ac.signal);
+    const second = engine.bestMove(START_FEN, 5, ac.signal);
     ac.abort();
     await expect(second).rejects.toMatchObject({ name: 'AbortError' });
     await tick();
@@ -99,7 +99,7 @@ describe('createEngine (поддельный транспорт)', () => {
   it('dispose отклоняет ждущие запросы', async () => {
     const f = fakeTransport();
     const engine = createEngine({ transport: f.t, random: () => 0.99 });
-    const p = engine.bestMove(START_FEN, 8);
+    const p = engine.bestMove(START_FEN, 5);
     await tick();
     await tick();
     engine.dispose();
@@ -120,15 +120,15 @@ describe('Stockfish WASM в Node', () => {
   it('bestMove возвращает легальный ход на каждом уровне', async () => {
     const fen = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3';
     const legal = createGame(fen).legalMoves().map((m) => m.uci);
-    for (const level of [1, 2, 3, 4, 5, 6, 7, 8] as const) {
+    for (const level of [1, 2, 3, 4, 5] as const) {
       expect(legal).toContain(await engine.bestMove(fen, level));
     }
   }, 30_000);
 
   it('старший уровень ставит мат в 1 и забирает подставленного ферзя', async () => {
-    expect(await engine.bestMove('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', 8)).toBe('a1a8');
+    expect(await engine.bestMove('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', 5)).toBe('a1a8');
     // Чёрный ферзь на d4 под ударом коня f3 и не защищён.
-    expect(await engine.bestMove('rnb1kbnr/pppp1ppp/8/4p3/3qP3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 4', 8)).toBe(
+    expect(await engine.bestMove('rnb1kbnr/pppp1ppp/8/4p3/3qP3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 4', 5)).toBe(
       'f3d4',
     );
   }, 30_000);
@@ -173,6 +173,6 @@ describe('Stockfish WASM в Node', () => {
   }, 30_000);
 
   it('позиция без ходов — ошибка', async () => {
-    await expect(engine.bestMove('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1', 8)).rejects.toThrow('Нет легальных ходов');
+    await expect(engine.bestMove('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1', 5)).rejects.toThrow('Нет легальных ходов');
   });
 });
