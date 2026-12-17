@@ -269,6 +269,7 @@ header h1 { margin: 0; font-size: 18px; color: var(--accent); }
 .play-orb.online { box-shadow: 0 0 0 2px #6fd38f, 0 0 10px #6fd38f; }
 .play-orb.idle { box-shadow: 0 0 0 2px #d3b46f; }
 .play-name { font-weight: 600; }
+.play-thinking { font-size: 12px; color: var(--accent); }
 .play-rating, .play-presence { opacity: 0.65; font-size: 12px; }
 
 .play-panel {

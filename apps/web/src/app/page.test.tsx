@@ -20,6 +20,11 @@ describe('HomePage', () => {
     expect(screen.getByRole('link', { name: 'Вдвоём' })).toHaveAttribute('href', '/local');
   });
 
+  it('кнопка «Против ИИ» ведёт на /ai', () => {
+    render(<HomePage />);
+    expect(screen.getByRole('link', { name: 'Против ИИ' })).toHaveAttribute('href', '/ai');
+  });
+
   it('ссылка «О проекте» (исходники Stockfish, GPLv3) видна на главной', () => {
     render(<HomePage />);
     expect(screen.getByRole('link', { name: 'О проекте' })).toHaveAttribute('href', '/about');
