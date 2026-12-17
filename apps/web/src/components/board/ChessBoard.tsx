@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { memo, useEffect, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { PromotionBackdrop, PromotionPicker } from '@/components/game/PromotionPicker';
 import { useSettings } from '@/features/settings/settingsStore';
 import type { BoardPiece, PieceColor, PieceKind } from './game/boardState';
@@ -59,13 +59,28 @@ export function ChessBoard() {
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', cancel);
+    // Esc снимает предход (CHE-62); меню превращения закрывается своим Esc.
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || useBoardStore.getState().promotion) return;
+      if (useBoardStore.getState().cancelPremove()) cancelDrag();
+    };
+    window.addEventListener('keydown', key);
     return () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('keydown', key);
       cancel();
     };
   }, []);
+
+  // ПКМ по доске снимает предход вместо контекстного меню; без предхода меню обычное.
+  const onContextMenu = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (useBoardStore.getState().cancelPremove()) {
+      e.preventDefault();
+      cancelDrag();
+    }
+  };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
@@ -79,7 +94,12 @@ export function ChessBoard() {
   const style = { '--inset': `${theme.board.inset}%`, '--coord': theme.board.coords } as CSSProperties;
 
   return (
-    <div className={`cb${interactive ? ' interactive' : ''}`} style={style} data-orientation={orientation}>
+    <div
+      className={`cb${interactive ? ' interactive' : ''}`}
+      style={style}
+      data-orientation={orientation}
+      onContextMenu={onContextMenu}
+    >
       <Squares layer={theme.board} gridRef={gridRef} onPointerDown={onPointerDown} />
       {theme.board.frame && <img className="cb-frame" src={theme.board.frame} alt="" draggable={false} />}
       <Coords orientation={orientation} />
@@ -105,6 +125,7 @@ function Squares({
   const mated = useBoardStore((s) => s.mated);
   const input = useBoardStore((s) => s.input);
   const onSquare = useBoardStore((s) => s.onSquare);
+  const premove = useBoardStore((s) => s.premove);
   const hover = useDragStore((s) => s.hover);
   const dragging = useDragStore((s) => s.dragging);
   // «Показывать доступные ходы» выкл. — цели не рисуем, но ход в них по-прежнему проходит.
@@ -124,7 +145,9 @@ function Squares({
           'cb-sq',
           isLightSquare(sq) ? 'light' : 'dark',
           lastMove?.includes(sq) ? 'last' : '',
+          premove?.includes(sq) ? 'premove' : '',
           input.selected === sq ? 'selected' : '',
+          input.premove && (input.selected === sq || isTarget) ? 'pre' : '',
           isTarget ? (piece ? 'target capture' : 'target') : '',
           dragging && hover === sq && hover !== dragging && input.targets.includes(sq) ? 'hover' : '',
           piece?.kind === 'k' && piece.color === checked ? (mated ? 'check mate' : 'check') : '',
@@ -143,6 +166,7 @@ function Squares({
             aria-label={label}
             aria-pressed={input.selected === sq}
             data-square={sq}
+            data-premove={premove?.[0] === sq ? 'from' : premove?.[1] === sq ? 'to' : undefined}
             disabled={!onSquare}
             // Мышь и палец идут через pointerdown (клик-клик и drag); здесь — только клавиатура.
             onClick={(e) => {

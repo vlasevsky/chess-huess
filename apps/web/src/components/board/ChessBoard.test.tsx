@@ -36,6 +36,35 @@ describe('ChessBoard', () => {
     expect(onSquare).toHaveBeenCalledWith('e2');
   });
 
+  it('предход: янтарная подсветка, снимается ПКМ и Esc; позиция целиком его сбрасывает (CHE-62)', () => {
+    useBoardStore.getState().loadMoves([['e2e4', 'e4']]);
+    useBoardStore.getState().setPremove(['g1', 'f3']);
+    useBoardStore.getState().setInput({ selected: 'b1', targets: ['c3', 'a3'], premove: true });
+    const { container } = render(<ChessBoard />);
+    expect(screen.getByRole('button', { name: 'g1, белый конь' })).toHaveClass('premove');
+    expect(screen.getByRole('button', { name: 'f3' })).toHaveAttribute('data-premove', 'to');
+    expect(screen.getByRole('button', { name: 'b1, белый конь' })).toHaveClass('selected', 'pre');
+    expect(screen.getByRole('button', { name: 'c3' })).toHaveClass('target', 'pre');
+
+    const menu = fireEvent.contextMenu(screen.getByRole('button', { name: 'c3' }));
+    expect(menu).toBe(false); // контекстное меню браузера не открылось
+    expect(useBoardStore.getState().premove).toBeNull();
+    expect(useBoardStore.getState().input.selected).toBeNull();
+    expect(container.querySelector('.premove')).toBeNull();
+    // Без предхода ПКМ — обычное меню.
+    expect(fireEvent.contextMenu(screen.getByRole('button', { name: 'c3' }))).toBe(true);
+
+    act(() => useBoardStore.getState().setPremove(['e4', 'e5']));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(useBoardStore.getState().premove).toBeNull();
+
+    act(() => useBoardStore.getState().setPremove(['e4', 'e5']));
+    act(() => useBoardStore.getState().playMove(['e7e5', 'e5']));
+    expect(useBoardStore.getState().premove).toEqual(['e4', 'e5']); // ход соперника предход не трогает
+    act(() => useBoardStore.getState().loadMoves([['e2e4', 'e4']]));
+    expect(useBoardStore.getState().premove).toBeNull(); // реконнект, восстановление
+  });
+
   it('показывает выбор и цели хода', () => {
     useBoardStore.getState().setInput({ selected: 'g1', targets: ['f3', 'h3'] });
     render(<ChessBoard />);

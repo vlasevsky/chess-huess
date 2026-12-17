@@ -10,7 +10,7 @@ import { useSettings } from '@/features/settings/settingsStore';
 import { Avatar } from './Avatar';
 
 /**
- * Модалка профиля и настроек (UX/UI §6): ник, аватар, «доступные ходы», «автоферзь».
+ * Модалка профиля и настроек (UX/UI §6): ник, аватар, «доступные ходы», «автоферзь», «предходы».
  * Правки живут в черновике и применяются только по «Сохранить»; Esc и клик мимо — отмена.
  */
 export function ProfileModal({ onClose }: { onClose: () => void }) {
@@ -20,6 +20,8 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
   const [avatar, setAvatar] = useState<AvatarId>(profile.avatar);
   const [showMoves, setShowMoves] = useState(settings.showMoves);
   const [autoQueen, setAutoQueen] = useState(settings.autoQueen);
+  const [premoves, setPremoves] = useState(settings.premoves);
+  const premovesHintId = useId();
   const error = nameError(name);
   const titleId = useId();
   const nameId = useId();
@@ -36,7 +38,7 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
   const save = () => {
     if (error) return;
     useProfile.getState().setProfile({ displayName: name, avatar });
-    useSettings.getState().setSettings({ showMoves, autoQueen });
+    useSettings.getState().setSettings({ showMoves, autoQueen, premoves });
     // Ник и аватар уходят сопернику через сервер; без сервера остаются локально.
     void syncProfile({ createGuest: false });
     onClose();
@@ -116,6 +118,18 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
             <label className="setting-toggle">
               <input type="checkbox" checked={autoQueen} onChange={(e) => setAutoQueen(e.target.checked)} />
               Автоматически превращать пешку в ферзя
+            </label>
+            <label className="setting-toggle">
+              <input
+                type="checkbox"
+                checked={premoves}
+                onChange={(e) => setPremoves(e.target.checked)}
+                aria-describedby={premovesHintId}
+              />
+              <span className="setting-text">
+                Предходы
+                <small id={premovesHintId}>Запланировать свой ход, пока думает соперник.</small>
+              </span>
             </label>
           </fieldset>
 
