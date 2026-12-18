@@ -1,6 +1,6 @@
 # @chess/contract
 
-Общие TS-типы из [`docs/contract.md`](../../docs/contract.md) (v0.6, §1–4). Владелец — Logic (совместно с владельцами контракта).
+Общие TS-типы из [`docs/contract.md`](../../docs/contract.md) (v0.7, §1–4). Владелец — Logic (совместно с владельцами контракта).
 
 ```ts
 import type { Game, Move, Analysis, GameEvent, ApiError, ApiEndpoints } from '@chess/contract';

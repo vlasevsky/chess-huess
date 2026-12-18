@@ -34,7 +34,7 @@ function game(over: Partial<Game> = {}): Game {
     aiLevel: null, timeControl: { initialSec: 180, incrementSec: 2 },
     clock: { w: 25_000, b: 180_000 }, clockRunningSince: null,
     initialFen: START, currentFen: START, pgn: '', result: '*', endReason: null,
-    inviteCode: 'abc12345', drawOfferBy: null, createdAt: '', updatedAt: '', ...over,
+    inviteCode: 'abc12345', drawOfferBy: null, rematchOfferBy: null, rematchDeclined: false, rematchGameId: null, createdAt: '', updatedAt: '', ...over,
   };
 }
 

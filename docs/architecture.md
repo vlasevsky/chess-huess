@@ -16,7 +16,8 @@ apps/web ──uses──> packages/chess-core ──> chess.js, Stockfish WASM 
 | Против ИИ | `chess-core` в браузере | не нужен |
 | Pass & Play | `chess-core` в браузере, часы — в сторе | не нужен |
 | Онлайн-дуэль | сервер (ход, часы, результат, статусы присутствия) | REST для действий, STOMP для событий и сигнала активности |
-| Game Review, «Проверка хода» | Stockfish WASM в браузере | не нужен |
+| Game Review, «Проверка хода» | Stockfish WASM в браузере; онлайн-партию каждый игрок разбирает у себя, детерминированный `analyzeGame` даёт обоим одни цифры | не нужен (`/games/{id}/analysis` зарезервирован на v1.0.5+) |
+| Реванш | онлайн — сервер (`rematchOfferBy`, `rematchDeclined`, `rematchGameId` в старой партии); против ИИ и на одном экране — клиент, новый `POST /games` | онлайн: `POST /games/{id}/rematch` + события `rematch_*` в топик старой партии |
 | Профиль гостя | `localStorage` | `PATCH /me` после входа и при сохранении; ник и аватар видны сопернику через `PlayerInfo` |
 
 ## Веб (`apps/web/src`)
@@ -30,11 +31,13 @@ apps/web ──uses──> packages/chess-core ──> chess.js, Stockfish WASM 
 ## Сервер (`server/`)
 `api` (REST, STOMP) → `service` (партии, часы, presence) → `repository` (JPA). Ход: проверка очереди и `ply` → chesslib → запись → событие в `/topic/games/{id}`.
 
+Реванш (`service`): действие в законченной партии под блокировкой строки; согласие в той же транзакции создаёт новую `active` партию (цвета поменяны, тот же `timeControl`) и пишет её id в `rematchGameId` старой, потом событие `rematch` в топик старой партии. Срок «30 с на первый ход» новой партии — от её `createdAt`. Подписка на топик `finished` партии разрешена, `presence` в нём продолжает ходить.
+
 Серверные таймеры (`service`) двигают партию без запроса клиента: флаг (истекли часы → `timeout`, при недостатке материала у соперника — ничья), 30 с на первый ход стороны (→ `aborted`), 24 ч в `waiting` (→ `aborted`), переход игрока в `idle` через 60 с без активности. Сроки флага, первого хода и приглашения переживают рестарт сервера: они восстанавливаются из БД (`clock`, `clockRunningSince`, `updatedAt`, `createdAt`). Каждый ответ REST несёт `X-Server-Now`, каждое событие — `serverNow`; клиент по ним считает сдвиг часов и рисует время сам, тиков по сокету нет.
 
 ## Состояние на 2026-12-18
 Есть (M1 в `main`):
-- Монорепо, контракт v0.6, правила в `chess-core`, Stockfish WASM в `chess-core`, деплой.
+- Монорепо, контракт v0.7, правила в `chess-core`, Stockfish WASM в `chess-core`, деплой.
 - Главная с тремя режимами и ссылкой «О проекте».
 - Против ИИ (`/ai`, CHE-32): партия с ботом Stockfish в браузере.
 - Pass & Play (`/local`, CHE-25): двое за одним устройством, часы в сторе.
@@ -52,4 +55,4 @@ apps/web ──uses──> packages/chess-core ──> chess.js, Stockfish WASM 
 - e2e в CI с Postgres и сервером (CHE-35): `smoke`, `no-webgl`, `about` (CHE-53), `ai`, `local`, `online-clock`.
 
 Нет (M1): все фичи M1 в `main`, остались мелкие правки и доки.
-Позже: реванш (M3, CHE-43); `abandoned` в v1.0 не используется.
+Позже: реванш (M3; контракт v0.7 — CHE-43, реализация — задачи Backend и Frontend); `abandoned` в v1.0 не используется.

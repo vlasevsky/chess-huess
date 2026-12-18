@@ -27,6 +27,7 @@ import {
   GAME_RESULTS,
   GAME_STATUSES,
   MOVE_CLASSES,
+  REMATCH_ACTIONS,
   gameTopic,
   invitePath,
   type ApiEndpoints,
@@ -146,6 +147,7 @@ describe('перечисления совпадают с docs/contract.md', () =
       'POST /games/{id}/moves',
       'POST /games/{id}/resign',
       'POST /games/{id}/draw',
+      'POST /games/{id}/rematch',
       'PUT /games/{id}',
       'GET /games/{id}',
       'GET /me/games',
@@ -158,7 +160,18 @@ describe('перечисления совпадают с docs/contract.md', () =
   it('типы событий WebSocket', () => {
     const block = doc.split('type GameEvent = (')[1]!.split(') & {')[0]!;
     const types = [...block.matchAll(/type: '([a-z_]+)'/g)].map((m) => m[1]);
-    const ours: GameEventType[] = ['move', 'joined', 'draw_offer', 'draw_declined', 'game_over', 'presence'];
+    const ours: GameEventType[] = [
+      'move',
+      'joined',
+      'draw_offer',
+      'draw_declined',
+      'game_over',
+      'presence',
+      'rematch_offer',
+      'rematch_cancelled',
+      'rematch_declined',
+      'rematch',
+    ];
     expect(ours).toEqual(types);
   });
 });
@@ -198,6 +211,20 @@ describe('типы', () => {
   it('ошибки эндпоинта — подмножество кодов', () => {
     expectTypeOf<ApiEndpoints['POST /games/{id}/moves']['errors']>().toEqualTypeOf<
       'not_your_turn' | 'illegal_move' | 'stale_ply' | 'game_over'
+    >();
+  });
+
+  it('реванш: поля Game, действия, событие и ошибки', () => {
+    expectTypeOf<Game['rematchOfferBy']>().toEqualTypeOf<'w' | 'b' | null>();
+    expectTypeOf<Game['rematchDeclined']>().toEqualTypeOf<boolean>();
+    expectTypeOf<Game['rematchGameId']>().toEqualTypeOf<string | null>();
+    for (const f of ['rematchOfferBy: Color | null', 'rematchDeclined: boolean', 'rematchGameId: UUID | null'])
+      expect(doc).toContain(f);
+    expect(doc).toContain(`{ action: ${REMATCH_ACTIONS.map((a) => `'${a}'`).join(' \\| ')} }`);
+    type RematchEvent = Extract<GameEvent, { type: 'rematch' }>;
+    expectTypeOf<RematchEvent['gameId']>().toEqualTypeOf<string>();
+    expectTypeOf<ApiEndpoints['POST /games/{id}/rematch']['errors']>().toEqualTypeOf<
+      'no_offer' | 'game_not_finished' | 'rematch_declined' | 'forbidden'
     >();
   });
 

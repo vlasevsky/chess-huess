@@ -1,4 +1,4 @@
-# Контракт (черновик v0.6)
+# Контракт (черновик v0.7)
 
 Общий для всех ролей. Изменения — отдельным PR `contract: ...`. Типы дублируются в `packages/contract/src/index.ts` (TS) и в DTO сервера `server/` (Java).
 
@@ -61,6 +61,9 @@ interface Game {
   endReason: EndReason | null;
   inviteCode: string | null; // для online, короткий код в ссылке
   drawOfferBy: Color | null; // online: кто предложил ничью и ждёт ответа
+  rematchOfferBy: Color | null; // online, finished: кто предложил реванш и ждёт ответа
+  rematchDeclined: boolean;     // online, finished: соперник отказал, реванш в этой партии больше не предлагается
+  rematchGameId: UUID | null;   // online, finished: партия-реванш, созданная после согласия
   clock: { w: number; b: number } | null; // online: остаток в мс на момент clockRunningSince; null = без часов
   clockRunningSince: ISODate | null;      // серверное время, когда пошли текущие часы; null, пока часы стоят
   createdAt: ISODate;
@@ -130,11 +133,14 @@ type MoveClass = 'brilliant' | 'best' | 'excellent' | 'good' | 'inaccuracy' | 'm
 | `POST /games/{id}/moves` | `{ uci, ply }` | `{ game: Game, move: Move }` | `not_your_turn`, `illegal_move`, `stale_ply`, `game_over` |
 | `POST /games/{id}/resign` | — | `Game` | `game_over` |
 | `POST /games/{id}/draw` | `{ action: 'offer' \| 'accept' \| 'decline' }` | `Game` | `no_offer`, `game_over` |
+| `POST /games/{id}/rematch` | `{ action: 'offer' \| 'accept' \| 'decline' \| 'cancel' }` | `Game` | `no_offer`, `game_not_finished`, `rematch_declined`, `forbidden` |
 | `PUT  /games/{id}` | `{ pgn, result, endReason }` (только `vs_ai`/`local`) | `Game` | `forbidden`, `invalid_pgn` |
 | `GET  /games/{id}` | — | `{ game: Game, moves: Move[] }` | `not_found` |
 | `GET  /me/games?limit&cursor` | — | `{ items: Game[], nextCursor: string \| null }` | |
 | `PUT  /games/{id}/analysis` | `Analysis` | `Analysis` | `not_found` |
 | `GET  /games/{id}/analysis` | — | `Analysis` | `not_found` |
+
+`PUT/GET /games/{id}/analysis` зарезервированы на v1.0.5+: в v1.0 сервер их не реализует, разбор не хранится и не передаётся (§5, «Детерминизм разбора»).
 
 ```ts
 interface AuthTokens { accessToken: string; refreshToken: string; profile: Profile }
@@ -157,7 +163,14 @@ interface InvitePreview {
 - **Отмена:** `POST /games/{id}/abort` — только создатель и только в `waiting`, иначе `forbidden`. Партия → `aborted`, в топик уходит `game_over`.
 - **Ход:** `ply` — номер полухода, который делает игрок (первый ход белых — 1). Не совпал с ожидаемым → `stale_ply`. Нелегальный ход, в том числе превращение без фигуры (`e7e8`) → `illegal_move`. Конец партии (мат, пат, недостаток материала, троекратное повторение, 50 ходов) сервер определяет сам.
 - **Ничья:** `offer` ставит `drawOfferBy`; повторное `offer` того же игрока ничего не меняет, встречное `offer` соперника = согласие. Любой ход снимает предложение. `accept`/`decline` — только соперник предложившего, иначе `no_offer`.
-- **Только online:** ходы, сдача и ничья через сервер есть только у `online`; для `vs_ai`/`local` → `forbidden`. Вошедший пользователь, который не играет в партии, получает `not_found`.
+- **Реванш:** только в `finished`; партия в `waiting`/`active`/`aborted` → `game_not_finished` (отменённую партию не переиграть).
+  - `offer` ставит `rematchOfferBy`; повторное `offer` того же игрока ничего не меняет, встречное `offer` соперника = согласие. После отказа (`rematchDeclined: true`) `offer` → `rematch_declined`.
+  - `accept`/`decline` — только соперник предложившего, `cancel` — только предложивший; нет предложения или не тот игрок → `no_offer`. `cancel` снимает `rematchOfferBy`, предложить можно снова, без лимита. `decline` снимает `rematchOfferBy` и ставит `rematchDeclined: true` — окончательно для этой партии.
+  - Согласие (`accept` или встречное `offer`) создаёт новую партию: `online`, сразу `active`, тот же `timeControl` (включая `null`), цвета поменяны, `inviteCode: null`, стартовая позиция, `clock = { w: initial, b: initial }` или `null`, `clockRunningSince: null`. «30 с на первый ход» белых считается от её `createdAt`. В старой партии `rematchGameId` = id новой, `rematchOfferBy: null`. Ответ — старая партия.
+  - После создания реванша `offer`/`accept` любого участника возвращают старую партию без изменений (с тем же `rematchGameId`), `decline`/`cancel` → `no_offer`. Цепочки реваншей не ограничены, счёта серии в v1.0 нет.
+  - Срока у предложения нет: сервер не снимает его, даже если соперник ушёл. Если согласие пришло, когда предложивший ушёл, партия всё равно создаётся; он попадёт в неё по `rematchGameId` (`GET` старой партии), иначе её отменит «30 с на первый ход» — без поражения.
+  - Для `vs_ai`/`local` поля реванша всегда `null`/`false`, эндпоинт → `forbidden`. Реванш там — обычный `POST /games` на клиенте: против ИИ тот же `aiLevel`, цвет игрока меняется на противоположный фактическому; на одном экране тот же `timeControl`, цвета не меняются.
+- **Только online:** ходы, сдача, ничья и реванш через сервер есть только у `online`; для `vs_ai`/`local` → `forbidden`. Вошедший пользователь, который не играет в партии, получает `not_found`.
 - **Часы:** `timeControl` — один из пресетов §1 или `null`. Для `vs_ai` часов в v1.0 нет: `timeControl` с `mode: 'vs_ai'` → `invalid_params`. Для `local` (Pass & Play) `timeControl` сохраняется в партии, а часы целиком на клиенте (`chess-core`/стор): сервер в них не участвует, `clock` и `clockRunningSince` у такой партии `null`. Правила онлайн-часов — §4, «Часы».
 
 Детали аутентификации:
@@ -179,7 +192,7 @@ interface InvitePreview {
 
 Endpoint `/ws` (STOMP поверх WebSocket), токен в заголовке `Authorization` при `CONNECT`.
 
-- Подписка: `/topic/games/{gameId}` — события партии. Подписаться может только участник партии, иначе STOMP `ERROR`.
+- Подписка: `/topic/games/{gameId}` — события партии. Подписаться может только участник партии, иначе STOMP `ERROR`. Подписка на партию в `finished` разрешена: на экране итогов и разбора клиент держит её ради `presence` и событий реванша.
 - Ходы отправляются через REST (`POST /games/{id}/moves`), не через сокет: проще ретраи и ошибки.
 - Сигнал активности: клиент шлёт STOMP `SEND /app/games/{gameId}/activity` с телом `{ active: boolean }` (см. «Присутствие»). Слать может только участник партии, остальное сервер игнорирует.
 
@@ -193,12 +206,18 @@ type GameEvent = (
   | { type: 'draw_declined'; by: Color }
   | { type: 'game_over'; game: Game }
   | { type: 'presence'; status: { w: PresenceStatus; b: PresenceStatus } }
+  | { type: 'rematch_offer'; by: Color }
+  | { type: 'rematch_cancelled'; by: Color }
+  | { type: 'rematch_declined'; by: Color }
+  | { type: 'rematch'; gameId: UUID }
 ) & { serverNow: ISODate };
 
 interface ActivityMessage { active: boolean } // SEND /app/games/{gameId}/activity
 ```
 
 `draw_declined.by` — цвет отклонившего.
+
+События реванша идут в топик старой (законченной) партии; `by` — цвет в ней. `rematch_offer` — предложение, `rematch_cancelled` — предложивший отозвал, `rematch_declined` — соперник отказал (окончательно). `rematch.gameId` — новая партия: оба клиента сами переходят на `/play/{gameId}` (подписка на её топик, потом `GET /games/{gameId}`). Событие `joined` для партии-реванша не отправляется: она создаётся сразу `active`.
 
 ### Часы (online)
 
@@ -218,6 +237,7 @@ interface ActivityMessage { active: boolean } // SEND /app/games/{gameId}/activi
 - **Статус игрока** (`PresenceStatus`): `online` — есть подписка на топик партии и была активность за последние 60 с; `idle` — подписка есть, но 60 с не было активности или последний сигнал был `{ active: false }`; `offline` — нет ни одной подписки на топик партии.
 - **Активность.** Клиент шлёт `{ active: true }` при движении мыши, нажатии клавиш или возврате на вкладку — не чаще раза в 15 с; `{ active: false }` — сразу при скрытии вкладки. Новая подписка считается активностью.
 - **Событие `presence`** несёт статусы обоих цветов и уходит при каждом изменении любого из них (подписка, отписка/разрыв, сигнал активности, истечение 60 с), а также сразу после каждой новой подписки.
+- **После конца партии** `presence` продолжает ходить, пока есть подписки. На экране итогов при `offline` соперника UI показывает «Соперник ушёл» и делает «Реванш» неактивной, пока он не вернётся.
 - **Статус влияет только на UI:** плашка соперника и баннер «Соперник переподключается…» при `offline`. Никаких «забрать победу» и автопоражений: партию заканчивают только правила, часы, сдача и ничья. Партия без лимита ждёт сколько угодно, выйти можно через «Сдаться».
 
 ## 5. Интерфейс `packages/chess-core` (владелец — Frontend, изменения через Lord)
@@ -274,6 +294,16 @@ summarizeGame(analysis: Analysis, pgn: string): Record<Color, SideSummary>;
 evalCurve(analysis: Analysis): number[];          // win% белых: старт + после каждого полухода
 keyMoments(analysis: Analysis): KeyMoment[];
 ```
+
+### Детерминизм разбора
+
+Онлайн-партию каждый игрок разбирает у себя: сервер разбор не хранит и не передаёт (`PUT/GET /games/{id}/analysis` зарезервированы, §3). Чтобы оба увидели одинаковые классы, точность и итоги, `analyzeGame` детерминирован: одинаковые PGN и `depth` дают одинаковый `Analysis` (кроме `createdAt` и `gameId`) в любом браузере.
+- Поиск только по глубине (`go depth N`), без предела по времени и узлам. Глубину Game Review задаёт `chess-core` (одна константа для всех клиентов).
+- Движок в фиксированной конфигурации: `Threads = 1`, фиксированный `Hash`, `MultiPV` как в запросе.
+- Перед разбором партии — `ucinewgame` (чистая хеш-таблица), позиции разбираются по порядку от начальной. Чужой `engine` из `AnalyzeOptions` тоже сбрасывается `ucinewgame`.
+- `summarizeGame`, `evalCurve`, `keyMoments` — чистые функции от `Analysis` + PGN.
+
+Общие у игроков только цифры и реванш: экран итогов и разбор у каждого свои, навигация по ходам не синхронизируется.
 
 `MoveRate`, `SideSummary`, `KeyMoment`, `TitleId` и формулы (win%, пороги, точность, «Блестящий», условия титулов) — в `packages/chess-core/README.md` §«Анализ»; это детали chess-core, контракт фиксирует только имена и смысл. Сервер хранит `Analysis` как есть и классы не пересчитывает.
 
