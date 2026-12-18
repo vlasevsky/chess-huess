@@ -159,6 +159,10 @@ describe('AiGame', () => {
     const result = screen.getByRole('dialog', { name: 'Итог партии' });
     expect(result).toHaveTextContent('Поражение');
     expect(result).toHaveTextContent('Мат');
+    // Крестик (CHE-71): карточка свёрнута, в панели «Итог партии» возвращает её.
+    click('Закрыть итог');
+    expect(screen.queryByRole('dialog', { name: 'Итог партии' })).toBeNull();
+    click('Итог партии');
     click('Сменить уровень');
     expect(screen.getByRole('form', { name: 'Против ИИ' })).toBeInTheDocument();
   });

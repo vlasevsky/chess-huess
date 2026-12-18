@@ -8,7 +8,8 @@ import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { useMaterial } from '@/components/game/Material';
 import { AgreeDrawButton, ResignButton } from '@/components/game/GameActions';
-import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, useCheckedSide } from '@/components/game/Match';
+import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ShowResultButton, useCheckedSide } from '@/components/game/Match';
+import { useResultShown, useResultView } from '@/components/game/resultView';
 import { BackIcon } from '@/components/ui/icons';
 import { TimePicker } from '@/features/home/pickers';
 import { choosePromotion } from '@/features/game/promotion';
@@ -39,6 +40,7 @@ export function LocalGame() {
   }, []);
 
   useSceneSync();
+  const resultShown = useResultShown(phase === 'over');
   const setup = phase === 'setup';
   const hud = useLocalHud(!setup);
 
@@ -48,8 +50,8 @@ export function LocalGame() {
       board={<GameBoard orientation="w" />}
       top={hud?.top}
       bottom={hud?.bottom}
-      dim={phase === 'over'}
-      overlay={phase === 'over' && <LocalResult />}
+      dim={resultShown}
+      overlay={resultShown && <LocalResult />}
       panelLabel={setup ? 'Вдвоём на одном экране' : 'Партия'}
       panel={setup ? loaded && <SetupPanel /> : <LocalPanel />}
     />
@@ -204,6 +206,7 @@ function LocalPanel() {
   const over = phase === 'over';
   const turn = turnOf(moves);
   const store = useLocalStore.getState();
+  const resultClosed = useResultView((s) => s.closed) && over;
   const check = !over && checked === turn;
 
   return (
@@ -219,7 +222,8 @@ function LocalPanel() {
       </PanelBody>
       <PanelFoot>
         {over ? (
-          <div className="actions two">
+          <div className={`actions${resultClosed ? '' : ' two'}`}>
+            {resultClosed && <ShowResultButton />}
             <Link className="btn ghost" href="/">
               На главную
             </Link>

@@ -11,7 +11,8 @@ import { useProfile } from '@/features/profile/profileStore';
 import { useMaterial } from '@/components/game/Material';
 import type { Material } from '@chess/chess-core';
 import { DrawOfferNotice, OfferDrawButton, ResignButton } from '@/components/game/GameActions';
-import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ReviewSlot, useCheckedSide } from '@/components/game/Match';
+import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ReviewSlot, ShowResultButton, useCheckedSide } from '@/components/game/Match';
+import { useResultShown, useResultView } from '@/components/game/resultView';
 import { AlertIcon, BackIcon, CheckIcon, CopyIcon, HourglassIcon, ShareIcon } from '@/components/ui/icons';
 import { choosePromotion } from '@/features/game/promotion';
 import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
@@ -426,6 +427,7 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
   const player = (c: Color): PlayerInfo | null => (c === 'w' ? game.white : game.black);
   const turn: Color = moves.length % 2 === 0 ? 'w' : 'b';
   const over = phase === 'over';
+  const resultShown = useResultShown(over);
   // Срок первого хода (полуходы 0 и 1); дальше — обычные часы.
   const deadline = over ? null : firstMoveDeadline(game, moves);
   const now = useServerTicker(!over && (game.clockRunningSince !== null || deadline !== null));
@@ -448,8 +450,8 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
       banner={connection ? <ReconnectBanner key={connection} text={connection} /> : firstMove && <FirstMoveNotice key={deadline} banner={firstMove} />}
       top={<Plate info={player(opp)} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={clockOf(opp)} running={running && turn === opp} material={material} />}
       bottom={<Plate info={player(me)} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={myMs} running={running && turn === me} material={material} />}
-      dim={over}
-      overlay={over && <OnlineResult color={color} />}
+      dim={resultShown}
+      overlay={resultShown && <OnlineResult color={color} />}
       panelLabel="Партия"
       panel={<GamePanel color={color} lowTime={!over && myMs !== null && myMs < LOW_TIME_MS && turn === me} />}
     />
@@ -469,6 +471,7 @@ function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }
   const offerByMe = game.drawOfferBy === me;
   const over = phase === 'over';
   const aborted = over && game.status === 'aborted';
+  const resultClosed = useResultView((s) => s.closed) && over;
   const check = !over && color !== null && checked === turn && turn === me;
   const control = `С другом по ссылке · ${timeControlText(game.timeControl)}`;
 
@@ -498,7 +501,8 @@ function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }
             <FlipBoardButton />
           </div>
         ) : (
-          <div className="actions two">
+          <div className={`actions${resultClosed ? '' : ' two'}`}>
+            {resultClosed && <ShowResultButton />}
             <Link className="btn ghost" href="/">
               На главную
             </Link>

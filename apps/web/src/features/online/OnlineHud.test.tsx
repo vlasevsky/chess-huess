@@ -1,5 +1,5 @@
 import type { Game, GameEvent, Move, Profile } from '@chess/contract';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SocketStatus } from './socket';
 
@@ -187,6 +187,17 @@ describe('онлайн: карточка итога партии', () => {
     const card = await finish(game({ status: 'finished', result: '0-1', endReason: 'checkmate' }));
     expect(card).toHaveTextContent('Вы проиграли');
     expect(card).toHaveTextContent('Мат');
+  });
+
+  it('крестик сворачивает карточку и затемнение, «Итог партии» в панели возвращает (CHE-71)', async () => {
+    await open(game());
+    const card = await finish(game({ status: 'finished', result: '0-1', endReason: 'checkmate' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Закрыть итог' }));
+    expect(screen.queryByRole('dialog', { name: 'Итог партии' })).not.toBeInTheDocument();
+    expect(document.querySelector('.board-dim')).toBeNull();
+    expect(screen.getByRole('link', { name: 'На главную' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Итог партии' }));
+    expect(screen.getByRole('dialog', { name: 'Итог партии' })).toHaveTextContent('Вы проиграли');
   });
 
   it('ничья по согласию — тоже карточкой', async () => {
