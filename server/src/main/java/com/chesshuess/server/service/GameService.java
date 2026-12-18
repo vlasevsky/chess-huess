@@ -30,7 +30,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Онлайн-партии: создание, приглашение, ходы, сдача, ничья, часы (contract §3–4).
+ * Онлайн-партии: создание, приглашение, ходы, сдача, ничья, реванш, часы (contract §3–4).
  *
  * <p>Часы: перед любым действием с заблокированной партией сервер сначала проверяет её срок
  * ({@link #settle}): истёк — партия заканчивается (флаг или отмена), действие отклоняется.
@@ -257,6 +257,73 @@ public class GameService {
     }
 
     /**
+     * Реванш законченной онлайн-партии (contract §3 «Реванш», §4). Под блокировкой строки старой
+     * партии, поэтому два встречных offer/accept создают ровно одну новую партию. События уходят
+     * в топик старой партии.
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public GameDto rematch(UUID gameId, UUID userId, String action) {
+        Game g = lockOnlinePlayer(gameId, userId);
+        Instant now = ServerTime.now(clock);
+        settle(g, now);
+        if (!"finished".equals(g.getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT, "game_not_finished", "Rematch is only for finished games");
+        }
+        String me = g.colorOf(userId);
+        String pending = g.getRematchOfferBy();
+        if (g.getRematchGameId() != null) {
+            // Реванш уже создан: offer/accept — без изменений, отвечать больше не на что.
+            if ("decline".equals(action) || "cancel".equals(action)) {
+                throw noRematchOffer();
+            }
+            return dto(g);
+        }
+        switch (action) {
+            case "offer" -> {
+                if (g.isRematchDeclined()) {
+                    throw new ApiException(HttpStatus.CONFLICT, "rematch_declined",
+                            "Opponent declined the rematch for this game");
+                }
+                if (pending == null) {
+                    g.setRematchOfferBy(me, now);
+                    events.publish(gameId, new GameEventDto.RematchOffer(me));
+                } else if (!pending.equals(me)) {
+                    startRematch(g, pending, now); // встречное предложение = согласие
+                }
+            }
+            case "accept" -> {
+                if (pending == null || pending.equals(me)) {
+                    throw noRematchOffer();
+                }
+                startRematch(g, pending, now);
+            }
+            case "decline" -> {
+                if (pending == null || pending.equals(me)) {
+                    throw noRematchOffer();
+                }
+                g.declineRematch(now);
+                events.publish(gameId, new GameEventDto.RematchDeclined(me));
+            }
+            case "cancel" -> {
+                if (!me.equals(pending)) {
+                    throw noRematchOffer();
+                }
+                g.setRematchOfferBy(null, now);
+                events.publish(gameId, new GameEventDto.RematchCancelled(me));
+            }
+            default -> throw invalid("unknown action");
+        }
+        return dto(g);
+    }
+
+    /** Согласие на реванш: новая active-партия в той же транзакции, её id — в старой. */
+    private void startRematch(Game old, String offeredBy, Instant now) {
+        Game next = games.save(Game.rematchOf(old, old.playerOf(offeredBy), now));
+        old.startRematch(next.getId(), now);
+        events.publish(old.getId(), new GameEventDto.Rematch(next.getId()));
+    }
+
+    /**
      * Заканчивает партию, если её срок истёк (для {@code GameClockSweeper}).
      *
      * @return true, если партия закончилась сейчас
@@ -331,6 +398,10 @@ public class GameService {
 
     private static ApiException gameOver() {
         return new ApiException(HttpStatus.CONFLICT, "game_over", "Game is over");
+    }
+
+    private static ApiException noRematchOffer() {
+        return new ApiException(HttpStatus.CONFLICT, "no_offer", "No pending rematch offer to answer or cancel");
     }
 
     private static ApiException noOffer() {

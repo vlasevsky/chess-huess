@@ -196,6 +196,50 @@ class PresenceReconnectTest {
         assertThat(whiteEvents).allMatch(e -> "offline".equals(e.path("status").path("b").asText()));
     }
 
+    @Test
+    void finishedGameTopicKeepsPresenceAndCarriesRematchEvents() throws Exception {
+        Duel d = duel();
+        call(d.black(), HttpMethod.POST, "/api/v1/games/" + d.id() + "/resign", null);
+
+        // Подписка на законченную партию разрешена, presence в ней ходит как обычно.
+        StompSession ws = connect(d.white());
+        BlockingQueue<JsonNode> whiteEvents = subscribe(ws, d.topic());
+        presence(whiteEvents, "online", "offline");
+        StompSession bs = connect(d.black());
+        BlockingQueue<JsonNode> blackEvents = subscribe(bs, d.topic());
+        presence(whiteEvents, "online", "online");
+        presence(whiteEvents, null, "idle");
+        bs.send("/app/games/" + d.id() + "/activity", Map.of("active", true));
+        presence(whiteEvents, null, "online");
+
+        // События реванша — в топик старой партии, by — цвет в ней.
+        call(d.black(), HttpMethod.POST, "/api/v1/games/" + d.id() + "/rematch", "{\"action\":\"offer\"}");
+        JsonNode offer = next(whiteEvents, e -> "rematch_offer".equals(e.path("type").asText()));
+        assertThat(offer.path("by").asText()).isEqualTo("b");
+        assertThat(offer.path("serverNow").asText()).isNotEmpty();
+        call(d.black(), HttpMethod.POST, "/api/v1/games/" + d.id() + "/rematch", "{\"action\":\"cancel\"}");
+        assertThat(next(whiteEvents, e -> "rematch_cancelled".equals(e.path("type").asText()))
+                .path("by").asText()).isEqualTo("b");
+        call(d.white(), HttpMethod.POST, "/api/v1/games/" + d.id() + "/rematch", "{\"action\":\"offer\"}");
+        JsonNode old = call(d.black(), HttpMethod.POST, "/api/v1/games/" + d.id() + "/rematch",
+                "{\"action\":\"accept\"}");
+        String nextId = old.path("rematchGameId").asText();
+        JsonNode rematch = next(blackEvents, e -> "rematch".equals(e.path("type").asText()));
+        assertThat(rematch.path("gameId").asText()).isEqualTo(nextId);
+        assertThat(next(whiteEvents, e -> "rematch".equals(e.path("type").asText()))
+                .path("gameId").asText()).isEqualTo(nextId);
+
+        // Оба переходят в новую партию: подписка на её топик, потом GET.
+        BlockingQueue<JsonNode> nextEvents = subscribe(ws, "/topic/games/" + nextId);
+        presence(nextEvents, "offline", "online"); // бывший белый теперь чёрные
+        JsonNode state = call(d.white(), HttpMethod.GET, "/api/v1/games/" + nextId, null);
+        assertThat(state.path("game").path("status").asText()).isEqualTo("active");
+
+        // Соперник ушёл со старой партии — presence в её топике продолжает ходить.
+        bs.disconnect();
+        presence(whiteEvents, null, "offline");
+    }
+
     // ── помощники ──
 
     private Duel duel() throws Exception {

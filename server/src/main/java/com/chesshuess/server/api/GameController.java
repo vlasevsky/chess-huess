@@ -65,4 +65,9 @@ public class GameController {
     public GameDto draw(@PathVariable UUID id, @Valid @RequestBody GameRequests.Draw req) {
         return games.draw(id, CurrentUser.require(), req.action());
     }
+
+    @PostMapping("/{id}/rematch")
+    public GameDto rematch(@PathVariable UUID id, @Valid @RequestBody GameRequests.Rematch req) {
+        return games.rematch(id, CurrentUser.require(), req.action());
+    }
 }
