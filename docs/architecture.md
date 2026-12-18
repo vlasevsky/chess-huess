@@ -34,7 +34,7 @@ apps/web ──uses──> packages/chess-core ──> chess.js, Stockfish WASM 
 
 ## Состояние на 2026-12-18
 Есть (M1 в `main`):
-- Монорепо, контракт v0.5, правила в `chess-core`, Stockfish WASM в `chess-core`, деплой.
+- Монорепо, контракт v0.6, правила в `chess-core`, Stockfish WASM в `chess-core`, деплой.
 - Главная с тремя режимами и ссылкой «О проекте».
 - Против ИИ (`/ai`, CHE-32): партия с ботом Stockfish в браузере.
 - Pass & Play (`/local`, CHE-25): двое за одним устройством, часы в сторе.

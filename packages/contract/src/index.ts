@@ -1,12 +1,12 @@
 /**
- * Общие типы проекта. Источник истины — docs/contract.md (v0.5), §1–4.
+ * Общие типы проекта. Источник истины — docs/contract.md (v0.6), §1–4.
  * Любое изменение — отдельным PR с префиксом `contract:` (см. AGENTS.md).
  *
  * Перечисления заданы как `as const`-массивы: из них выводятся типы,
  * а сами массивы пригодны для рантайм-проверок (валидация ответов API, UI-списки).
  */
 
-export const CONTRACT_VERSION = '0.5' as const;
+export const CONTRACT_VERSION = '0.6' as const;
 
 // ───────────────────────── §1. Базовые типы ─────────────────────────
 
@@ -161,12 +161,14 @@ export interface Move {
 export type Eval = { type: 'cp'; value: number } | { type: 'mate'; value: number };
 
 export const MOVE_CLASSES = [
+  'brilliant',
   'best',
   'excellent',
   'good',
   'inaccuracy',
   'mistake',
   'blunder',
+  /** Зарезервирован: в v1.0 дебютной базы нет. */
   'book',
 ] as const;
 export type MoveClass = (typeof MOVE_CLASSES)[number];
