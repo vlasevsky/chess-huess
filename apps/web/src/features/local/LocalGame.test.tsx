@@ -76,8 +76,7 @@ describe('LocalGame', () => {
     const { container } = render(<LocalGame />);
     click('Начать партию');
     click('Сдаться');
-    act(() => vi.advanceTimersByTime(CONFIRM_ARM_MS));
-    click('Точно сдаться?');
+    click('Да');
     expect(container.querySelector('.board-dim')).not.toBeNull();
     click('Закрыть итог');
     expect(screen.queryByRole('dialog', { name: 'Итог партии' })).toBeNull();
