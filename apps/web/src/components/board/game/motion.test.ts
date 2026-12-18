@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captureDelayMs, moveDurationMs, MOVE_MAX_MS, MOVE_MIN_MS } from './motion';
+import { arrivalMs, captureDelayMs, CHECK_PULSE_MS, DROP_SETTLE_MS, DUST_MS, LAND_MS, MATE_FADE_MS, MATE_FLASH_MS, moveDurationMs, MOVE_MAX_MS, MOVE_MIN_MS, QUAKE_MS, SPARK_MS } from './motion';
 import { boardSquares, squareToView, viewToSquare } from './coords';
 
 describe('motion', () => {
@@ -15,6 +15,17 @@ describe('motion', () => {
     expect(captureDelayMs('d1', 'd7', true)).toBe(0);
     expect(captureDelayMs('d1', 'd7', false)).toBeGreaterThan(0);
     expect(captureDelayMs('d1', 'd7', false)).toBeLessThan(moveDurationMs('d1', 'd7'));
+  });
+});
+
+describe('VFX (CHE-39)', () => {
+  it('эффекты стартуют в момент прихода фигуры и укладываются в 0.2–0.45 с', () => {
+    expect(arrivalMs('d1', 'd7', true)).toBe(DROP_SETTLE_MS);
+    expect(arrivalMs('d1', 'd7', false)).toBe(moveDurationMs('d1', 'd7'));
+    for (const ms of [LAND_MS, DUST_MS, SPARK_MS, QUAKE_MS, CHECK_PULSE_MS, MATE_FLASH_MS, MATE_FADE_MS]) {
+      expect(ms).toBeGreaterThanOrEqual(200);
+      expect(ms).toBeLessThanOrEqual(450);
+    }
   });
 });
 

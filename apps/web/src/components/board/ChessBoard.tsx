@@ -7,7 +7,8 @@ import type { BoardPiece, PieceColor, PieceKind } from './game/boardState';
 import { useBoardStore } from './game/boardStore';
 import { boardSquares, isLightSquare, squareToView, viewToSquare } from './game/coords';
 import { cancelDrag, movePointer, pressSquare, releasePointer, useDragStore } from './game/dragStore';
-import { CAPTURE_FADE_MS, captureDelayMs, DROP_SETTLE_MS, moveDurationMs } from './game/motion';
+import { arrivalMs, CAPTURE_FADE_MS, captureDelayMs } from './game/motion';
+import { MoveFx, useMoveFx } from './MoveFx';
 import { useBoardTheme, type BoardLayer, type PieceSet } from './theme';
 
 export { boardSquares };
@@ -34,6 +35,9 @@ export function ChessBoard() {
   const orientation = useBoardStore((s) => s.orientation);
   const interactive = useBoardStore((s) => s.onSquare !== null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Сквош фигуры и дрожь клетки — WAAPI по готовым элементам (CHE-39).
+  useMoveFx(rootRef);
 
   // Указатель ведём на всём окне: фигура не теряется, если курсор ушёл с доски.
   useEffect(() => {
@@ -95,6 +99,7 @@ export function ChessBoard() {
 
   return (
     <div
+      ref={rootRef}
       className={`cb${interactive ? ' interactive' : ''}`}
       style={style}
       data-orientation={orientation}
@@ -103,7 +108,9 @@ export function ChessBoard() {
       <Squares layer={theme.board} gridRef={gridRef} onPointerDown={onPointerDown} />
       {theme.board.frame && <img className="cb-frame" src={theme.board.frame} alt="" draggable={false} />}
       <Coords orientation={orientation} />
+      <MoveFx layer="under" />
       <Pieces set={theme.pieces} />
+      <MoveFx layer="over" />
       <Promotion set={theme.pieces} />
     </div>
   );
@@ -214,7 +221,7 @@ function Pieces({ set }: { set: PieceSet }) {
     return () => window.clearTimeout(id);
   }, [held, promotionOpen]);
 
-  const duration = lastMove ? (dropped ? DROP_SETTLE_MS : moveDurationMs(lastMove[0], lastMove[1])) : 0;
+  const duration = lastMove ? arrivalMs(lastMove[0], lastMove[1], dropped) : 0;
 
   return (
     <div className="cb-pieces" aria-hidden>
@@ -252,12 +259,18 @@ const Piece = memo(function Piece({
   const selected = useBoardStore((s) => s.input.selected === piece.square);
   const held = useBoardStore((s) => (s.held?.square === piece.square ? s.held.point : null));
   const drag = useDragStore((s) => (s.dragging === piece.square ? s.point : null));
+  // Мат: «корона гаснет» — король тускнеет и кренится после вспышки (CHE-39).
+  const fallen = useBoardStore((s) => s.mated && piece.kind === 'k' && s.checked === piece.color);
   const { col, row } = squareToView(piece.square, orientation);
   const free = drag ?? held;
-  const style: CSSProperties = free
-    ? { transform: translate(free.x - 0.5, free.y - 0.5), transitionDuration: '0ms' }
-    : { transform: translate(col, row), transitionDuration: `${duration}ms` };
-  const cls = ['cb-piece', selected ? 'lifted' : '', mover ? 'mover' : '', drag ? 'dragging' : ''].filter(Boolean).join(' ');
+  const style = (
+    free
+      ? { transform: translate(free.x - 0.5, free.y - 0.5), transitionDuration: '0ms' }
+      : { transform: translate(col, row), transitionDuration: `${duration}ms`, ...(fallen && { '--fall-delay': `${duration}ms` }) }
+  ) as CSSProperties;
+  const cls = ['cb-piece', selected ? 'lifted' : '', mover ? 'mover' : '', drag ? 'dragging' : '', fallen ? 'fallen' : '']
+    .filter(Boolean)
+    .join(' ');
   return (
     <div className={cls} style={style} data-piece={`${piece.color}${piece.kind}`}>
       <img src={src} alt="" draggable={false} />
