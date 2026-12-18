@@ -36,7 +36,7 @@ function Screen() {
       <div className="board-box">
         <ReviewBoardLayer />
       </div>
-      <ReviewPanel players={PLAYERS} me="w" meta="4 хода · 5+0" actions={<button type="button">Новая партия</button>} />
+      <ReviewPanel players={PLAYERS} me="w" meta="4 хода · 5+0" actions={<div className="row"><button type="button">Новая партия</button></div>} />
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { createGame, type ChessGame } from '@chess/chess-core';
-import type { Color, Game, GameEvent, InvitePreview, Move, PresenceStatus, Profile } from '@chess/contract';
+import type { Color, Game, GameEvent, InvitePreview, Move, PresenceStatus, Profile, RematchAction } from '@chess/contract';
 import { create } from 'zustand';
 import { syncProfile } from '@/features/profile/sync';
 import { api, ApiRequestError } from './api';
@@ -37,6 +37,13 @@ export interface OnlineState {
   busy: boolean;
   /** Ход отправлен, ждём ответа сервера. */
   sending: boolean;
+  /** Запрос реванша летит на сервер: кнопки реванша неактивны. */
+  rematchBusy: boolean;
+  /**
+   * Кто отказался от реванша (событие `rematch_declined`). После обновления вкладки `GET`
+   * говорит только `rematchDeclined: true` — тогда `null`.
+   */
+  rematchDeclinedBy: Color | null;
 
   open: (gameId: string, code: string | null) => Promise<void>;
   join: () => Promise<void>;
@@ -44,6 +51,8 @@ export interface OnlineState {
   move: (uci: string) => Promise<void>;
   resign: () => Promise<void>;
   draw: (action: 'offer' | 'accept' | 'decline') => Promise<void>;
+  /** Реванш в законченной партии (контракт §3): ответ — старая партия, новая — в `rematchGameId`. */
+  rematch: (action: RematchAction) => Promise<void>;
   resync: () => Promise<void>;
   handleEvent: (e: GameEvent) => void;
   setSocket: (s: SocketStatus) => void;
@@ -64,6 +73,8 @@ const initial = {
   socket: 'connecting' as SocketStatus,
   busy: false,
   sending: false,
+  rematchBusy: false,
+  rematchDeclinedBy: null as Color | null,
 };
 
 export function myColor(game: Game | null, me: Profile | null): Color | null {
@@ -187,6 +198,24 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     }
   },
 
+  rematch: async (action) => {
+    const { gameId, game, me, rematchBusy } = get();
+    if (!gameId || !game || rematchBusy) return;
+    set({ rematchBusy: true });
+    try {
+      const next = await api.rematch(gameId, action);
+      set({
+        game: next,
+        rematchBusy: false,
+        ...(action === 'decline' && next.rematchDeclined ? { rematchDeclinedBy: myColor(next, me) } : {}),
+      });
+    } catch {
+      // no_offer, rematch_declined и т. п.: состояние уже другое — сверяемся с сервером.
+      set({ rematchBusy: false });
+      await get().resync();
+    }
+  },
+
   resync: async () => {
     const { gameId, phase } = get();
     if (!gameId || phase === 'invite' || phase === 'error' || phase === 'loading') return;
@@ -226,6 +255,19 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
         return;
       case 'presence':
         set({ presence: e.status });
+        return;
+      case 'rematch_offer':
+        set({ game: { ...game, rematchOfferBy: e.by } });
+        return;
+      case 'rematch_cancelled':
+        set({ game: { ...game, rematchOfferBy: null } });
+        return;
+      case 'rematch_declined':
+        set({ game: { ...game, rematchOfferBy: null, rematchDeclined: true }, rematchDeclinedBy: e.by });
+        return;
+      case 'rematch':
+        // Экран партии сам уходит на `/play/{gameId}` по `rematchGameId`.
+        set({ game: { ...game, rematchGameId: e.gameId, rematchOfferBy: null } });
         return;
     }
   },

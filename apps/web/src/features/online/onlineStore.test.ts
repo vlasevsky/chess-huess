@@ -20,6 +20,7 @@ vi.mock('./api', () => ({
     abort: vi.fn(),
     resign: vi.fn(),
     draw: vi.fn(),
+    rematch: vi.fn(),
   },
 }));
 
@@ -213,5 +214,51 @@ describe('onlineStore', () => {
     useOnlineStore.getState().handleEvent({ type: 'presence', status: { w: 'online', b: 'offline' }, serverNow: ahead });
     expect(serverNow() - Date.now()).toBeGreaterThan(59_000);
     __resetServerOffset();
+  });
+});
+
+describe('onlineStore: реванш (CHE-76)', () => {
+  const FINISHED = { status: 'finished' as const, result: '1-0' as const, endReason: 'resign' as const };
+  async function finished(over: Partial<Game> = {}) {
+    mocked.getGame.mockResolvedValue({ game: game({ ...FINISHED, ...over }), moves: [] });
+    await useOnlineStore.getState().open('g1', null);
+  }
+  const ev = (e: Record<string, unknown>) => useOnlineStore.getState().handleEvent({ serverNow: NOW, ...e } as never);
+
+  it('события rematch_* меняют поля партии; rematch — id новой партии', async () => {
+    await finished();
+    ev({ type: 'rematch_offer', by: 'b' });
+    expect(useOnlineStore.getState().game!.rematchOfferBy).toBe('b');
+    ev({ type: 'rematch_cancelled', by: 'b' });
+    expect(useOnlineStore.getState().game!.rematchOfferBy).toBeNull();
+    ev({ type: 'rematch_offer', by: 'w' });
+    ev({ type: 'rematch_declined', by: 'b' });
+    expect(useOnlineStore.getState().game).toMatchObject({ rematchOfferBy: null, rematchDeclined: true });
+    expect(useOnlineStore.getState().rematchDeclinedBy).toBe('b');
+    ev({ type: 'rematch', gameId: 'g2' });
+    expect(useOnlineStore.getState().game!.rematchGameId).toBe('g2');
+  });
+
+  it('rematch(action) шлёт действие и берёт старую партию из ответа', async () => {
+    await finished();
+    mocked.rematch.mockResolvedValue(game({ ...FINISHED, rematchOfferBy: 'w' }));
+    await useOnlineStore.getState().rematch('offer');
+    expect(mocked.rematch).toHaveBeenCalledWith('g1', 'offer');
+    expect(useOnlineStore.getState()).toMatchObject({ rematchBusy: false, game: { rematchOfferBy: 'w' } });
+  });
+
+  it('свой отказ запоминается как свой', async () => {
+    await finished({ rematchOfferBy: 'b' });
+    mocked.rematch.mockResolvedValue(game({ ...FINISHED, rematchDeclined: true }));
+    await useOnlineStore.getState().rematch('decline');
+    expect(useOnlineStore.getState().rematchDeclinedBy).toBe('w');
+  });
+
+  it('ошибка (no_offer) — сверка через GET', async () => {
+    await finished();
+    mocked.rematch.mockRejectedValue(new ApiRequestError(409, 'no_offer', ''));
+    mocked.getGame.mockResolvedValue({ game: game({ ...FINISHED, rematchDeclined: true }), moves: [] });
+    await useOnlineStore.getState().rematch('accept');
+    expect(useOnlineStore.getState()).toMatchObject({ rematchBusy: false, game: { rematchDeclined: true } });
   });
 });

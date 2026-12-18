@@ -38,6 +38,8 @@ export interface LocalState {
 
   setPreset: (preset: PresetId) => void;
   start: (preset?: PresetId, now?: number) => void;
+  /** Реванш: новая партия с тем же таймером, цвета не меняются (контракт §3). */
+  rematch: (now?: number) => void;
   /** Ход стороны, чья очередь. false — нелегальный ход или партия уже кончилась (в т.ч. по флагу). */
   move: (uci: string, now?: number) => boolean;
   /** Проверка флага (зовёт тикер экрана). */
@@ -133,6 +135,8 @@ export const useLocalStore = create<LocalState>((set, get) => {
       set({ ...initial, loaded: true, phase: 'playing', preset: p.id, clock: startClock(p.timeControl), gameId: newGameId() });
       get().save(now);
     },
+
+    rematch: (now = Date.now()) => get().start(get().preset, now),
 
     move: (uci, now = Date.now()) => {
       if (get().phase !== 'playing' || checkFlag(now)) return false;

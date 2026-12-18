@@ -16,6 +16,24 @@ beforeEach(() => {
 });
 
 describe('aiStore', () => {
+  it('реванш: тот же уровень, цвет противоположный сыгранному (и при «случайно»)', () => {
+    store().setLevel(4);
+    store().setColorChoice('random');
+    store().start(() => 0.1);
+    expect(store().me).toBe('w');
+    const first = store().gameId;
+    store().resign();
+    store().rematch();
+    expect(store()).toMatchObject({ phase: 'playing', level: 4, me: 'b', moves: [], result: '*' });
+    expect(store().gameId).not.toBe(first);
+    expect(isAiTurn(store())).toBe(true);
+    // Сохранение — с новым цветом: после перезагрузки партия та же.
+    expect(JSON.parse(localStorage.getItem(AI_GAME_KEY)!)).toMatchObject({ me: 'b', level: 4 });
+    store().resign();
+    store().rematch();
+    expect(store().me).toBe('w');
+  });
+
   it('старт: цвет из выбора, «случайно» решает при старте', () => {
     store().setColorChoice('b');
     store().start();

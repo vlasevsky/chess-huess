@@ -146,7 +146,7 @@ describe('AiGame', () => {
     expect(screen.getByTestId('plate-me')).toHaveTextContent('чёрные');
   });
 
-  it('мат от ИИ → «Поражение», «Сменить уровень» возвращает к настройке', async () => {
+  it('мат от ИИ → «Поражение», «Новая партия» возвращает к настройке', async () => {
     bestMove.mockResolvedValueOnce('e7e5').mockResolvedValueOnce('d8h4');
     render(<AiGame />);
     click('Начать партию');
@@ -163,7 +163,7 @@ describe('AiGame', () => {
     click('Закрыть итог');
     expect(screen.queryByRole('dialog', { name: 'Итог партии' })).toBeNull();
     click('Итог партии');
-    click('Сменить уровень');
+    click('Новая партия');
     expect(screen.getByRole('form', { name: 'Против ИИ' })).toBeInTheDocument();
   });
 

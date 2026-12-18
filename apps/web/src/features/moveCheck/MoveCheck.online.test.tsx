@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeEngine, SECRET_BEST } from './fakeEngine';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock('@/features/online/api', () => ({
   ApiRequestError: class extends Error {},
   api: { me: vi.fn(), getGame: vi.fn() },

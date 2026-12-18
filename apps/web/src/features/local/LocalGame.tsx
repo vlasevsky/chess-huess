@@ -295,30 +295,27 @@ function LocalResult() {
       meta={movesMeta(plies, presetById(preset)?.label)}
     >
       <ReviewButton />
-      {canReview ? (
-        <div className="row">
-          <LocalAgainButtons />
-        </div>
-      ) : (
-        <LocalAgainButtons primary />
-      )}
+      <LocalAgainButtons primary={!canReview} />
       <ReviewNote />
     </ResultCard>
   );
 }
 
-/** «Новая партия» и «Сменить таймер»: в карточке итога и в подвале разбора. */
+/**
+ * «Реванш» и «Новая партия»: в карточке итога и в подвале разбора. Реванш на одном экране —
+ * тот же таймер, цвета те же (контракт §3, «Реванш»); «Новая партия» — к выбору таймера.
+ */
 function LocalAgainButtons({ primary = false }: { primary?: boolean }) {
   const store = useLocalStore.getState();
   return (
-    <>
-      <button type="button" className={primary ? 'btn primary block' : 'btn block'} onClick={() => store.start()}>
-        Новая партия
+    <div className="row">
+      <button type="button" className={primary ? 'btn primary block' : 'btn block'} onClick={() => store.rematch()}>
+        Реванш
       </button>
       <button type="button" className="btn block" onClick={() => store.toSetup()}>
-        Сменить таймер
+        Новая партия
       </button>
-    </>
+    </div>
   );
 }
 

@@ -35,6 +35,8 @@ export interface AiState {
   setLevel: (level: AiLevel) => void;
   setColorChoice: (choice: ColorChoice) => void;
   start: (random?: () => number) => void;
+  /** Реванш: тот же уровень, цвет противоположный фактическому в прошлой партии (контракт §3). */
+  rematch: () => void;
   /** Ход стороны, чья очередь (игрока или ИИ). false — нелегальный ход или партия не идёт. */
   move: (uci: string) => boolean;
   /** Игрок сдаётся (в любой момент партии, в том числе пока ИИ думает). */
@@ -130,6 +132,12 @@ export const useAiStore = create<AiState>((set, get) => {
     start: (random = Math.random) => {
       const { colorChoice } = get();
       const me: Color = colorChoice === 'random' ? (random() < 0.5 ? 'w' : 'b') : colorChoice;
+      set({ ...initialGame, loaded: true, phase: 'playing', me, gameId: newGameId() });
+      writeSaved(get());
+    },
+
+    rematch: () => {
+      const me: Color = get().me === 'w' ? 'b' : 'w';
       set({ ...initialGame, loaded: true, phase: 'playing', me, gameId: newGameId() });
       writeSaved(get());
     },

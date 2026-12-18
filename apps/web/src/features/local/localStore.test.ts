@@ -127,10 +127,12 @@ describe('сохранение в localStorage', () => {
     expect(localStorage.getItem(LOCAL_GAME_KEY)).toBeNull();
   });
 
-  it('«Новая партия» с тем же таймером, «Сменить таймер» — на экран настройки', () => {
+  it('«Реванш» с тем же таймером, «Новая партия» — на экран настройки', () => {
     store().start('10+0', 0);
+    const first = store().gameId;
     store().resign(0);
-    store().start();
+    store().rematch(0);
+    expect(store().gameId).not.toBe(first);
     expect(store()).toMatchObject({ phase: 'playing', preset: '10+0', moves: [] });
     expect(store().clock).toEqual({ w: 600_000, b: 600_000, runningSince: null });
     store().resign(0);
