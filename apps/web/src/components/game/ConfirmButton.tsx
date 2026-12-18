@@ -24,7 +24,7 @@ export function ConfirmButton({
   onConfirm: () => void;
   disabled?: boolean;
   danger?: boolean;
-  /** Значок перед подписью (флажок у «Сдаться»). */
+  /** Значок перед подписью. */
   icon?: ReactNode;
 }) {
   const [armedAt, setArmedAt] = useState<number | null>(null);

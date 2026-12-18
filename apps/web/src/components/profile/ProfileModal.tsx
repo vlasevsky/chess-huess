@@ -9,6 +9,7 @@ import { syncProfile } from '@/features/profile/sync';
 import { useSettings } from '@/features/settings/settingsStore';
 import { CheckIcon, CloseIcon } from '@/components/ui/icons';
 import { Avatar } from './Avatar';
+import { trapFocus } from '@/components/ui/focusTrap';
 
 /**
  * Модалка профиля и настроек (docs/design/profile.md): аватарка, ник, «доступные ходы», «автоферзь»,
@@ -201,25 +202,4 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
     </div>,
     document.body,
   );
-}
-
-const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), [href], [tabindex]:not([tabindex="-1"])';
-
-/** Tab не уходит за пределы модалки. */
-function trapFocus(e: React.KeyboardEvent, root: HTMLElement | null) {
-  if (!root) return;
-  // Радио-группа даёт в Tab-порядок только выбранную кнопку.
-  const items = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (el) => !(el instanceof HTMLInputElement && el.type === 'radio' && !el.checked),
-  );
-  const first = items[0];
-  const last = items.at(-1);
-  if (!first || !last) return;
-  if (e.shiftKey && document.activeElement === first) {
-    e.preventDefault();
-    last.focus();
-  } else if (!e.shiftKey && document.activeElement === last) {
-    e.preventDefault();
-    first.focus();
-  }
 }

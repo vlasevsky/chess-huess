@@ -33,3 +33,7 @@ export function localResultText(result: GameResult, reason: EndReason | null, fl
   const why = reason ? WIN_REASON[reason] : undefined;
   return why ? `Победа ${SIDE[winner].gen} — ${why}` : `Победа ${SIDE[winner].gen}`;
 }
+
+/** Уточнение в вопросе «Сдаться?» на одном экране: сдаётся сторона, чей сейчас ход (CHE-72). */
+export const localResignDetail = (turn: Color) =>
+  `Сдаются ${SIDE[turn].nom.toLowerCase()}, побеждают ${SIDE[turn === 'w' ? 'b' : 'w'].nom.toLowerCase()}.`;

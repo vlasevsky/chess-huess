@@ -978,6 +978,13 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   animation: modal-in var(--t-base) var(--ease-out);
 }
 .modal form { display: flex; flex-direction: column; min-height: 0; }
+/* Подтверждение сдачи (CHE-72): вопрос «да/нет» поверх партии. */
+.confirm-modal { width: min(420px, calc(100vw - 32px)); align-items: center; gap: 10px; padding: 26px 24px 22px; text-align: center; }
+.confirm-modal .h2 { margin: 0; text-wrap: balance; }
+.confirm-icon { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; color: var(--danger); background: var(--danger-bg); border: 1px solid var(--danger); }
+.confirm-detail { margin: 0; color: var(--fg-muted); }
+.confirm-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-top: 10px; }
+.confirm-acts .btn { min-height: 46px; font-size: 19px; }
 @keyframes modal-in { from { transform: translateY(8px) scale(0.98); opacity: 0; } }
 .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 16px 14px 24px; border-bottom: 1px solid var(--gold-line-soft); }
 .x { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--fg-muted); transition: color var(--t-fast), background-color var(--t-fast); }

@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBoardStore } from '@/components/board/game/boardStore';
-import { CONFIRM_ARM_MS } from '@/components/game/ConfirmButton';
 
 // WebGL в jsdom нет — подменяем саму сцену.
 vi.mock('@/components/board/GameBoard', () => ({
@@ -59,12 +58,14 @@ describe('LocalGame', () => {
     expect(screen.getByRole('timer', { name: 'Часы: чёрные' })).toHaveTextContent('5:00');
   });
 
-  it('сдача в 2 клика → итог поверх доски → «Сменить таймер»', () => {
+  it('сдача через вопрос «да/нет» → итог поверх доски → «Сменить таймер»', () => {
     render(<LocalGame />);
     click('Начать партию');
     click('Сдаться');
-    act(() => vi.advanceTimersByTime(CONFIRM_ARM_MS));
-    click('Точно сдаться?');
+    expect(screen.getByRole('alertdialog', { name: 'Вы уверены, что хотите сдаться?' })).toHaveTextContent(
+      'Сдаются белые, побеждают чёрные.',
+    );
+    click('Да');
     expect(screen.getByRole('dialog', { name: 'Итог партии' })).toHaveTextContent('Белые сдались');
     expect(screen.queryByRole('button', { name: 'Сдаться' })).toBeNull();
     click('Сменить таймер');
