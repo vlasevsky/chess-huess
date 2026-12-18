@@ -1,0 +1,89 @@
+'use client';
+
+import type { EndReason, FEN, GameResult, UCI } from '@chess/contract';
+import { useEffect, useMemo } from 'react';
+import { useBoardStore } from '@/components/board/game/boardStore';
+import { buildReviewGame, canReview, navKey, type ReviewGame } from './model';
+import { useReviewStore } from './reviewStore';
+
+/**
+ * Экран партии отдаёт законченную партию: разбор стартует сразу в фоне (docs/design/review.md,
+ * «Поток»). null — партия идёт или разбора нет; уход с экрана отменяет разбор.
+ */
+export function useReviewSource(game: ReviewGame | null) {
+  const key = game?.key ?? null;
+  useEffect(() => {
+    const s = useReviewStore.getState();
+    if (game) s.prepare(game);
+    else if (s.game) s.reset();
+    // Партию определяет ключ; новый объект с тем же ключом — та же партия.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  useEffect(() => () => useReviewStore.getState().reset(), []);
+}
+
+/**
+ * Законченная партия режима → разбор. `over` — партия окончена (не отменена); ходы в UCI.
+ * Короткая партия (меньше 2 ходов у стороны) разбора не получает.
+ */
+export function useReviewGame(over: boolean, ucis: readonly UCI[], result: GameResult, endReason: EndReason | null, initialFen?: FEN) {
+  const key = over ? [result, endReason ?? '', initialFen ?? '', ucis.join(' ')].join('|') : null;
+  const game = useMemo(() => {
+    if (key === null) return null;
+    const g = buildReviewGame(key, ucis, result, endReason, initialFen);
+    return canReview(g.plies) ? g : null;
+    // Всё, от чего зависит партия, уже в ключе.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  useReviewSource(game);
+}
+
+/** Открыт ли экран разбора. */
+export function useReviewOpen(): boolean {
+  return useReviewStore((s) => s.open);
+}
+
+/**
+ * Пока открыт разбор, доска показывает позицию выбранного хода (без анимации — листание
+ * мгновенное). Если экран партии перезагрузил позицию (сверка с сервером), вернём выбранную.
+ */
+export function useReviewScene() {
+  const open = useReviewStore((s) => s.open);
+  const ply = useReviewStore((s) => s.ply);
+  const game = useReviewStore((s) => s.game);
+  const sceneGen = useBoardStore((s) => s.generation);
+  const scenePly = useBoardStore((s) => s.ply);
+  useEffect(() => {
+    if (!open || !game) return;
+    const scene = useBoardStore.getState();
+    if (scene.ply === ply) return;
+    scene.loadMoves(game.plies.slice(0, ply).map((p) => [p.uci, p.san] as const));
+  }, [open, ply, game, sceneGen, scenePly]);
+}
+
+/** Позиция для плашек (взятые фигуры, перевес): на разборе — выбранного хода. */
+export function useReviewFen(fallback: FEN): FEN {
+  return useReviewStore((s) => {
+    if (!s.open || !s.game) return fallback;
+    return s.ply === 0 ? s.game.initialFen : (s.game.plies[s.ply - 1]?.fenAfter ?? fallback);
+  });
+}
+
+/** ← → Home End листают ходы, пока открыт разбор и нет модалки или меню поверх. */
+export function useReviewKeys() {
+  const open = useReviewStore((s) => s.open);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      const where = navKey(e);
+      if (!where || e.defaultPrevented) return;
+      if (useReviewStore.getState().shareOpen || document.querySelector('[aria-modal="true"]')) return;
+      const t = e.target;
+      if (t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      useReviewStore.getState().go(where);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+}

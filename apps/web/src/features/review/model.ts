@@ -1,0 +1,222 @@
+// Модель Game Review (CHE-45, docs/design/review.md): партия для разбора, навигация по ходам,
+// подписи итога и главный ход стороны для карточки. Чистые функции, без React.
+import { createGame, MOVE_BADGE, nextPly, START_FEN, type MoveBadge, type SideSummary } from '@chess/chess-core';
+import type { Analysis, Color, EndReason, FEN, GameResult, MoveAnalysis, SAN, UCI } from '@chess/contract';
+
+export interface ReviewPly {
+  /** Номер полухода в партии, 1.. */
+  ply: number;
+  color: Color;
+  san: SAN;
+  uci: UCI;
+  from: string;
+  to: string;
+  /** «22.» у белых, «22…» у чёрных. */
+  no: string;
+  fenBefore: FEN;
+  fenAfter: FEN;
+}
+
+/** Законченная партия, которую разбираем: ходы, PGN для `analyzeGame` и итог. */
+export interface ReviewGame {
+  /** Ключ партии: смена ключа — новый разбор. */
+  key: string;
+  initialFen: FEN;
+  plies: ReviewPly[];
+  pgn: string;
+  result: GameResult;
+  endReason: EndReason | null;
+}
+
+/** Партия для разбора из ходов в UCI. Нелегальный ход обрывает список (на него разбора нет). */
+export function buildReviewGame(
+  key: string,
+  ucis: readonly UCI[],
+  result: GameResult,
+  endReason: EndReason | null,
+  initialFen: FEN = START_FEN,
+): ReviewGame {
+  const rules = createGame(initialFen);
+  const plies: ReviewPly[] = [];
+  for (const uci of ucis) {
+    const fenBefore = rules.fen();
+    const color = rules.turn();
+    const fullmove = fenBefore.split(' ')[5] ?? '1';
+    const m = rules.move(uci);
+    if (!m) break;
+    plies.push({
+      ply: plies.length + 1,
+      color,
+      san: m.san,
+      uci: m.uci,
+      from: m.uci.slice(0, 2),
+      to: m.uci.slice(2, 4),
+      no: `${fullmove}${color === 'w' ? '.' : '…'}`,
+      fenBefore,
+      fenAfter: rules.fen(),
+    });
+  }
+  // Результат — в заголовке: summarizeGame берёт из него сдачу и время (README chess-core).
+  const pgn = `[Result "${result}"]\n${rules.pgn()}`;
+  return { key, initialFen, plies, pgn, result, endReason };
+}
+
+/** Разбор есть, если у каждой стороны хотя бы 2 хода (docs/design/review.md, «Короткая партия»). */
+export function canReview(plies: readonly { color: Color }[]): boolean {
+  let w = 0;
+  let b = 0;
+  for (const p of plies) {
+    if (p.color === 'w') w++;
+    else b++;
+  }
+  return w >= 2 && b >= 2;
+}
+
+export type NavTarget = 'first' | 'prev' | 'next' | 'last';
+
+/** Следующая позиция навигации: 0 — начальная позиция, `total` — после последнего хода. */
+export function navigate(ply: number, total: number, where: NavTarget): number {
+  if (where === 'first') return 0;
+  if (where === 'last') return total;
+  return Math.max(0, Math.min(total, ply + (where === 'prev' ? -1 : 1)));
+}
+
+const KEYS: Readonly<Record<string, NavTarget>> = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'last' };
+
+/** Клавиша навигации: ← → — ход назад/вперёд, Home/End — к началу и концу. */
+export function navKey(e: { key: string; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }): NavTarget | null {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return null;
+  return KEYS[e.key] ?? null;
+}
+
+/** Ход движка в SAN из позиции до хода; нелегальный или пустой — null. */
+export function sanOf(fen: FEN, uci: UCI): SAN | null {
+  if (!uci) return null;
+  return createGame(fen).legalMoves().find((m) => m.uci === uci)?.san ?? null;
+}
+
+/** Что показать на доске и в блоке «Текущий ход» для полухода с оценкой. */
+export interface PlyVerdict {
+  badge: MoveBadge;
+  /** Стрелка лучшего хода; null — сыгран лучший ход. */
+  arrow: [from: string, to: string] | null;
+  bestSan: SAN | null;
+}
+
+export function plyVerdict(p: ReviewPly, a: MoveAnalysis | undefined): PlyVerdict | null {
+  if (!a) return null;
+  const badge = MOVE_BADGE[a.classification];
+  const best = a.bestMove && a.bestMove !== p.uci ? a.bestMove : null;
+  return {
+    badge,
+    arrow: best ? [best.slice(0, 2), best.slice(2, 4)] : null,
+    bestSan: best ? sanOf(p.fenBefore, best) : null,
+  };
+}
+
+/** Вторая строка блока «Текущий ход» без стрелки: лучший ход или ход по плану. */
+export function verdictNote(v: PlyVerdict): string {
+  return v.badge.rate === 'good' ? 'Ход по плану' : 'Лучший ход в позиции';
+}
+
+/** Разбор для полухода `ply` (1..); разбор идёт по порядку, поэтому индекс — ply − 1. */
+export function analysisAt(analysis: Analysis | null, ply: number): MoveAnalysis | undefined {
+  return analysis?.moves[ply - 1];
+}
+
+/** Точка графика — ключевой момент: «22… Qb3 — Зевок». */
+export function momentLabel(p: ReviewPly, badge: MoveBadge): string {
+  return `${p.no} ${p.san} — ${badge.label}`;
+}
+
+const SIDE = { w: 'белые', b: 'чёрные' } as const;
+const SIDE_GEN = { w: 'белых', b: 'чёрных' } as const;
+const NEUTRAL: Partial<Record<EndReason, string>> = {
+  checkmate: 'Мат',
+  stalemate: 'Пат',
+  insufficient_material: 'Недостаточно материала',
+  threefold: 'Троекратное повторение',
+  fifty_moves: 'Правило 50 ходов',
+  agreement: 'Ничья по согласию',
+};
+
+function winnerOf(result: GameResult): Color | null {
+  return result === '1-0' ? 'w' : result === '0-1' ? 'b' : null;
+}
+
+/** Заголовок ленты карточки: «Победа белых» / «Победа чёрных» / «Ничья». */
+export function cardTitle(result: GameResult): string {
+  const w = winnerOf(result);
+  if (w) return `Победа ${SIDE_GEN[w]}`;
+  return result === '1/2-1/2' ? 'Ничья' : 'Партия окончена';
+}
+
+/** Причина без «я/соперник» — для карточки, одинаковой у обоих: «Чёрные сдались». */
+export function neutralReason(result: GameResult, reason: EndReason | null): string {
+  const w = winnerOf(result);
+  const loser: Color | null = w ? (w === 'w' ? 'b' : 'w') : null;
+  if (reason === 'resign' && loser) return `${capital(SIDE[loser])} сдались`;
+  if (reason === 'timeout') return loser ? `У ${SIDE_GEN[loser]} вышло время` : 'Время вышло';
+  return (reason && NEUTRAL[reason]) ?? '';
+}
+
+/**
+ * Строка итога в панели разбора: «**Победа** · соперник сдался». `me` — мой цвет;
+ * null — на одном экране или зритель: «Победа белых · чёрные сдались».
+ */
+export function reviewHeadline(result: GameResult, reason: EndReason | null, me: Color | null): { lead: string; reason: string } {
+  const w = winnerOf(result);
+  const lead = !w ? (result === '1/2-1/2' ? 'Ничья' : 'Партия окончена') : me ? (w === me ? 'Победа' : 'Поражение') : `Победа ${SIDE_GEN[w]}`;
+  const loser: Color | null = w ? (w === 'w' ? 'b' : 'w') : null;
+  let why = neutralReason(result, reason).toLowerCase();
+  if (me && loser && reason === 'resign') why = loser === me ? 'вы сдались' : 'соперник сдался';
+  if (me && loser && reason === 'timeout') why = loser === me ? 'у вас вышло время' : 'у соперника вышло время';
+  if (result === '1/2-1/2' && reason === 'agreement') why = 'по согласию';
+  return { lead, reason: why };
+}
+
+function capital(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** Главный ход стороны на карточке: лучший ход (CHE-41), иначе главный промах, иначе «Без ошибок». */
+export interface CardMoment {
+  kind: 'best' | 'miss' | 'clean';
+  ply: ReviewPly | null;
+  badge: MoveBadge | null;
+}
+
+export function cardMoment(summary: SideSummary, plies: readonly ReviewPly[]): CardMoment {
+  const h = summary.bestMove ?? summary.mainMiss;
+  const ply = h ? plies.find((p) => p.ply === indexOfPly(plies, h.ply, h.san)) ?? null : null;
+  if (!h || !ply) return { kind: 'clean', ply: null, badge: null };
+  return { kind: summary.bestMove ? 'best' : 'miss', ply, badge: MOVE_BADGE[h.classification] };
+}
+
+/**
+ * `MoveHighlight.ply` в chess-core — номер полухода по FEN (с учётом номера хода в позиции),
+ * у обычной партии совпадает с нашим. Для партии с [FEN] ищем по SAN рядом.
+ */
+function indexOfPly(plies: readonly ReviewPly[], ply: number, san: SAN): number {
+  const direct = plies[ply - 1];
+  if (direct && direct.san === san) return ply;
+  const offset = plies.length ? nextPly(plies[0]!.fenBefore) - 1 : 0;
+  return ply - offset;
+}
+
+/** Имя файла карточки: chess-huess-2026-12-18.png (дата по местному времени). */
+export function cardFileName(date: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `chess-huess-${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}.png`;
+}
+
+/** «18.12.2026». */
+export function cardDate(date: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(date.getDate())}.${p(date.getMonth() + 1)}.${date.getFullYear()}`;
+}
+
+/** «28-й ход» — подпись конца графика. */
+export function lastMoveCaption(plies: number): string {
+  return `${Math.ceil(plies / 2)}-й ход`;
+}

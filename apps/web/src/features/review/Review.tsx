@@ -1,0 +1,343 @@
+'use client';
+
+import type { MoveRate } from '@chess/chess-core';
+import type { Color } from '@chess/contract';
+import { useMemo, useRef, type ReactNode } from 'react';
+import { squareToView } from '@/components/board/game/coords';
+import { useBoardStore } from '@/components/board/game/boardStore';
+import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
+import { AlertIcon, FirstIcon, LastIcon, NextIcon, PrevIcon, RetryIcon, ShareIcon } from '@/components/ui/icons';
+import { analysisAt, plyVerdict, reviewHeadline, verdictNote, type PlyVerdict, type ReviewPly } from './model';
+import { BestArrow, EvalGraph, formatAccuracy, RateMark, ReviewAvatar, SIDE_NAME, titleOf, useGraphDots, type ReviewPlayer } from './parts';
+import { useReviewKeys } from './hooks';
+import { useReviewStore } from './reviewStore';
+import { ShareModal } from './ShareModal';
+
+/** Строка «Победа · соперник сдался · 28 ходов · 5+0». */
+export function useHeadline(me: Color | null) {
+  const game = useReviewStore((s) => s.game);
+  return game ? reviewHeadline(game.result, game.endReason, me) : null;
+}
+
+/** Полуход с оценкой, если разбор до него дошёл. */
+function useVerdict(ply: number): { p: ReviewPly | null; v: PlyVerdict | null } {
+  const game = useReviewStore((s) => s.game);
+  const analysis = useReviewStore((s) => s.analysis);
+  return useMemo(() => {
+    const p = game?.plies[ply - 1] ?? null;
+    return { p, v: p ? plyVerdict(p, analysisAt(analysis, ply)) : null };
+  }, [game, analysis, ply]);
+}
+
+/**
+ * Слой разбора поверх доски (UX/UI §3.4): клетка «куда» цветом оценки, бейдж-кружок в её
+ * правом верхнем углу и стрелка лучшего хода. «Откуда» — обычная подсветка последнего хода.
+ * Без анимации, кроме появления бейджа (360 мс, прерывается следующим ходом).
+ */
+export function ReviewBoardLayer() {
+  const open = useReviewStore((s) => s.open);
+  const ply = useReviewStore((s) => s.ply);
+  const orientation = useBoardStore((s) => s.orientation);
+  const { p, v } = useVerdict(ply);
+  if (!open || !p || !v) return null;
+  const to = squareToView(p.to, orientation);
+  const rate = v.badge.rate;
+  return (
+    <>
+      {/* Клетка доски — кнопка ChessBoard: красим её подложку, фигура остаётся поверх. */}
+      <style>{`.board-box .cb-sq[data-square="${p.to}"]::before{background:color-mix(in srgb,var(--rate-${rate}) 46%,transparent)}`}</style>
+      <div className="rv-layer" data-testid="review-layer" data-rate={rate} data-square={p.to}>
+        {v.arrow && <BestArrow from={v.arrow[0]} to={v.arrow[1]} orientation={orientation} />}
+        <div className="rv-sq-badge" style={{ left: `${to.col * 12.5}%`, top: `${to.row * 12.5}%` }}>
+          <RateMark key={`${ply}`} rate={rate} mark={v.badge.mark} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+const CATS: { rate: MoveRate; label: string }[] = [
+  { rate: 'brilliant', label: 'Блестящие' },
+  { rate: 'great', label: 'Отличные' },
+  { rate: 'mistake', label: 'Ошибки' },
+  { rate: 'blunder', label: 'Зевки' },
+];
+
+const MARKS: Record<MoveRate, string> = { brilliant: '!!', great: '!', good: '✓', mistake: '?', blunder: '??' };
+
+/** Сравнение игроков: точность, титул, сводка категорий. Белые слева, чёрные справа. */
+function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
+  const status = useReviewStore((s) => s.status);
+  const summary = useReviewStore((s) => s.summary);
+  const col = (c: Color) => {
+    const s = summary?.[c];
+    return (
+      <div className={`rv-pl ${c}`} data-testid={`review-${c}`}>
+        <div className="who">
+          <ReviewAvatar avatar={players[c].avatar} size={32} />
+          <span>{players[c].name}</span>
+        </div>
+        <div className="acc">
+          {s ? (
+            <>
+              {formatAccuracy(s.accuracy)}
+              <small>%</small>
+            </>
+          ) : status === 'error' ? (
+            <span className="none">—</span>
+          ) : (
+            <span className="skel" aria-label="считаем" />
+          )}
+        </div>
+        <div className="acc-lbl">точность · {SIDE_NAME[c]}</div>
+        {s && <div className="title-chip">«{titleOf(s.title)}»</div>}
+      </div>
+    );
+  };
+  return (
+    <section className="rv-duel" aria-label="Сравнение игроков">
+      {col('w')}
+      {col('b')}
+      {summary && (
+        <div className="cats" aria-label="Ходы по категориям: белые — слева, чёрные — справа">
+          {CATS.map(({ rate, label }) => (
+            <div key={rate} data-testid={`cat-${rate}`}>
+              <span className={`cw${summary.w.counts[rate] ? '' : ' zero'}`}>{summary.w.counts[rate]}</span>
+              <span className="cl">
+                <RateMark rate={rate} mark={MARKS[rate]} />
+                {label}
+              </span>
+              <span className={`cb${summary.b.counts[rate] ? '' : ' zero'}`}>{summary.b.counts[rate]}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** График, прогресс движка или ошибка разбора. */
+function AnalysisBlock() {
+  const status = useReviewStore((s) => s.status);
+  const done = useReviewStore((s) => s.done);
+  const total = useReviewStore((s) => s.total);
+  const curve = useReviewStore((s) => s.curve);
+  const ply = useReviewStore((s) => s.ply);
+  const dots = useGraphDots();
+  if (status === 'done') {
+    return <EvalGraph curve={curve} dots={dots} cur={ply} onPick={(p) => useReviewStore.getState().setPly(p)} />;
+  }
+  if (status === 'error') {
+    return (
+      <div className="notice" role="alert">
+        <AlertIcon />
+        <div>
+          <b>Не удалось разобрать партию</b>
+          <p>
+            {done > 0 ? `Движок остановился на ${done}-м полуходе. ` : ''}Ходы можно листать и без оценок.
+          </p>
+          <div className="row">
+            <button type="button" className="btn" onClick={() => useReviewStore.getState().retry()}>
+              <RetryIcon />
+              Повторить разбор
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return (
+    <div className="rv-progress" role="status">
+      <div className="t">
+        <span>Разбираем партию…</span>
+        <b>
+          {done} из {total}
+        </b>
+      </div>
+      <div className="bar" aria-hidden>
+        <i style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+/** Текущий ход: значок, «22… Qb3 Зевок», ниже «→ Лучше: Na3». */
+function CurrentMove() {
+  const ply = useReviewStore((s) => s.ply);
+  const status = useReviewStore((s) => s.status);
+  const { p, v } = useVerdict(ply);
+  let body: ReactNode;
+  let rate: MoveRate | undefined;
+  if (!p) {
+    body = (
+      <div>
+        <div className="l1">Начальная позиция</div>
+        <div className="l2">Листайте ходы или выберите момент на графике.</div>
+      </div>
+    );
+  } else if (!v) {
+    body = (
+      <div>
+        <div className="l1">
+          <span className="no">{p.no}</span>
+          {p.san}
+        </div>
+        <div className="l2">{status === 'error' ? 'Оценки нет: разбор не удался.' : 'Оценка появится, когда движок дойдёт до хода.'}</div>
+      </div>
+    );
+  } else {
+    rate = v.badge.rate;
+    body = (
+      <>
+        <RateMark rate={v.badge.rate} mark={v.badge.mark} />
+        <div className="l1">
+          <span className="no">{p.no}</span>
+          {p.san}
+          <span className="word">{v.badge.label}</span>
+        </div>
+        <div className="l2">
+          {v.arrow && v.bestSan ? (
+            <>
+              <span className="arr" aria-hidden />
+              Лучше: <b>{v.bestSan}</b>
+            </>
+          ) : (
+            verdictNote(v)
+          )}
+        </div>
+      </>
+    );
+  }
+  return (
+    <div className={`rv-cur${rate ? '' : ' none'}`} data-rate={rate} aria-live="polite" data-testid="review-current">
+      {body}
+    </div>
+  );
+}
+
+/** Кнопки `|<` `<` `>` `>|`; на краях партии крайние неактивны. */
+function NavRow() {
+  const ply = useReviewStore((s) => s.ply);
+  const total = useReviewStore((s) => s.game?.plies.length ?? 0);
+  const go = useReviewStore.getState().go;
+  return (
+    <>
+      <div className="rv-nav" role="group" aria-label="Навигация по ходам">
+        <button type="button" className="btn" aria-label="К началу партии" title="К началу (Home)" disabled={ply === 0} onClick={() => go('first')}>
+          <FirstIcon />
+        </button>
+        <button type="button" className="btn" aria-label="Предыдущий ход" title="Предыдущий ход (←)" disabled={ply === 0} onClick={() => go('prev')}>
+          <PrevIcon />
+        </button>
+        <button type="button" className="btn" aria-label="Следующий ход" title="Следующий ход (→)" disabled={ply >= total} onClick={() => go('next')}>
+          <NextIcon />
+        </button>
+        <button type="button" className="btn" aria-label="К концу партии" title="К концу (End)" disabled={ply >= total} onClick={() => go('last')}>
+          <LastIcon />
+        </button>
+      </div>
+      <p className="rv-kbd">
+        Клавиши <kbd>←</kbd> <kbd>→</kbd> — по ходам, <kbd>Home</kbd> <kbd>End</kbd> — к началу и концу
+      </p>
+    </>
+  );
+}
+
+/**
+ * Панель разбора (docs/design/review.md): заголовок и итог, сравнение игроков, график,
+ * текущий ход, навигация; в подвале «Поделиться карточкой» и действия режима.
+ */
+export function ReviewPanel({
+  players,
+  me,
+  meta,
+  actions,
+}: {
+  players: Record<Color, ReviewPlayer>;
+  /** Мой цвет; null — на одном экране или зритель. */
+  me: Color | null;
+  /** «28 ходов · 5+0». */
+  meta: string;
+  /** Ряд под «Поделиться»: новая партия, смена уровня и т. п. */
+  actions: ReactNode;
+}) {
+  useReviewKeys();
+  const status = useReviewStore((s) => s.status);
+  const shareOpen = useReviewStore((s) => s.shareOpen);
+  const headline = useHeadline(me);
+  const shareRef = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <PanelBody>
+        <div>
+          <h1 className="h2">Разбор партии</h1>
+          {headline && (
+            <p className="rv-sub">
+              <b>{headline.lead}</b>
+              {[headline.reason, meta].filter(Boolean).map((t) => ` · ${t}`)}
+            </p>
+          )}
+        </div>
+        <Duel players={players} />
+        <AnalysisBlock />
+        <CurrentMove />
+        <NavRow />
+      </PanelBody>
+      <PanelFoot>
+        <div className="rv-foot">
+          <button
+            ref={shareRef}
+            type="button"
+            className="btn primary block"
+            disabled={status !== 'done'}
+            onClick={() => useReviewStore.getState().setShareOpen(true)}
+          >
+            <ShareIcon />
+            Поделиться карточкой
+          </button>
+          <div className="row">{actions}</div>
+        </div>
+      </PanelFoot>
+      {shareOpen && (
+        <ShareModal
+          players={players}
+          meta={meta}
+          onClose={() => {
+            useReviewStore.getState().setShareOpen(false);
+            shareRef.current?.focus();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** Есть ли разбор у законченной партии (короткая партия — нет, docs/design/review.md). */
+export function useCanReview(): boolean {
+  return useReviewStore((s) => s.game !== null);
+}
+
+/** «Разобрать партию» — главная кнопка карточки итога. Разбора нет — кнопки нет. */
+export function ReviewButton() {
+  const can = useCanReview();
+  if (!can) return null;
+  return (
+    <button type="button" className="btn primary block" onClick={() => useReviewStore.getState().openReview()}>
+      Разобрать партию
+    </button>
+  );
+}
+
+/** Строка под кнопками итога: разбор считается в фоне. */
+export function ReviewNote() {
+  const can = useCanReview();
+  const status = useReviewStore((s) => s.status);
+  if (!can) return null;
+  return (
+    <p className="rv-bg-note" aria-live="polite">
+      {status === 'loading' && <span className="spin" aria-hidden />}
+      {status === 'done' ? 'Разбор готов' : status === 'error' ? 'Разбор не удался, его можно повторить' : 'Разбор уже готовится'}
+    </p>
+  );
+}
