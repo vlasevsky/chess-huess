@@ -27,11 +27,10 @@ export async function play(page: Page, uci: string) {
 
 export const moveList = (page: Page) => page.locator('.play-moves');
 
-/** Сдаться: подтверждение в 2 клика, второй не раньше чем через 300 мс (ConfirmButton). */
+/** Сдаться: «Вы уверены, что хотите сдаться?» → «Да» (CHE-72). */
 export async function resign(page: Page) {
   await page.getByRole('button', { name: 'Сдаться' }).click();
-  const confirm = page.getByRole('button', { name: 'Точно сдаться?' });
-  await expect(confirm).toBeVisible();
-  await page.waitForTimeout(400);
-  await confirm.click();
+  const dialog = page.getByRole('alertdialog', { name: 'Вы уверены, что хотите сдаться?' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Да' }).click();
 }

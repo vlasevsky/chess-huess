@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBoardStore } from '@/components/board/game/boardStore';
-import { CONFIRM_ARM_MS } from '@/components/game/ConfirmButton';
 
 // WebGL в jsdom нет — подменяем саму сцену.
 vi.mock('@/components/board/GameBoard', () => ({
@@ -179,8 +178,7 @@ describe('AiGame', () => {
     square('e2');
     square('e4');
     click('Сдаться');
-    act(() => vi.advanceTimersByTime(CONFIRM_ARM_MS));
-    click('Точно сдаться?');
+    click('Да');
     expect(signal?.aborted).toBe(true);
     expect(screen.getByRole('dialog', { name: 'Итог партии' })).toHaveTextContent('Вы сдались');
   });

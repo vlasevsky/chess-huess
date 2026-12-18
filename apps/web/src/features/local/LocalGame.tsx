@@ -16,7 +16,7 @@ import { choosePromotion } from '@/features/game/promotion';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
 import { presetById, remaining } from './clock';
 import { rulesOf, turnOf, useLocalStore } from './localStore';
-import { localResultText, sideName } from './texts';
+import { localResignDetail, localResultText, sideName } from './texts';
 
 /** Как часто перерисовываем часы и проверяем флаг. */
 const TICK_MS = 100;
@@ -232,7 +232,7 @@ function LocalPanel() {
         ) : (
           <div className="actions">
             <AgreeDrawButton onAgree={() => store.agreeDraw()} />
-            <ResignButton onResign={() => store.resign()} />
+            <ResignButton onResign={() => store.resign()} detail={localResignDetail(turn)} />
             <FlipBoardButton />
           </div>
         )}
