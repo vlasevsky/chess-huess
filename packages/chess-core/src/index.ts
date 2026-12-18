@@ -13,6 +13,8 @@ export { PIECE_VALUES, materialOf, type CapturedPiece, type Material } from './m
 export {
   DEFAULT_ENGINE_URL,
   ENGINE_NAME,
+  ENGINE_HASH_MB,
+  ENGINE_THREADS,
   createEngine,
   createWorkerTransport,
   type Engine,

@@ -32,8 +32,9 @@ function throwIfAborted(signal?: AbortSignal): void {
 
 /**
  * Разбор партии: одна оценка `evaluate(fen, { depth, multiPv: 1 })` на каждую позицию
- * (N ходов → N + 1 позиция), затем класс и точность каждого хода. Детерминирован при
- * одинаковых оценках движка.
+ * (N ходов → N + 1 позиция) по порядку от начальной, затем класс и точность каждого хода.
+ * Детерминирован (контракт §5): только `go depth`, движок `Threads=1` с фиксированным `Hash`,
+ * перед первой позицией — `ucinewgame`.
  */
 export async function analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<Analysis> {
   const { depth, onProgress, signal } = opts;
@@ -47,7 +48,8 @@ export async function analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<An
     const evals: EvaluateResult[] = [];
     for (let i = 0; i < fens.length; i++) {
       throwIfAborted(signal);
-      evals.push(await engine.evaluate(fens[i]!, { depth, multiPv: 1, signal }));
+      // Первая позиция — с `ucinewgame`: чистый хеш и для своего, и для чужого движка (контракт §5).
+      evals.push(await engine.evaluate(fens[i]!, { depth, multiPv: 1, signal, newGame: i === 0 }));
       if (i > 0) onProgress?.(i, total);
     }
 

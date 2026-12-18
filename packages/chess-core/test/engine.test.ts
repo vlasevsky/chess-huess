@@ -1,5 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import {
+  ENGINE_HASH_MB,
+  ENGINE_THREADS,
   START_FEN,
   createEngine,
   createGame,
@@ -105,6 +107,41 @@ describe('createEngine (поддельный транспорт)', () => {
     engine.dispose();
     await expect(p).rejects.toThrow('Engine disposed');
     await expect(engine.evaluate(START_FEN, { depth: 3 })).rejects.toThrow('Engine disposed');
+  });
+
+  it('после uci ставит Threads=1 и фиксированный Hash (детерминизм разбора)', async () => {
+    const f = fakeTransport();
+    const engine = createEngine({ transport: f.t });
+    const p = engine.evaluate(START_FEN, { depth: 3 });
+    await tick();
+    await tick();
+    f.finish('e2e4');
+    await p;
+    const opts = f.sent.slice(0, f.sent.indexOf('isready'));
+    expect(opts).toEqual([
+      'uci',
+      `setoption name Threads value ${ENGINE_THREADS}`,
+      `setoption name Hash value ${ENGINE_HASH_MB}`,
+    ]);
+    expect(ENGINE_THREADS).toBe(1);
+  });
+
+  it('evaluate с newGame шлёт ucinewgame до позиции, без него — нет', async () => {
+    const f = fakeTransport();
+    const engine = createEngine({ transport: f.t });
+    const first = engine.evaluate(START_FEN, { depth: 3, newGame: true });
+    for (let i = 0; i < 6; i++) await tick();
+    f.finish('e2e4');
+    await first;
+    const reset = f.sent.indexOf('ucinewgame');
+    expect(reset).toBeGreaterThan(0);
+    expect(f.sent[reset + 1]).toBe('isready');
+    expect(reset).toBeLessThan(f.sent.findIndex((c) => c.startsWith('position')));
+    const second = engine.evaluate(START_FEN, { depth: 3 });
+    for (let i = 0; i < 6; i++) await tick();
+    f.finish('e2e4');
+    await second;
+    expect(f.sent.filter((c) => c === 'ucinewgame')).toHaveLength(1);
   });
 
   it('без Web Worker и транспорта — понятная ошибка при первом запросе, не при создании', async () => {

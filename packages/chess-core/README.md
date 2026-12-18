@@ -93,7 +93,7 @@ keyMoments(analysis);                       // brilliant/mistake/blunder + са�
 MOVE_BADGE[m.classification];               // { mark: '??', label: 'Зевок', rate: 'blunder' } → токен --rate-blunder
 ```
 
-`analyzeGame` делает один `evaluate(fen, { depth, multiPv: 1 })` на позицию (N ходов → N + 1 позиция), чужой движок не закрывает. Ход и позиция до/после берутся из PGN (chess.js), поддерживается `[FEN]`. Итоги считаются на клиенте из `Analysis` + PGN и детерминированы, поэтому онлайн оба игрока видят одно и то же; на сервере хранится только `Analysis`.
+`analyzeGame` делает один `evaluate(fen, { depth, multiPv: 1 })` на позицию (N ходов → N + 1 позиция), чужой движок не закрывает. Детерминизм (контракт §5): только `go depth`, движок всегда `Threads=1` и `Hash=16` МБ (`ENGINE_THREADS`, `ENGINE_HASH_MB`, ставятся сразу после `uci`), перед первой позицией — `ucinewgame` (`evaluate(fen, { newGame: true })`), в том числе для чужого движка. Ход и позиция до/после берутся из PGN (chess.js), поддерживается `[FEN]`. Итоги считаются на клиенте из `Analysis` + PGN и детерминированы, поэтому онлайн оба игрока видят одно и то же; на сервере хранится только `Analysis`.
 
 ### win%
 
