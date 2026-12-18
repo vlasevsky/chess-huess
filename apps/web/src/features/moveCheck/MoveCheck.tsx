@@ -1,0 +1,139 @@
+'use client';
+
+import { createGame, MOVE_BADGE, START_FEN } from '@chess/chess-core';
+import type { Color, FEN } from '@chess/contract';
+import { useEffect, useMemo } from 'react';
+import { useBoardStore, type BoardMark } from '@/components/board/game/boardStore';
+import { LensIcon } from '@/components/ui/icons';
+import { FREE_CHECKS, useMoveCheck, type CheckSlot } from './moveCheckStore';
+
+/** Ход партии: проверке нужен только UCI. */
+export interface CheckableMove {
+  uci: string;
+}
+
+/** Цвет стороны, сделавшей полуход `ply`, в партии с начальной позицией `initialFen`. */
+export function colorOfPly(ply: number, initialFen: FEN = START_FEN): Color {
+  const blackFirst = initialFen.split(' ')[1] === 'b';
+  return (ply + (blackFirst ? 1 : 0)) % 2 === 0 ? 'w' : 'b';
+}
+
+/** Последний полуход стороны `side` или -1, если она ещё не ходила. */
+export function lastPlyOf(side: Color, moves: readonly unknown[], initialFen: FEN = START_FEN): number {
+  for (let i = moves.length - 1; i >= Math.max(0, moves.length - 2); i--) {
+    if (colorOfPly(i, initialFen) === side) return i;
+  }
+  return -1;
+}
+
+/** Бейдж живёт до следующего хода той же стороны: дальше её ход уже не последний. */
+export function badgeVisible(ply: number, plies: number): boolean {
+  return ply < plies && plies <= ply + 2;
+}
+
+const BOTH: readonly Color[] = ['w', 'b'];
+
+/**
+ * Партия на экране: привязать счётчики к `gameId` (localStorage) и рисовать бейджи
+ * использованных проверок над клетками, пока окно проверки открыто. Зовётся всегда,
+ * в том числе после конца партии — досчитанный результат показываем.
+ * `sides` — чьи бейджи видны: против ИИ и онлайн только свой цвет, на одном экране — оба.
+ */
+export function useMoveCheckGame(
+  gameId: string | null,
+  moves: readonly CheckableMove[],
+  initialFen: FEN = START_FEN,
+  sides: readonly Color[] = BOTH,
+) {
+  useEffect(() => {
+    useMoveCheck.getState().bind(gameId);
+  }, [gameId]);
+
+  const boundId = useMoveCheck((s) => s.gameId);
+  const w = useMoveCheck((s) => s.slots.w.result);
+  const b = useMoveCheck((s) => s.slots.b.result);
+
+  useEffect(() => {
+    const marks: BoardMark[] = [];
+    if (gameId && boundId === gameId) {
+      for (const [color, r] of [['w', w], ['b', b]] as const) {
+        if (!sides.includes(color) || !r || !badgeVisible(r.ply, moves.length) || colorOfPly(r.ply, initialFen) !== color) continue;
+        const badge = MOVE_BADGE[r.cls];
+        marks.push({ key: `${gameId}-${r.ply}`, square: moves[r.ply]!.uci.slice(2, 4), mark: badge.mark, label: badge.label, rate: badge.rate });
+      }
+    }
+    useBoardStore.getState().setMarks(marks);
+  }, [gameId, boundId, w, b, moves, initialFen, sides]);
+
+  useEffect(() => () => useBoardStore.getState().setMarks([]), []);
+}
+
+/**
+ * Кнопка «Проверить ход» в панели партии (docs/design/match.md, п. 4). `side` — чью проверку
+ * тратим и чей последний ход проверяем: против ИИ и онлайн — свой цвет, на одном экране —
+ * цвет стороны, сделавшей последний ход (до первого хода — null).
+ */
+export function MoveCheckSlot({
+  side,
+  moves,
+  initialFen = START_FEN,
+  waitText = 'Станет доступна после вашего хода.',
+}: {
+  side: Color | null;
+  moves: readonly CheckableMove[];
+  initialFen?: FEN;
+  /** Подпись, пока проверять нечего. */
+  waitText?: string;
+}) {
+  const gameId = useMoveCheck((s) => s.gameId);
+  const slot: CheckSlot | null = useMoveCheck((s) => (side ? s.slots[side] : null));
+  const ply = side ? lastPlyOf(side, moves, initialFen) : -1;
+  const fenBefore = useMemo(() => {
+    if (ply < 0) return null;
+    const g = createGame(initialFen);
+    for (let i = 0; i < ply; i++) g.move(moves[i]!.uci);
+    return g.fen();
+  }, [initialFen, moves, ply]);
+
+  const used = slot?.result != null;
+  const checking = slot?.checking === true;
+  const failed = !used && !checking && slot?.failedPly === ply && ply >= 0;
+  const ready = !!gameId && !!side && ply >= 0 && fenBefore !== null && !used && !checking;
+
+  const onClick = () => {
+    if (!ready || !side || fenBefore === null) return;
+    void useMoveCheck.getState().check(side, { fenBefore, uci: moves[ply]!.uci, ply });
+  };
+
+  const note = used
+    ? 'Полный разбор откроется после партии.'
+    : failed
+      ? 'Не удалось проверить, попробуйте ещё раз.'
+      : ply < 0
+        ? waitText
+        : null;
+
+  return (
+    <div className="review-slot">
+      <button
+        type="button"
+        className={`review${checking ? ' busy' : ''}`}
+        disabled={!ready}
+        aria-busy={checking || undefined}
+        aria-describedby={note ? 'review-note' : undefined}
+        onClick={onClick}
+      >
+        <span className="lbl">
+          {checking ? <span className="spin" aria-hidden /> : <LensIcon />}
+          {used ? 'Использовано' : checking ? 'Проверяем…' : 'Проверить ход'}
+        </span>
+        <span className="cnt">{used ? `${FREE_CHECKS}/${FREE_CHECKS}` : `${FREE_CHECKS}/${FREE_CHECKS} бесплатно`}</span>
+      </button>
+      {note && (
+        <p className={`review-note${failed ? ' error' : ''}`} id="review-note" role={failed ? 'alert' : undefined}>
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}

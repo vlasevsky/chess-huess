@@ -74,4 +74,20 @@ describe('aiStore', () => {
     expect(store().restore()).toBe(false);
     expect(localStorage.getItem(AI_GAME_KEY)).toBeNull();
   });
+
+  it('id партии: новый на каждую партию, переживает перезагрузку; у старого сохранения — новый (CHE-44)', () => {
+    store().start();
+    const first = store().gameId;
+    expect(first).not.toBe('');
+    play('e2e4', 'e7e5');
+    useAiStore.setState({ phase: 'setup', moves: [], gameId: '' });
+    expect(store().restore()).toBe(true);
+    expect(store().gameId).toBe(first);
+    store().start();
+    expect(store().gameId).not.toBe(first);
+
+    localStorage.setItem(AI_GAME_KEY, JSON.stringify({ v: 1, level: 2, colorChoice: 'w', me: 'w', moves: ['e2e4'] }));
+    expect(store().restore()).toBe(true);
+    expect(store().gameId).not.toBe('');
+  });
 });

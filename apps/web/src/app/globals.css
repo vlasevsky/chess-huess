@@ -212,6 +212,44 @@ button { cursor: pointer; }
     filter var(--t-vfx) var(--ease-out) calc(var(--fall-delay, 0ms) + 120ms);
 }
 
+/* ════════ Бейдж «Проверки хода» над клеткой (CHE-44, docs/design/match.md) ════════ */
+.cb-marks { position: absolute; inset: var(--inset); z-index: 0; pointer-events: none; }
+.cb-mark-cell { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; }
+.rate-badge {
+  position: absolute;
+  left: 50%;
+  bottom: 78%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font: 700 15px/1 var(--font-ui);
+  color: var(--rate-on-light);
+  background: var(--rate);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), 0 0 18px color-mix(in srgb, var(--rate) 70%, transparent);
+  animation: badge-in var(--t-vfx) var(--ease-out);
+}
+/* Значок и слово на тёмных оценках (!, ??) — белые, на светлых — тёмные (контраст, review.md). */
+.rate-badge.great, .rate-badge.blunder { color: var(--rate-on-dark); }
+.rate-badge b { display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.18); font-size: 15px; }
+.rate-badge::after { content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); border: 7px solid transparent; border-top-color: rgba(255, 255, 255, 0.85); }
+@keyframes badge-in { from { transform: translate(-50%, 40%) scale(0.6); opacity: 0; } }
+/* Вспышка цвета оценки на клетке; у «Блестящего» ярче и шире. */
+.cb-mark-flash {
+  position: absolute;
+  inset: -20%;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--rate) 75%, transparent), transparent);
+  animation: mark-flash var(--t-vfx) var(--ease-out);
+}
+.cb-mark-flash.bright { inset: -45%; background: radial-gradient(closest-side, var(--rate), color-mix(in srgb, var(--rate) 40%, transparent) 55%, transparent); }
+@keyframes mark-flash { 0% { opacity: 0; transform: scale(0.6); } 35% { opacity: 1; } 100% { opacity: 0; transform: scale(1.15); } }
+
 /* ════════ VFX хода (CHE-39): накладки под и над слоем фигур, ключ — полуход ════════ */
 .cb-fx { position: absolute; inset: var(--inset); pointer-events: none; }
 .cb-fx-cell { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; }
@@ -825,6 +863,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .moves .m { padding: 4px 8px; border-radius: 6px; color: var(--fg); }
 .moves .m.cur { color: var(--fg-on-gold); font-weight: 700; background: linear-gradient(#f6dc94, #d9b45c); }
 .review-slot { display: flex; flex-direction: column; gap: 8px; }
+/* «Проверка хода» (M3, CHE-44): акцентная бирюзовая кнопка — цвет «Блестящего» (Art §5). */
 .review {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -834,15 +873,25 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   padding: 8px 10px 8px 14px;
   border-radius: var(--radius-m);
   text-align: left;
-  cursor: not-allowed;
-  color: var(--fg-muted);
-  border: 1px solid rgba(226, 191, 106, 0.2);
-  background: var(--surface-2);
+  color: var(--fg);
+  border: 1px solid color-mix(in srgb, var(--rate-brilliant) 55%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rate-brilliant) 24%, var(--surface-2)), color-mix(in srgb, var(--rate-brilliant) 12%, var(--surface-2)));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rate-brilliant) 22%, transparent), 0 0 18px color-mix(in srgb, var(--rate-brilliant) 18%, transparent), var(--shadow-btn);
+  transition: filter var(--t-fast) var(--ease-out), transform var(--t-fast) var(--ease-out);
 }
+.review:hover:not([disabled]) { filter: brightness(1.12); }
+.review:active:not([disabled]) { transform: scale(0.98); }
 .review .lbl { display: flex; align-items: center; gap: 10px; font: 700 18px/1.1 var(--font-ui); }
-.review .lbl svg { color: var(--fg-faint); }
-.review .cnt { padding: 4px 9px; border-radius: 999px; font: 700 13px/1 var(--font-ui); color: var(--fg-muted); background: rgba(244, 232, 204, 0.1); }
+.review .lbl svg { color: var(--rate-brilliant); }
+.review .cnt { padding: 4px 9px; border-radius: 999px; font: 700 13px/1 var(--font-ui); font-variant-numeric: var(--num); color: var(--rate-on-light); background: var(--rate-brilliant); }
+.review[disabled] { cursor: not-allowed; color: var(--fg-muted); border-color: rgba(226, 191, 106, 0.2); background: var(--surface-2); box-shadow: none; filter: none; }
+.review[disabled] .lbl svg { color: var(--fg-faint); }
+.review[disabled] .cnt { color: var(--fg-muted); background: rgba(244, 232, 204, 0.1); }
+/* «Проверяем…»: кнопка не нажимается, но остаётся бирюзовой — видно, что идёт работа. */
+.review.busy[disabled] { cursor: progress; color: var(--fg); border-color: color-mix(in srgb, var(--rate-brilliant) 55%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--rate-brilliant) 24%, var(--surface-2)), color-mix(in srgb, var(--rate-brilliant) 12%, var(--surface-2))); }
+.review.busy .spin { color: var(--rate-brilliant); }
 .review-note { margin: 0; font-size: 13.5px; color: var(--fg-faint); }
+.review-note.error { color: var(--fg-muted); }
 .offer { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: var(--radius-m); background: rgba(226, 191, 106, 0.12); border: 1px solid var(--gold-line); animation: fade-in var(--t-base) ease-out; }
 .offer p { margin: 0; font-weight: 700; }
 .offer .row .btn { min-height: 38px; font-size: 15px; }
@@ -1163,6 +1212,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   .cb-piece.vanishing { animation-delay: 0ms !important; }
   /* VFX хода — движение; цветовые состояния (свечение шаха, погасший король) остаются. */
   .cb-fx { display: none; }
+  /* Бейдж проверки просто появляется, без вспышки. */
+  .cb-mark-flash { display: none; }
   .board-box:has([data-fx='mate']) :is(.board-dim, .result) { animation-delay: 0ms; }
   .cb-piece.fallen img { transform: none; transition-delay: 0ms !important; }
 }
