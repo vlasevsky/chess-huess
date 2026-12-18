@@ -127,9 +127,7 @@ button { cursor: pointer; }
   border: calc(var(--side) * 0.006) solid var(--sq-hint);
   box-shadow: inset 0 0 0 calc(var(--side) * 0.003) rgba(255, 220, 130, 0.6);
 }
-/* Предход (CHE-62): янтарный, отличим от выбора (золото) и последнего хода.
-   Цвета здесь, а не в tokens.css (зона UX/UI): перенести в токены при сборке экранов CHE-40. */
-.cb { --sq-premove: rgba(232, 96, 32, 0.5); --sq-premove-hint: rgba(214, 84, 20, 0.75); }
+/* Предход (CHE-62): янтарный, отличим от выбора (золото) и последнего хода. Цвета — tokens.css. */
 .cb-sq.premove::before {
   background: var(--sq-premove);
   box-shadow: inset 0 0 0 3px rgba(255, 140, 40, 0.85);
