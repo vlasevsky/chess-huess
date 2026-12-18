@@ -64,9 +64,9 @@ export function useRematchBanner(): ReactNode {
   if (presenceGone) return 'Соперник ушёл';
   if (view === 'offer') {
     return (
-      <>
-        <b>{oppName}</b>&nbsp;предлагает реванш
-      </>
+      <span>
+        <b>{oppName}</b> предлагает реванш
+      </span>
     );
   }
   return null;
