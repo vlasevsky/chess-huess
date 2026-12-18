@@ -1,0 +1,197 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useBoardStore } from '@/components/board/game/boardStore';
+import { fakeEngine, SECRET_BEST } from './fakeEngine';
+
+// Ход ИИ — заранее известный ответ, без Stockfish.
+const bestMove = vi.fn<(fen: string, level: number, signal?: AbortSignal) => Promise<string>>();
+vi.mock('@/features/ai/engine', () => ({
+  aiEngine: () => ({ bestMove, evaluate: vi.fn(), dispose: vi.fn() }),
+  disposeAiEngine: vi.fn(),
+}));
+
+import { AiGame, MIN_THINK_MS } from '@/features/ai/AiGame';
+import { useAiStore } from '@/features/ai/aiStore';
+import { LocalGame } from '@/features/local/LocalGame';
+import { useLocalStore } from '@/features/local/localStore';
+import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/settingsStore';
+import { badgeVisible, colorOfPly, lastPlyOf } from './MoveCheck';
+import { checkKey, setCheckEngineFactory } from './moveCheckStore';
+
+let consoleSpy: ReturnType<typeof vi.spyOn>[] = [];
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  localStorage.clear();
+  useSettings.getState().setSettings(DEFAULT_SETTINGS);
+  bestMove.mockReset();
+  setCheckEngineFactory(() => fakeEngine());
+  useAiStore.getState().toSetup();
+  useAiStore.getState().setColorChoice('w');
+  useLocalStore.getState().toSetup();
+  useLocalStore.getState().setPreset('none');
+  consoleSpy = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
+});
+afterEach(() => {
+  consoleSpy.forEach((s) => s.mockRestore());
+  setCheckEngineFactory(null);
+  vi.useRealTimers();
+});
+
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const square = (sq: string) => act(() => useBoardStore.getState().onSquare?.(sq));
+const flush = () => act(async () => vi.advanceTimersByTimeAsync(MIN_THINK_MS));
+const reviewButton = () => document.querySelector<HTMLButtonElement>('button.review')!;
+
+/** Весь DOM: текст и значения всех атрибутов (в том числе aria-*, title, data-*). */
+function everything(): string {
+  const parts: string[] = [document.body.textContent ?? ''];
+  for (const el of document.body.querySelectorAll('*')) for (const a of el.attributes) parts.push(a.value);
+  return parts.join('\n');
+}
+
+describe('«Проверка хода» против ИИ', () => {
+  it('до хода выключена; после — «Проверить ход 1/1 бесплатно» → бейдж над клеткой → «Использовано 1/1»', async () => {
+    bestMove.mockResolvedValue('e7e5');
+    render(<AiGame />);
+    click('Начать партию');
+    expect(reviewButton()).toBeDisabled();
+    expect(screen.getByText('Станет доступна после вашего хода.')).toBeInTheDocument();
+
+    square('e2');
+    square('e4');
+    // Доступна сразу после хода, пока ИИ думает.
+    expect(reviewButton()).toBeEnabled();
+    expect(reviewButton()).toHaveTextContent('Проверить ход1/1 бесплатно');
+    await flush(); // ИИ ответил e5 — окно проверки ещё открыто
+
+    click(/Проверить ход/);
+    expect(reviewButton()).toBeDisabled();
+    expect(reviewButton()).toHaveTextContent('Проверяем…');
+    expect(reviewButton()).toHaveAttribute('aria-busy', 'true');
+    await flush();
+
+    // Бейдж над e4 (проверенный ход), хотя ИИ уже ответил.
+    const cell = document.querySelector('[data-mark-square="e4"]')!;
+    expect(cell).not.toBeNull();
+    expect(cell.querySelector('.rate-badge')).toHaveTextContent('!Отличный');
+    expect(reviewButton()).toBeDisabled();
+    expect(reviewButton()).toHaveTextContent('Использовано1/1');
+    expect(screen.getByText('Полный разбор откроется после партии.')).toBeInTheDocument();
+
+    // Лучший ход движка не утекает: ни в DOM, ни в aria, ни в localStorage, ни в консоль.
+    const dom = everything();
+    for (const secret of [SECRET_BEST.uci, SECRET_BEST.san, SECRET_BEST.reply, 'Nc6', 'c7c5']) {
+      expect(dom).not.toContain(secret);
+      for (let i = 0; i < localStorage.length; i++) expect(localStorage.getItem(localStorage.key(i)!)).not.toContain(secret);
+    }
+    for (const s of consoleSpy) expect(s).not.toHaveBeenCalled();
+    expect(JSON.parse(localStorage.getItem(checkKey(useAiStore.getState().gameId, 'w'))!)).toEqual({ v: 1, ply: 0, cls: 'excellent' });
+
+    // Мой следующий ход убирает бейдж; проверка остаётся использованной.
+    bestMove.mockResolvedValue('b8c6');
+    square('g1');
+    square('f3');
+    expect(document.querySelector('.rate-badge')).toBeNull();
+    expect(reviewButton()).toHaveTextContent('Использовано');
+  });
+
+  it('ошибка движка: «Не удалось проверить», проверка не списана, можно ещё раз', async () => {
+    bestMove.mockResolvedValue('e7e5');
+    setCheckEngineFactory(() =>
+      fakeEngine(async () => {
+        throw new Error('boom');
+      }),
+    );
+    render(<AiGame />);
+    click('Начать партию');
+    square('e2');
+    square('e4');
+    click(/Проверить ход/);
+    await flush();
+    expect(screen.getByRole('alert')).toHaveTextContent('Не удалось проверить, попробуйте ещё раз.');
+    expect(reviewButton()).toBeEnabled();
+    expect(reviewButton()).toHaveTextContent('1/1 бесплатно');
+    expect(document.querySelector('.rate-badge')).toBeNull();
+
+    setCheckEngineFactory(() => fakeEngine());
+    click(/Проверить ход/);
+    await flush();
+    expect(document.querySelector('.rate-badge')).not.toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('после перезагрузки «Использовано» и бейдж сохраняются (localStorage по id партии)', async () => {
+    bestMove.mockResolvedValue('e7e5');
+    const { unmount } = render(<AiGame />);
+    click('Начать партию');
+    square('e2');
+    square('e4');
+    await flush();
+    click(/Проверить ход/);
+    await flush();
+    const id = useAiStore.getState().gameId;
+    unmount();
+    useAiStore.setState({ phase: 'setup', moves: [], gameId: '' });
+    render(<AiGame />);
+    expect(useAiStore.getState().gameId).toBe(id);
+    expect(reviewButton()).toHaveTextContent('Использовано');
+    expect(document.querySelector('[data-mark-square="e4"] .rate-badge')).not.toBeNull();
+  });
+});
+
+describe('«Проверка хода» на одном экране', () => {
+  it('до первого хода выключена; у каждой стороны своя 1/1, проверяется последний ход', async () => {
+    render(<LocalGame />);
+    click('Начать партию');
+    expect(reviewButton()).toBeDisabled();
+    expect(screen.getByText('Станет доступна после первого хода.')).toBeInTheDocument();
+
+    square('e2');
+    square('e4');
+    click(/Проверить ход/);
+    await flush();
+    expect(document.querySelector('[data-mark-square="e4"]')).not.toBeNull();
+    expect(reviewButton()).toHaveTextContent('Использовано');
+
+    // Ход чёрных — у них своя проверка.
+    square('e7');
+    square('e5');
+    expect(reviewButton()).toBeEnabled();
+    expect(reviewButton()).toHaveTextContent('1/1 бесплатно');
+    click(/Проверить ход/);
+    await flush();
+    expect(document.querySelectorAll('.rate-badge')).toHaveLength(2);
+    const id = useLocalStore.getState().gameId;
+    expect(localStorage.getItem(checkKey(id, 'w'))).not.toBeNull();
+    expect(localStorage.getItem(checkKey(id, 'b'))).not.toBeNull();
+
+    // Следующий ход белых убирает бейдж белых.
+    square('g1');
+    square('f3');
+    expect(document.querySelector('[data-mark-square="e4"]')).toBeNull();
+    expect(document.querySelector('[data-mark-square="e5"]')).not.toBeNull();
+    expect(reviewButton()).toHaveTextContent('Использовано');
+  });
+});
+
+describe('помощники', () => {
+  it('цвет полухода и последний ход стороны, в том числе из позиции с ходом чёрных', () => {
+    expect(colorOfPly(0)).toBe('w');
+    expect(colorOfPly(1)).toBe('b');
+    const blackFirst = '8/8/8/8/8/8/8/K6k b - - 0 1';
+    expect(colorOfPly(0, blackFirst)).toBe('b');
+    expect(lastPlyOf('w', [], undefined)).toBe(-1);
+    expect(lastPlyOf('w', [1])).toBe(0);
+    expect(lastPlyOf('w', [1, 2])).toBe(0);
+    expect(lastPlyOf('b', [1, 2, 3])).toBe(1);
+    expect(lastPlyOf('b', [1], blackFirst)).toBe(0);
+  });
+
+  it('бейдж живёт до следующего хода той же стороны', () => {
+    expect(badgeVisible(4, 5)).toBe(true);
+    expect(badgeVisible(4, 6)).toBe(true);
+    expect(badgeVisible(4, 7)).toBe(false);
+    expect(badgeVisible(4, 4)).toBe(false);
+  });
+});

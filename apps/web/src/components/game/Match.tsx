@@ -6,7 +6,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useBoardTheme } from '@/components/board/theme';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { Avatar } from '@/components/profile/Avatar';
-import { CloseIcon, FlipIcon, LensIcon, OrbIcon } from '@/components/ui/icons';
+import { CloseIcon, FlipIcon, OrbIcon } from '@/components/ui/icons';
 import { formatClock, LOW_TIME_MS } from '@/features/local/clock';
 import { PlateMaterial } from './Material';
 import { useResultView } from './resultView';
@@ -149,27 +149,6 @@ export function MoveList({ sans }: { sans: readonly string[] }) {
       ))}
       {rows.length === 0 && <li className="empty">Ходов пока нет</li>}
     </ol>
-  );
-}
-
-/**
- * Слот «Проверить ход» (M3): кнопка видна, но выключена до майлстоуна M3 —
- * место в панели зарезервировано, раскладка не прыгнет, когда функция появится.
- */
-export function ReviewSlot() {
-  return (
-    <div className="review-slot">
-      <button type="button" className="review" disabled aria-describedby="review-note">
-        <span className="lbl">
-          <LensIcon />
-          Проверить ход
-        </span>
-        <span className="cnt">скоро</span>
-      </button>
-      <p className="review-note" id="review-note">
-        Оценка вашего хода появится в одном из следующих обновлений.
-      </p>
-    </div>
   );
 }
 

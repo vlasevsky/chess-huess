@@ -11,7 +11,7 @@ import { useProfile } from '@/features/profile/profileStore';
 import { useMaterial } from '@/components/game/Material';
 import type { Material } from '@chess/chess-core';
 import { DrawOfferNotice, OfferDrawButton, ResignButton } from '@/components/game/GameActions';
-import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ReviewSlot, ShowResultButton, useCheckedSide } from '@/components/game/Match';
+import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ShowResultButton, useCheckedSide } from '@/components/game/Match';
 import { useResultShown, useResultView } from '@/components/game/resultView';
 import { AlertIcon, BackIcon, CheckIcon, CopyIcon, HourglassIcon, ShareIcon } from '@/components/ui/icons';
 import { choosePromotion } from '@/features/game/promotion';
@@ -24,6 +24,7 @@ import { clickSquare, EMPTY_INPUT } from './moveInput';
 import { myColor, rulesFor, useOnlineStore } from './onlineStore';
 import { subscribeGame, trackActivity } from './socket';
 import { colorName, ERRORS, resultText } from './texts';
+import { MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
 
 /** Экран онлайн-партии: лобби (приглашение, ожидание), игра, итог. Маршрут /play/{id}?code=… */
 export function OnlineGame({ gameId, code }: { gameId: string; code: string | null }) {
@@ -443,6 +444,9 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
   const firstMove = !connection && deadline !== null ? firstMoveBanner(turn, color, deadline, now) : null;
   const running = !over && game.clockRunningSince !== null;
   const myMs = clockOf(me);
+  // «Проверка хода» (CHE-44): только у участника, соперник ничего не видит, сервер не участвует.
+  const checkSides = useMemo(() => (color ? [color] : []), [color]);
+  useMoveCheckGame(color ? game.id : null, moves, game.initialFen, checkSides);
 
   return (
     <AppShell
@@ -488,7 +492,7 @@ function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }
           <DrawOfferNotice onAccept={() => void store.draw('accept')} onDecline={() => void store.draw('decline')} />
         )}
         <MoveList sans={moves.map((m) => m.san)} />
-        {!over && color && <ReviewSlot />}
+        {!over && color && <MoveCheckSlot side={color} moves={moves} initialFen={game.initialFen} />}
       </PanelBody>
       <PanelFoot>
         {!over && color ? (

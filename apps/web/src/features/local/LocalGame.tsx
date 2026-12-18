@@ -17,6 +17,7 @@ import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
 import { presetById, remaining } from './clock';
 import { rulesOf, turnOf, useLocalStore } from './localStore';
 import { localResignDetail, localResultText, sideName } from './texts';
+import { colorOfPly, MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
 
 /** Как часто перерисовываем часы и проверяем флаг. */
 const TICK_MS = 100;
@@ -40,6 +41,7 @@ export function LocalGame() {
   }, []);
 
   useSceneSync();
+  useLocalMoveCheck();
   const resultShown = useResultShown(phase === 'over');
   const setup = phase === 'setup';
   const hud = useLocalHud(!setup);
@@ -89,6 +91,14 @@ function useSceneSync() {
       if (scene.promotion) scene.answerPromotion(null);
     }
   }, [phase]);
+}
+
+/** «Проверка хода» (CHE-44): у каждой стороны своя 1/1, счётчик по id партии. */
+function useLocalMoveCheck() {
+  const phase = useLocalStore((s) => s.phase);
+  const gameId = useLocalStore((s) => s.gameId);
+  const moves = useLocalStore((s) => s.moves);
+  useMoveCheckGame(phase !== 'setup' && gameId ? gameId : null, moves);
 }
 
 /** Ход делает сторона, чья очередь: обе стороны за одной доской. */
@@ -219,6 +229,14 @@ function LocalPanel() {
           alert={check}
         />
         <MoveList sans={moves.map((m) => m.san)} />
+        {/* Проверяется последний ход; тратится проверка стороны, которая его сделала. */}
+        {!over && (
+          <MoveCheckSlot
+            side={moves.length > 0 ? colorOfPly(moves.length - 1) : null}
+            moves={moves}
+            waitText="Станет доступна после первого хода."
+          />
+        )}
       </PanelBody>
       <PanelFoot>
         {over ? (

@@ -17,7 +17,6 @@ import {
   PlayerPlate,
   ResultCard,
   ShowResultButton,
-  ReviewSlot,
   useCheckedSide,
 } from '@/components/game/Match';
 import { useResultShown, useResultView } from '@/components/game/resultView';
@@ -30,6 +29,7 @@ import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
 import { isAiTurn, rulesOf, turnOf, useAiStore } from './aiStore';
 import { aiEngine, disposeAiEngine } from './engine';
 import { aiResultText } from './texts';
+import { MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
 
 /**
  * Минимальное время «думает»: младшие уровни отвечают за ~50 мс, и ход ИИ
@@ -51,6 +51,7 @@ export function AiGame() {
 
   useSceneSync();
   useAiTurn();
+  useAiMoveCheck();
   const resultShown = useResultShown(phase === 'over');
 
   const setup = phase === 'setup';
@@ -113,6 +114,16 @@ function useSceneSync() {
       if (scene.promotion) scene.answerPromotion(null);
     }
   }, [phase, thinking, premoves]);
+}
+
+/** «Проверка хода» (CHE-44): счётчик по id партии и бейдж над клеткой. */
+function useAiMoveCheck() {
+  const phase = useAiStore((s) => s.phase);
+  const gameId = useAiStore((s) => s.gameId);
+  const moves = useAiStore((s) => s.moves);
+  const me = useAiStore((s) => s.me);
+  const sides = useMemo(() => [me], [me]);
+  useMoveCheckGame(phase !== 'setup' && gameId ? gameId : null, moves, undefined, sides);
 }
 
 /** Ход ИИ: как только очередь не игрока — спрашиваем движок; смена позиции или уход отменяют запрос. */
@@ -298,7 +309,7 @@ function AiPanel() {
           </div>
         )}
         <MoveList sans={moves.map((m) => m.san)} />
-        {!over && <ReviewSlot />}
+        {!over && <MoveCheckSlot side={me} moves={moves} />}
       </PanelBody>
       <PanelFoot>
         {over ? (
