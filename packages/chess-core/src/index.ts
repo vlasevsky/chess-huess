@@ -23,3 +23,4 @@ export {
 } from './engine/engine';
 export { AI_LEVEL_PARAMS, type AiLevelParams } from './engine/levels';
 export { parseBestMove, parseInfo, toWhitePov, type UciInfo } from './engine/uci';
+export * from './analysis';
