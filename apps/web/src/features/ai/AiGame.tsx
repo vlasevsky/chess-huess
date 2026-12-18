@@ -4,6 +4,8 @@ import { AI_LEVEL_NAMES, type Color } from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useMemo } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
+import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene } from '@/features/review/hooks';
+import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { useProfile } from '@/features/profile/profileStore';
@@ -49,23 +51,33 @@ export function AiGame() {
     return () => disposeAiEngine();
   }, []);
 
+  useAiReview();
+  const reviewOpen = useReviewOpen();
+
   useSceneSync();
   useAiTurn();
   const resultShown = useResultShown(phase === 'over');
 
   const setup = phase === 'setup';
+  // На разборе карточки итога нет: панель разбора вместо неё (CHE-45).
+  const overShown = resultShown && !reviewOpen;
   // Игрок всегда внизу; на настройке доска уже повёрнута к выбранному цвету.
   const orientation: Color = setup ? (colorChoice === 'b' ? 'b' : 'w') : me;
 
   return (
     <AppShell
-      board={<GameBoard orientation={orientation} />}
+      board={
+        <>
+          <GameBoard orientation={orientation} />
+          <ReviewBoardLayer />
+        </>
+      }
       top={!setup && <AiPlate />}
       bottom={!setup && <MyPlate />}
-      dim={resultShown}
-      overlay={resultShown && <AiResult />}
-      panelLabel={setup ? 'Против ИИ' : 'Партия'}
-      panel={setup ? loaded && <SetupPanel /> : <AiPanel />}
+      dim={overShown}
+      overlay={overShown && <AiResult />}
+      panelLabel={setup ? 'Против ИИ' : reviewOpen ? 'Разбор партии' : 'Партия'}
+      panel={setup ? loaded && <SetupPanel /> : reviewOpen ? <AiReviewPanel /> : <AiPanel />}
     />
   );
 }
@@ -214,7 +226,7 @@ function SetupPanel() {
 function usePosition() {
   const moves = useAiStore((s) => s.moves);
   const fen = useMemo(() => rulesOf(moves).fen(), [moves]);
-  return useMaterial(fen);
+  return useMaterial(useReviewFen(fen));
 }
 
 function AiPlate() {
@@ -325,16 +337,63 @@ function AiResult() {
   const endReason = useAiStore((s) => s.endReason);
   const me = useAiStore((s) => s.me);
   const plies = useAiStore((s) => s.moves.length);
-  const store = useAiStore.getState();
+  const canReview = useCanReview();
   const { title, detail } = aiResultText(result, endReason, me);
   return (
     <ResultCard title={title} ribbon={title !== 'Поражение'} detail={detail} meta={movesMeta(plies, 'без часов')}>
-      <button type="button" className="btn primary block" onClick={() => store.start()}>
+      <ReviewButton />
+      {canReview ? (
+        <div className="row">
+          <AiAgainButtons />
+        </div>
+      ) : (
+        <AiAgainButtons primary />
+      )}
+      <ReviewNote />
+    </ResultCard>
+  );
+}
+
+/** «Ещё партию» и «Сменить уровень»: в карточке итога и в подвале разбора. */
+function AiAgainButtons({ primary = false }: { primary?: boolean }) {
+  const store = useAiStore.getState();
+  return (
+    <>
+      <button type="button" className={primary ? 'btn primary block' : 'btn block'} onClick={() => store.start()}>
         Ещё партию
       </button>
       <button type="button" className="btn block" onClick={() => store.toSetup()}>
         Сменить уровень
       </button>
-    </ResultCard>
+    </>
   );
+}
+
+/** Панель разбора партии против ИИ: белые слева, чёрные справа. */
+function AiReviewPanel() {
+  const me = useAiStore((s) => s.me);
+  const level = useAiStore((s) => s.level);
+  const plies = useAiStore((s) => s.moves.length);
+  const myName = useProfile((s) => s.displayName);
+  const myAvatar = useProfile((s) => s.avatar);
+  const mine = { name: myName, avatar: myAvatar };
+  const ai = { name: AI_LEVEL_NAMES[level], avatar: 'ai' as const };
+  return (
+    <ReviewPanel
+      players={me === 'w' ? { w: mine, b: ai } : { w: ai, b: mine }}
+      me={me}
+      meta={movesMeta(plies)}
+      actions={<AiAgainButtons />}
+    />
+  );
+}
+
+/** Game Review (CHE-45): разбор считается в фоне сразу после конца партии. */
+function useAiReview() {
+  const phase = useAiStore((s) => s.phase);
+  const moves = useAiStore((s) => s.moves);
+  const result = useAiStore((s) => s.result);
+  const endReason = useAiStore((s) => s.endReason);
+  useReviewGame(phase === 'over', moves.map((m) => m.uci), result, endReason);
+  useReviewScene();
 }
