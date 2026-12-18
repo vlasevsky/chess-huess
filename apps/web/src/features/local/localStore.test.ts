@@ -101,12 +101,15 @@ describe('сохранение в localStorage', () => {
     play(['e7e5'], 10_000); // белые 182 с, чёрные 182 с, идут часы белых
     store().save(40_000); // белые думали 30 с
     const saved = JSON.parse(localStorage.getItem(LOCAL_GAME_KEY)!);
-    expect(saved).toEqual({ v: 1, preset: '3+2', moves: ['e2e4', 'e7e5'], clock: { w: 152_000, b: 182_000, running: true } });
+    const id = store().gameId;
+    expect(id).not.toBe('');
+    expect(saved).toEqual({ v: 1, preset: '3+2', moves: ['e2e4', 'e7e5'], clock: { w: 152_000, b: 182_000, running: true }, id });
 
     store().toSetup();
     localStorage.setItem(LOCAL_GAME_KEY, JSON.stringify(saved));
     expect(store().restore(1_000_000)).toBe(true);
-    expect(store()).toMatchObject({ phase: 'playing', preset: '3+2' });
+    // id партии переживает перезагрузку: на нём держатся счётчики «Проверки хода» (CHE-44).
+    expect(store()).toMatchObject({ phase: 'playing', preset: '3+2', gameId: id });
     expect(store().moves.map((m) => m.san)).toEqual(['e4', 'e5']);
     expect(store().clock).toEqual({ w: 152_000, b: 182_000, runningSince: 1_000_000 });
   });

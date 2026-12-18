@@ -1,6 +1,7 @@
 import { createGame, type ChessGame } from '@chess/chess-core';
 import type { Color, EndReason, GameResult } from '@chess/contract';
 import { create } from 'zustand';
+import { newGameId } from '@/features/game/gameId';
 import {
   afterMove,
   DEFAULT_PRESET,
@@ -23,6 +24,8 @@ export interface LocalMove {
 
 export interface LocalState {
   phase: LocalPhase;
+  /** Id партии на этом устройстве: ключ счётчиков «Проверки хода» (CHE-44). Новый на каждую партию. */
+  gameId: string;
   preset: PresetId;
   moves: LocalMove[];
   clock: Clock | null;
@@ -58,10 +61,13 @@ interface Saved {
   preset: PresetId;
   moves: string[];
   clock: { w: number; b: number; running: boolean } | null;
+  /** Нет у сохранений до CHE-44 — тогда новый. */
+  id?: string;
 }
 
 const initial = {
   phase: 'setup' as LocalPhase,
+  gameId: '',
   preset: DEFAULT_PRESET,
   moves: [] as LocalMove[],
   clock: null as Clock | null,
@@ -124,7 +130,7 @@ export const useLocalStore = create<LocalState>((set, get) => {
 
     start: (preset = get().preset, now = Date.now()) => {
       const p = presetById(preset) ?? presetById(DEFAULT_PRESET)!;
-      set({ ...initial, loaded: true, phase: 'playing', preset: p.id, clock: startClock(p.timeControl) });
+      set({ ...initial, loaded: true, phase: 'playing', preset: p.id, clock: startClock(p.timeControl), gameId: newGameId() });
       get().save(now);
     },
 
@@ -185,7 +191,8 @@ export const useLocalStore = create<LocalState>((set, get) => {
         const clock: Clock | null = saved.clock
           ? { w: saved.clock.w, b: saved.clock.b, runningSince: saved.clock.running ? now : null }
           : null;
-        set({ ...initial, loaded: true, phase: 'playing', preset: preset.id, moves, clock });
+        const gameId = typeof saved.id === 'string' && saved.id ? saved.id : newGameId();
+        set({ ...initial, loaded: true, phase: 'playing', preset: preset.id, moves, clock, gameId });
         checkFlag(now);
         return true;
       } catch {
@@ -195,7 +202,7 @@ export const useLocalStore = create<LocalState>((set, get) => {
     },
 
     save: (now = Date.now()) => {
-      const { phase, preset, moves, clock } = get();
+      const { phase, preset, moves, clock, gameId } = get();
       if (phase !== 'playing') return;
       const left = clock ? stopClock(clock, turnOf(moves), now) : null;
       const saved: Saved = {
@@ -204,6 +211,7 @@ export const useLocalStore = create<LocalState>((set, get) => {
         moves: moves.map((m) => m.uci),
         // Остатки на «сейчас»; при восстановлении часы пойдут заново с момента открытия.
         clock: clock && left ? { w: left.w, b: left.b, running: clock.runningSince !== null } : null,
+        id: gameId,
       };
       try {
         storage()?.setItem(LOCAL_GAME_KEY, JSON.stringify(saved));

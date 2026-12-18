@@ -1,6 +1,7 @@
 import { createGame, type ChessGame } from '@chess/chess-core';
 import { AI_LEVELS, type AiLevel, type Color, type EndReason, type GameResult } from '@chess/contract';
 import { create } from 'zustand';
+import { newGameId } from '@/features/game/gameId';
 
 /** setup — выбор уровня и цвета; playing — партия; over — итог поверх доски. */
 export type AiPhase = 'setup' | 'playing' | 'over';
@@ -13,6 +14,8 @@ export interface AiMove {
 
 export interface AiState {
   phase: AiPhase;
+  /** Id партии на этом устройстве: ключ счётчика «Проверки хода» (CHE-44). Новый на каждую партию. */
+  gameId: string;
   level: AiLevel;
   colorChoice: ColorChoice;
   /** Цвет игрока в текущей партии (для 'random' выбирается при старте). */
@@ -54,10 +57,13 @@ interface Saved {
   colorChoice: ColorChoice;
   me: Color;
   moves: string[];
+  /** Нет у сохранений до CHE-44 — тогда новый. */
+  id?: string;
 }
 
 const initialGame = {
   phase: 'setup' as AiPhase,
+  gameId: '',
   me: 'w' as Color,
   moves: [] as AiMove[],
   result: '*' as GameResult,
@@ -91,7 +97,7 @@ function storage(): Storage | null {
 }
 
 function writeSaved(s: AiState) {
-  const saved: Saved = { v: 1, level: s.level, colorChoice: s.colorChoice, me: s.me, moves: s.moves.map((m) => m.uci) };
+  const saved: Saved = { v: 1, level: s.level, colorChoice: s.colorChoice, me: s.me, moves: s.moves.map((m) => m.uci), id: s.gameId };
   try {
     storage()?.setItem(AI_GAME_KEY, JSON.stringify(saved));
   } catch {
@@ -124,7 +130,7 @@ export const useAiStore = create<AiState>((set, get) => {
     start: (random = Math.random) => {
       const { colorChoice } = get();
       const me: Color = colorChoice === 'random' ? (random() < 0.5 ? 'w' : 'b') : colorChoice;
-      set({ ...initialGame, loaded: true, phase: 'playing', me });
+      set({ ...initialGame, loaded: true, phase: 'playing', me, gameId: newGameId() });
       writeSaved(get());
     },
 
@@ -173,7 +179,8 @@ export const useAiStore = create<AiState>((set, get) => {
           moves.push({ uci: m.uci, san: m.san });
         }
         if (rules.status().over) throw new Error('finished');
-        set({ ...initialGame, loaded: true, phase: 'playing', level: saved.level, colorChoice, me: saved.me, moves });
+        const gameId = typeof saved.id === 'string' && saved.id ? saved.id : newGameId();
+        set({ ...initialGame, loaded: true, phase: 'playing', level: saved.level, colorChoice, me: saved.me, moves, gameId });
         return true;
       } catch {
         clearSaved();
