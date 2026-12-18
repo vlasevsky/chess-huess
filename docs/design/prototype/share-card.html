@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<title>Chess-Huess · Карточка итогов (прототип CHE-42)</title>
+<!--
+  Карточка итогов для шеринга (docs/design/review.md → «Карточка итогов»). Ровно 1080×1350 CSS px = PNG 1080×1350.
+  Нейтральный «постер дуэли»: одинаковый у обоих игроков. ?state=draw — ничья (лента «Ничья», без отметки победителя).
+-->
+<link rel="stylesheet" href="master-hall.css" />
+<style>
+  html, body { width: 1080px; height: 1350px; overflow: hidden; background: #0c0805; }
+  [data-rate='brilliant'] { --rate: var(--rate-brilliant); } [data-rate='great'] { --rate: var(--rate-great); } [data-rate='good'] { --rate: var(--rate-good); }
+  [data-rate='mistake'] { --rate: var(--rate-mistake); } [data-rate='blunder'] { --rate: var(--rate-blunder); }
+  .rmark { display: inline-grid; place-items: center; flex: none; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.92); font: 700 30px/1 var(--font-ui); letter-spacing: -0.04em;
+    color: var(--rate-on-light); background: var(--rate); width: 56px; height: 56px; }
+  .rmark[data-rate='great'], .rmark[data-rate='blunder'] { color: var(--rate-on-dark); }
+  .rmark[data-rate='brilliant'] { box-shadow: 0 0 22px color-mix(in srgb, var(--rate-brilliant) 70%, transparent); }
+
+  /* Постер: тёмное дерево темы, двойная золотая рамка, уголки. */
+  .card { position: relative; width: 1080px; height: 1350px; padding: 56px 64px 58px; display: flex; flex-direction: column; align-items: center;
+    background:
+      radial-gradient(ellipse 80% 55% at 50% 38%, rgba(120, 84, 40, 0.35), rgba(0, 0, 0, 0) 70%),
+      linear-gradient(180deg, rgba(34, 23, 15, 0.82), rgba(16, 10, 6, 0.94)),
+      url('../../../apps/web/public/assets/theme/master-hall/tile-dark.webp') center / 540px; }
+  .card::before { content: ''; position: absolute; inset: 22px; border: 3px solid var(--gold-lo); border-radius: 26px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 0, 0, 0.6); pointer-events: none; }
+  .card::after { content: ''; position: absolute; inset: 34px; border: 1.5px solid var(--gold-line); border-radius: 18px; pointer-events: none; }
+  .corner { position: absolute; width: 46px; height: 46px; border: 4px solid var(--gold); z-index: 1; }
+  .corner.tl { left: 16px; top: 16px; border-right: 0; border-bottom: 0; border-radius: 22px 0 0 0; }
+  .corner.tr { right: 16px; top: 16px; border-left: 0; border-bottom: 0; border-radius: 0 22px 0 0; }
+  .corner.bl { left: 16px; bottom: 16px; border-right: 0; border-top: 0; border-radius: 0 0 0 22px; }
+  .corner.br { right: 16px; bottom: 16px; border-left: 0; border-top: 0; border-radius: 0 0 22px 0; }
+
+  .ribbon { position: relative; width: 860px; aspect-ratio: 1024 / 213; display: grid; place-items: center; margin-top: 4px; }
+  .ribbon img { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.55)); }
+  .ribbon span { position: relative; margin-top: 3%; font: 700 64px/1 var(--font-display); color: #fff3d6; letter-spacing: 0.03em; text-shadow: 0 3px 0 #6e1a10, 0 0 16px rgba(0, 0, 0, 0.4); }
+  .meta { margin-top: 14px; font: 500 30px/1.2 var(--font-ui); color: var(--fg-muted); font-variant-numeric: var(--num); }
+
+  .duel { width: 100%; margin-top: 28px; display: grid; grid-template-columns: 1fr 96px 1fr; align-items: start; }
+  .pl { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; min-width: 0; }
+  .ava { position: relative; width: 180px; height: 180px; }
+  .ava img { width: 100%; height: 100%; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.6)); }
+  .pl.win .ava img { filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 22px rgba(246, 210, 120, 0.55)); }
+  .win-tag { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); padding: 6px 18px; border-radius: 999px; font: 700 24px/1 var(--font-display); color: var(--fg-on-gold);
+    background: linear-gradient(180deg, #fbe7a8, #d6ac55); border: 1.5px solid #7a5a1c; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5); white-space: nowrap; }
+  .name { margin-top: 14px; max-width: 100%; font: 700 40px/1.15 var(--font-ui); color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side { font-size: 24px; color: var(--fg-faint); }
+  .acc { margin-top: 10px; font: 700 120px/0.9 var(--font-ui); font-variant-numeric: var(--num); color: var(--fg); letter-spacing: -0.02em; text-shadow: 0 4px 0 rgba(0, 0, 0, 0.45); }
+  .acc small { font-size: 64px; color: var(--fg-muted); margin-left: 4px; }
+  .acc-lbl { font-size: 26px; color: var(--fg-faint); }
+  .title { margin-top: 14px; white-space: nowrap; max-width: 100%; padding: 12px 26px; border-radius: 999px; font: 700 28px/1.15 var(--font-display); color: var(--gold-hi);
+    background: rgba(226, 191, 106, 0.12); border: 2px solid var(--gold-line); }
+  .vs { align-self: center; margin-top: -150px; justify-self: center; width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(circle at 35% 30%, #5a4430, #2a1d13 70%); border: 3px solid var(--gold-lo); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5); }
+  .vs img { width: 60px; }
+
+  .moments { width: 100%; margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .mo { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 18px; padding: 18px 22px; border-radius: 20px;
+    background: rgba(10, 7, 5, 0.55); border: 1.5px solid color-mix(in srgb, var(--rate) 55%, transparent); }
+  .mo .rmark { grid-row: span 2; }
+  .mo .k { font-size: 24px; color: var(--fg-muted); }
+  .mo .v { font: 700 34px/1.15 var(--font-ui); font-variant-numeric: var(--num); color: var(--fg); }
+  .mo .v .w { color: var(--rate); margin-left: 8px; }
+
+  .gwrap { width: 100%; margin-top: 26px; }
+  .graph { position: relative; height: 120px; border-radius: 14px; background: var(--eval-b); border: 1.5px solid rgba(226, 191, 106, 0.3); }
+  .graph svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; overflow: hidden; }
+  .graph .gw { fill: var(--eval-w); opacity: 0.92; }
+  .graph .gmid { stroke: rgba(160, 130, 80, 0.55); stroke-width: 1.5; stroke-dasharray: 6 6; vector-effect: non-scaling-stroke; }
+  .graph .gline { fill: none; stroke: var(--gold); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+  .gdot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; padding: 0; border-radius: 50%; background: var(--rate); border: 3px solid #fff8e6; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6); }
+  .gcap { display: flex; justify-content: space-between; margin-top: 8px; font-size: 22px; color: var(--fg-faint); }
+
+  .brand-foot { margin-top: auto; display: flex; align-items: center; gap: 16px; }
+  .brand-foot img { width: 52px; height: 52px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.7)); }
+  .brand-foot b { font: 700 48px/1 var(--font-display); color: var(--gold); letter-spacing: 0.02em; }
+  .brand-foot span { font-size: 24px; color: var(--fg-muted); border-left: 1.5px solid var(--gold-line); padding-left: 16px; }
+</style>
+</head>
+<body>
+<div class="card" id="card"></div>
+<script src="master-hall.js"></script>
+<script src="review.js"></script>
+<script>
+  const draw = params.get('state') === 'draw';
+  const R = GAME.result, c = counts();
+  const pl = (side) => {
+    const P = side === 'w' ? GAME.white : GAME.black;
+    const win = !draw && R.winner === side;
+    return `<div class="pl${win ? ' win' : ''}">
+      <div class="ava"><img src="${AVATARS[P.avatar]}" alt="">${win ? '<span class="win-tag">Победа</span>' : ''}</div>
+      <div class="name">${P.name}</div><div class="side">${side === 'w' ? 'белые' : 'чёрные'}</div>
+      <div class="acc">${P.accuracy}<small>%</small></div><div class="acc-lbl">точность</div>
+      <div class="title">«${P.title}»</div></div>`;
+  };
+  const mo = (side) => {
+    const p = plyAt(GAME.highlight[side]);
+    const good = p.rate === 'brilliant' || p.rate === 'great';
+    return `<div class="mo" data-rate="${p.rate}">${rateMark(p.rate)}<div class="k">${good ? 'Лучший ход' : 'Главный промах'} · ${side === 'w' ? 'белые' : 'чёрные'}</div>
+      <div class="v">${moveNo(p.n)} ${p.san}<span class="w">${RATE[p.rate].word}</span></div></div>`;
+  };
+  document.getElementById('card').innerHTML = `
+    <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+    <div class="ribbon"><img src="${THEME}banner.webp" alt=""><span>${draw ? 'Ничья' : R.winner === 'w' ? 'Победа белых' : 'Победа чёрных'}</span></div>
+    <div class="meta">${draw ? 'Ничья по согласию' : R.reasonNeutral} · ${R.moves} ходов · ${R.tc} · ${R.date}</div>
+    <div class="duel">${pl('w')}<span class="vs"><img src="${PIECE('w', 'n')}" alt=""></span>${pl('b')}</div>
+    <div class="moments">${mo('w')}${mo('b')}</div>
+    <div class="gwrap">${graphHtml({})}<div class="gcap"><span>Начало</span><span>Перелом партии</span><span>${R.moves}-й ход</span></div></div>
+    <div class="brand-foot"><img src="${PIECE('w', 'n')}" alt=""><b>Chess-Huess</b><span>шахматы с другом по ссылке</span></div>`;
+</script>
+</body>
+</html>

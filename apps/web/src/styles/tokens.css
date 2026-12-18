@@ -1,6 +1,6 @@
 /*
  * Дизайн-токены темы «Зал Мастера» (v1.0). Владелец — UX/UI (CHE-36).
- * Источник: docs/art-direction.md, docs/design/theme-master-hall.md, docs/design/{home,lobby,match,profile}.md.
+ * Источник: docs/art-direction.md, docs/design/theme-master-hall.md, docs/design/{home,lobby,match,profile,review}.md.
  * Прототипы docs/design/prototype/*.html подключают этот файл напрямую; приложение подключает его в globals.css.
  */
 :root {
@@ -54,6 +54,13 @@
   --rate-good: #8fbf6a;      /* ✓   спокойный зелёный */
   --rate-mistake: #f2a531;   /* ?   янтарный */
   --rate-blunder: #ec4030;   /* ??  красный */
+  --rate-on-light: #16110b;  /* значок на светлых оценках (!!, ✓, ?): 9:1 и выше */
+  --rate-on-dark: #ffffff;   /* значок на тёмных оценках (!, ??) */
+
+  /* ── Game Review (CHE-42) ── */
+  --arrow-best: rgba(124, 206, 108, 0.88);  /* стрелка лучшего хода: зелёная, не спорит с жёлтым «последним ходом» */
+  --eval-w: #eadcb8;                        /* график перелома: перевес белых (заливка снизу) */
+  --eval-b: #1e1611;                        /* график: перевес чёрных (фон) */
 
   /* ── Форма ── */
   --radius-s: 8px;

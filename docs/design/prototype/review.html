@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chess-Huess · Разбор партии (прототип CHE-42)</title>
+<!--
+  Статичный прототип Game Review (docs/design/review.md). Состояние: ?state=  (ход разбора — ?ply=N, 0..55)
+    over-win        — оверлей итога сразу после партии: победа (разбор считается в фоне)
+    over-loss       — оверлей: поражение
+    over-draw       — оверлей: ничья
+    loading         — экран разбора, движок ещё считает: прогресс, навигация уже работает
+    review          — разбор, выбран зевок соперника 22… Qb3 ?? со стрелкой лучшего хода (по умолчанию)
+    brilliant       — выбран блестящий ход 22. Ne4 !!
+    start           — начальная позиция, кнопки «назад» неактивны
+    error           — движок не смог разобрать партию: повтор, навигация без оценок
+    share           — модалка карточки итогов (превью PNG, «Скачать PNG», «Скопировать»)
+    share-copied    — картинка скопирована
+    rematch-wait    — онлайн: я предложил реванш, ждём соперника
+    rematch-offer   — онлайн: соперник предлагает реванш
+    rematch-declined— онлайн: соперник отказался или ушёл
+    ai              — разбор партии против ИИ
+    local           — разбор партии «На одном экране»
+  В прототипе работают ← → Home End, кнопки навигации и точки на графике.
+-->
+<link rel="stylesheet" href="master-hall.css" />
+<style>
+  /* ── Доска разбора: бейдж оценки на клетке хода и стрелка лучшего хода ── */
+  .rv-layer { position: absolute; inset: var(--frame-inset); z-index: 3; pointer-events: none; container-type: inline-size; }
+  .best-arrow { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0.3cqw 0.4cqw rgba(0, 0, 0, 0.45)); }
+  /* Бейдж — кружок в правом верхнем углу клетки, наполовину выходит за клетку, чтобы не закрывать фигуру. */
+  .sq-badge { position: absolute; width: 12.5%; height: 12.5%; }
+  .sq-badge .rmark { position: absolute; right: -1.6cqw; top: -1.6cqw; width: 5.2cqw; height: 5.2cqw; font-size: 2.5cqw; border-width: 0.35cqw;
+    box-shadow: 0 0.5cqw 1.2cqw rgba(0, 0, 0, 0.5); animation: mark-in var(--t-vfx) var(--ease-out); }
+  .sq-badge .rmark[data-rate='brilliant'] { box-shadow: 0 0.5cqw 1.2cqw rgba(0, 0, 0, 0.5), 0 0 2.4cqw color-mix(in srgb, var(--rate-brilliant) 80%, transparent); }
+  @keyframes mark-in { from { transform: scale(0.4); opacity: 0; } }
+  /* Подсветка клетки хода цветом оценки (поверх «последнего хода»). */
+  .sq.rated::before { background: color-mix(in srgb, var(--rate) 46%, transparent); }
+
+  /* Значок оценки (общий): кружок цвета оценки. */
+  .rmark { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.9);
+    font: 700 13px/1 var(--font-ui); letter-spacing: -0.04em; color: var(--rate-on-light); background: var(--rate); }
+  .rmark[data-rate='great'], .rmark[data-rate='blunder'] { color: var(--rate-on-dark); }
+  [data-rate='brilliant'] { --rate: var(--rate-brilliant); } [data-rate='great'] { --rate: var(--rate-great); } [data-rate='good'] { --rate: var(--rate-good); }
+  [data-rate='mistake'] { --rate: var(--rate-mistake); } [data-rate='blunder'] { --rate: var(--rate-blunder); }
+
+  /* ── Панель разбора ── */
+  .panel-body { gap: 12px; }
+  .rv-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .rv-sub { margin: 2px 0 0; font-size: 15px; color: var(--fg-muted); font-variant-numeric: var(--num); }
+  .rv-sub b { color: var(--gold-hi); font-weight: 700; }
+
+  /* Сравнение игроков: две колонки, между ними — счётчики категорий. */
+  .duel { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; row-gap: 0; padding: 12px 12px 8px; border-radius: var(--radius-m);
+    background: var(--surface-sunk); border: 1px solid rgba(226, 191, 106, 0.16); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35); }
+  .pl { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+  .pl.b { align-items: flex-end; text-align: right; }
+  .pl .who { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+  .pl.b .who { flex-direction: row-reverse; }
+  .pl .who img, .pl .who .ai-ava { width: 32px; height: 32px; flex: none; }
+  .pl .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 15px; }
+  .pl .side { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid rgba(244, 232, 204, 0.6); }
+  .pl.w .side { background: #f4e8cc; } .pl.b .side { background: #1c1611; }
+  .acc { margin-top: 6px; font: 700 34px/1 var(--font-ui); font-variant-numeric: var(--num); color: var(--fg); letter-spacing: -0.01em; }
+  .acc small { font-size: 20px; color: var(--fg-muted); margin-left: 1px; }
+  .acc-lbl { font-size: 13px; color: var(--fg-faint); }
+  .title-chip { margin-top: 6px; max-width: 100%; text-wrap: balance; padding: 4px 10px; border-radius: 12px; font: 700 14px/1.15 var(--font-display); color: var(--gold-hi);
+    background: rgba(226, 191, 106, 0.1); border: 1px solid var(--gold-line); }
+  .cats { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--gold-line-soft); }
+  .cats > div { display: contents; }
+  .cats .cw, .cats .cb { padding: 3px 4px; font: 700 16px/1.2 var(--font-ui); font-variant-numeric: var(--num); }
+  .cats .cb { text-align: right; }
+  .cats .zero { color: var(--fg-faint); font-weight: 500; }
+  .cats .cl { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 14.5px; color: var(--fg-muted); }
+  .cats .cl .rmark { width: 22px; height: 22px; font-size: 12px; }
+
+  /* График перелома. */
+  .graph-box { display: flex; flex-direction: column; gap: 6px; }
+  .graph-cap { display: flex; justify-content: space-between; font-size: 13px; color: var(--fg-faint); }
+  .graph { position: relative; height: 84px; border-radius: var(--radius-s); background: var(--eval-b); border: 1px solid rgba(226, 191, 106, 0.22); overflow: visible; }
+  .graph svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; overflow: hidden; }
+  .graph .gw { fill: var(--eval-w); opacity: 0.92; }
+  .graph .gmid { stroke: rgba(160, 130, 80, 0.55); stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+  .graph .gline { fill: none; stroke: var(--gold); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .gcur { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--gold-hi); box-shadow: 0 0 6px var(--gold-glow); pointer-events: none; }
+  .gdot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; padding: 0; border-radius: 50%; background: var(--rate); border: 2px solid #fff8e6;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); transition: transform var(--t-fast) var(--ease-out); }
+  .gdot::before { content: ''; position: absolute; inset: -8px; } /* зона клика 28 px */
+  .gdot:hover { transform: scale(1.3); }
+  .gdot.cur { transform: scale(1.45); box-shadow: 0 0 0 3px rgba(246, 220, 148, 0.45), 0 1px 3px rgba(0, 0, 0, 0.6); }
+  .graph.pending { display: grid; place-items: center; background: repeating-linear-gradient(90deg, rgba(244, 232, 204, 0.03) 0 12px, transparent 12px 24px), var(--eval-b); }
+
+  /* Текущий ход + навигация. */
+  .cur-move { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: var(--radius-m);
+    background: var(--surface-2); border: 1px solid rgba(226, 191, 106, 0.16); }
+  .cur-move .rmark { grid-row: span 2; width: 32px; height: 32px; font-size: 15px; }
+  .cur-move .l1 { font: 700 17px/1.2 var(--font-ui); font-variant-numeric: var(--num); }
+  .cur-move .l1 .no { color: var(--fg-faint); font-weight: 500; margin-right: 4px; }
+  .cur-move .l1 .word { color: var(--rate); margin-left: 6px; }
+  .cur-move .l2 { font-size: 14px; color: var(--fg-muted); display: flex; align-items: center; gap: 6px; }
+  .cur-move .l2 b { color: var(--fg); font-variant-numeric: var(--num); }
+  .cur-move .l2 .arr { width: 16px; height: 3px; border-radius: 2px; background: var(--arrow-best); position: relative; flex: none; }
+  .cur-move .l2 .arr::after { content: ''; position: absolute; right: -4px; top: -3.5px; border: 5px solid transparent; border-left: 6px solid var(--arrow-best); border-right: 0; }
+  .cur-move.none { grid-template-columns: 1fr; }
+  .navrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .navrow .btn { min-height: 40px; padding: 0; }
+  .kbd-hint { margin: -6px 0 0; font-size: 13px; color: var(--fg-faint); text-align: center; }
+  .kbd-hint kbd { font: 700 12px/1 var(--font-ui); padding: 2px 5px; border-radius: 4px; border: 1px solid rgba(226, 191, 106, 0.3); background: var(--surface-sunk); color: var(--fg-muted); }
+
+  /* Прогресс разбора. */
+  .progress { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: var(--radius-m); background: rgba(226, 191, 106, 0.08); border: 1px solid var(--gold-line-soft); }
+  .progress .bar { height: 8px; border-radius: 999px; background: var(--surface-sunk); overflow: hidden; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5); }
+  .progress .bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); transition: width var(--t-base) var(--ease-out); }
+  .progress .t { display: flex; justify-content: space-between; font-size: 14px; color: var(--fg-muted); font-variant-numeric: var(--num); }
+  .progress .t b { color: var(--fg); }
+  .skel { display: inline-block; height: 0.8em; width: 2.2em; border-radius: 6px; background: rgba(244, 232, 204, 0.1); vertical-align: middle; animation: skel 1.4s ease-in-out infinite; }
+  @keyframes skel { 50% { opacity: 0.45; } }
+
+  .rematch-wait { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 3px 4px 3px 14px; border-radius: var(--radius-m); background: rgba(226, 191, 106, 0.1); border: 1px solid var(--gold-line); font-size: 15px; }
+  .rematch-wait .spin { color: var(--gold); flex: none; width: 16px; height: 16px; border-width: 2px; }
+  .rematch-wait span { flex: 1; }
+  .rematch-wait .btn { min-height: 34px; font-size: 14px; padding: 6px 12px; }
+  .foot-note { margin: -2px 0 0; font-size: 13px; color: var(--fg-faint); text-align: center; }
+
+  /* ── Оверлей итога (как в Match `over`) + строка о фоне разбора ── */
+  .over-layer { position: absolute; inset: var(--frame-inset); z-index: 3; }
+  .loser-badge { position: absolute; z-index: 4; right: -8%; top: -8%; width: 38%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; color: #fff;
+    background: radial-gradient(circle at 35% 30%, #f0624e, #a3271a); border: 2px solid #ffd9cf; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5); }
+  .loser-badge svg { width: 58%; height: 58%; }
+  .at { position: absolute; width: 12.5%; height: 12.5%; }
+  .result { position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 74%; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 0 6% 5%; border-radius: var(--radius-l); text-align: center; animation: result-in 360ms var(--ease-out);
+    background: linear-gradient(180deg, rgba(38, 26, 17, 0.96), rgba(22, 15, 10, 0.97)); border: 1px solid var(--gold-line); outline: 1px solid var(--gold-line-soft); outline-offset: -6px;
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.7); }
+  .result.plain { padding-top: 5%; }
+  @keyframes result-in { from { transform: translate(-50%, -46%) scale(0.96); opacity: 0; } }
+  .ribbon { position: relative; width: 118%; margin-top: -15%; aspect-ratio: 1024 / 213; display: grid; place-items: center; }
+  .ribbon img { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.5)); }
+  .ribbon span, .result .head { position: relative; margin-top: 3%; font: 700 calc(var(--board) * 0.06) / 1 var(--font-display); color: #fff3d6; letter-spacing: 0.03em; text-shadow: 0 2px 0 #6e1a10, 0 0 12px rgba(0, 0, 0, 0.35); }
+  .result .head { margin: 0 0 4px; color: var(--fg); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6); }
+  .result .why { font: 500 19px/1.3 var(--font-ui); color: var(--fg); }
+  .result .why small { display: block; font-size: 15px; color: var(--fg-muted); font-variant-numeric: var(--num); }
+  .result .acts { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .result .bg-note { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 2px; font-size: 13.5px; color: var(--fg-faint); }
+  .result .bg-note .spin { width: 12px; height: 12px; border-width: 2px; color: var(--gold-lo); }
+
+  /* ── Модалка «Поделиться карточкой» ── */
+  .share { width: auto; max-width: calc(100vw - 32px); flex-direction: row; }
+  .share .prev { flex: none; height: min(calc(100vh - 64px), 640px); aspect-ratio: 1080 / 1350; position: relative; overflow: hidden; background: #0c0805; border-right: 1px solid var(--gold-line-soft); }
+  .share .prev iframe { position: absolute; left: 0; top: 0; width: 1080px; height: 1350px; border: 0; transform-origin: 0 0; pointer-events: none; }
+  .share .side { width: 300px; display: flex; flex-direction: column; gap: 14px; padding: 22px 22px 20px; }
+  .share .side .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .share .side .fmt { margin: 0; font-size: 14px; color: var(--fg-muted); font-variant-numeric: var(--num); }
+  .share .side ul { margin: 0; padding: 0 0 0 18px; font-size: 14.5px; color: var(--fg-muted); line-height: 1.5; }
+  .share .side .acts { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+  .share .btn.done { color: #e9ffe0; border-color: rgba(143, 207, 122, 0.7); background: linear-gradient(180deg, #2f4a26, #22361b); }
+
+  @media (max-height: 800px) {
+    .panel-body { gap: 9px; padding-top: 12px; }
+    .rv-sub { font-size: 14px; }
+    .duel { padding: 8px 10px 6px; }
+    .pl .who img, .pl .who .ai-ava { width: 30px; height: 30px; }
+    .acc { margin-top: 4px; font-size: 28px; } .acc small { font-size: 17px; }
+    .acc-lbl { font-size: 12px; }
+    .title-chip { margin-top: 4px; font-size: 13px; padding: 3px 9px; }
+    .cats { margin-top: 6px; padding-top: 4px; }
+    .cats .cw, .cats .cb { padding: 1px 4px; font-size: 15px; } .cats .cl { padding: 1px 0; font-size: 14px; }
+    .cats .cl .rmark { width: 19px; height: 19px; font-size: 11px; border-width: 1.5px; }
+    .graph { height: 52px; } .graph-cap { display: none; }
+    .cur-move { min-height: 46px; padding: 6px 10px; } .cur-move .l1 { font-size: 16px; } .cur-move .l2 { font-size: 13.5px; }
+    .cur-move .rmark { width: 28px; height: 28px; font-size: 14px; }
+    .navrow .btn { min-height: 36px; }
+    .kbd-hint { display: none; }
+    .result .acts { margin-top: 8px; gap: 6px; } .result .why { font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+<div class="table" aria-hidden="true"></div>
+<main class="app">
+  <section class="stage" aria-label="Доска разбора">
+    <div class="board-col">
+      <div class="plate-row" id="top"></div>
+      <div id="board" style="position:relative"></div>
+      <div class="plate-row" id="bottom"></div>
+    </div>
+  </section>
+  <aside class="panel" aria-label="Разбор партии" id="panel"></aside>
+</main>
+<div id="modal"></div>
+<script src="master-hall.js"></script>
+<script src="review.js"></script>
+<script>
+  const state = params.get('state') || 'review';
+  const N = GAME.plies.length;
+  const START = { review: 44, brilliant: 43, start: 0, 'over-win': N, 'over-loss': N, 'over-draw': N, loading: N, error: N, ai: 44, local: 44 };
+  let ply = params.has('ply') ? Math.max(0, Math.min(N, +params.get('ply'))) : (START[state] ?? 44);
+  const mode = state === 'ai' ? 'ai' : state === 'local' ? 'local' : 'online';
+  const over = state.startsWith('over-');
+  const analysed = !['loading', 'error'].includes(state) && !over;
+  const W = GAME.white, B = GAME.black;
+
+  const NAV = {
+    first: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14"/><path d="m18 6-6 6 6 6"/></svg>',
+    prev: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>',
+    next: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
+    last: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14"/><path d="m6 6 6 6-6 6"/></svg>',
+    close: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    download: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>',
+    retry: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
+  };
+
+  // Для разбора «я» — белые (онлайн/ИИ). На одном экране плашки «Белые» / «Чёрные».
+  const names = {
+    w: mode === 'local' ? 'Белые' : W.name,
+    b: mode === 'local' ? 'Чёрные' : mode === 'ai' ? 'Чародей' : B.name,
+  };
+  const titles = { w: W.title, b: mode === 'ai' ? 'Железная защита' : B.title };
+  const accs = { w: W.accuracy, b: B.accuracy };
+
+  function renderStage() {
+    const fen = fenAt(ply);
+    const caps = captured(fen);
+    const p = plyAt(ply);
+    const top = mode === 'ai'
+      ? `<div class="plate" aria-label="Чародей, ИИ"><span class="ai-socket" style="position:absolute;left:15%;top:50%;width:calc(var(--plate-h)*.8);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;display:grid;place-items:center;color:var(--gold-hi);background:radial-gradient(circle at 35% 30%,#3d4f7a,#151b30 75%);box-shadow:inset 0 0 0 2px var(--gold-lo)">${ICON.orb}</span>
+          <div class="info"><div class="name"><span>Чародей</span><span class="tag">ИИ · уровень 3</span></div><div class="meta">${capsHtml(caps.b, 'w')}${caps.adv.b ? `<span>+${caps.adv.b}</span>` : ''}</div></div></div>`
+      : plateHtml({ avatar: mode === 'local' ? 2 : B.avatar, name: names.b, caps: { list: caps.b, color: 'w' }, adv: caps.adv.b });
+    document.getElementById('top').innerHTML = top;
+    document.getElementById('bottom').innerHTML = plateHtml({ avatar: W.avatar, name: names.w, tag: mode === 'local' ? '' : 'вы', caps: { list: caps.w, color: 'b' }, adv: caps.adv.w });
+
+    const boardEl = document.getElementById('board');
+    renderBoard(boardEl, { fen: fen + ' w - - 0 1', last: p ? [p.from, p.to] : null, me: 'w' });
+    let layer = '';
+    if (p && analysed) {
+      const to = boardEl.querySelector(`[data-sq="${p.to}"]`);
+      to.classList.add('rated'); to.dataset.rate = p.rate; to.setAttribute('aria-label', `${to.getAttribute('aria-label')}, ${RATE[p.rate].word.toLowerCase()}`);
+      if (p.best) layer += arrowSvg(p.best[0], p.best[1]);
+      const b = squareBox(p.to);
+      layer += `<div class="sq-badge" style="left:${b.left}%;top:${b.top}%">${rateMark(p.rate)}</div>`;
+    }
+    if (layer) boardEl.insertAdjacentHTML('beforeend', `<div class="rv-layer">${layer}</div>`);
+    const banner = { 'rematch-offer': `<span><b>${B.name}</b> предлагает реванш</span>`, 'rematch-declined': 'Соперник отказался от реванша' }[state];
+    boardEl.insertAdjacentHTML('beforeend', `<div class="banner-slot" aria-live="polite">${banner ? `<div class="banner" role="status">${banner}</div>` : ''}</div>`);
+    if (over) renderOverlay(boardEl);
+  }
+
+  function renderOverlay(boardEl) {
+    const kind = state.slice(5); // win | loss | draw
+    const k = squareBox(kind === 'loss' ? 'h1' : 'g8');
+    const head = kind === 'win' ? `<div class="ribbon"><img src="${THEME}banner.webp" alt=""><span>Победа!</span></div>`
+      : kind === 'draw' ? `<div class="ribbon"><img src="${THEME}banner.webp" alt=""><span>Ничья</span></div>`
+      : '<div class="head">Поражение</div>';
+    const why = kind === 'win' ? 'Соперник сдался' : kind === 'draw' ? 'Ничья по согласию' : 'Вы сдались';
+    boardEl.insertAdjacentHTML('beforeend', `<div class="over-layer">
+      <div class="board-dim" style="inset:0"></div>
+      ${kind === 'draw' ? '' : `<div class="at" style="left:${k.left}%;top:${k.top}%;z-index:4"><span class="loser-badge" title="Сдался">${ICON.flag}</span></div>`}
+      <div class="result${kind === 'loss' ? ' plain' : ''}" role="dialog" aria-label="Итог партии">
+        ${head}
+        <div class="why">${why}<small>28 ходов · 5+0</small></div>
+        <div class="acts">
+          <button class="btn primary block" onclick="location.href='review.html'">Разобрать партию</button>
+          <div class="row"><button class="btn">Реванш</button><button class="btn" onclick="location.href='home.html'">Новая партия</button></div>
+        </div>
+        <div class="bg-note" aria-live="polite"><span class="spin" aria-hidden="true"></span>Разбор уже готовится</div>
+      </div></div>`);
+    if (kind !== 'draw') boardEl.querySelector(`[data-sq="${kind === 'loss' ? 'h1' : 'g8'}"]`).classList.add('dim');
+  }
+
+  function duelHtml() {
+    const c = counts();
+    const ava = (side) => side === 'b' && mode === 'ai'
+      ? `<span class="ai-ava" style="display:grid;place-items:center;border-radius:50%;color:var(--gold-hi);background:radial-gradient(circle at 35% 30%,#3d4f7a,#151b30 75%);box-shadow:inset 0 0 0 2px var(--gold-lo)">${ICON.orb.replace('width="26" height="26"', 'width="20" height="20"')}</span>`
+      : `<img src="${AVATARS[side === 'w' ? W.avatar : mode === 'local' ? 2 : B.avatar]}" alt="">`;
+    const col = (side) => `<div class="pl ${side}">
+      <div class="who">${ava(side)}<span>${names[side]}</span></div>
+      <div class="acc">${analysed ? `${accs[side]}<small>%</small>` : state === 'error' ? '<span style="color:var(--fg-faint)">—</span>' : '<span class="skel"></span>'}</div><div class="acc-lbl">точность · ${side === 'w' ? 'белые' : 'чёрные'}</div>
+      ${analysed ? `<div class="title-chip" title="${titles[side]}">«${titles[side]}»</div>` : ''}
+    </div>`;
+    const cats = analysed ? `<div class="cats" aria-label="Ходы по категориям: белые — слева, чёрные — справа">${['brilliant', 'great', 'mistake', 'blunder'].map((r) =>
+      `<div><span class="cw${c.w[r] ? '' : ' zero'}">${c.w[r]}</span><span class="cl" data-rate="${r}">${rateMark(r)}${RATE[r].plural}</span><span class="cb${c.b[r] ? '' : ' zero'}">${c.b[r]}</span></div>`).join('')}</div>` : '';
+    return `<section class="duel" aria-label="Сравнение игроков">${col('w')}${col('b')}${cats}</section>`;
+  }
+
+  function curMoveHtml() {
+    const p = plyAt(ply);
+    if (!p) return `<div class="cur-move none"><div><div class="l1">Начальная позиция</div><div class="l2">Листайте ходы или выберите момент на графике.</div></div></div>`;
+    const san = `<span class="no">${moveNo(p.n)}</span>${p.san}`;
+    if (!analysed) return `<div class="cur-move none"><div><div class="l1">${san}</div><div class="l2">${state === 'error' ? 'Оценки нет: разбор не удался.' : 'Оценка появится, когда движок дойдёт до хода.'}</div></div></div>`;
+    const l2 = p.best ? `<span class="arr" aria-hidden="true"></span>Лучше: <b>${p.best[2]}</b>` : p.rate === 'good' ? 'Ход по плану' : 'Лучший ход в позиции';
+    return `<div class="cur-move" data-rate="${p.rate}" aria-live="polite">${rateMark(p.rate)}<div class="l1">${san}<span class="word">${RATE[p.rate].word}</span></div><div class="l2">${l2}</div></div>`;
+  }
+
+  function renderPanel() {
+    const sub = mode === 'ai' ? 'Победа · Чародей сдался · 28 ходов' : mode === 'local' ? 'Победа белых · чёрные сдались · 28 ходов · 5+0' : '<b>Победа</b> · соперник сдался · 28 ходов · 5+0';
+    let analysis;
+    if (state === 'loading') analysis = `<div class="progress" role="status"><div class="t"><span>Разбираем партию…</span><b>34 из 55</b></div><div class="bar"><i style="width:62%"></i></div></div>`;
+    else if (state === 'error') analysis = `<div class="notice" role="alert">${ICON.alert}<div><b>Не удалось разобрать партию</b><p>Движок остановился на 34-м полуходе. Ходы можно листать и без оценок.</p>
+      <button class="btn" style="margin-top:10px;min-height:36px;font-size:15px">${NAV.retry}Повторить разбор</button></div></div>`;
+    else analysis = `<div class="graph-box">${graphHtml({ cur: ply, interactive: true })}</div>`;
+
+    let rematch;
+    if (state === 'rematch-offer') rematch = `<div class="row"><button class="btn gold">Принять реванш</button><button class="btn">Отклонить</button></div>`;
+    else if (state === 'rematch-wait') rematch = `<div class="rematch-wait" role="status"><span class="spin" aria-hidden="true"></span><span>Ждём ответа соперника…</span><button class="btn">Отменить</button></div>`;
+    else if (state === 'rematch-declined') rematch = `<div class="row"><button class="btn" disabled>Реванш</button><button class="btn" onclick="location.href='home.html'">Новая партия</button></div>`;
+    else rematch = `<div class="row"><button class="btn">Реванш</button><button class="btn" onclick="location.href='home.html'">Новая партия</button></div>`;
+    const canShare = analysed;
+
+    document.getElementById('panel').innerHTML = panelHead({ avatar: W.avatar, name: W.name }) + `
+      <div class="panel-body">
+        <div><div class="rv-title"><h1 class="h2">Разбор партии</h1></div><p class="rv-sub">${sub}</p></div>
+        ${duelHtml()}
+        ${analysis}
+        ${curMoveHtml()}
+        <div class="navrow" role="group" aria-label="Навигация по ходам">
+          <button class="btn" data-go="first" title="Home" aria-label="К началу партии" ${ply === 0 ? 'disabled' : ''}>${NAV.first}</button>
+          <button class="btn" data-go="prev" title="←" aria-label="Предыдущий ход" ${ply === 0 ? 'disabled' : ''}>${NAV.prev}</button>
+          <button class="btn" data-go="next" title="→" aria-label="Следующий ход" ${ply === N ? 'disabled' : ''}>${NAV.next}</button>
+          <button class="btn" data-go="last" title="End" aria-label="К концу партии" ${ply === N ? 'disabled' : ''}>${NAV.last}</button>
+        </div>
+        <p class="kbd-hint">Клавиши <kbd>←</kbd> <kbd>→</kbd> — по ходам, <kbd>Home</kbd> <kbd>End</kbd> — к началу и концу</p>
+      </div>
+      <footer class="panel-foot">
+        <button class="btn primary block" id="share" ${canShare ? '' : 'disabled'}>${ICON.share}Поделиться карточкой</button>
+        ${rematch}
+      </footer>`;
+    document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
+    document.querySelectorAll('.gdot').forEach((b) => b.addEventListener('click', () => { ply = +b.dataset.ply; render(); }));
+    document.getElementById('share').addEventListener('click', () => openShare(false));
+  }
+
+  function go(where) {
+    ply = where === 'first' ? 0 : where === 'last' ? N : where === 'prev' ? Math.max(0, ply - 1) : Math.min(N, ply + 1);
+    render();
+  }
+  document.addEventListener('keydown', (e) => {
+    if (document.querySelector('.scrim')) { if (e.key === 'Escape') closeShare(); return; }
+    const k = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'last' }[e.key];
+    if (k && !over) { e.preventDefault(); go(k); }
+  });
+
+  function openShare(copied) {
+    document.getElementById('modal').innerHTML = `<div class="scrim"><div class="modal share" role="dialog" aria-modal="true" aria-label="Карточка партии">
+      <div class="prev"><iframe src="share-card.html" title="Карточка партии" tabindex="-1"></iframe></div>
+      <div class="side">
+        <div class="top"><div><h2 class="h2">Карточка итогов</h2><p class="fmt">PNG · 1080 × 1350</p></div>
+          <button class="btn icon ghost" aria-label="Закрыть" onclick="closeShare()">${NAV.close}</button></div>
+        <ul><li>Точность и титулы обоих игроков</li><li>Главный ход каждого</li><li>График перелома</li></ul>
+        <div class="acts">
+          <button class="btn gold block">${NAV.download}Скачать PNG</button>
+          <button class="btn block${copied ? ' done' : ''}" id="copy" aria-live="polite">${copied ? `${ICON.check}Скопировано` : `${ICON.copy}Скопировать`}</button>
+        </div>
+      </div></div></div>`;
+    const prev = document.querySelector('.share .prev');
+    document.querySelector('.share iframe').style.transform = `scale(${prev.clientWidth / 1080})`;
+    document.getElementById('copy').addEventListener('click', () => openShare(true));
+    document.querySelector('.scrim').addEventListener('click', (e) => { if (e.target.classList.contains('scrim')) closeShare(); });
+  }
+  function closeShare() { document.getElementById('modal').innerHTML = ''; }
+
+  function render() { renderStage(); if (!over) renderPanel(); }
+  if (over) {
+    // Под оверлеем панель ещё матчевая: статус «Партия окончена» и история ходов (как Match `over`).
+    renderStage();
+    const rows = []; for (let i = 0; i < N; i += 2) rows.push(`<li><span class="n">${i / 2 + 1}.</span><span class="m">${GAME.plies[i][0]}</span><span class="m${i + 1 === N - 1 ? ' cur' : ''}">${GAME.plies[i + 1]?.[0] ?? ''}</span></li>`);
+    document.getElementById('panel').innerHTML = panelHead({ avatar: W.avatar, name: W.name }) + `
+      <div class="panel-body">
+        <div><h1 class="h2">Партия окончена</h1><p class="rv-sub">${state === 'over-win' ? 'Победа · соперник сдался' : state === 'over-draw' ? 'Ничья по согласию' : 'Поражение · вы сдались'}</p></div>
+        <ol class="moves" id="moves" style="flex:1;min-height:96px;overflow-y:auto;margin:0;padding:6px;border-radius:var(--radius-m);background:var(--surface-sunk);border:1px solid rgba(226,191,106,.14);list-style:none">${rows.join('')}</ol>
+      </div>
+      <footer class="panel-foot"><button class="btn ghost block" onclick="location.href='home.html'">На главную</button></footer>`;
+    const ml = document.getElementById('moves'); ml.scrollTop = ml.scrollHeight;
+  } else render();
+  if (state === 'share' || state === 'share-copied') openShare(state === 'share-copied');
+</script>
+<style>
+  /* История ходов под оверлеем — те же правила, что в match.html. */
+  .moves li { display: grid; grid-template-columns: 2.6em 1fr 1fr; align-items: baseline; font-size: 16px; font-variant-numeric: var(--num); border-radius: 6px; }
+  .moves li:nth-child(odd) { background: rgba(244, 232, 204, 0.035); }
+  .moves .n { padding-left: 6px; color: var(--fg-faint); font-size: 14px; }
+  .moves span.m { padding: 4px 8px; border-radius: 6px; color: var(--fg); }
+  .moves span.m.cur { color: var(--fg-on-gold); font-weight: 700; background: linear-gradient(#f6dc94, #d9b45c); }
+</style>
+</body>
+</html>
