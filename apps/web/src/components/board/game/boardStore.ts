@@ -17,6 +17,19 @@ export interface BoardInput {
   premove?: boolean;
 }
 
+/**
+ * Бейдж оценки над клеткой (CHE-44, «Проверка хода»). Доска только рисует его;
+ * что и когда показывать, решает экран. `rate` — имя токена `--rate-*`.
+ */
+export interface BoardMark {
+  /** Уникален в пределах партии: смена ключа проигрывает появление заново. */
+  key: string;
+  square: string;
+  mark: string;
+  label: string;
+  rate: string;
+}
+
 /** Ход пешки на последнюю горизонталь ждёт выбора фигуры. */
 export interface PromotionRequest {
   from: string;
@@ -63,6 +76,8 @@ interface BoardState {
    * позиции целиком (восстановление, реконнект) и при сбросе доски.
    */
   premove: readonly [from: string, to: string] | null;
+  /** Бейджи оценки над клетками. */
+  marks: readonly BoardMark[];
 
   /** Начальная позиция, без ввода и меню (уход с экрана партии). */
   reset: () => void;
@@ -76,6 +91,7 @@ interface BoardState {
   setHeld: (held: BoardState['held']) => void;
   setOnSquare: (handler: ((square: string) => void) | null) => void;
   setPremove: (premove: BoardState['premove']) => void;
+  setMarks: (marks: readonly BoardMark[]) => void;
   /** Снять предход и выбор под него (ПКМ, Esc). false — снимать было нечего. */
   cancelPremove: () => boolean;
   /**
@@ -126,10 +142,12 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   ...fresh(0),
   orientation: 'w',
   onSquare: null,
+  // Не в fresh(): бейджи задаёт экран, `loadMoves` (реконнект) их не трогает.
+  marks: [],
 
   reset: () => {
     settlePromotion(null);
-    set((s) => fresh(s.generation + 1));
+    set((s) => ({ ...fresh(s.generation + 1), marks: [] }));
   },
   setOrientation: (orientation) => set({ orientation }),
 
@@ -189,6 +207,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   setHeld: (held) => set({ held }),
   setOnSquare: (onSquare) => set({ onSquare }),
   setPremove: (premove) => set({ premove }),
+  setMarks: (marks) => set({ marks }),
   cancelPremove: () => {
     const { premove, input } = get();
     if (!premove && !input.premove) return false;

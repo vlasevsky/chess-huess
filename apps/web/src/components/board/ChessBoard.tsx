@@ -111,6 +111,7 @@ export function ChessBoard() {
       <MoveFx layer="under" />
       <Pieces set={theme.pieces} />
       <MoveFx layer="over" />
+      <Marks />
       <Promotion set={theme.pieces} />
     </div>
   );
@@ -180,6 +181,38 @@ function Squares({
               if (e.detail === 0) onSquare?.(sq);
             }}
           />
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Бейджи оценки над клетками (CHE-44): кружок со значком + слово, цвет — токен `--rate-*`.
+ * Появление 360 мс ease-out и вспышка цвета оценки (у `!!` ярче); при reduced-motion — сразу.
+ * Ввод не перекрывают (`pointer-events: none`).
+ */
+function Marks() {
+  const marks = useBoardStore((s) => s.marks);
+  const orientation = useBoardStore((s) => s.orientation);
+  if (marks.length === 0) return null;
+  return (
+    <div className="cb-marks">
+      {marks.map((m) => {
+        const { col, row } = squareToView(m.square, orientation);
+        return (
+          <div
+            key={m.key}
+            className="cb-mark-cell"
+            data-mark-square={m.square}
+            style={{ '--rate': `var(--rate-${m.rate})`, transform: `translate(${col * 100}%, ${row * 100}%)` } as CSSProperties}
+          >
+            <span className={`cb-mark-flash${m.rate === 'brilliant' ? ' bright' : ''}`} aria-hidden />
+            <div className={`rate-badge ${m.rate}`} role="status">
+              <b aria-hidden>{m.mark}</b>
+              {m.label}
+            </div>
+          </div>
         );
       })}
     </div>
