@@ -10,7 +10,7 @@ function aborted(over: Partial<Game> = {}): Game {
   return {
     id: 'g1', mode: 'online', status: 'aborted', whiteId: 'w1', blackId: 'b1', white: player('w1'), black: player('b1'),
     aiLevel: null, timeControl: null, clock: null, clockRunningSince: null, initialFen: START, currentFen: START,
-    pgn: '', result: '*', endReason: null, inviteCode: 'abc12345', drawOfferBy: null, createdAt: '', updatedAt: '', ...over,
+    pgn: '', result: '*', endReason: null, inviteCode: 'abc12345', drawOfferBy: null, rematchOfferBy: null, rematchDeclined: false, rematchGameId: null, createdAt: '', updatedAt: '', ...over,
   };
 }
 

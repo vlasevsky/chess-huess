@@ -1,12 +1,12 @@
 /**
- * Общие типы проекта. Источник истины — docs/contract.md (v0.6), §1–4.
+ * Общие типы проекта. Источник истины — docs/contract.md (v0.7), §1–4.
  * Любое изменение — отдельным PR с префиксом `contract:` (см. AGENTS.md).
  *
  * Перечисления заданы как `as const`-массивы: из них выводятся типы,
  * а сами массивы пригодны для рантайм-проверок (валидация ответов API, UI-списки).
  */
 
-export const CONTRACT_VERSION = '0.6' as const;
+export const CONTRACT_VERSION = '0.7' as const;
 
 // ───────────────────────── §1. Базовые типы ─────────────────────────
 
@@ -131,6 +131,12 @@ export interface Game {
   inviteCode: string | null;
   /** online: кто предложил ничью и ждёт ответа. */
   drawOfferBy: Color | null;
+  /** online, `finished`: кто предложил реванш и ждёт ответа. Для `vs_ai`/`local` всегда `null`. */
+  rematchOfferBy: Color | null;
+  /** online, `finished`: соперник отказал, реванш в этой партии больше не предлагается. Для `vs_ai`/`local` — `false`. */
+  rematchDeclined: boolean;
+  /** online, `finished`: партия-реванш, созданная после согласия (по ней обновивший вкладку попадёт в неё). */
+  rematchGameId: UUID | null;
   /**
    * online: остаток часов в мс на момент `clockRunningSince`. `null` — без часов
    * (без лимита, `vs_ai`, а также `local`, где часы на клиенте).
@@ -222,6 +228,10 @@ export const API_ERROR_CODES = [
   'game_over',
   'no_offer',
   'forbidden',
+  /** Реванш: партия не в `finished` (`waiting`/`active`/`aborted`). */
+  'game_not_finished',
+  /** Реванш: соперник уже отказал в этой партии. */
+  'rematch_declined',
   'invalid_pgn',
   /** HTTP 401: нет токена, он просрочен или неверен. Клиент делает refresh и повторяет запрос. */
   'unauthorized',
@@ -312,6 +322,15 @@ export type DrawAction = (typeof DRAW_ACTIONS)[number];
 export interface DrawRequest {
   action: DrawAction;
 }
+/**
+ * Реванш в онлайн-партии (`finished`). `offer` повторно — без изменений, встречный `offer` = согласие;
+ * `accept`/`decline` — сопернику предложившего, `cancel` — предложившему.
+ */
+export const REMATCH_ACTIONS = ['offer', 'accept', 'decline', 'cancel'] as const;
+export type RematchAction = (typeof REMATCH_ACTIONS)[number];
+export interface RematchRequest {
+  action: RematchAction;
+}
 /** Только для `vs_ai` / `local`. */
 export interface SaveGameRequest {
   pgn: string;
@@ -361,9 +380,15 @@ export interface ApiEndpoints {
   };
   'POST /games/{id}/resign': { req: void; res: Game; errors: 'game_over' };
   'POST /games/{id}/draw': { req: DrawRequest; res: Game; errors: 'no_offer' | 'game_over' };
+  'POST /games/{id}/rematch': {
+    req: RematchRequest;
+    res: Game;
+    errors: 'no_offer' | 'game_not_finished' | 'rematch_declined' | 'forbidden';
+  };
   'PUT /games/{id}': { req: SaveGameRequest; res: Game; errors: 'forbidden' | 'invalid_pgn' };
   'GET /games/{id}': { req: void; res: GameWithMoves; errors: 'not_found' };
   'GET /me/games': { req: ListGamesQuery; res: Page<Game>; errors: never };
+  /** Оба зарезервированы на v1.0.5+: в v1.0 сервер их не реализует (разбор считается у каждого клиента). */
   'PUT /games/{id}/analysis': { req: Analysis; res: Analysis; errors: 'not_found' };
   'GET /games/{id}/analysis': { req: void; res: Analysis; errors: 'not_found' };
 }
@@ -396,6 +421,14 @@ export type GameEvent = (
   | { type: 'draw_declined'; by: Color }
   | { type: 'game_over'; game: Game }
   | { type: 'presence'; status: { w: PresenceStatus; b: PresenceStatus } }
+  /** Реванш (топик законченной партии); `by` — цвет в ней. */
+  | { type: 'rematch_offer'; by: Color }
+  /** Предложивший отозвал предложение. */
+  | { type: 'rematch_cancelled'; by: Color }
+  /** Соперник отказал — окончательно для этой партии. */
+  | { type: 'rematch_declined'; by: Color }
+  /** Создана партия-реванш: клиент переходит на `/play/{gameId}`. */
+  | { type: 'rematch'; gameId: UUID }
 ) & { serverNow: ISODate };
 
 export type GameEventType = GameEvent['type'];
