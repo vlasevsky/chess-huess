@@ -1,7 +1,9 @@
 import type { Promotion } from '@chess/chess-core';
 import { create } from 'zustand';
 import { applyUci, initialPieces, type BoardPiece, type PieceColor } from './boardState';
+import { emitBoardMove } from './boardEvents';
 import { clearDropped, isDropPending, markDropped, wasDropped } from './drop';
+import { arrivalMs } from './motion';
 
 /** Ход для доски: UCI + SAN (по SAN видно шах и мат). */
 export type BoardMove = readonly [uci: string, san: string];
@@ -41,6 +43,11 @@ interface BoardState {
   /** Цвет короля под шахом (по SAN последнего хода). */
   checked: PieceColor | null;
   mated: boolean;
+  /**
+   * Последний ход сыгран вживую (`playMove`): доска проигрывает его VFX. После `loadMoves`
+   * (восстановление, реконнект) — false: позиция встаёт сразу, без эффектов (3D* §4).
+   */
+  live: boolean;
   /**
    * Чьими глазами смотрим: 'w' — белые внизу, 'b' — доска развёрнута на 180°.
    * Экраны задают её пропом `orientation` у `GameBoard`; кнопка «Перевернуть» — через setOrientation.
@@ -102,6 +109,7 @@ const fresh = (generation: number) => ({
   lastMove: null,
   checked: null,
   mated: false,
+  live: false,
   input: NO_INPUT,
   promotion: null,
   premove: null,
@@ -131,18 +139,33 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     const from = uci.slice(0, 2);
     const to = uci.slice(2, 4);
     const result = applyUci(pieces, uci);
+    const dropped = wasDropped(from, to);
+    const flagged = flags(ply, san);
     set({
       ply: ply + 1,
       pieces: result.pieces,
       captured: result.captured,
       // Брошенная мышью фигура уже над клеткой — только короткая посадка.
-      dropped: wasDropped(from, to),
+      dropped,
       held: null,
       lastSan: san,
       lastMove: [from, to],
-      ...flags(ply, san),
+      ...flagged,
+      live: true,
       input: NO_INPUT,
       promotion: null,
+    });
+    emitBoardMove({
+      ply: ply + 1,
+      from,
+      to,
+      san,
+      capture: result.captured !== null,
+      castle: result.moved.length === 2,
+      promotion: uci.length > 4,
+      check: flagged.checked !== null,
+      mate: flagged.mated,
+      landsInMs: arrivalMs(from, to, dropped),
     });
   },
 
