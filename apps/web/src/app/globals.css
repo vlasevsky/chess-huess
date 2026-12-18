@@ -876,12 +876,14 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .ribbon img { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.5)); }
 .ribbon h2 {
   position: relative;
-  margin: 3% 0 0;
+  /* Центр красного поля картуша — y≈90 из 213 px banner.webp (42.5% высоты ленты), выше середины картинки:
+     нижний отступ поднимает заголовок на половину себя. 3.2% — от ширины ленты (CHE-73). */
+  margin: 0 0 3.2%;
   max-width: 62%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font: 700 calc(var(--board) * 0.05) / 1 var(--font-display);
+  font: 700 calc(var(--board) * 0.037) / 1 var(--font-display); /* «Победа!» целиком в красном поле картуша */
   color: #fff3d6;
   letter-spacing: 0.03em;
   text-shadow: 0 2px 0 #6e1a10, 0 0 12px rgba(0, 0, 0, 0.35);
