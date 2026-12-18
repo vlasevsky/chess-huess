@@ -421,12 +421,28 @@ button { cursor: pointer; }
 .thinking i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes think { 0%, 60%, 100% { opacity: 0.25; transform: none; } 30% { opacity: 1; transform: translateY(-2px); } }
 
-/* Взятые фигуры: до 3 одинаковых — стопкой, больше — одна и «×N» (UX/UI §3.3). */
-.play-material { display: inline-flex; align-items: center; height: 100%; min-width: 0; }
-.play-captured { display: inline-flex; align-items: center; height: 100%; margin-right: 0.6em; }
-.play-captured img { height: 100%; margin-right: -0.55em; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
-.play-captured .x { margin-left: 0.7em; font-size: 0.95em; color: var(--fg-muted); }
-.play-advantage { color: var(--gold-hi); }
+/* Взятые фигуры: до 3 одинаковых — стопкой, больше — одна и «×N» (UX/UI §3.3).
+   Строка занимает остаток .meta и не вылезает за плашку (CHE-74): размер фигуры — меньшее из высоты строки
+   (как .meta) и ширины строки, делённой на её длину в фигурах (--mat-u и доли --mat-* задаёт Material.tsx). */
+.play-material { flex: 1 1 0; min-width: 0; height: 100%; overflow: hidden; container-type: inline-size; }
+.play-material-row {
+  --s: min(calc(var(--plate-h) * 0.33), calc(100cqi / var(--mat-u)));
+  display: flex;
+  align-items: center;
+  gap: calc(var(--s) * var(--mat-gap));
+  height: 100%;
+  font-size: calc(var(--s) * 0.62);
+  white-space: nowrap;
+}
+.play-captured { display: flex; flex: none; align-items: center; }
+.play-captured img {
+  width: var(--s);
+  height: var(--s);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6));
+}
+.play-captured img + img { margin-left: calc(var(--s) * (var(--mat-step) - 1)); }
+.play-captured .play-count { margin-left: calc(var(--s) * var(--mat-text-gap)); color: var(--fg-muted); }
+.play-advantage { flex: none; color: var(--gold-hi); }
 
 .clock {
   flex: none;
@@ -1133,7 +1149,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 @media (max-width: 860px) {
   body { overflow: auto; }
   .app { grid-template-columns: 1fr; grid-template-rows: auto auto; height: auto; min-height: 100dvh; }
-  .stage { height: min(100vw, 78dvh); }
+  /* Доска во всю ширину, плашки сверху и снизу — сверх неё: иначе плашки сжимаются и строка взятых не читается (CHE-74). */
+  .stage { height: min(calc(100vw - 2 * var(--pad) + 2 * (var(--plate-h) + var(--plate-gap))), 78dvh); }
   .panel { min-height: 60dvh; }
   .banner { white-space: normal; max-width: calc(100vw - 32px); font-size: 14px; }
   /* Узкая карточка: крестик в самый угол, чтобы не наезжал на причину итога. */
