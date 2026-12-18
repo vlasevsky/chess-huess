@@ -4,6 +4,9 @@ import { invitePath, type Color, type PlayerInfo, type PresenceStatus } from '@c
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
+import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene } from '@/features/review/hooks';
+import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
+import type { ReviewPlayer } from '@/features/review/parts';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { Avatar } from '@/components/profile/Avatar';
@@ -428,7 +431,11 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
   const player = (c: Color): PlayerInfo | null => (c === 'w' ? game.white : game.black);
   const turn: Color = moves.length % 2 === 0 ? 'w' : 'b';
   const over = phase === 'over';
-  const resultShown = useResultShown(over);
+  // Game Review (CHE-45): каждый игрок считает разбор у себя (контракт §5, «Детерминизм разбора»).
+  useReviewGame(over && game.status === 'finished', moves.map((m) => m.uci), game.result, game.endReason, game.initialFen);
+  useReviewScene();
+  const reviewOpen = useReviewOpen();
+  const resultShown = useResultShown(over) && !reviewOpen;
   // Срок первого хода (полуходы 0 и 1); дальше — обычные часы.
   const deadline = over ? null : firstMoveDeadline(game, moves);
   const now = useServerTicker(!over && (game.clockRunningSince !== null || deadline !== null));
@@ -438,7 +445,7 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
   const firstMoveExpired = deadline !== null && now >= deadline;
   useFlagResync(flagged || firstMoveExpired);
   const oppOffline = !over && color !== null && socket === 'online' && presence?.[opp] === 'offline';
-  const material = useMaterial(game.currentFen, game.initialFen);
+  const material = useMaterial(useReviewFen(game.currentFen), game.initialFen);
   const connection = socket === 'reconnecting' ? 'Соединение потеряно, переподключаемся…' : oppOffline ? 'Соперник переподключается…' : null;
   // Слот баннера один: баннер связи важнее подсказки о первом ходе.
   const firstMove = !connection && deadline !== null ? firstMoveBanner(turn, color, deadline, now) : null;
@@ -450,14 +457,25 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
 
   return (
     <AppShell
-      board={<GameBoard orientation={orientation} />}
+      board={
+        <>
+          <GameBoard orientation={orientation} />
+          <ReviewBoardLayer />
+        </>
+      }
       banner={connection ? <ReconnectBanner key={connection} text={connection} /> : firstMove && <FirstMoveNotice key={deadline} banner={firstMove} />}
-      top={<Plate info={player(opp)} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={clockOf(opp)} running={running && turn === opp} material={material} />}
-      bottom={<Plate info={player(me)} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={myMs} running={running && turn === me} material={material} />}
+      top={<Plate info={player(opp)} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={reviewOpen ? null : clockOf(opp)} running={running && turn === opp} material={material} />}
+      bottom={<Plate info={player(me)} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={reviewOpen ? null : myMs} running={running && turn === me} material={material} />}
       dim={resultShown}
       overlay={resultShown && <OnlineResult color={color} />}
-      panelLabel="Партия"
-      panel={<GamePanel color={color} lowTime={!over && myMs !== null && myMs < LOW_TIME_MS && turn === me} />}
+      panelLabel={reviewOpen ? 'Разбор партии' : 'Партия'}
+      panel={
+        reviewOpen ? (
+          <OnlineReviewPanel color={color} />
+        ) : (
+          <GamePanel color={color} lowTime={!over && myMs !== null && myMs < LOW_TIME_MS && turn === me} />
+        )
+      }
     />
   );
 }
@@ -526,6 +544,18 @@ function OnlineResult({ color }: { color: Color | null }) {
   const aborted = game.status === 'aborted';
   const ribbon = !aborted && title !== 'Вы проиграли';
   const inviteGone = aborted && (!game.white || !game.black);
+  const canReview = useCanReview();
+  if (canReview) {
+    return (
+      <ResultCard title={title} ribbon={ribbon} detail={detail} meta={movesMeta(plies, timeControlText(game.timeControl))}>
+        <ReviewButton />
+        <div className="row">
+          <OnlineAgainLinks />
+        </div>
+        <ReviewNote />
+      </ResultCard>
+    );
+  }
   return (
     <ResultCard
       title={inviteGone ? 'Приглашение закрыто' : title}
@@ -540,6 +570,41 @@ function OnlineResult({ color }: { color: Color | null }) {
         На главную
       </Link>
     </ResultCard>
+  );
+}
+
+/** «Новая партия» и «На главную» в карточке итога и в подвале разбора. */
+function OnlineAgainLinks() {
+  return (
+    <>
+      <Link className="btn block" href="/play">
+        Новая партия
+      </Link>
+      <Link className="btn block" href="/">
+        На главную
+      </Link>
+    </>
+  );
+}
+
+/** Панель разбора онлайн-партии: свой ник — из профиля, соперника — из PlayerInfo. */
+function OnlineReviewPanel({ color }: { color: Color | null }) {
+  const game = useOnlineStore((s) => s.game)!;
+  const plies = useOnlineStore((s) => s.moves.length);
+  const myName = useProfile((s) => s.displayName);
+  const myAvatar = useProfile((s) => s.avatar);
+  const player = (c: Color): ReviewPlayer => {
+    if (c === color) return { name: myName, avatar: myAvatar };
+    const info = c === 'w' ? game.white : game.black;
+    return { name: info?.displayName || 'Соперник', avatar: info?.avatar };
+  };
+  return (
+    <ReviewPanel
+      players={{ w: player('w'), b: player('b') }}
+      me={color}
+      meta={movesMeta(plies, timeControlText(game.timeControl))}
+      actions={<OnlineAgainLinks />}
+    />
   );
 }
 

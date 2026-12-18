@@ -4,6 +4,8 @@ import type { Color, EndReason, GameResult } from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
+import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene } from '@/features/review/hooks';
+import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { useMaterial } from '@/components/game/Material';
@@ -40,22 +42,32 @@ export function LocalGame() {
     };
   }, []);
 
+  useLocalReview();
+  const reviewOpen = useReviewOpen();
+
   useSceneSync();
   useLocalMoveCheck();
   const resultShown = useResultShown(phase === 'over');
   const setup = phase === 'setup';
   const hud = useLocalHud(!setup);
+  // На разборе карточки итога нет: панель разбора вместо неё (CHE-45).
+  const overShown = resultShown && !reviewOpen;
 
   return (
     <AppShell
       // Pass & Play: белые внизу, доска сама не поворачивается (кнопка ⇅ — вручную).
-      board={<GameBoard orientation="w" />}
+      board={
+        <>
+          <GameBoard orientation="w" />
+          <ReviewBoardLayer />
+        </>
+      }
       top={hud?.top}
       bottom={hud?.bottom}
-      dim={resultShown}
-      overlay={resultShown && <LocalResult />}
-      panelLabel={setup ? 'Вдвоём на одном экране' : 'Партия'}
-      panel={setup ? loaded && <SetupPanel /> : <LocalPanel />}
+      dim={overShown}
+      overlay={overShown && <LocalResult />}
+      panelLabel={setup ? 'Вдвоём на одном экране' : reviewOpen ? 'Разбор партии' : 'Партия'}
+      panel={setup ? loaded && <SetupPanel /> : reviewOpen ? <LocalReviewPanel /> : <LocalPanel />}
     />
   );
 }
@@ -182,11 +194,13 @@ function useLocalHud(shown: boolean) {
   const turn = turnOf(moves);
   const now = useTicker(shown && !over && clock?.runningSince != null);
   const fen = useMemo(() => rulesOf(moves).fen(), [moves]);
-  const material = useMaterial(fen);
+  const material = useMaterial(useReviewFen(fen));
+  // На разборе часов нет (docs/design/review.md).
+  const reviewOpen = useReviewOpen();
   if (!shown) return null;
   const row = (color: Color, pos: 'top' | 'bottom') => {
     const active = !over && turn === color;
-    const ms = clock ? remaining(clock, color, turn, now) : null;
+    const ms = clock && !reviewOpen ? remaining(clock, color, turn, now) : null;
     return (
       <>
         <PlayerPlate
@@ -272,7 +286,7 @@ function LocalResult() {
   const flaggedSide = useLocalStore((s) => s.flaggedSide);
   const plies = useLocalStore((s) => s.moves.length);
   const preset = useLocalStore((s) => s.preset);
-  const store = useLocalStore.getState();
+  const canReview = useCanReview();
   return (
     <ResultCard
       title={shortTitle(result, endReason)}
@@ -280,18 +294,58 @@ function LocalResult() {
       detail={resultReason(localResultText(result, endReason, flaggedSide))}
       meta={movesMeta(plies, presetById(preset)?.label)}
     >
-      <button type="button" className="btn primary block" onClick={() => store.start()}>
+      <ReviewButton />
+      {canReview ? (
+        <div className="row">
+          <LocalAgainButtons />
+        </div>
+      ) : (
+        <LocalAgainButtons primary />
+      )}
+      <ReviewNote />
+    </ResultCard>
+  );
+}
+
+/** «Новая партия» и «Сменить таймер»: в карточке итога и в подвале разбора. */
+function LocalAgainButtons({ primary = false }: { primary?: boolean }) {
+  const store = useLocalStore.getState();
+  return (
+    <>
+      <button type="button" className={primary ? 'btn primary block' : 'btn block'} onClick={() => store.start()}>
         Новая партия
       </button>
       <button type="button" className="btn block" onClick={() => store.toSetup()}>
         Сменить таймер
       </button>
-    </ResultCard>
+    </>
   );
+}
+
+const LOCAL_PLAYERS = {
+  w: { name: sideName('w'), avatar: 1 as const },
+  b: { name: sideName('b'), avatar: 2 as const },
+};
+
+/** Панель разбора на одном экране: «Белые» / «Чёрные», итог без «вы». */
+function LocalReviewPanel() {
+  const plies = useLocalStore((s) => s.moves.length);
+  const preset = useLocalStore((s) => s.preset);
+  return <ReviewPanel players={LOCAL_PLAYERS} me={null} meta={movesMeta(plies, presetById(preset)?.label)} actions={<LocalAgainButtons />} />;
 }
 
 /** Заголовок ленты уже называет победителя: в подписи остаётся причина («Победа белых — мат» → «Мат»). */
 function resultReason(text: string): string {
   const rest = text.replace(/^(Победа (белых|чёрных)|Ничья) — /, '');
   return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
+/** Game Review (CHE-45): разбор считается в фоне сразу после конца партии. */
+function useLocalReview() {
+  const phase = useLocalStore((s) => s.phase);
+  const moves = useLocalStore((s) => s.moves);
+  const result = useLocalStore((s) => s.result);
+  const endReason = useLocalStore((s) => s.endReason);
+  useReviewGame(phase === 'over', moves.map((m) => m.uci), result, endReason);
+  useReviewScene();
 }
