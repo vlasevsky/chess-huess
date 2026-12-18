@@ -16,9 +16,11 @@ import {
   movesMeta,
   PlayerPlate,
   ResultCard,
+  ShowResultButton,
   ReviewSlot,
   useCheckedSide,
 } from '@/components/game/Match';
+import { useResultShown, useResultView } from '@/components/game/resultView';
 import { BackIcon } from '@/components/ui/icons';
 import { ColorPicker, LevelPicker } from '@/features/home/pickers';
 import { choosePromotion } from '@/features/game/promotion';
@@ -49,6 +51,7 @@ export function AiGame() {
 
   useSceneSync();
   useAiTurn();
+  const resultShown = useResultShown(phase === 'over');
 
   const setup = phase === 'setup';
   // Игрок всегда внизу; на настройке доска уже повёрнута к выбранному цвету.
@@ -59,8 +62,8 @@ export function AiGame() {
       board={<GameBoard orientation={orientation} />}
       top={!setup && <AiPlate />}
       bottom={!setup && <MyPlate />}
-      dim={phase === 'over'}
-      overlay={phase === 'over' && <AiResult />}
+      dim={resultShown}
+      overlay={resultShown && <AiResult />}
       panelLabel={setup ? 'Против ИИ' : 'Партия'}
       panel={setup ? loaded && <SetupPanel /> : <AiPanel />}
     />
@@ -266,6 +269,7 @@ function AiPanel() {
   const engineError = useAiStore((s) => s.engineError);
   const checked = useCheckedSide();
   const over = phase === 'over';
+  const resultClosed = useResultView((s) => s.closed) && over;
   const turn = turnOf(moves);
   const store = useAiStore.getState();
   const check = !over && checked === turn && turn === me;
@@ -298,7 +302,8 @@ function AiPanel() {
       </PanelBody>
       <PanelFoot>
         {over ? (
-          <div className="actions two">
+          <div className={`actions${resultClosed ? '' : ' two'}`}>
+            {resultClosed && <ShowResultButton />}
             <Link className="btn ghost" href="/">
               На главную
             </Link>

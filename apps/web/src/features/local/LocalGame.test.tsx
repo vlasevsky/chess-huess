@@ -71,6 +71,30 @@ describe('LocalGame', () => {
     expect(screen.getByRole('form', { name: 'Вдвоём на одном экране' })).toBeInTheDocument();
   });
 
+  it('крестик сворачивает итог, «Итог партии» возвращает, новая партия — снова открыт (CHE-71)', () => {
+    const { container } = render(<LocalGame />);
+    click('Начать партию');
+    click('Сдаться');
+    act(() => vi.advanceTimersByTime(CONFIRM_ARM_MS));
+    click('Точно сдаться?');
+    expect(container.querySelector('.board-dim')).not.toBeNull();
+    click('Закрыть итог');
+    expect(screen.queryByRole('dialog', { name: 'Итог партии' })).toBeNull();
+    // Доска без затемнения: видна финальная позиция.
+    expect(container.querySelector('.board-dim')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Итог партии' })).toHaveFocus();
+    click('Итог партии');
+    expect(screen.getByRole('dialog', { name: 'Итог партии' })).toHaveTextContent('Белые сдались');
+    expect(screen.queryByRole('button', { name: 'Итог партии' })).toBeNull();
+    // Esc тоже сворачивает.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Итог партии' })).toBeNull();
+    // Следующая партия заканчивается — карточка снова показывается сама.
+    act(() => useLocalStore.getState().start());
+    act(() => useLocalStore.getState().resign());
+    expect(screen.getByRole('dialog', { name: 'Итог партии' })).toBeInTheDocument();
+  });
+
   it('флаг: итог «Победа чёрных — время»', () => {
     render(<LocalGame />);
     fireEvent.click(screen.getByRole('radio', { name: '1+1' }));

@@ -6,9 +6,10 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useBoardTheme } from '@/components/board/theme';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { Avatar } from '@/components/profile/Avatar';
-import { FlipIcon, LensIcon, OrbIcon } from '@/components/ui/icons';
+import { CloseIcon, FlipIcon, LensIcon, OrbIcon } from '@/components/ui/icons';
 import { formatClock, LOW_TIME_MS } from '@/features/local/clock';
 import { PlateMaterial } from './Material';
+import { useResultView } from './resultView';
 
 /**
  * Плашка игрока (plate-frame.webp): аватарка в гнезде слева, справа ник, метка и строка
@@ -192,7 +193,8 @@ export function FlipBoardButton() {
 
 /**
  * Карточка итога поверх доски: лента banner.webp с заголовком в картуше (победа, ничья),
- * у поражения — без ленты. Фокус — на главную кнопку.
+ * у поражения — без ленты. Фокус — на главную кнопку. Красный крестик и Esc сворачивают
+ * карточку (CHE-71), вернуть её — `ShowResultButton` в панели.
  */
 export function ResultCard({
   title,
@@ -211,8 +213,26 @@ export function ResultCard({
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>('.btn')?.focus({ preventScroll: true });
   }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // Esc поверх другой модалки (профиль) закрывает только её.
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+      useResultView.getState().close();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   return (
     <div ref={ref} className={`result${ribbon ? '' : ' plain'}`} role="dialog" aria-label="Итог партии">
+      <button
+        type="button"
+        className="result-x"
+        aria-label="Закрыть итог"
+        title="Закрыть (Esc)"
+        onClick={() => useResultView.getState().close()}
+      >
+        <CloseIcon size={24} />
+      </button>
       {ribbon ? (
         <div className="ribbon">
           <img src="/assets/theme/master-hall/banner.webp" alt="" />
@@ -229,6 +249,22 @@ export function ResultCard({
       )}
       <div className="acts">{children}</div>
     </div>
+  );
+}
+
+/**
+ * «Итог партии» в подвале панели, пока карточка свёрнута. Появляется только после крестика
+ * или Esc, поэтому сразу забирает фокус: клавиатура не теряется.
+ */
+export function ShowResultButton() {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <button ref={ref} type="button" className="btn gold" onClick={() => useResultView.getState().reopen()}>
+      Итог партии
+    </button>
   );
 }
 
