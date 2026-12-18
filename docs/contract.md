@@ -1,4 +1,4 @@
-# Контракт (черновик v0.5)
+# Контракт (черновик v0.6)
 
 Общий для всех ролей. Изменения — отдельным PR `contract: ...`. Типы дублируются в `packages/contract/src/index.ts` (TS) и в DTO сервера `server/` (Java).
 
@@ -105,7 +105,8 @@ interface MoveAnalysis {
 }
 
 type Eval = { type: 'cp'; value: number } | { type: 'mate'; value: number }; // со стороны белых
-type MoveClass = 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder' | 'book';
+type MoveClass = 'brilliant' | 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder' | 'book';
+// 'book' зарезервирован: в v1.0 дебютной базы нет, chess-core его не выставляет.
 ```
 
 Таблицы: `users`, `games`, `moves`, `analyses`. Доступ: партию читают только её участники; ходы онлайн-партии пишет только сервер после проверки. Для `vs_ai` и `local` клиент сохраняет партию целиком (`PUT /games/:id`).
@@ -249,9 +250,32 @@ interface Engine {
 // ENGINE_NAME = 'stockfish-19-lite-wasm' — значение Analysis.engine.
 
 // Разбор партии
-analyzeGame(pgn: string, opts: { depth: number; onProgress?: (ply: number, total: number) => void }): Promise<Analysis>;
-classifyMove(evalBefore: Eval, evalAfter: Eval, color: Color): MoveClass;
+analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<Analysis>;
+interface AnalyzeOptions {
+  depth: number;
+  onProgress?: (ply: number, total: number) => void;
+  engine?: Engine;          // чужой движок; без него — свой createEngine() и dispose() в конце
+  signal?: AbortSignal;     // отмена: промис отклоняется с signal.reason
+  gameId?: UUID;            // в Analysis.gameId; по умолчанию ''
+}
+classifyMove(evalBefore: Eval, evalAfter: Eval, color: Color, ctx?: MoveContext): MoveClass;
+interface MoveContext {
+  isBest?: boolean;         // ход совпал с лучшим ходом движка
+  isSacrifice?: boolean;    // реальная жертва (правило «Блестящего», chess-core README)
+  onlyMove?: boolean;       // единственный легальный ход
+}
+// Без ctx максимум — 'excellent'. 'best' требует isBest/onlyMove (или мат), 'brilliant' — isSacrifice.
+
+// Итоги для Game Review и карточки (считаются на клиенте из Analysis + PGN, детерминированно)
+MOVE_BADGE: Record<MoveClass, { mark: '!!' | '!' | '✓' | '?' | '??'; label: string; rate: MoveRate }>;
+type MoveRate = 'brilliant' | 'great' | 'good' | 'mistake' | 'blunder'; // токены --rate-*
+TITLES: Record<TitleId, string>;     // фановые титулы, русские названия
+summarizeGame(analysis: Analysis, pgn: string): Record<Color, SideSummary>;
+evalCurve(analysis: Analysis): number[];          // win% белых: старт + после каждого полухода
+keyMoments(analysis: Analysis): KeyMoment[];
 ```
+
+`MoveRate`, `SideSummary`, `KeyMoment`, `TitleId` и формулы (win%, пороги, точность, «Блестящий», условия титулов) — в `packages/chess-core/README.md` §«Анализ»; это детали chess-core, контракт фиксирует только имена и смысл. Сервер хранит `Analysis` как есть и классы не пересчитывает.
 
 Уровни ИИ: `AiLevel` 1–5 маппится на Stockfish `Skill Level` и предел глубины/времени (срабатывает тот, что раньше). Имена уровней — часть контракта (UX/UI §3.1), параметры — стартовые: Frontend подстраивает их по тесту силы, сохраняя порядок (каждый следующий уровень не слабее предыдущего) и требование «Ученик проигрывает новичку». Рабочая таблица — `AI_LEVEL_PARAMS` и `packages/chess-core/README.md`.
 
