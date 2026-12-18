@@ -24,3 +24,26 @@ export function captureDelayMs(from: string, to: string, dropped: boolean): numb
   return dropped ? 0 : Math.round(moveDurationMs(from, to) * 0.55);
 }
 export const CAPTURE_FADE_MS = 180;
+
+/** Когда фигура последнего хода встаёт на клетку: брошенная мышью — после посадки, иначе после перелёта. */
+export function arrivalMs(from: string, to: string, dropped: boolean): number {
+  return dropped ? DROP_SETTLE_MS : moveDurationMs(from, to);
+}
+
+/*
+ * VFX хода (CHE-39, Art §6, 3D* §4). Каждый эффект 0.2–0.45 с, стартует в момент прихода фигуры
+ * и обрывается следующим ходом или сменой позиции. Ввод эффекты не блокируют.
+ */
+/** Подъём в полёте + сквош при постановке: столько длится всё после прихода. */
+export const LAND_MS = 220;
+/** Облачко пыли под фигурой при постановке. */
+export const DUST_MS = 300;
+/** Взятие: искры и хлопок над клеткой. */
+export const SPARK_MS = 340;
+/** Взятие: дрожь клетки. */
+export const QUAKE_MS = 240;
+/** Шах: красный импульс-руна под королём (свечение остаётся, пока шах). */
+export const CHECK_PULSE_MS = 420;
+/** Мат: вспышка на короле, затем король гаснет и кренится. */
+export const MATE_FLASH_MS = 450;
+export const MATE_FADE_MS = 400;
