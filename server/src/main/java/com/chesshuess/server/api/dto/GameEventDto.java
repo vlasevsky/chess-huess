@@ -2,6 +2,7 @@ package com.chesshuess.server.api.dto;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * События WebSocket в /topic/games/{id} (contract §4). Поле {@code type} — дискриминатор.
@@ -53,6 +54,32 @@ public sealed interface GameEventDto {
     record Presence(String type, Map<String, String> status) implements GameEventDto {
         public Presence(String w, String b) {
             this("presence", Map.of("w", w, "b", b));
+        }
+    }
+
+    /** Реванш (в топик старой партии): {@code by} — цвет в ней. */
+    record RematchOffer(String type, String by) implements GameEventDto {
+        public RematchOffer(String by) {
+            this("rematch_offer", by);
+        }
+    }
+
+    record RematchCancelled(String type, String by) implements GameEventDto {
+        public RematchCancelled(String by) {
+            this("rematch_cancelled", by);
+        }
+    }
+
+    record RematchDeclined(String type, String by) implements GameEventDto {
+        public RematchDeclined(String by) {
+            this("rematch_declined", by);
+        }
+    }
+
+    /** Партия-реванш создана: оба клиента переходят в {@code gameId}. */
+    record Rematch(String type, UUID gameId) implements GameEventDto {
+        public Rematch(UUID gameId) {
+            this("rematch", gameId);
         }
     }
 }

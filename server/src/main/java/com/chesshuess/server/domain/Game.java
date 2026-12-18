@@ -76,6 +76,18 @@ public class Game {
     @Column(name = "draw_offer_by")
     private String drawOfferBy;
 
+    /** online, finished: кто предложил реванш и ждёт ответа. */
+    @Column(name = "rematch_offer_by")
+    private String rematchOfferBy;
+
+    /** online, finished: соперник отказал, реванш в этой партии больше не предлагается. */
+    @Column(name = "rematch_declined", nullable = false)
+    private boolean rematchDeclined;
+
+    /** online, finished: партия-реванш, созданная после согласия. */
+    @Column(name = "rematch_game_id")
+    private UUID rematchGameId;
+
     /** Остаток белых, мс, на момент clockRunningSince (online с часами, иначе null). */
     @Column(name = "clock_w_ms")
     private Long clockWMs;
@@ -124,6 +136,24 @@ public class Game {
                 creatorWhite ? createdBy : null, creatorWhite ? null : createdBy, null, now);
         g.inviteCode = inviteCode;
         g.deadlineAt = now.plus(WAITING_TTL);
+        return g;
+    }
+
+    /**
+     * Партия-реванш законченной онлайн-партии (contract §3 «Реванш»): сразу active, тот же
+     * timeControl, цвета поменяны, без кода приглашения, стартовая позиция, часы полные и стоят,
+     * 30 с на первый ход белых от createdAt. {@code createdBy} — кто предложил реванш.
+     */
+    public static Game rematchOf(Game old, UUID createdBy, Instant now) {
+        Game g = create(createdBy, "online", old.blackId, old.whiteId, null, now);
+        g.setTimeControl(old.timeInitialSec, old.timeIncrementSec);
+        g.status = "active";
+        if (g.isTimed()) {
+            g.clockWMs = g.timeInitialSec * 1000L;
+            g.clockBMs = g.timeInitialSec * 1000L;
+        }
+        g.clockRunningSince = null;
+        g.deadlineAt = now.plus(FIRST_MOVE_TIMEOUT);
         return g;
     }
 
@@ -283,6 +313,25 @@ public class Game {
         this.updatedAt = now;
     }
 
+    public void setRematchOfferBy(String color, Instant now) {
+        this.rematchOfferBy = color;
+        this.updatedAt = now;
+    }
+
+    /** Соперник отказал: предложение снято, реванш в этой партии окончательно закрыт. */
+    public void declineRematch(Instant now) {
+        this.rematchOfferBy = null;
+        this.rematchDeclined = true;
+        this.updatedAt = now;
+    }
+
+    /** Реванш создан: предложение снято, ссылка на новую партию. */
+    public void startRematch(UUID rematchGameId, Instant now) {
+        this.rematchOfferBy = null;
+        this.rematchGameId = rematchGameId;
+        this.updatedAt = now;
+    }
+
     public boolean isParticipant(UUID userId) {
         return userId != null
                 && (userId.equals(createdBy) || userId.equals(whiteId) || userId.equals(blackId));
@@ -304,6 +353,9 @@ public class Game {
     public String getEndReason() { return endReason; }
     public String getInviteCode() { return inviteCode; }
     public String getDrawOfferBy() { return drawOfferBy; }
+    public String getRematchOfferBy() { return rematchOfferBy; }
+    public boolean isRematchDeclined() { return rematchDeclined; }
+    public UUID getRematchGameId() { return rematchGameId; }
     public Long getClockWMs() { return clockWMs; }
     public Long getClockBMs() { return clockBMs; }
     public Instant getClockRunningSince() { return clockRunningSince; }

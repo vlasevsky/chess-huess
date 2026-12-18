@@ -24,6 +24,9 @@ public record GameDto(
         String endReason,
         String inviteCode,
         String drawOfferBy,
+        String rematchOfferBy,
+        boolean rematchDeclined,
+        UUID rematchGameId,
         ClockDto clock,
         Instant clockRunningSince,
         Instant createdAt,
@@ -40,6 +43,7 @@ public record GameDto(
                 g.getAiLevel() == null ? null : g.getAiLevel().intValue(),
                 tc, g.getInitialFen(), g.getCurrentFen(), g.getPgn(), g.getResult(), g.getEndReason(),
                 g.getInviteCode(), g.getDrawOfferBy(),
+                g.getRematchOfferBy(), g.isRematchDeclined(), g.getRematchGameId(),
                 g.getClockWMs() == null ? null : new ClockDto(g.getClockWMs(), g.getClockBMs()),
                 g.getClockRunningSince(), g.getCreatedAt(), g.getUpdatedAt());
     }

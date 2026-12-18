@@ -178,9 +178,11 @@ public class PresenceTracker {
 
     private synchronized void recheck(UUID gameId) {
         pendingCheck.remove(gameId);
+        // Момент берём до рассылки: активность, протухшая уже после подсчёта статусов,
+        // должна получить свою проверку, иначе переход в idle потеряется.
+        Instant now = clock.instant();
         changed(gameId);
         // Следующая проверка — по самой свежей активности, которая ещё не протухла.
-        Instant now = clock.instant();
         sessions.values().stream()
                 .map(s -> s.activity.get(gameId))
                 .filter(a -> a != null && a.active)
