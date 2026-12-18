@@ -353,30 +353,27 @@ function AiResult() {
   return (
     <ResultCard title={title} ribbon={title !== 'Поражение'} detail={detail} meta={movesMeta(plies, 'без часов')}>
       <ReviewButton />
-      {canReview ? (
-        <div className="row">
-          <AiAgainButtons />
-        </div>
-      ) : (
-        <AiAgainButtons primary />
-      )}
+      <AiAgainButtons primary={!canReview} />
       <ReviewNote />
     </ResultCard>
   );
 }
 
-/** «Ещё партию» и «Сменить уровень»: в карточке итога и в подвале разбора. */
+/**
+ * «Реванш» и «Новая партия»: в карточке итога и в подвале разбора. Реванш — тот же уровень,
+ * цвет противоположный сыгранному (контракт §3, «Реванш»); «Новая партия» — к выбору уровня и цвета.
+ */
 function AiAgainButtons({ primary = false }: { primary?: boolean }) {
   const store = useAiStore.getState();
   return (
-    <>
-      <button type="button" className={primary ? 'btn primary block' : 'btn block'} onClick={() => store.start()}>
-        Ещё партию
+    <div className="row">
+      <button type="button" className={primary ? 'btn primary block' : 'btn block'} onClick={() => store.rematch()}>
+        Реванш
       </button>
       <button type="button" className="btn block" onClick={() => store.toSetup()}>
-        Сменить уровень
+        Новая партия
       </button>
-    </>
+    </div>
   );
 }
 

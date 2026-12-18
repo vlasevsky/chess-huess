@@ -11,6 +11,13 @@ export const DEFAULT_ENGINE_URL = '/engine/stockfish-19-lite-single.js';
 /** Строка `engine` для `Analysis` из контракта. */
 export const ENGINE_NAME = 'stockfish-19-lite-wasm';
 
+/**
+ * Фиксированная конфигурация движка (контракт §5, «Детерминизм разбора»): один поток и
+ * один размер хеша в любом браузере, чтобы одинаковые позиции и глубина давали одинаковую оценку.
+ */
+export const ENGINE_THREADS = 1;
+export const ENGINE_HASH_MB = 16;
+
 /** Канал к UCI-движку: команды в одну сторону, строки вывода — в другую. */
 export interface EngineTransport {
   post(command: string): void;
@@ -35,6 +42,11 @@ export interface EvaluateOptions {
   multiPv?: number;
   /** Отмена: промис отклоняется с `signal.reason` (AbortError). Расширение контракта. */
   signal?: AbortSignal;
+  /**
+   * Перед этой позицией сбросить движок (`ucinewgame`, чистый хеш). `analyzeGame` ставит его
+   * на первую позицию партии — так разбор не зависит от того, что движок считал раньше.
+   */
+  newGame?: boolean;
 }
 
 export interface EvaluateResult {
@@ -129,7 +141,9 @@ export function createEngine(options: EngineOptions = {}): Engine {
     transport = t;
     t.onLine((line) => onLine?.(line.trim()));
     t.onError(fail);
-    ready = waitFor('uci', (l) => l === 'uciok');
+    ready = waitFor('uci', (l) => l === 'uciok').then(() =>
+      applyOptions({ Threads: ENGINE_THREADS, Hash: ENGINE_HASH_MB }),
+    );
     return ready;
   }
 
@@ -249,7 +263,7 @@ export function createEngine(options: EngineOptions = {}): Engine {
     },
 
     evaluate(fen, opts) {
-      const { depth, multiPv = 1, signal } = opts;
+      const { depth, multiPv = 1, signal, newGame = false } = opts;
       let game;
       try {
         game = createGame(fen);
@@ -264,6 +278,11 @@ export function createEngine(options: EngineOptions = {}): Engine {
       }
       const side = game.turn();
       return enqueue(signal, async () => {
+        if (newGame) {
+          // Сброс в той же задаче очереди, что и расчёт: чужой запрос между ними не влезет.
+          transport!.post('ucinewgame');
+          await waitFor('isready', (l) => l === 'readyok');
+        }
         await applyOptions({ 'Skill Level': 20, MultiPV: Math.max(1, Math.floor(multiPv)) });
         const r = await go(fen, `go depth ${Math.max(1, Math.floor(depth))}`, signal);
         const top = r.lines[0];

@@ -193,12 +193,12 @@ describe('MOVE_BADGE', () => {
 
 /** Поддельный движок: оценки и линии по FEN. */
 function scriptedEngine(table: Record<string, EvaluateResult>) {
-  const calls: { fen: string; depth: number; multiPv?: number }[] = [];
+  const calls: { fen: string; depth: number; multiPv?: number; newGame?: boolean }[] = [];
   let disposed = false;
   const engine: Engine = {
     bestMove: () => Promise.reject(new Error('не нужен')),
     evaluate(fen, opts) {
-      calls.push({ fen, depth: opts.depth, multiPv: opts.multiPv });
+      calls.push({ fen, depth: opts.depth, multiPv: opts.multiPv, newGame: opts.newGame });
       if (opts.signal?.aborted) return Promise.reject(opts.signal.reason);
       const r = table[fen];
       return r ? Promise.resolve(r) : Promise.reject(new Error(`нет оценки для ${fen}`));
@@ -254,6 +254,14 @@ describe('analyzeGame (поддельный движок)', () => {
     expect(s.calls).toHaveLength(4);
     expect(s.calls.every((c) => c.depth === 12 && c.multiPv === 1)).toBe(true);
     expect(s.isDisposed()).toBe(false); // чужой движок не закрываем
+  });
+
+  it('чужой движок сбрасывается ucinewgame перед первой позицией, позиции — по порядку', async () => {
+    const s = scriptedEngine(table);
+    await analyzeGame(PHILIDOR, { depth: 12, engine: s.engine });
+    expect(s.calls.map((c) => c.newGame)).toEqual([true, false, false, false]);
+    const r = replayPgn(PHILIDOR);
+    expect(s.calls.map((c) => c.fen)).toEqual([r.initialFen, ...r.moves.map((m) => m.fenAfter)]);
   });
 
   it('gameId из опций', async () => {
@@ -429,5 +437,19 @@ describe('analyzeGame (Stockfish)', () => {
     expect(a.accuracy.w).toBeGreaterThan(a.accuracy.b);
     const s = summarizeGame(a, SCHOLAR);
     expect(s.b.mainMiss?.ply).toBe(6);
+  }, 60_000);
+
+  it('детерминизм: тот же PGN и глубина дают тот же Analysis на «грязном» и на свежем движке', async () => {
+    const strip = (a: Analysis) => ({ ...a, createdAt: '' });
+    // Движок уже что-то считал: хеш занят чужими позициями.
+    await engine.evaluate('r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3', { depth: 12 });
+    const dirty = await analyzeGame(SCHOLAR, { depth: 10, engine });
+    const fresh = createNodeEngine();
+    try {
+      const clean = await analyzeGame(SCHOLAR, { depth: 10, engine: fresh });
+      expect(strip(dirty)).toEqual(strip(clean));
+    } finally {
+      fresh.dispose();
+    }
   }, 60_000);
 });

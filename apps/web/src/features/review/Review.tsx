@@ -259,7 +259,7 @@ export function ReviewPanel({
   me: Color | null;
   /** «28 ходов · 5+0». */
   meta: string;
-  /** Ряд под «Поделиться»: новая партия, смена уровня и т. п. */
+  /** Под «Поделиться»: ряд «Реванш / Новая партия» или состояние реванша онлайн. */
   actions: ReactNode;
 }) {
   useReviewKeys();
@@ -296,7 +296,7 @@ export function ReviewPanel({
             <ShareIcon />
             Поделиться карточкой
           </button>
-          <div className="row">{actions}</div>
+          {actions}
         </div>
       </PanelFoot>
       {shareOpen && (

@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SocketStatus } from './socket';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock('@/components/board/GameBoard', () => ({ GameBoard: () => null }));
 vi.mock('./api', () => ({
   ApiRequestError: class extends Error {},

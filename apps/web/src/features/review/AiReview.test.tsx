@@ -67,9 +67,11 @@ describe('Game Review против ИИ', () => {
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
     expect(useBoardStore.getState().ply).toBe(6);
 
-    // «Ещё партию» из подвала разбора: новая партия, разбор закрыт и забыт.
-    fireEvent.click(screen.getByRole('button', { name: 'Ещё партию' }));
+    // «Реванш» из подвала разбора: новая партия тем же уровнем другим цветом, разбор закрыт и забыт.
+    const before = useAiStore.getState().me;
+    fireEvent.click(screen.getByRole('button', { name: 'Реванш' }));
     expect(useAiStore.getState().phase).toBe('playing');
+    expect(useAiStore.getState().me).toBe(before === 'w' ? 'b' : 'w');
     expect(useReviewStore.getState()).toMatchObject({ open: false, game: null });
     expect(screen.queryByRole('heading', { name: 'Разбор партии' })).toBeNull();
   });
@@ -84,7 +86,7 @@ describe('Game Review против ИИ', () => {
     act(() => useAiStore.getState().resign());
     expect(screen.getByRole('dialog', { name: 'Итог партии' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Разобрать партию' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Ещё партию' })).toHaveClass('primary');
+    expect(screen.getByRole('button', { name: 'Реванш' })).toHaveClass('primary');
     expect(analyze).not.toHaveBeenCalled();
   });
 });

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SocketStatus } from './socket';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock('@/components/board/GameBoard', () => ({ GameBoard: () => null }));
 vi.mock('./api', () => ({
   ApiRequestError: class extends Error {},
@@ -178,7 +179,8 @@ describe('онлайн: карточка итога партии', () => {
     expect(card).toHaveTextContent('Время вышло');
     expect(screen.getByText('Партия окончена')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: 'Новая партия' })).toHaveAttribute('href', '/play');
-    expect(within(card).getByRole('link', { name: 'На главную' })).toHaveAttribute('href', '/');
+    // Партия без ходов — разбора нет, главная кнопка — «Реванш» (CHE-76).
+    expect(within(card).getByRole('button', { name: 'Реванш' })).toHaveClass('primary');
     expect(screen.queryByRole('button', { name: /Сдаться/ })).not.toBeInTheDocument();
   });
 

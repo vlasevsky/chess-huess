@@ -58,7 +58,7 @@ describe('LocalGame', () => {
     expect(screen.getByRole('timer', { name: 'Часы: чёрные' })).toHaveTextContent('5:00');
   });
 
-  it('сдача через вопрос «да/нет» → итог поверх доски → «Сменить таймер»', () => {
+  it('сдача через вопрос «да/нет» → итог поверх доски → «Новая партия» — к выбору таймера', () => {
     render(<LocalGame />);
     click('Начать партию');
     click('Сдаться');
@@ -68,7 +68,7 @@ describe('LocalGame', () => {
     click('Да');
     expect(screen.getByRole('dialog', { name: 'Итог партии' })).toHaveTextContent('Белые сдались');
     expect(screen.queryByRole('button', { name: 'Сдаться' })).toBeNull();
-    click('Сменить таймер');
+    click('Новая партия');
     expect(screen.getByRole('form', { name: 'Вдвоём на одном экране' })).toBeInTheDocument();
   });
 

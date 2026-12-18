@@ -25,6 +25,7 @@ import { onlineRemaining, serverNow, timeControlText } from './clock';
 import { firstMoveBanner, firstMoveDeadline, type FirstMoveBanner } from './firstMove';
 import { clickSquare, EMPTY_INPUT } from './moveInput';
 import { myColor, rulesFor, useOnlineStore } from './onlineStore';
+import { OnlineRematchRow, useRematchBanner, useRematchRedirect } from './Rematch';
 import { subscribeGame, trackActivity } from './socket';
 import { colorName, ERRORS, resultText } from './texts';
 import { MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
@@ -65,6 +66,8 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
   }, [gameId, participant]);
 
   useSceneSync();
+  // Подписка на топик живёт, пока игрок на итоге или в разборе: события реванша и `presence`.
+  useRematchRedirect(gameId);
 
   // Друг, открывший ссылку, видит доску со своей стороны ещё до принятия вызова.
   const inviteColor: Color | null = phase === 'invite' && preview ? (preview.creatorColor === 'w' ? 'b' : 'w') : null;
@@ -447,6 +450,7 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
   const oppOffline = !over && color !== null && socket === 'online' && presence?.[opp] === 'offline';
   const material = useMaterial(useReviewFen(game.currentFen), game.initialFen);
   const connection = socket === 'reconnecting' ? 'Соединение потеряно, переподключаемся…' : oppOffline ? 'Соперник переподключается…' : null;
+  const rematchBanner = useRematchBanner();
   // Слот баннера один: баннер связи важнее подсказки о первом ходе.
   const firstMove = !connection && deadline !== null ? firstMoveBanner(turn, color, deadline, now) : null;
   const running = !over && game.clockRunningSince !== null;
@@ -463,7 +467,19 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
           <ReviewBoardLayer />
         </>
       }
-      banner={connection ? <ReconnectBanner key={connection} text={connection} /> : firstMove && <FirstMoveNotice key={deadline} banner={firstMove} />}
+      banner={
+        connection ? (
+          <ReconnectBanner key={connection} text={connection} />
+        ) : firstMove ? (
+          <FirstMoveNotice key={deadline} banner={firstMove} />
+        ) : (
+          rematchBanner && (
+            <div className="banner play-banner" role="status" data-testid="rematch-banner">
+              {rematchBanner}
+            </div>
+          )
+        )
+      }
       top={<Plate info={player(opp)} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={reviewOpen ? null : clockOf(opp)} running={running && turn === opp} material={material} />}
       bottom={<Plate info={player(me)} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={reviewOpen ? null : myMs} running={running && turn === me} material={material} />}
       dim={resultShown}
@@ -545,24 +561,19 @@ function OnlineResult({ color }: { color: Color | null }) {
   const ribbon = !aborted && title !== 'Вы проиграли';
   const inviteGone = aborted && (!game.white || !game.black);
   const canReview = useCanReview();
-  if (canReview) {
+  if (!aborted) {
+    // Законченная партия: «Разобрать партию» (если есть разбор), ряд реванша, строка о разборе.
+    // Короткая партия без разбора — главной становится «Реванш».
     return (
       <ResultCard title={title} ribbon={ribbon} detail={detail} meta={movesMeta(plies, timeControlText(game.timeControl))}>
         <ReviewButton />
-        <div className="row">
-          <OnlineAgainLinks />
-        </div>
+        <OnlineRematchRow primary={!canReview} />
         <ReviewNote />
       </ResultCard>
     );
   }
   return (
-    <ResultCard
-      title={inviteGone ? 'Приглашение закрыто' : title}
-      ribbon={ribbon}
-      detail={detail}
-      meta={aborted ? undefined : movesMeta(plies, timeControlText(game.timeControl))}
-    >
+    <ResultCard title={inviteGone ? 'Приглашение закрыто' : title} ribbon={ribbon} detail={detail}>
       <Link className="btn primary block" href="/play">
         {inviteGone ? 'Создать новую ссылку' : 'Новая партия'}
       </Link>
@@ -570,20 +581,6 @@ function OnlineResult({ color }: { color: Color | null }) {
         На главную
       </Link>
     </ResultCard>
-  );
-}
-
-/** «Новая партия» и «На главную» в карточке итога и в подвале разбора. */
-function OnlineAgainLinks() {
-  return (
-    <>
-      <Link className="btn block" href="/play">
-        Новая партия
-      </Link>
-      <Link className="btn block" href="/">
-        На главную
-      </Link>
-    </>
   );
 }
 
@@ -603,7 +600,7 @@ function OnlineReviewPanel({ color }: { color: Color | null }) {
       players={{ w: player('w'), b: player('b') }}
       me={color}
       meta={movesMeta(plies, timeControlText(game.timeControl))}
-      actions={<OnlineAgainLinks />}
+      actions={<OnlineRematchRow />}
     />
   );
 }

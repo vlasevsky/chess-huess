@@ -1321,6 +1321,12 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-bg-note { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 0 0; font-size: 13.5px; color: var(--fg-faint); }
 .rv-bg-note .spin { width: 12px; height: 12px; border-width: 2px; color: var(--gold-lo); }
 
+/* Реванш онлайн (CHE-76): «Ждём ответа соперника…» со спиннером и «Отменить» вместо ряда кнопок. */
+.rematch-wait { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 3px 4px 3px 14px; border-radius: var(--radius-m); background: rgba(226, 191, 106, 0.1); border: 1px solid var(--gold-line); font-size: 15px; color: var(--fg); }
+.rematch-wait .spin { color: var(--gold); flex: none; width: 16px; height: 16px; border-width: 2px; }
+.rematch-wait span:not(.spin) { flex: 1; text-align: left; }
+.rematch-wait .btn { min-height: 34px; font-size: 14px; padding: 6px 12px; }
+
 /* Модалка «Поделиться карточкой». */
 .share-modal { width: auto; max-width: calc(100vw - 32px); flex-direction: row; }
 .share-prev { flex: none; position: relative; height: min(calc(100dvh - 64px), 640px); aspect-ratio: 1080 / 1350; overflow: hidden; background: #0c0805; border-right: 1px solid var(--gold-line-soft); }
