@@ -332,6 +332,16 @@ class RematchApiTest extends IntegrationTest {
         assertThat(gamesBetween(g.black(), g.white())).isEqualTo(1);
     }
 
+    @Test
+    void openApiHasRematchEndpointAndFields() throws Exception {
+        JsonNode doc = body(mvc.perform(MockMvcRequestBuilders.get("/v3/api-docs")).andExpect(status().isOk()));
+        assertThat(doc.path("paths").path("/api/v1/games/{id}/rematch").has("post")).isTrue();
+        JsonNode game = doc.path("components").path("schemas").path("GameDto").path("properties");
+        assertThat(game.has("rematchOfferBy")).isTrue();
+        assertThat(game.has("rematchDeclined")).isTrue();
+        assertThat(game.has("rematchGameId")).isTrue();
+    }
+
     // ── помощники ──
 
     /** Сколько партий, где {@code white} играет белыми против {@code black}. */
