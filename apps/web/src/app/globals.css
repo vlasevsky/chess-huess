@@ -1464,3 +1464,36 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-evalbar-lbl.bot { bottom: 5px; }
 .rv-evalbar-lbl.on-w { color: var(--color-coord-on-light); }
 .rv-evalbar-lbl.on-b { color: var(--color-text-primary); }
+
+/* ════════ Список ходов и чипы ключевых моментов в разборе (CHE-102) ════════ */
+.rv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+  border-radius: 999px;
+  background: var(--color-surface-wood);
+  border: 1px solid color-mix(in srgb, var(--color-brass-border) 55%, transparent);
+  color: var(--color-text-primary);
+  font: 600 13px/1.1 var(--font-ui);
+  cursor: pointer;
+}
+.rv-chip:hover { border-color: var(--color-gold-primary); background: var(--color-surface-wood-elev); }
+.rv-chip .rmark { width: 18px; height: 18px; font-size: 11px; }
+.rv-moves { max-height: 150px; overflow-y: auto; flex: none; }
+.rv-mv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.rv-mv:hover { background: var(--color-surface-wood-elev); }
+.rv-mv.cur { border-color: var(--color-gold-primary); background: color-mix(in srgb, var(--color-gold-primary) 16%, transparent); }
+.rv-mv .rmark { width: 16px; height: 16px; font-size: 10px; flex: none; }
