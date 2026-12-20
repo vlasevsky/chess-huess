@@ -114,18 +114,23 @@ button { cursor: pointer; }
 .cb-sq.hover::before { background: rgba(255, 240, 200, 0.22); box-shadow: inset 0 0 0 3px rgba(255, 236, 170, 0.55); }
 .cb-sq.check::before { background: radial-gradient(circle, var(--sq-check) 0%, rgba(226, 52, 36, 0.55) 38%, rgba(226, 52, 36, 0) 72%); }
 .cb-sq.check.mate::before { background: radial-gradient(circle, var(--sq-check) 0%, rgba(226, 52, 36, 0.75) 50%, rgba(226, 52, 36, 0.2) 80%); }
+/* CHE-89: светлая руна с тёмной обводкой 1.5 px (контраст ≥ 3:1 на светлых и тёмных клетках). */
 .cb-sq.target::after {
   width: 28%;
   aspect-ratio: 1;
-  border-radius: 50%;
+  border-radius: 25%;
+  transform: rotate(45deg);
   background: var(--sq-hint);
-  box-shadow: 0 0 0 calc(var(--side) * 0.0035) rgba(255, 220, 130, 0.6);
+  border: 1.5px solid rgba(20, 14, 9, 0.85);
+  box-shadow: 0 0 6px rgba(20, 14, 9, 0.55);
 }
 .cb-sq.target.capture::after {
   width: 92%;
+  border-radius: 50%;
+  transform: none;
   background: none;
-  border: calc(var(--side) * 0.006) solid var(--sq-hint);
-  box-shadow: inset 0 0 0 calc(var(--side) * 0.003) rgba(255, 220, 130, 0.6);
+  border: calc(var(--side) * 0.0065) solid var(--sq-hint);
+  box-shadow: 0 0 0 1.5px rgba(20, 14, 9, 0.8), inset 0 0 0 1.5px rgba(20, 14, 9, 0.8);
 }
 /* Предход (CHE-62): янтарный, отличим от выбора (золото) и последнего хода. Цвета — tokens.css. */
 .cb-sq.premove::before {
