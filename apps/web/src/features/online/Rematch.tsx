@@ -44,6 +44,7 @@ function opponentGone(
  */
 export function useRematchBanner(): ReactNode {
   const view = useRematchView();
+  const busy = useOnlineStore((s) => s.rematchBusy);
   const declinedBy = useOnlineStore((s) => s.rematchDeclinedBy);
   const presenceGone = useOnlineStore((s) => {
     const color = myColor(s.game, s.me);
@@ -55,6 +56,7 @@ export function useRematchBanner(): ReactNode {
     const info = c === 'w' ? s.game?.black : s.game?.white;
     return info?.displayName || 'Соперник';
   });
+  const store = useOnlineStore.getState();
   if (view === 'none') return null;
   if (view === 'declined') {
     // Отказался я сам — баннер не нужен, кнопка просто неактивна.
@@ -64,9 +66,17 @@ export function useRematchBanner(): ReactNode {
   if (presenceGone) return 'Соперник ушёл';
   if (view === 'offer') {
     return (
-      <span>
-        <b>{oppName}</b> предлагает реванш
-      </span>
+      <>
+        <span>
+          <b>{oppName}</b> зовёт на реванш
+        </span>
+        <button type="button" className="btn gold" disabled={busy} onClick={() => void store.rematch('accept')}>
+          Принять
+        </button>
+        <button type="button" className="btn" disabled={busy} onClick={() => void store.rematch('decline')}>
+          Отклонить
+        </button>
+      </>
     );
   }
   return null;
