@@ -442,7 +442,8 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
   // По нашим часам срок первого хода вышел, а `game_over` нет — та же сверка, что и при флаге.
   const firstMoveExpired = deadline !== null && now >= deadline;
   useFlagResync(flagged || firstMoveExpired);
-  const oppOffline = !over && color !== null && socket === 'online' && presence?.[opp] === 'offline';
+  const opponentSeenOnline = useOnlineStore((s) => s.opponentSeenOnline);
+  const oppOffline = !over && color !== null && socket === 'online' && opponentSeenOnline && presence?.[opp] === 'offline';
   const material = useMaterial(useReviewFen(game.currentFen), game.initialFen);
   const connection = socket === 'reconnecting' ? 'Соединение потеряно, переподключаемся…' : oppOffline ? 'Соперник переподключается…' : null;
   const rematchBanner = useRematchBanner();
