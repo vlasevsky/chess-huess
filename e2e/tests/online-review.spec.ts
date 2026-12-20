@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { NO_WEBGL, play } from './board2d';
+import { NO_WEBGL, play, resign } from './board2d';
 
 /**
  * Совместный онлайн-разбор в двух контекстах браузера против настоящего сервера (CHE-117):
@@ -44,8 +44,7 @@ test('онлайн-разбор: оба игрока открывают разб
     await expect(b.locator('.play-moves')).toContainText('Nf3', { timeout: 30_000 });
 
     // Чёрные сдаются на 2-м ходу.
-    await b.getByRole('button', { name: 'Сдаться' }).click();
-    await b.getByRole('dialog').getByRole('button', { name: 'Да' }).click();
+    await resign(b);
 
     for (const p of [w, b]) {
       const card = p.getByRole('dialog', { name: 'Итог партии' });
