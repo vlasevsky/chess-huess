@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
@@ -13,6 +13,7 @@ import { useLocalStore } from '@/features/local/localStore';
 import { createOnlineGame } from '@/features/online/createGame';
 import { useHome, type HomeMode } from './homeStore';
 import { ColorPicker, LevelPicker, TimePicker } from './pickers';
+import { getSavedGamesSnapshot, getServerSavedGamesSnapshot, subscribeSavedGames } from './savedGame';
 
 const MODES: { id: HomeMode; icon: React.ReactNode; title: string; desc: string }[] = [
   { id: 'ai', icon: <OrbIcon />, title: 'Против ИИ', desc: '5 уровней сложности' },
@@ -26,6 +27,7 @@ export function HomeScreen() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const saved = useSyncExternalStore(subscribeSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot);
 
   useEffect(() => {
     void useHome.persist.rehydrate();
@@ -78,6 +80,21 @@ export function HomeScreen() {
               <h1 className="h2">Новая партия</h1>
               <p className="lede">Выберите, с кем играть.</p>
             </div>
+            {saved.length > 0 && (
+              <div className="offer" role="region" aria-label="Незаконченная партия" data-testid="resume-card">
+                <p>Продолжить партию</p>
+                {saved.map((g) => (
+                  <div key={g.mode} className="row" style={{ alignItems: 'center' }}>
+                    <span className="hint-text" style={{ flex: 1 }}>
+                      {g.title} · {g.detail}
+                    </span>
+                    <Link className="btn gold" href={g.href}>
+                      Продолжить
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="modes" role="radiogroup" aria-label="Режим">
               {MODES.map((m) => (
                 <button
