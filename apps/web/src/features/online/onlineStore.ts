@@ -123,6 +123,10 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
         const { game, moves } = await api.getGame(gameId);
         set({ game, moves, phase: phaseOf(game), synced: get().synced + 1 });
       } catch (e) {
+        if (errorCode(e) === 'not_found' && !code) {
+          set({ phase: 'error', error: 'foreign_game' });
+          return;
+        }
         if (errorCode(e) !== 'not_found' || !code) throw e;
         // Не участник: показываем превью приглашения.
         const preview = await api.invite(gameId, code);
