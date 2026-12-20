@@ -78,8 +78,8 @@ test('ИИ: партия белыми с ответами движка, пере
   await expect(result(page)).toContainText('Вы сдались');
   await expect(status(page)).toHaveText('Партия окончена');
 
-  // «Новая партия» — назад к настройке (CHE-76).
-  await result(page).getByRole('button', { name: 'Новая партия' }).click();
+  // «Изменить» — назад к настройке (CHE-85).
+  await result(page).getByRole('button', { name: 'Изменить' }).click();
   await expect(form).toBeVisible();
 });
 

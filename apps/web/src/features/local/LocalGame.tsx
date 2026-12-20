@@ -357,20 +357,25 @@ function LocalResult() {
 }
 
 /**
- * «Реванш» и «Новая партия»: в карточке итога и в подвале разбора. Реванш на одном экране —
- * тот же таймер, цвета те же (контракт §3, «Реванш»); «Новая партия» — к выбору таймера.
+ * «Реванш» и «Новая партия» (CHE-85): обе сразу начинают новую партию с текущим контролем,
+ * «Изменить» возвращает к выбору таймера.
  */
 function LocalAgainButtons({ primary = false }: { primary?: boolean }) {
   const store = useLocalStore.getState();
   return (
-    <div className="row">
-      <button type="button" className={primary ? 'btn primary block' : 'btn block'} onClick={() => store.rematch()}>
-        Реванш
+    <>
+      <div className="row">
+        <button type="button" className={primary ? 'btn primary block' : 'btn block'} onClick={() => store.rematch()}>
+          Реванш
+        </button>
+        <button type="button" className="btn block" onClick={() => store.start()}>
+          Новая партия
+        </button>
+      </div>
+      <button type="button" className="btn ghost block" onClick={() => store.toSetup()}>
+        Изменить
       </button>
-      <button type="button" className="btn block" onClick={() => store.toSetup()}>
-        Новая партия
-      </button>
-    </div>
+    </>
   );
 }
 

@@ -423,20 +423,25 @@ function AiResult() {
 }
 
 /**
- * «Реванш» и «Новая партия»: в карточке итога и в подвале разбора. Реванш — тот же уровень,
- * цвет противоположный сыгранному (контракт §3, «Реванш»); «Новая партия» — к выбору уровня и цвета.
+ * «Реванш» и «Новая партия» (CHE-85): «Реванш» меняет цвет, «Новая партия» сразу стартует с прошлыми
+ * настройками, «Изменить» возвращает к выбору уровня и цвета.
  */
 function AiAgainButtons({ primary = false }: { primary?: boolean }) {
   const store = useAiStore.getState();
   return (
-    <div className="row">
-      <button type="button" className={primary ? 'btn primary block' : 'btn block'} onClick={() => store.rematch()}>
-        Реванш
+    <>
+      <div className="row">
+        <button type="button" className={primary ? 'btn primary block' : 'btn block'} onClick={() => store.rematch()}>
+          Реванш
+        </button>
+        <button type="button" className="btn block" onClick={() => store.start()}>
+          Новая партия
+        </button>
+      </div>
+      <button type="button" className="btn ghost block" onClick={() => store.toSetup()}>
+        Изменить
       </button>
-      <button type="button" className="btn block" onClick={() => store.toSetup()}>
-        Новая партия
-      </button>
-    </div>
+    </>
   );
 }
 
