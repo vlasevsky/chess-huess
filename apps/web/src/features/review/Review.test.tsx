@@ -71,7 +71,7 @@ describe('экран разбора', () => {
 
     key('ArrowLeft');
     expect(current()).toHaveTextContent('3…Nf6Зевок');
-    expect(current()).toHaveTextContent('Лучше: Qe7');
+    expect(current()).toHaveTextContent('Лучше было Qe7');
     expect(useBoardStore.getState().ply).toBe(6);
     expect(useBoardStore.getState().lastMove).toEqual(['g8', 'f6']);
 
