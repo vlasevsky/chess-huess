@@ -281,7 +281,7 @@ button { cursor: pointer; }
   bottom: 4%;
   height: 26%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(240, 222, 180, 0.55), rgba(240, 222, 180, 0.18) 60%, rgba(240, 222, 180, 0) 100%);
+  background: radial-gradient(closest-side, var(--vfx-dust), var(--vfx-dust-soft) 60%, transparent 100%);
   animation-name: cb-dust;
 }
 @keyframes cb-dust {
@@ -293,7 +293,7 @@ button { cursor: pointer; }
 .cb-pop {
   inset: 10%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 244, 214, 0.7), rgba(246, 210, 120, 0.4) 45%, rgba(246, 210, 120, 0) 100%);
+  background: radial-gradient(closest-side, var(--vfx-pop-core), var(--vfx-pop-glow) 45%, transparent 100%);
   animation-name: cb-pop;
 }
 @keyframes cb-pop {
@@ -307,7 +307,7 @@ button { cursor: pointer; }
   width: 6%;
   height: 24%;
   border-radius: 999px;
-  background: linear-gradient(to top, rgba(255, 250, 230, 1), rgba(246, 220, 148, 0.9) 50%, rgba(226, 150, 60, 0));
+  background: linear-gradient(to top, var(--vfx-spark-core), var(--vfx-spark-mid) 50%, transparent);
   transform-origin: 50% 100%;
   animation-name: cb-ray;
 }
@@ -320,8 +320,8 @@ button { cursor: pointer; }
 .cb-check-pulse {
   inset: 6%;
   border-radius: 50%;
-  border: calc(var(--side) * 0.006) solid rgba(255, 96, 72, 0.95);
-  box-shadow: 0 0 calc(var(--side) * 0.012) rgba(236, 64, 48, 0.8), inset 0 0 calc(var(--side) * 0.012) rgba(236, 64, 48, 0.6);
+  border: calc(var(--side) * 0.006) solid var(--vfx-check-ring);
+  box-shadow: 0 0 calc(var(--side) * 0.012) var(--vfx-check-glow), inset 0 0 calc(var(--side) * 0.012) var(--vfx-check-glow);
   animation-name: cb-check-pulse;
 }
 @keyframes cb-check-pulse {
@@ -333,7 +333,7 @@ button { cursor: pointer; }
 .cb-mate-flash {
   inset: -30%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 244, 220, 0.95), rgba(255, 120, 80, 0.7) 35%, rgba(226, 52, 36, 0.35) 60%, rgba(226, 52, 36, 0) 100%);
+  background: radial-gradient(closest-side, var(--vfx-mate-core), var(--vfx-mate-mid) 35%, var(--vfx-mate-outer) 60%, transparent 100%);
   animation-name: cb-mate-flash;
 }
 /* Живой мат: затемнение и карточка итога ждут вспышку и погасшего короля (~0.6 с), а не перекрывают их.

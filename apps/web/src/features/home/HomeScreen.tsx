@@ -14,6 +14,7 @@ import { createOnlineGame } from '@/features/online/createGame';
 import { useHome, type HomeMode } from './homeStore';
 import { ColorPicker, LevelPicker, TimePicker } from './pickers';
 import { getSavedGamesSnapshot, getServerSavedGamesSnapshot, subscribeSavedGames } from './savedGame';
+import { getLastGameSnapshot, getServerLastGameSnapshot, subscribeLastGame } from './lastGame';
 
 const MODES: { id: HomeMode; icon: React.ReactNode; title: string; desc: string }[] = [
   { id: 'ai', icon: <OrbIcon />, title: 'Против ИИ', desc: '5 уровней сложности' },
@@ -28,6 +29,7 @@ export function HomeScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const saved = useSyncExternalStore(subscribeSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot);
+  const lastGame = useSyncExternalStore(subscribeLastGame, getLastGameSnapshot, getServerLastGameSnapshot);
 
   useEffect(() => {
     void useHome.persist.rehydrate();
@@ -93,6 +95,19 @@ export function HomeScreen() {
                     </Link>
                   </div>
                 ))}
+              </div>
+            )}
+            {saved.length === 0 && lastGame && (
+              <div className="offer" role="region" aria-label="Последняя партия" data-testid="last-game-card">
+                <p>Последняя партия</p>
+                <div className="row" style={{ alignItems: 'center' }}>
+                  <span className="hint-text" style={{ flex: 1 }}>
+                    {lastGame.title} · {lastGame.resultLabel} ({lastGame.movesMeta})
+                  </span>
+                  <Link className="btn" href={lastGame.href}>
+                    Ещё раз
+                  </Link>
+                </div>
               </div>
             )}
             <div className="modes" role="radiogroup" aria-label="Режим">

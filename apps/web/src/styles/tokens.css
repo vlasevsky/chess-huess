@@ -126,9 +126,20 @@
   --banner-h: 52px;                             /* строка баннера онлайна на узком экране (CHE-60) */
   --frame-inset: 2.2%;                          /* тонкая каменная/латунная рамка доски (CHE-116/121) */
 
-  /* ── Движение ── */
+  /* ── Движение и VFX доски (CHE-66) ── */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --t-fast: 140ms;
   --t-base: 220ms;
   --t-vfx: 360ms;           /* VFX 0.2–0.45 с, прерываемые */
+  --vfx-dust: rgba(240, 222, 180, 0.55);
+  --vfx-dust-soft: rgba(240, 222, 180, 0.18);
+  --vfx-pop-core: rgba(255, 244, 214, 0.7);
+  --vfx-pop-glow: rgba(246, 210, 120, 0.4);
+  --vfx-spark-core: rgba(255, 250, 230, 1);
+  --vfx-spark-mid: rgba(246, 220, 148, 0.9);
+  --vfx-check-ring: rgba(255, 96, 72, 0.95);
+  --vfx-check-glow: rgba(236, 64, 48, 0.8);
+  --vfx-mate-core: rgba(255, 244, 220, 0.95);
+  --vfx-mate-mid: rgba(255, 120, 80, 0.7);
+  --vfx-mate-outer: rgba(226, 52, 36, 0.35);
 }
