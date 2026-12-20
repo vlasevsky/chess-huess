@@ -369,6 +369,7 @@ export function ReviewPanel({
 }) {
   useReviewKeys();
   const status = useReviewStore((s) => s.status);
+  const opening = useReviewStore((s) => s.analysis?.opening);
   const shareOpen = useReviewStore((s) => s.shareOpen);
   const headline = useHeadline(me);
   const shareRef = useRef<HTMLButtonElement>(null);
@@ -381,6 +382,11 @@ export function ReviewPanel({
             <p className="rv-sub">
               <b>{headline.lead}</b>
               {[headline.reason, meta].filter(Boolean).map((t) => ` · ${t}`)}
+            </p>
+          )}
+          {opening && (
+            <p className="rv-sub" data-testid="review-opening">
+              {opening.eco} {opening.name}
             </p>
           )}
         </div>
