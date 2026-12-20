@@ -89,12 +89,18 @@ interface Move {
   createdAt: ISODate;
 }
 
+interface OpeningInfo {
+  eco: string;              // код ECO, например 'C42'
+  name: string;             // название дебюта, например 'Русская партия'
+}
+
 interface Analysis {
   gameId: UUID;
   engine: string;           // 'stockfish-19-lite-wasm'
   depth: number;
   moves: MoveAnalysis[];
   accuracy: { w: number; b: number }; // 0..100
+  opening?: OpeningInfo;    // дебют из базы ECO (например, «C42 Русская партия»)
   createdAt: ISODate;
 }
 
@@ -108,8 +114,9 @@ interface MoveAnalysis {
 }
 
 type Eval = { type: 'cp'; value: number } | { type: 'mate'; value: number }; // со стороны белых
-type MoveClass = 'brilliant' | 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder' | 'book';
-// 'book' зарезервирован: в v1.0 дебютной базы нет, chess-core его не выставляет.
+type MoveClass =
+  | 'brilliant' | 'great' | 'best' | 'excellent' | 'good' | 'book'
+  | 'inaccuracy' | 'mistake' | 'miss' | 'blunder' | 'forced';
 ```
 
 Таблицы: `users`, `games`, `moves`, `analyses`. Доступ: партию читают только её участники; ходы онлайн-партии пишет только сервер после проверки. Для `vs_ai` и `local` клиент сохраняет партию целиком (`PUT /games/:id`).
@@ -273,6 +280,7 @@ interface Engine {
 analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<Analysis>;
 interface AnalyzeOptions {
   depth: number;
+  multiPv?: number;         // число линий движка, по умолчанию 2 (для great и miss)
   onProgress?: (ply: number, total: number) => void;
   engine?: Engine;          // чужой движок; без него — свой createEngine() и dispose() в конце
   signal?: AbortSignal;     // отмена: промис отклоняется с signal.reason
@@ -282,13 +290,19 @@ classifyMove(evalBefore: Eval, evalAfter: Eval, color: Color, ctx?: MoveContext)
 interface MoveContext {
   isBest?: boolean;         // ход совпал с лучшим ходом движка
   isSacrifice?: boolean;    // реальная жертва (правило «Блестящего», chess-core README)
-  onlyMove?: boolean;       // единственный легальный ход
+  onlyMove?: boolean;       // единственный легальный ход (legacy-синоним legalMoveCount === 1)
+  secondBestEp?: number;    // EP (0..1) второй линии движка (для great)
+  prevOpponentLoss?: number;// потеря EP последнего хода соперника (для miss)
+  isBook?: boolean;         // позиция после хода есть в дебютной базе ECO и все ходы до неё — book
+  legalMoveCount?: number;  // число легальных ходов (1 → forced)
+  isRecapture?: boolean;    // обратное взятие на клетке предыдущего взятия (запрещает great)
 }
-// Без ctx максимум — 'excellent'. 'best' требует isBest/onlyMove (или мат), 'brilliant' — isSacrifice.
+// Без ctx максимум — 'excellent'. 'forced'/'book'/'brilliant'/'great'/'best'/'miss' требуют ctx.
 
 // Итоги для Game Review и карточки (считаются на клиенте из Analysis + PGN, детерминированно)
-MOVE_BADGE: Record<MoveClass, { mark: '!!' | '!' | '✓' | '?' | '??'; label: string; rate: MoveRate }>;
-type MoveRate = 'brilliant' | 'great' | 'good' | 'mistake' | 'blunder'; // токены --rate-*
+// 11 записей (по одной на каждый MoveClass, без склейки).
+MOVE_BADGE: Record<MoveClass, { mark: string; label: string; rate: MoveRate }>;
+type MoveRate = 'brilliant' | 'great' | 'good' | 'mistake' | 'blunder'; // переходные токены --rate-* (→ --color-class-* в CHE-97)
 TITLES: Record<TitleId, string>;     // фановые титулы, русские названия
 summarizeGame(analysis: Analysis, pgn: string): Record<Color, SideSummary>;
 evalCurve(analysis: Analysis): number[];          // win% белых: старт + после каждого полухода

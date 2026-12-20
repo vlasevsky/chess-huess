@@ -168,14 +168,16 @@ export type Eval = { type: 'cp'; value: number } | { type: 'mate'; value: number
 
 export const MOVE_CLASSES = [
   'brilliant',
+  'great',
   'best',
   'excellent',
   'good',
+  'book',
   'inaccuracy',
   'mistake',
+  'miss',
   'blunder',
-  /** Зарезервирован: в v1.0 дебютной базы нет. */
-  'book',
+  'forced',
 ] as const;
 export type MoveClass = (typeof MOVE_CLASSES)[number];
 
@@ -189,6 +191,13 @@ export interface MoveAnalysis {
   classification: MoveClass;
 }
 
+export interface OpeningInfo {
+  /** Код ECO, например `'C42'`. */
+  eco: string;
+  /** Название дебюта, например `'Русская партия'`. */
+  name: string;
+}
+
 export interface Analysis {
   gameId: UUID;
   /** `ENGINE_NAME` из chess-core: 'stockfish-19-lite-wasm'. */
@@ -197,6 +206,8 @@ export interface Analysis {
   moves: MoveAnalysis[];
   /** 0..100 */
   accuracy: { w: number; b: number };
+  /** Дебют из базы ECO (для подписи в разборе и карточке). */
+  opening?: OpeningInfo;
   createdAt: ISODate;
 }
 

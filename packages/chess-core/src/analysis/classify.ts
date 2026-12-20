@@ -73,16 +73,19 @@ const GOOD: MoveBadge = { mark: '✓', label: 'Хороший', rate: 'good' };
 const MISTAKE: MoveBadge = { mark: '?', label: 'Ошибка', rate: 'mistake' };
 const BLUNDER: MoveBadge = { mark: '??', label: 'Зевок', rate: 'blunder' };
 
-/** Класс хода → бейдж (Q2). Общая таблица для «Проверки хода», Game Review и карточки. */
+/** Класс хода → бейдж (11 классов по контракту v0.7; финальные иконки и токены — CHE-97). */
 export const MOVE_BADGE: Readonly<Record<MoveClass, MoveBadge>> = {
   brilliant: BRILLIANT,
+  great: GREAT,
   best: GREAT,
   excellent: GREAT,
   good: GOOD,
-  inaccuracy: GOOD,
   book: GOOD,
+  inaccuracy: GOOD,
   mistake: MISTAKE,
+  miss: MISTAKE,
   blunder: BLUNDER,
+  forced: GOOD,
 };
 
 export const MOVE_RATES: readonly MoveRate[] = ['brilliant', 'great', 'good', 'mistake', 'blunder'];
