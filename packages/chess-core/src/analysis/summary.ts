@@ -1,6 +1,6 @@
 // Итоги разбора для Game Review и карточки (CHE-41, Q8–Q10). Считаются на клиенте
 // из Analysis + PGN, детерминированно: онлайн оба игрока видят одно и то же.
-import type { Analysis, Color, FEN, GameResult, MoveAnalysis, MoveClass, SAN, UCI } from '@chess/contract';
+import { MOVE_CLASSES, type Analysis, type Color, type FEN, type GameResult, type MoveAnalysis, type MoveClass, type SAN, type UCI } from '@chess/contract';
 import { Chess } from 'chess.js';
 import { MOVE_BADGE, MOVE_RATES, moveLoss, type MoveRate } from './classify';
 import { replayPgn } from './replay';
@@ -26,9 +26,9 @@ export interface KeyMoment {
   turningPoint: boolean;
 }
 
-const KEY_CLASSES: ReadonlySet<MoveClass> = new Set(['brilliant', 'mistake', 'blunder']);
+const KEY_CLASSES: ReadonlySet<MoveClass> = new Set(['brilliant', 'great', 'mistake', 'miss', 'blunder']);
 
-/** Ключевые моменты: все `brilliant`/`mistake`/`blunder` + самый большой перелом в каждую сторону. По порядку ходов. */
+/** Ключевые моменты: все `brilliant`/`great`/`mistake`/`miss`/`blunder` + самый большой перелом в каждую сторону. По порядку ходов. */
 export function keyMoments(analysis: Analysis): KeyMoment[] {
   const curve = evalCurve(analysis);
   const swings = analysis.moves.map((_, i) => curve[i + 1]! - curve[i]!);
@@ -47,9 +47,10 @@ export function keyMoments(analysis: Analysis): KeyMoment[] {
   return out;
 }
 
-/** Фановые титулы (Q10), в порядке проверки: побеждает первое совпадение. */
+/** Фановые титулы (Q10, CHE-96), в порядке проверки: побеждает первое совпадение. */
 export const TITLES = {
   queen_giver: 'Щедрый даритель ферзей',
+  missed_chance: 'Упустивший удачу',
   spark: 'Искра гения',
   phoenix: 'Восставший из пепла',
   iron_defense: 'Железная защита',
@@ -62,9 +63,10 @@ export const TITLES = {
 } as const;
 export type TitleId = keyof typeof TITLES;
 
-/** Пороги титулов (Q10). */
+/** Пороги титулов (Q10, CHE-96). */
 export const TITLE_RULES = {
   queenGiverBlunders: 2,
+  missedChanceMisses: 3,
   phoenixMaxWin: 15,
   ironDefenseMaxWin: 30,
   ironDefensePlies: 10,
@@ -89,13 +91,15 @@ export interface MoveHighlight {
 }
 
 export interface SideSummary {
-  /** Точность из `Analysis.accuracy`. */
+  /** Точность стороны (без `book` и `forced`, CHE-96). */
   accuracy: number;
-  /** Сколько ходов с каждым из 5 бейджей. */
+  /** Сколько ходов с каждым из 5 переходных бейджей (до CHE-97). */
   counts: Record<MoveRate, number>;
-  /** Наибольшая потеря среди `mistake`/`blunder`; `null`, если их нет. */
+  /** Сколько ходов в каждом из 11 классов (CHE-96). */
+  classCounts: Record<MoveClass, number>;
+  /** Наибольшая потеря среди `mistake`/`miss`/`blunder`; `null`, если их нет. */
   mainMiss: MoveHighlight | null;
-  /** Первый `brilliant`, иначе `best`/`excellent`, сильнее всего наказавший ошибку соперника; иначе `null`. */
+  /** Первый `brilliant`/`great`, иначе `best`/`excellent`, сильнее всего наказавший ошибку соперника; иначе `null`. */
   bestMove: MoveHighlight | null;
   title: TitleId;
 }
@@ -109,7 +113,8 @@ interface Row {
   loss: number;
 }
 
-const ERRORS: ReadonlySet<MoveClass> = new Set(['mistake', 'blunder']);
+const ERRORS: ReadonlySet<MoveClass> = new Set(['mistake', 'miss', 'blunder']);
+const EXCLUDED_FROM_ACCURACY: ReadonlySet<MoveClass> = new Set(['book', 'forced']);
 
 function queens(fen: FEN, color: Color): number {
   const q = color === 'w' ? 'Q' : 'q';
@@ -168,25 +173,33 @@ export function summarizeGame(analysis: Analysis, pgn: string): Record<Color, Si
   const build = (c: Color): SideSummary => {
     const mine = rows.map((r, i) => ({ r, i })).filter((x) => x.r.color === c);
     const counts = Object.fromEntries(MOVE_RATES.map((rate) => [rate, 0])) as Record<MoveRate, number>;
-    for (const { r } of mine) counts[MOVE_BADGE[r.a.classification].rate]++;
+    const classCounts = Object.fromEntries(MOVE_CLASSES.map((cls) => [cls, 0])) as Record<MoveClass, number>;
+    for (const { r } of mine) {
+      counts[MOVE_BADGE[r.a.classification].rate]++;
+      classCounts[r.a.classification]++;
+    }
 
     const errors = mine.filter((x) => ERRORS.has(x.r.a.classification));
     const miss = errors.reduce<(typeof mine)[number] | null>((best, x) => (!best || x.r.loss > best.r.loss ? x : best), null);
 
-    // Ход сразу после ошибки/зевка соперника; «наказал» — если сам ход best/brilliant (для титула)
-    // или best/excellent (для карточки).
+    // Ход сразу после ошибки/зевка соперника; «наказал» — если сам ход best/great/brilliant (для титула)
+    // или best/excellent/great (для карточки).
     const afterError = mine.filter((x) => x.i > 0 && ERRORS.has(rows[x.i - 1]!.a.classification));
-    const brilliant = mine.find((x) => x.r.a.classification === 'brilliant');
+    const brilliantOrGreat =
+      mine.find((x) => x.r.a.classification === 'brilliant') ?? mine.find((x) => x.r.a.classification === 'great');
     const punish = afterError
-      .filter((x) => x.r.a.classification === 'best' || x.r.a.classification === 'excellent')
+      .filter((x) => x.r.a.classification === 'best' || x.r.a.classification === 'excellent' || x.r.a.classification === 'great')
       .reduce<(typeof mine)[number] | null>(
         (best, x) => (!best || rows[x.i - 1]!.loss > rows[best.i - 1]!.loss ? x : best),
         null,
       );
-    const best = brilliant ?? punish;
+    const best = brilliantOrGreat ?? punish;
 
-    const accuracy = analysis.accuracy[c];
+    // Если все ходы стороны были book/forced (нет оценённых ходов), точность не раздувается до 99–100%.
+    const hasRatedMoves = mine.some(({ r }) => !EXCLUDED_FROM_ACCURACY.has(r.a.classification));
+    const accuracy = hasRatedMoves ? analysis.accuracy[c] : 0;
     const blunders = errors.filter((x) => x.r.a.classification === 'blunder');
+    const misses = classCounts.miss;
     const res = outcome(replay.result, c);
     const winPts = curve.map((w) => (c === 'w' ? w : 100 - w));
     let run = 0;
@@ -200,16 +213,17 @@ export function summarizeGame(analysis: Analysis, pgn: string): Record<Color, Si
       return queens(later, c) < queens(r.fenBefore, c);
     });
     const punishes = afterError.filter(
-      (x) => x.r.a.classification === 'best' || x.r.a.classification === 'brilliant',
+      (x) => x.r.a.classification === 'best' || x.r.a.classification === 'great' || x.r.a.classification === 'brilliant',
     ).length;
 
     let title: TitleId = 'stoic_fighter';
     if (lostQueen || blunders.length >= TITLE_RULES.queenGiverBlunders) title = 'queen_giver';
-    else if (brilliant) title = 'spark';
+    else if (misses >= TITLE_RULES.missedChanceMisses) title = 'missed_chance';
+    else if (brilliantOrGreat) title = 'spark';
     else if (res === 'win' && winPts.some((w) => w <= TITLE_RULES.phoenixMaxWin)) title = 'phoenix';
     else if (res !== 'loss' && longest >= TITLE_RULES.ironDefensePlies) title = 'iron_defense';
     else if (punishes >= TITLE_RULES.trapMasterPunishes) title = 'trap_master';
-    else if (accuracy >= TITLE_RULES.coldStrategistAccuracy && errors.length === 0) title = 'cold_strategist';
+    else if (hasRatedMoves && accuracy >= TITLE_RULES.coldStrategistAccuracy && errors.length === 0) title = 'cold_strategist';
     else if (res === 'win' && mine.length <= TITLE_RULES.blitzMaxMoves && accuracy >= TITLE_RULES.blitzAccuracy)
       title = 'blitz_assault';
     else if (res !== 'loss' && errors.length >= TITLE_RULES.adventurerErrors) title = 'daring_adventurer';
@@ -218,6 +232,7 @@ export function summarizeGame(analysis: Analysis, pgn: string): Record<Color, Si
     return {
       accuracy,
       counts,
+      classCounts,
       mainMiss: miss ? highlight(miss.r) : null,
       bestMove: best ? highlight(best.r) : null,
       title,
