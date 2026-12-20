@@ -48,7 +48,55 @@
   --sq-premove-hint: rgba(214, 84, 20, 0.75); /* цели под предход: точка и кольцо взятия */
   --coord: #f3e2b4;                         /* координаты на рамке */
 
-  /* ── Оценки хода (Art §5): «Проверка хода» и Game Review ── */
+  /* ── Утверждённая палитра «Зала Мастера» (CHE-84, 20.12.2026) ── */
+  /* Дерево и поверхности */
+  --color-bg-table: #1E1611;
+  --color-surface-wood: #2B2018;
+  --color-surface-wood-elev: #382A20;
+  --color-surface-input: #17110D;
+
+  /* Доска */
+  --color-board-light: #DFD2B8;
+  --color-board-dark: #63615C;
+  --color-board-border: #C4B395;
+  --color-coord-on-light: #4A433B;
+  --color-coord-on-dark: #E8DEC8;
+
+  /* Золото, латунь, текст */
+  --color-gold-primary: #D9A74A;
+  --color-gold-hover: #E8BC66;
+  --color-brass-border: #8C6D3F;
+  --color-text-primary: #F3EAD8;
+  --color-text-secondary: #B5A68E;
+
+  /* Статусы */
+  --color-danger: #D14338;
+  --color-danger-hover: #E3564B;
+  --color-danger-text: #DA6960;
+  --color-move-last: rgba(217, 167, 74, 0.34);
+  --color-arrow-best: rgba(76, 175, 114, 0.72);
+
+  /* 11 классов ходов: заливка бейджей */
+  --color-class-brilliant: #1BA9B8;
+  --color-class-great: #2C5FC4;
+  --color-class-best: #2E9E6E;
+  --color-class-excellent: #4AB064;
+  --color-class-good: #6C9A3C;
+  --color-class-book: #A86424;
+  --color-class-inaccuracy: #D4901E;
+  --color-class-miss: #E05A47;
+  --color-class-mistake: #E67625;
+  --color-class-blunder: #B82929;
+  --color-class-forced: #5C6B7A;
+
+  /* Тот же класс как цвет текста на дереве (≥ 4.5:1) */
+  --color-class-great-text: #678CD5;
+  --color-class-book-text: #B8804B;
+  --color-class-miss-text: #E26452;
+  --color-class-blunder-text: #D07272;
+  --color-class-forced-text: #808C97;
+
+  /* ── Оценки хода (Art §5, переходные --rate-* до CHE-97): «Проверка хода» и Game Review ── */
   --rate-brilliant: #2fe0d8; /* !!  бирюза + сияние */
   --rate-great: #3d7bff;     /* !   насыщенный синий */
   --rate-good: #8fbf6a;      /* ✓   спокойный зелёный */

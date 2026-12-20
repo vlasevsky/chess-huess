@@ -51,7 +51,7 @@ function everything(): string {
 }
 
 describe('«Проверка хода» против ИИ', () => {
-  it('до хода выключена; после — «Проверить ход 1/1 бесплатно» → бейдж над клеткой → «Использовано 1/1»', async () => {
+  it('до хода выключена; после — «Проверить ход 1 за партию» → бейдж над клеткой → «Использовано»', async () => {
     bestMove.mockResolvedValue('e7e5');
     render(<AiGame />);
     click('Начать партию');
@@ -62,7 +62,7 @@ describe('«Проверка хода» против ИИ', () => {
     square('e4');
     // Доступна сразу после хода, пока ИИ думает.
     expect(reviewButton()).toBeEnabled();
-    expect(reviewButton()).toHaveTextContent('Проверить ход1/1 бесплатно');
+    expect(reviewButton()).toHaveTextContent('Проверить ход1 за партию');
     await flush(); // ИИ ответил e5 — окно проверки ещё открыто
 
     click(/Проверить ход/);
@@ -76,7 +76,7 @@ describe('«Проверка хода» против ИИ', () => {
     expect(cell).not.toBeNull();
     expect(cell.querySelector('.rate-badge')).toHaveTextContent('!Отличный');
     expect(reviewButton()).toBeDisabled();
-    expect(reviewButton()).toHaveTextContent('Использовано1/1');
+    expect(reviewButton()).toHaveTextContent('Проверить ходИспользовано');
     expect(screen.getByText('Полный разбор откроется после партии.')).toBeInTheDocument();
 
     // Лучший ход движка не утекает: ни в DOM, ни в aria, ни в localStorage, ни в консоль.
@@ -111,7 +111,7 @@ describe('«Проверка хода» против ИИ', () => {
     await flush();
     expect(screen.getByRole('alert')).toHaveTextContent('Не удалось проверить, попробуйте ещё раз.');
     expect(reviewButton()).toBeEnabled();
-    expect(reviewButton()).toHaveTextContent('1/1 бесплатно');
+    expect(reviewButton()).toHaveTextContent('1 за партию');
     expect(document.querySelector('.rate-badge')).toBeNull();
 
     setCheckEngineFactory(() => fakeEngine());
@@ -158,7 +158,7 @@ describe('«Проверка хода» на одном экране', () => {
     square('e7');
     square('e5');
     expect(reviewButton()).toBeEnabled();
-    expect(reviewButton()).toHaveTextContent('1/1 бесплатно');
+    expect(reviewButton()).toHaveTextContent('1 за партию');
     click(/Проверить ход/);
     await flush();
     expect(document.querySelectorAll('.rate-badge')).toHaveLength(2);

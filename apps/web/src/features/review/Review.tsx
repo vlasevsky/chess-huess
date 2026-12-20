@@ -44,8 +44,8 @@ export function ReviewBoardLayer() {
   const rate = v.badge.rate;
   return (
     <>
-      {/* Клетка доски — кнопка ChessBoard: красим её подложку, фигура остаётся поверх. */}
-      <style>{`.board-box .cb-sq[data-square="${p.to}"]::before{background:color-mix(in srgb,var(--rate-${rate}) 46%,transparent)}`}</style>
+      {/* Клетка доски — тёплая подсветка как у последнего хода (CHE-84: цвета классов только на бейджах). */}
+      <style>{`.board-box .cb-sq[data-square="${p.to}"]::before{background:var(--color-move-last)}`}</style>
       <div className="rv-layer" data-testid="review-layer" data-rate={rate} data-square={p.to}>
         {v.arrow && <BestArrow from={v.arrow[0]} to={v.arrow[1]} orientation={orientation} />}
         <div className="rv-sq-badge" style={{ left: `${to.col * 12.5}%`, top: `${to.row * 12.5}%` }}>
