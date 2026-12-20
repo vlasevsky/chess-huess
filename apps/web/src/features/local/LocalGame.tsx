@@ -263,7 +263,7 @@ function LocalPanel() {
           </div>
         ) : (
           <div className="actions">
-            <AgreeDrawButton onAgree={() => store.agreeDraw()} />
+            <AgreeDrawButton turn={turn} onAgree={() => store.agreeDraw()} />
             <ResignButton onResign={() => store.resign()} detail={localResignDetail(turn)} />
             <FlipBoardButton />
           </div>

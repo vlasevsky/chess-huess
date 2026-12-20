@@ -68,7 +68,8 @@ test('вдвоём без лимита: сдача и ничья по согла
   await result(page).getByRole('button', { name: 'Реванш' }).click();
   await play(page, 'd2d4');
   await page.getByRole('button', { name: 'Ничья' }).click();
-  await page.waitForTimeout(400);
-  await page.getByRole('button', { name: 'Оба согласны?' }).click();
+  const drawDialog = page.getByRole('alertdialog', { name: /предлагают ничью/ });
+  await expect(drawDialog).toBeVisible();
+  await drawDialog.getByRole('button', { name: 'Да' }).click();
   await expect(result(page)).toContainText('Ничья по согласию');
 });
