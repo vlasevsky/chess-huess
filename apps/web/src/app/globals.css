@@ -403,14 +403,14 @@ button { cursor: pointer; }
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 .plate .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plate .tag { flex: none; font: 500 calc(var(--plate-h) * 0.2) / 1 var(--font-ui); color: var(--fg-muted); }
+.plate .tag { flex: none; font: 500 max(13px, calc(var(--plate-h) * 0.22)) / 1 var(--font-ui); color: var(--fg-muted); }
 .plate .meta {
   overflow: hidden;
   display: flex;
   align-items: center;
   gap: 6px;
-  height: calc(var(--plate-h) * 0.33);
-  font: 700 calc(var(--plate-h) * 0.2) / 1 var(--font-ui);
+  height: calc(var(--plate-h) * 0.34);
+  font: 700 max(13px, calc(var(--plate-h) * 0.22)) / 1 var(--font-ui);
   font-variant-numeric: var(--num);
   color: var(--gold-hi);
   white-space: nowrap;
@@ -1419,7 +1419,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   .rv-pl .who .avatar, .rv-pl .who .ai-ava { width: 30px; height: 30px; }
   .rv-pl .acc { margin-top: 4px; font-size: 28px; }
   .rv-pl .acc small { font-size: 17px; }
-  .rv-pl .acc-lbl { font-size: 12px; }
+  .rv-pl .acc-lbl { font-size: 13px; }
   .rv-pl .title-chip { margin-top: 4px; font-size: 13px; padding: 3px 9px; }
   .rv-duel .cats { margin-top: 6px; padding-top: 4px; }
   .rv-duel .cw, .rv-duel .cb { padding: 1px 4px; font-size: 15px; }
