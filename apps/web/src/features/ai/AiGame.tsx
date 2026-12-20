@@ -1,8 +1,8 @@
 'use client';
 
-import { AI_LEVEL_NAMES, type Color } from '@chess/contract';
+import { AI_LEVEL_NAMES, type Color, type Eval } from '@chess/contract';
 import Link from 'next/link';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene } from '@/features/review/hooks';
 import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
@@ -41,6 +41,14 @@ import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/ga
  */
 export const MIN_THINK_MS = 400;
 export const MAX_THINK_MS = 1200;
+/** Минимум 20 полных ходов (40 полуходов) и |оценка| ≤ 0.5 пешки для согласия ИИ на ничью (CHE-112). */
+export const AI_DRAW_MIN_PLIES = 40;
+export const AI_DRAW_MAX_CP = 50;
+
+export function shouldAiAcceptDraw(plies: number, ev: Eval | null | undefined): boolean {
+  if (plies < AI_DRAW_MIN_PLIES || !ev || ev.type !== 'cp') return false;
+  return Math.abs(ev.value) <= AI_DRAW_MAX_CP;
+}
 
 export function aiThinkDelayMs(
   legalMovesCount: number,
@@ -322,6 +330,9 @@ function AiPanel() {
   const me = useAiStore((s) => s.me);
   const level = useAiStore((s) => s.level);
   const engineError = useAiStore((s) => s.engineError);
+  const thinking = useAiStore((s) => s.thinking);
+  const drawDeclinedAtPly = useAiStore((s) => s.drawDeclinedAtPly);
+  const [drawBusy, setDrawBusy] = useState(false);
   const checked = useCheckedSide();
   const over = phase === 'over';
   const resultClosed = useResultView((s) => s.closed) && over;
@@ -329,6 +340,32 @@ function AiPanel() {
   const store = useAiStore.getState();
   const check = !over && checked === turn && turn === me;
   const canTakeback = !over && moves.length >= (me === 'w' ? 1 : 2);
+  const drawDeclined = drawDeclinedAtPly !== null && moves.length < drawDeclinedAtPly + 2;
+  const canOfferDraw = !over && !thinking && !drawBusy && !drawDeclined && moves.length >= 2;
+
+  const offerDraw = async () => {
+    if (!canOfferDraw) return;
+    const pliesNow = moves.length;
+    if (pliesNow < AI_DRAW_MIN_PLIES) {
+      store.markDrawDeclined(pliesNow);
+      return;
+    }
+    setDrawBusy(true);
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 2000);
+    try {
+      const fen = rulesOf(moves).fen();
+      const res = await aiEngine().evaluate(fen, { depth: 10, signal: ac.signal });
+      if (useAiStore.getState().phase !== 'playing') return;
+      if (shouldAiAcceptDraw(pliesNow, res.eval)) useAiStore.getState().agreeDraw();
+      else useAiStore.getState().markDrawDeclined(pliesNow);
+    } catch {
+      if (useAiStore.getState().phase === 'playing') useAiStore.getState().markDrawDeclined(pliesNow);
+    } finally {
+      clearTimeout(timer);
+      setDrawBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!canTakeback) return;
@@ -372,6 +409,11 @@ function AiPanel() {
           activePly={useHistoryView((s) => s.viewPly)}
           onSelectPly={over ? undefined : (p) => useHistoryView.getState().view(p, moves.length)}
         />
+        {!over && drawDeclined && (
+          <p className="review-note" role="status" data-testid="ai-draw-declined">
+            ИИ отклонил ничью
+          </p>
+        )}
         {!over && <MoveCheckSlot side={me} moves={moves} />}
       </PanelBody>
       <PanelFoot>
@@ -394,6 +436,14 @@ function AiPanel() {
             >
               <BackIcon />
               Отменить ход
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={!canOfferDraw}
+              onClick={() => void offerDraw()}
+            >
+              Ничья
             </button>
             <ResignButton onResign={() => store.resign()} />
             <FlipBoardButton />
