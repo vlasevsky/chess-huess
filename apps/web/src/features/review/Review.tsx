@@ -8,6 +8,7 @@ import { useBoardStore } from '@/components/board/game/boardStore';
 import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AlertIcon, FirstIcon, LastIcon, NextIcon, PrevIcon, RetryIcon, ShareIcon } from '@/components/ui/icons';
 import { analysisAt, plyVerdict, reviewHeadline, verdictNote, type PlyVerdict, type ReviewPly } from './model';
+import { EvalBar } from './EvalBar';
 import { BestArrow, EvalGraph, formatAccuracy, RateMark, ReviewAvatar, SIDE_NAME, titleOf, useGraphDots, type ReviewPlayer } from './parts';
 import { useReviewKeys } from './hooks';
 import { useReviewStore } from './reviewStore';
@@ -39,11 +40,13 @@ export function ReviewBoardLayer() {
   const ply = useReviewStore((s) => s.ply);
   const orientation = useBoardStore((s) => s.orientation);
   const { p, v } = useVerdict(ply);
-  if (!open || !p || !v) return null;
+  if (!open) return null;
+  if (!p || !v) return <EvalBar />;
   const to = squareToView(p.to, orientation);
   const rate = v.badge.rate;
   return (
     <>
+      <EvalBar />
       {/* Клетка доски — тёплая подсветка как у последнего хода (CHE-84: цвета классов только на бейджах). */}
       <style>{`.board-box .cb-sq[data-square="${p.to}"]::before{background:var(--color-move-last)}`}</style>
       <div className="rv-layer" data-testid="review-layer" data-rate={rate} data-square={p.to}>
