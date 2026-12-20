@@ -11,7 +11,7 @@ vi.mock('@/features/ai/engine', () => ({
   disposeAiEngine: vi.fn(),
 }));
 
-import { AiGame, MIN_THINK_MS } from '@/features/ai/AiGame';
+import { AiGame, MAX_THINK_MS } from '@/features/ai/AiGame';
 import { useAiStore } from '@/features/ai/aiStore';
 import { setReviewAnalyzer, useReviewStore } from './reviewStore';
 import { scholarAnalysis, scholarGame } from './testing';
@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 const square = (sq: string) => act(() => useBoardStore.getState().onSquare?.(sq));
-const think = () => act(async () => vi.advanceTimersByTimeAsync(MIN_THINK_MS));
+const think = () => act(async () => vi.advanceTimersByTimeAsync(MAX_THINK_MS));
 
 async function playScholar() {
   for (const reply of ['e7e5', 'b8c6', 'g8f6']) bestMove.mockResolvedValueOnce(reply);

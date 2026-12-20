@@ -34,10 +34,30 @@ import { aiResultText } from './texts';
 import { MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
 
 /**
- * Минимальное время «думает»: младшие уровни отвечают за ~50 мс, и ход ИИ
- * слипается с ходом игрока. Пауза даёт увидеть свой ход и индикатор.
+ * Диапазон естественной паузы «ИИ думает…» (CHE-131): младшие уровни отвечают за ~50 мс,
+ * и ход ИИ слипается с ходом игрока. Задержка зависит от числа легальных ходов и джиттера,
+ * а при вынужденном ходе или prefers-reduced-motion сводится к MIN_THINK_MS.
  */
-export const MIN_THINK_MS = 500;
+export const MIN_THINK_MS = 400;
+export const MAX_THINK_MS = 1200;
+
+export function aiThinkDelayMs(
+  legalMovesCount: number,
+  opts?: { reducedMotion?: boolean; random?: () => number },
+): number {
+  if (opts?.reducedMotion || legalMovesCount <= 1) return MIN_THINK_MS;
+  const rand = opts?.random ?? Math.random;
+  const complexity = Math.min(Math.max(legalMovesCount - 1, 0), 34) / 34;
+  const base = MIN_THINK_MS + complexity * 450;
+  const jitter = Math.min(Math.max(rand(), 0), 1) * 350;
+  return Math.round(Math.min(MAX_THINK_MS, Math.max(MIN_THINK_MS, base + jitter)));
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    : false;
+}
 
 /** «Против ИИ»: выбор уровня и цвета, партия с движком в браузере, итог. Маршрут /ai. Без сервера. */
 export function AiGame() {
@@ -151,9 +171,11 @@ function useAiTurn() {
     // Позиция уже ушла вперёд (предход сыгран в том же такте) — запрос сделает следующий рендер.
     if (!isAiTurn(store) || store.moves.length !== plies) return;
     const ac = new AbortController();
-    const fen = rulesOf(store.moves).fen();
+    const rules = rulesOf(store.moves);
+    const fen = rules.fen();
+    const thinkMs = aiThinkDelayMs(rules.legalMoves().length, { reducedMotion: prefersReducedMotion() });
     store.setThinking(true);
-    Promise.all([aiEngine().bestMove(fen, level, ac.signal), delay(MIN_THINK_MS, ac.signal)])
+    Promise.all([aiEngine().bestMove(fen, level, ac.signal), delay(thinkMs, ac.signal)])
       .then(([uci]) => {
         if (ac.signal.aborted) return;
         const s = useAiStore.getState();
