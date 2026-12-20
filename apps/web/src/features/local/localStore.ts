@@ -33,6 +33,8 @@ export interface LocalState {
   endReason: EndReason | null;
   /** Сторона, у которой упал флаг (для подписи ничьей по времени). */
   flaggedSide: Color | null;
+  /** Сколько раз отменяли ход в этой партии (CHE-106). */
+  takebacks: number;
   /** localStorage уже прочитан (до этого экран настройки не показываем, чтобы не мигал). */
   loaded: boolean;
 
@@ -42,6 +44,8 @@ export interface LocalState {
   rematch: (now?: number) => void;
   /** Ход стороны, чья очередь. false — нелегальный ход или партия уже кончилась (в т.ч. по флагу). */
   move: (uci: string, now?: number) => boolean;
+  /** Отмена последнего полухода (CHE-106); часы не откатываются. */
+  takeback: (now?: number) => boolean;
   /** Проверка флага (зовёт тикер экрана). */
   tick: (now?: number) => void;
   /** Сдаётся сторона, чей ход. */
@@ -65,6 +69,8 @@ interface Saved {
   clock: { w: number; b: number; running: boolean } | null;
   /** Нет у сохранений до CHE-44 — тогда новый. */
   id?: string;
+  /** Число отмен в партии (CHE-106). */
+  takebacks?: number;
 }
 
 const initial = {
@@ -76,6 +82,7 @@ const initial = {
   result: '*' as GameResult,
   endReason: null as EndReason | null,
   flaggedSide: null as Color | null,
+  takebacks: 0,
   loaded: false,
 };
 
@@ -154,6 +161,15 @@ export const useLocalStore = create<LocalState>((set, get) => {
       return true;
     },
 
+    takeback: (now = Date.now()) => {
+      if (get().phase !== 'playing' || checkFlag(now)) return false;
+      const { moves, takebacks } = get();
+      if (moves.length === 0) return false;
+      set({ moves: moves.slice(0, moves.length - 1), takebacks: takebacks + 1 });
+      get().save(now);
+      return true;
+    },
+
     tick: (now = Date.now()) => {
       checkFlag(now);
     },
@@ -196,7 +212,8 @@ export const useLocalStore = create<LocalState>((set, get) => {
           ? { w: saved.clock.w, b: saved.clock.b, runningSince: saved.clock.running ? now : null }
           : null;
         const gameId = typeof saved.id === 'string' && saved.id ? saved.id : newGameId();
-        set({ ...initial, loaded: true, phase: 'playing', preset: preset.id, moves, clock, gameId });
+        const takebacks = typeof saved.takebacks === 'number' && saved.takebacks >= 0 ? Math.floor(saved.takebacks) : 0;
+        set({ ...initial, loaded: true, phase: 'playing', preset: preset.id, moves, clock, gameId, takebacks });
         checkFlag(now);
         return true;
       } catch {
@@ -206,7 +223,7 @@ export const useLocalStore = create<LocalState>((set, get) => {
     },
 
     save: (now = Date.now()) => {
-      const { phase, preset, moves, clock, gameId } = get();
+      const { phase, preset, moves, clock, gameId, takebacks } = get();
       if (phase !== 'playing') return;
       const left = clock ? stopClock(clock, turnOf(moves), now) : null;
       const saved: Saved = {
@@ -216,6 +233,7 @@ export const useLocalStore = create<LocalState>((set, get) => {
         // Остатки на «сейчас»; при восстановлении часы пойдут заново с момента открытия.
         clock: clock && left ? { w: left.w, b: left.b, running: clock.runningSince !== null } : null,
         id: gameId,
+        ...(takebacks > 0 ? { takebacks } : {}),
       };
       try {
         storage()?.setItem(LOCAL_GAME_KEY, JSON.stringify(saved));

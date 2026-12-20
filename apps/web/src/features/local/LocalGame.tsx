@@ -9,7 +9,7 @@ import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview }
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { useMaterial } from '@/components/game/Material';
-import { AgreeDrawButton, ResignButton } from '@/components/game/GameActions';
+import { AgreeDrawButton, ConfirmDialog, ResignButton } from '@/components/game/GameActions';
 import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ShowResultButton, useCheckedSide } from '@/components/game/Match';
 import { useResultShown, useResultView } from '@/components/game/resultView';
 import { BackIcon } from '@/components/ui/icons';
@@ -232,6 +232,22 @@ function LocalPanel() {
   const store = useLocalStore.getState();
   const resultClosed = useResultView((s) => s.closed) && over;
   const check = !over && checked === turn;
+  const canTakeback = !over && moves.length > 0;
+  const [askTakeback, setAskTakeback] = useState(false);
+
+  useEffect(() => {
+    if (!canTakeback) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.shiftKey) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      const t = e.target;
+      if (t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      setAskTakeback(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canTakeback]);
 
   return (
     <>
@@ -263,12 +279,33 @@ function LocalPanel() {
           </div>
         ) : (
           <div className="actions">
+            <button
+              type="button"
+              className="btn"
+              disabled={!canTakeback}
+              title="Отменить ход (Ctrl+Z)"
+              onClick={() => setAskTakeback(true)}
+            >
+              <BackIcon />
+              Отменить ход
+            </button>
             <AgreeDrawButton turn={turn} onAgree={() => store.agreeDraw()} />
             <ResignButton onResign={() => store.resign()} detail={localResignDetail(turn)} />
             <FlipBoardButton />
           </div>
         )}
       </PanelFoot>
+      {askTakeback && canTakeback && (
+        <ConfirmDialog
+          title={`${turn === 'w' ? 'Белые' : 'Чёрные'}, разрешаете отменить ход?`}
+          detail="Последний ход будет возвращён, часы не откатятся."
+          onYes={() => {
+            setAskTakeback(false);
+            store.takeback();
+          }}
+          onNo={() => setAskTakeback(false)}
+        />
+      )}
     </>
   );
 }
@@ -286,13 +323,17 @@ function LocalResult() {
   const flaggedSide = useLocalStore((s) => s.flaggedSide);
   const plies = useLocalStore((s) => s.moves.length);
   const preset = useLocalStore((s) => s.preset);
+  const takebacks = useLocalStore((s) => s.takebacks);
   const canReview = useCanReview();
+  const meta = [movesMeta(plies, presetById(preset)?.label), takebacks > 0 ? `Отмен: ${takebacks}` : null]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <ResultCard
       title={shortTitle(result, endReason)}
       ribbon
       detail={resultReason(localResultText(result, endReason, flaggedSide))}
-      meta={movesMeta(plies, presetById(preset)?.label)}
+      meta={meta}
     >
       <ReviewButton />
       <LocalAgainButtons primary={!canReview} />

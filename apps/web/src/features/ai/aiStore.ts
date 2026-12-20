@@ -29,6 +29,8 @@ export interface AiState {
   engineError: boolean;
   /** Номер попытки хода ИИ: «Повторить» его увеличивает, и ход запрашивается заново. */
   attempt: number;
+  /** Сколько раз отменяли ход в этой партии (CHE-106). */
+  takebacks: number;
   /** localStorage уже прочитан (до этого экран настройки не показываем, чтобы не мигал). */
   loaded: boolean;
 
@@ -39,6 +41,8 @@ export interface AiState {
   rematch: () => void;
   /** Ход стороны, чья очередь (игрока или ИИ). false — нелегальный ход или партия не идёт. */
   move: (uci: string) => boolean;
+  /** Отмена хода (CHE-106): 1 полуход, если думает ИИ, или 2 полухода, если очередь игрока. */
+  takeback: () => boolean;
   /** Игрок сдаётся (в любой момент партии, в том числе пока ИИ думает). */
   resign: () => void;
   setThinking: (thinking: boolean) => void;
@@ -61,6 +65,8 @@ interface Saved {
   moves: string[];
   /** Нет у сохранений до CHE-44 — тогда новый. */
   id?: string;
+  /** Число отмен в партии (CHE-106). */
+  takebacks?: number;
 }
 
 const initialGame = {
@@ -73,6 +79,7 @@ const initialGame = {
   thinking: false,
   engineError: false,
   attempt: 0,
+  takebacks: 0,
 };
 
 /** Позиция по списку ходов (правила chess-core). */
@@ -99,7 +106,15 @@ function storage(): Storage | null {
 }
 
 function writeSaved(s: AiState) {
-  const saved: Saved = { v: 1, level: s.level, colorChoice: s.colorChoice, me: s.me, moves: s.moves.map((m) => m.uci), id: s.gameId };
+  const saved: Saved = {
+    v: 1,
+    level: s.level,
+    colorChoice: s.colorChoice,
+    me: s.me,
+    moves: s.moves.map((m) => m.uci),
+    id: s.gameId,
+    ...(s.takebacks > 0 ? { takebacks: s.takebacks } : {}),
+  };
   try {
     storage()?.setItem(AI_GAME_KEY, JSON.stringify(saved));
   } catch {
@@ -155,6 +170,22 @@ export const useAiStore = create<AiState>((set, get) => {
       return true;
     },
 
+    takeback: () => {
+      const { phase, moves, me, takebacks } = get();
+      if (phase !== 'playing') return false;
+      const plies = turnOf(moves) === me ? 2 : 1;
+      const minMoves = me === 'w' ? 1 : 2;
+      if (moves.length < minMoves || moves.length < plies) return false;
+      set({
+        moves: moves.slice(0, moves.length - plies),
+        thinking: false,
+        engineError: false,
+        takebacks: takebacks + 1,
+      });
+      writeSaved(get());
+      return true;
+    },
+
     resign: () => {
       if (get().phase !== 'playing') return;
       finish(get().me === 'w' ? '0-1' : '1-0', 'resign');
@@ -188,7 +219,8 @@ export const useAiStore = create<AiState>((set, get) => {
         }
         if (rules.status().over) throw new Error('finished');
         const gameId = typeof saved.id === 'string' && saved.id ? saved.id : newGameId();
-        set({ ...initialGame, loaded: true, phase: 'playing', level: saved.level, colorChoice, me: saved.me, moves, gameId });
+        const takebacks = typeof saved.takebacks === 'number' && saved.takebacks >= 0 ? Math.floor(saved.takebacks) : 0;
+        set({ ...initialGame, loaded: true, phase: 'playing', level: saved.level, colorChoice, me: saved.me, moves, gameId, takebacks });
         return true;
       } catch {
         clearSaved();
