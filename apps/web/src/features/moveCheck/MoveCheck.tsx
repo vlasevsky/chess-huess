@@ -125,9 +125,9 @@ export function MoveCheckSlot({
       >
         <span className="lbl">
           {checking ? <span className="spin" aria-hidden /> : <LensIcon />}
-          {used ? 'Использовано' : checking ? 'Проверяем…' : 'Проверить ход'}
+          {checking ? 'Проверяем…' : 'Проверить ход'}
         </span>
-        <span className="cnt">{used ? `${FREE_CHECKS}/${FREE_CHECKS}` : `${FREE_CHECKS}/${FREE_CHECKS} бесплатно`}</span>
+        <span className="cnt">{used ? 'Использовано' : `${FREE_CHECKS} за партию`}</span>
       </button>
       {note && (
         <p className={`review-note${failed ? ' error' : ''}`} id="review-note" role={failed ? 'alert' : undefined}>
