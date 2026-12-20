@@ -145,15 +145,22 @@ describe('онлайн-реванш на карточке итога и в ра�
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/play/g2'));
   });
 
-  it('в разборе — тот же ряд реванша в подвале, подписка на топик остаётся', async () => {
+  it('в разборе — тот же ряд реванша в подвале, подписка на топик и статус соперника (CHE-117)', async () => {
     await open();
     fireEvent.click(within(card()).getByRole('button', { name: 'Разобрать партию' }));
     expect(screen.getByRole('heading', { name: 'Разбор партии' })).toBeInTheDocument();
+    expect(screen.getByTestId('review-status-b')).toHaveTextContent('смотрит разбор');
     expect(subscribed).toEqual(['g1']);
     ev({ type: 'rematch_offer', by: 'b' });
+    expect(screen.getByTestId('review-status-b')).toHaveTextContent('ждёт реванша');
     expect(banner()).toHaveTextContent('Тихий Филин предлагает реванш');
     expect(screen.getByRole('button', { name: 'Принять реванш' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Отклонить' })).toBeInTheDocument();
+  });
+
+  it('сдача на 2-м ходу (3 полухода) — кнопка «Разобрать партию» доступна (CHE-117)', async () => {
+    await open(game(), MOVES.slice(0, 3));
+    expect(within(card()).getByRole('button', { name: 'Разобрать партию' })).toHaveClass('primary');
   });
 
   it('отменённая партия — реванша нет', async () => {

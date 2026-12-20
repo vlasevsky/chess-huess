@@ -61,7 +61,7 @@ export function buildReviewGame(
   return { key, initialFen, plies, pgn, result, endReason };
 }
 
-/** Разбор есть, если у каждой стороны хотя бы 2 хода (docs/design/review.md, «Короткая партия»). */
+/** Разбор есть со 2-го хода партии (≥ 3 полуходов, обе стороны сделали ход; CHE-117). */
 export function canReview(plies: readonly { color: Color }[]): boolean {
   let w = 0;
   let b = 0;
@@ -69,7 +69,7 @@ export function canReview(plies: readonly { color: Color }[]): boolean {
     if (p.color === 'w') w++;
     else b++;
   }
-  return w >= 2 && b >= 2;
+  return w >= 1 && b >= 1 && plies.length >= 3;
 }
 
 export type NavTarget = 'first' | 'prev' | 'next' | 'last';

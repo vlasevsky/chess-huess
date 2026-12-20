@@ -32,9 +32,10 @@ describe('партия для разбора', () => {
     expect(buildReviewGame('k', ['e2e4', 'e2e4'], '*', null).plies).toHaveLength(1);
   });
 
-  it('короткая партия (меньше 2 ходов у стороны) — без разбора', () => {
+  it('короткая партия (до 2-го хода) — без разбора, со 2-го хода — разбор есть', () => {
     const plies = (n: number) => buildReviewGame('k', ['e2e4', 'e7e5', 'g1f3', 'b8c6'].slice(0, n), '0-1', 'resign').plies;
-    expect(canReview(plies(3))).toBe(false);
+    expect(canReview(plies(2))).toBe(false);
+    expect(canReview(plies(3))).toBe(true);
     expect(canReview(plies(4))).toBe(true);
   });
 });
