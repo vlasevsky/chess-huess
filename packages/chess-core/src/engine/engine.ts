@@ -54,6 +54,8 @@ export interface EvaluateResult {
   eval: Eval;
   /** Главные линии в UCI, от лучшей к худшей; `lines[0][0]` — лучший ход. */
   lines: UCI[][];
+  /** Оценки каждой линии MultiPV со стороны белых (индекс совпадает с `lines`). */
+  lineEvals?: Eval[];
 }
 
 export interface Engine {
@@ -288,8 +290,9 @@ export function createEngine(options: EngineOptions = {}): Engine {
         const top = r.lines[0];
         const ev: Eval = top ? toWhitePov(top.score, side) : { type: 'cp', value: 0 };
         const lines = r.lines.map((l) => l.pv);
+        const lineEvals = r.lines.map((l) => toWhitePov(l.score, side));
         if (lines.length === 0 && r.best) lines.push([r.best]);
-        return { eval: ev, lines };
+        return { eval: ev, lines, lineEvals };
       });
     },
 
