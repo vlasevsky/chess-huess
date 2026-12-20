@@ -20,8 +20,8 @@
 
   /* ── Текст ── */
   --fg: #f4e8cc;            /* основной, пергамент: 15:1 на --surface */
-  --fg-muted: #c9b48f;      /* вторичный: 9:1 */
-  --fg-faint: #9c8763;      /* подписи, плейсхолдер: 5.3:1 на --surface, 4.6:1 на --surface-2 */
+  --fg-muted: #d2bfa0;      /* вторичный: ≥ 9.5:1 */
+  --fg-faint: #b8a586;      /* подписи, плейсхолдер (CHE-91): ≥ 5.8:1 (WCAG AA) на --surface-2 и --surface-3 */
   --fg-on-gold: #2a1a08;    /* текст на золотой кнопке */
 
   /* ── Золото (акцент, выделение, победа) ── */
@@ -67,7 +67,7 @@
   --color-gold-hover: #E8BC66;
   --color-brass-border: #8C6D3F;
   --color-text-primary: #F3EAD8;
-  --color-text-secondary: #B5A68E;
+  --color-text-secondary: #C2B39B; /* CHE-91: ≥ 6.2:1 (WCAG AA) на --color-surface-wood */
 
   /* Статусы */
   --color-danger: #D14338;
