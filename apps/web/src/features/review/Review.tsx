@@ -1,16 +1,18 @@
 'use client';
 
-import { MOVE_BADGE, type MoveRate } from '@chess/chess-core';
+import { createGame, MOVE_BADGE, type MoveRate } from '@chess/chess-core';
 import type { Color, MoveClass } from '@chess/contract';
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { squareToView } from '@/components/board/game/coords';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AlertIcon, FirstIcon, LastIcon, NextIcon, PrevIcon, RetryIcon, ShareIcon } from '@/components/ui/icons';
+import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
 import { analysisAt, plyVerdict, reviewHeadline, verdictNote, type PlyVerdict, type ReviewPly } from './model';
 import { EvalBar } from './EvalBar';
 import { BestArrow, EvalGraph, formatAccuracy, RateMark, ReviewAvatar, SIDE_NAME, titleOf, useGraphDots, type ReviewPlayer } from './parts';
 import { useReviewKeys } from './hooks';
+import { judgeRetryMove, RETRY_MAX_ATTEMPTS, RETRY_TEXT, RETRYABLE_CLASSES, useReviewRetry } from './retry';
 import { useReviewStore } from './reviewStore';
 import { ShareModal } from './ShareModal';
 import { formatSan } from '@/features/game/notation';
@@ -41,9 +43,12 @@ export function ReviewBoardLayer() {
   const open = useReviewStore((s) => s.open);
   const ply = useReviewStore((s) => s.ply);
   const orientation = useBoardStore((s) => s.orientation);
+  const retryPly = useReviewRetry((s) => s.ply);
+  const retryRevealed = useReviewRetry((s) => s.revealed);
   const { p, v } = useVerdict(ply);
   if (!open) return null;
-  if (!p || !v) return <EvalBar />;
+  const hidingForRetry = retryPly === ply && !retryRevealed;
+  if (!p || !v || hidingForRetry) return <EvalBar />;
   const to = squareToView(p.to, orientation);
   const rate = v.badge.rate;
   return (
@@ -310,9 +315,46 @@ function KeyMomentsBar() {
 /** Текущий ход: значок, «22… Qb3 Зевок», ниже «→ Лучше: Na3». */
 function CurrentMove() {
   const ply = useReviewStore((s) => s.ply);
+  const game = useReviewStore((s) => s.game);
+  const analysis = useReviewStore((s) => s.analysis);
   const status = useReviewStore((s) => s.status);
   const notation = useSettings((s) => s.notation);
+  const retry = useReviewRetry();
   const { p, v } = useVerdict(ply);
+  const moveAnalysis = analysisAt(analysis, ply);
+  const inRetry = p !== null && retry.ply === p.ply;
+  const canRetry = Boolean(p && v && v.arrow && v.bestSan && RETRYABLE_CLASSES.has(v.classification));
+
+  // При переходе на другой ход — закрываем незавершённую попытку.
+  useEffect(() => {
+    const r = useReviewRetry.getState();
+    if (r.ply !== null && r.ply !== ply) r.close();
+  }, [ply]);
+
+  // Пока идёт попытка (до раскрытия ответа): ставим доску на позицию до хода и принимаем клик игрока (CHE-135).
+  useEffect(() => {
+    if (!inRetry || !p || !game || !moveAnalysis || retry.revealed) return;
+    const scene = useBoardStore.getState();
+    scene.loadMoves(game.plies.slice(0, p.ply - 1).map((m) => [m.uci, m.san] as const));
+    const onSq = (sq: string) => {
+      const b = useBoardStore.getState();
+      const res = clickSquare(createGame(p.fenBefore), p.color, b.input, sq);
+      b.setInput(res.input);
+      if (res.kind === 'move' || res.kind === 'promote') {
+        const uci = res.kind === 'move' ? res.uci : `${res.from}${res.to}q`;
+        const verdict = judgeRetryMove(uci, moveAnalysis.bestMove, p.color, moveAnalysis.evalBefore);
+        useReviewRetry.getState().submit(verdict);
+      }
+    };
+    scene.setOnSquare(onSq);
+    return () => {
+      const b = useBoardStore.getState();
+      b.setOnSquare(null);
+      b.setInput(EMPTY_INPUT);
+      b.loadMoves(game.plies.slice(0, p.ply).map((m) => [m.uci, m.san] as const));
+    };
+  }, [inRetry, p, game, moveAnalysis, retry.revealed]);
+
   let body: ReactNode;
   let rate: MoveRate | undefined;
   if (!p) {
@@ -343,7 +385,11 @@ function CurrentMove() {
           <span className="word">{v.badge.label}</span>
         </div>
         <div className="l2">
-          {v.arrow && v.bestSan ? (
+          {inRetry && !retry.revealed ? (
+            <span>
+              {retry.verdict ? RETRY_TEXT[retry.verdict] : `Сделайте лучший ход (попытка ${retry.attempts + 1} из ${RETRY_MAX_ATTEMPTS})`}
+            </span>
+          ) : v.arrow && v.bestSan ? (
             <>
               <span className="arr" aria-hidden />
               Лучше: <b>{formatSan(v.bestSan, notation)}</b>
@@ -352,6 +398,23 @@ function CurrentMove() {
             verdictNote(v)
           )}
         </div>
+        {canRetry && (
+          <div className="row" style={{ gridColumn: '1 / -1', marginTop: 6 }}>
+            {!inRetry ? (
+              <button type="button" className="btn" data-testid="retry-start" onClick={() => useReviewRetry.getState().start(p.ply)}>
+                Найти лучший ход
+              </button>
+            ) : !retry.revealed ? (
+              <button type="button" className="btn ghost" data-testid="retry-reveal" onClick={() => useReviewRetry.getState().reveal()}>
+                Показать ответ
+              </button>
+            ) : (
+              <button type="button" className="btn" data-testid="retry-done" onClick={() => useReviewRetry.getState().close()}>
+                {retry.verdict === 'correct' ? 'Верно! Продолжить' : 'Продолжить'}
+              </button>
+            )}
+          </div>
+        )}
       </>
     );
   }
