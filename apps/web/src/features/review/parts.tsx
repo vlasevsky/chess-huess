@@ -10,10 +10,12 @@ import { OrbIcon } from '@/components/ui/icons';
 import { momentLabel } from './model';
 import { useReviewStore } from './reviewStore';
 
-/** Игрок на разборе и карточке: имя и аватарка ('ai' — медальон с шаром). */
+/** Игрок на разборе и карточке: имя, аватарка ('ai' — медальон с шаром) и статус присутствия в дуэли. */
 export interface ReviewPlayer {
   name: string;
   avatar: AvatarId | 'ai' | null | undefined;
+  /** Онлайн-разбор (CHE-117): «смотрит разбор» / «ждёт реванша» / «ушёл». */
+  status?: string | null;
 }
 
 export const SIDE_NAME: Record<Color, string> = { w: 'белые', b: 'чёрные' };

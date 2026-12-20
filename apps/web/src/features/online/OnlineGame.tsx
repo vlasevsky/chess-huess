@@ -584,16 +584,24 @@ function OnlineResult({ color }: { color: Color | null }) {
   );
 }
 
-/** Панель разбора онлайн-партии: свой ник — из профиля, соперника — из PlayerInfo. */
+/** Панель разбора онлайн-партии: свой ник — из профиля, соперника — из PlayerInfo + статус (CHE-117). */
 function OnlineReviewPanel({ color }: { color: Color | null }) {
   const game = useOnlineStore((s) => s.game)!;
+  const presence = useOnlineStore((s) => s.presence);
+  const socket = useOnlineStore((s) => s.socket);
   const plies = useOnlineStore((s) => s.moves.length);
   const myName = useProfile((s) => s.displayName);
   const myAvatar = useProfile((s) => s.avatar);
+  const oppStatus = (c: Color): string | null => {
+    if (!color || c === color) return null;
+    if (game.rematchOfferBy === c) return 'ждёт реванша';
+    if (socket === 'online' && presence?.[c] === 'offline') return 'ушёл';
+    return 'смотрит разбор';
+  };
   const player = (c: Color): ReviewPlayer => {
     if (c === color) return { name: myName, avatar: myAvatar };
     const info = c === 'w' ? game.white : game.black;
-    return { name: info?.displayName || 'Соперник', avatar: info?.avatar };
+    return { name: info?.displayName || 'Соперник', avatar: info?.avatar, status: oppStatus(c) };
   };
   return (
     <ReviewPanel

@@ -71,11 +71,19 @@ function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
   const summary = useReviewStore((s) => s.summary);
   const col = (c: Color) => {
     const s = summary?.[c];
+    const miss = s?.mainMiss ?? null;
     return (
       <div className={`rv-pl ${c}`} data-testid={`review-${c}`}>
         <div className="who">
           <ReviewAvatar avatar={players[c].avatar} size={32} />
-          <span>{players[c].name}</span>
+          <div>
+            <span>{players[c].name}</span>
+            {players[c].status && (
+              <div className="acc-lbl" data-testid={`review-status-${c}`}>
+                {players[c].status}
+              </div>
+            )}
+          </div>
         </div>
         <div className="acc">
           {s ? (
@@ -91,6 +99,17 @@ function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
         </div>
         <div className="acc-lbl">точность · {SIDE_NAME[c]}</div>
         {s && <div className="title-chip">«{titleOf(s.title)}»</div>}
+        {miss && (
+          <button
+            type="button"
+            className="btn ghost"
+            data-testid={`review-miss-${c}`}
+            onClick={() => useReviewStore.getState().setPly(miss.ply)}
+          >
+            Промах: {Math.ceil(miss.ply / 2)}
+            {c === 'w' ? '.' : '…'} {miss.san}
+          </button>
+        )}
       </div>
     );
   };

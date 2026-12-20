@@ -30,10 +30,12 @@ import {
   REMATCH_ACTIONS,
   gameTopic,
   invitePath,
+  type Analysis,
   type ApiEndpoints,
   type Eval,
   type Game,
   type GameEvent,
+  type OpeningInfo,
   type PlayerInfo,
   type PresenceStatus,
   type Profile,
@@ -230,6 +232,14 @@ describe('типы', () => {
 
   it('gameTopic', () => {
     expect(gameTopic('abc')).toBe('/topic/games/abc');
+  });
+
+  it('Analysis.opening и 11 классов ходов', () => {
+    expect(MOVE_CLASSES).toHaveLength(11);
+    expectTypeOf<Analysis['opening']>().toEqualTypeOf<OpeningInfo | undefined>();
+    expect(doc).toContain('opening?: OpeningInfo;');
+    expect(doc).toContain('multiPv?: number;');
+    expect(doc).toContain('secondBestEp?: number;');
   });
 
   it('invitePath совпадает с форматом ссылки из документа', () => {
