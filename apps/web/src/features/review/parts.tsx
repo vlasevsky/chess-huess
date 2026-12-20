@@ -2,8 +2,8 @@
 
 // Общие части экрана разбора и карточки итогов (CHE-45).
 import { MOVE_BADGE, TITLES, type MoveRate, type TitleId } from '@chess/chess-core';
-import type { AvatarId, Color } from '@chess/contract';
-import { useMemo } from 'react';
+import type { AvatarId, Color, MoveClass } from '@chess/contract';
+import { useMemo, useRef, type PointerEvent } from 'react';
 import { squareToView } from '@/components/board/game/coords';
 import { Avatar } from '@/components/profile/Avatar';
 import { OrbIcon } from '@/components/ui/icons';
@@ -113,8 +113,39 @@ export function EvalGraph({
   const n = Math.max(1, curve.length - 1);
   const pts = curve.map((w, i) => [(i / n) * 1000, 100 - w] as const);
   const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
+  const boxRef = useRef<HTMLDivElement>(null);
+  const scrubbing = useRef(false);
+
+  const pickAt = (e: PointerEvent<HTMLDivElement>) => {
+    if (!onPick || !boxRef.current) return;
+    const rect = boxRef.current.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    onPick(Math.round(ratio * n));
+  };
+
   return (
-    <div className={`rv-graph${className ? ` ${className}` : ''}`} role="group" aria-label="График перелома партии">
+    <div
+      ref={boxRef}
+      className={`rv-graph${onPick ? ' interactive' : ''}${className ? ` ${className}` : ''}`}
+      role="group"
+      aria-label="График перелома партии"
+      onPointerDown={(e) => {
+        if (!onPick || (e.target instanceof Element && e.target.closest('button'))) return;
+        scrubbing.current = true;
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        pickAt(e);
+      }}
+      onPointerMove={(e) => {
+        if (scrubbing.current) pickAt(e);
+      }}
+      onPointerUp={() => {
+        scrubbing.current = false;
+      }}
+      onPointerCancel={() => {
+        scrubbing.current = false;
+      }}
+    >
       {asImage ? (
         <img className="gimg" src={graphImage(line)} alt="" />
       ) : (
@@ -168,13 +199,16 @@ export function graphImage(line: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-/** Точки графика из ключевых моментов chess-core (`!!`, `?`, `??` и переломы). */
+const DOT_CLASSES: ReadonlySet<MoveClass> = new Set(['brilliant', 'great', 'miss', 'mistake', 'blunder']);
+
+/** Точки графика только для ключевых классов (CHE-100: brilliant, great, miss, mistake, blunder). */
 export function useGraphDots(): GraphDot[] {
   const moments = useReviewStore((s) => s.moments);
   const game = useReviewStore((s) => s.game);
   return useMemo(() => {
     if (!game) return [];
     return moments.flatMap((m, i) => {
+      if (!DOT_CLASSES.has(m.classification)) return [];
       const p = game.plies[m.ply - 1] ?? game.plies[i];
       if (!p) return [];
       const badge = MOVE_BADGE[m.classification];
