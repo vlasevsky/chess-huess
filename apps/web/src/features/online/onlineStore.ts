@@ -28,6 +28,8 @@ export interface OnlineState {
   error: string | null;
   /** Статус игроков из события `presence` (контракт §4, «Присутствие»); `null` — события ещё не было. */
   presence: { w: PresenceStatus; b: PresenceStatus } | null;
+  /** Был ли соперник хотя бы раз в сети в этой партии (CHE-119: не показывать ложный баннер реконнекта при старте). */
+  opponentSeenOnline: boolean;
   /**
    * Счётчик сверок с сервером (открытие, `GET` после реконнекта): ходы заменены целиком,
    * сцена ставит позицию мгновенно, без проигрывания пропущенных ходов (3D* §4).
@@ -69,6 +71,7 @@ const initial = {
   preview: null,
   error: null,
   presence: null as { w: PresenceStatus; b: PresenceStatus } | null,
+  opponentSeenOnline: false,
   synced: 0,
   socket: 'connecting' as SocketStatus,
   busy: false,
@@ -253,9 +256,13 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
       case 'draw_declined':
         set({ game: { ...game, drawOfferBy: null } });
         return;
-      case 'presence':
-        set({ presence: e.status });
+      case 'presence': {
+        const me = myColor(game, get().me);
+        const opp = me ? (me === 'w' ? 'b' : 'w') : null;
+        const seen = get().opponentSeenOnline || (opp !== null && e.status[opp] !== 'offline');
+        set({ presence: e.status, opponentSeenOnline: seen });
         return;
+      }
       case 'rematch_offer':
         set({ game: { ...game, rematchOfferBy: e.by } });
         return;
