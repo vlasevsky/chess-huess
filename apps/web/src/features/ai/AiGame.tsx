@@ -32,6 +32,7 @@ import { isAiTurn, rulesOf, turnOf, useAiStore } from './aiStore';
 import { aiEngine, disposeAiEngine } from './engine';
 import { aiResultText } from './texts';
 import { MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
+import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
 
 /**
  * Диапазон естественной паузы «ИИ думает…» (CHE-131): младшие уровни отвечают за ~50 мс,
@@ -77,6 +78,9 @@ export function AiGame() {
   useSceneSync();
   useAiTurn();
   useAiMoveCheck();
+  const movesLen = useAiStore((s) => s.moves.length);
+  const viewPly = useHistoryView((s) => s.viewPly);
+  useHistoryControls(movesLen, phase === 'playing' && !reviewOpen);
   const resultShown = useResultShown(phase === 'over');
 
   const setup = phase === 'setup';
@@ -95,7 +99,8 @@ export function AiGame() {
       }
       top={!setup && <AiPlate />}
       bottom={!setup && <MyPlate />}
-      dim={overShown}
+      banner={!setup && !reviewOpen && viewPly !== null ? <HistoryBanner /> : undefined}
+      dim={overShown || (!setup && !reviewOpen && viewPly !== null)}
       overlay={overShown && <AiResult />}
       panelLabel={setup ? 'Против ИИ' : reviewOpen ? 'Разбор партии' : 'Партия'}
       panel={setup ? loaded && <SetupPanel /> : reviewOpen ? <AiReviewPanel /> : <AiPanel />}
@@ -108,21 +113,26 @@ function useSceneSync() {
   const moves = useAiStore((s) => s.moves);
   const phase = useAiStore((s) => s.phase);
   const thinking = useAiStore((s) => s.thinking);
+  const viewPly = useHistoryView((s) => s.viewPly);
 
   const premoves = useSettings((s) => s.premoves);
 
   useEffect(() => {
     const scene = useBoardStore.getState();
     const target = moves.map((m) => [m.uci, m.san] as const);
+    if (viewPly !== null) {
+      scene.loadMoves(target.slice(0, viewPly), { keepPremove: true });
+      return;
+    }
     if (target.length === scene.ply + 1) scene.playMove(target.at(-1)!);
-    else if (target.length !== scene.ply) scene.loadMoves(target);
+    else if (target.length !== scene.ply) scene.loadMoves(target, { keepPremove: true });
     // ИИ сходил — запланированный предход играется сразу, если ещё легален (CHE-62).
     const s = useAiStore.getState();
     if (s.phase === 'playing' && turnOf(moves) === s.me) {
       const uci = takePremove(rulesOf(moves));
       if (uci) s.move(uci);
     }
-  }, [moves]);
+  }, [moves, viewPly]);
 
   useEffect(() => {
     const scene = useBoardStore.getState();
@@ -137,15 +147,15 @@ function useSceneSync() {
 
   useEffect(() => {
     const scene = useBoardStore.getState();
-    // С предходами доска принимает клики и во время хода ИИ.
-    const active = phase === 'playing' && (!thinking || premoves);
+    // С предходами доска принимает клики и во время хода ИИ; при просмотре истории — ходы закрыты (CHE-109).
+    const active = phase === 'playing' && viewPly === null && (!thinking || premoves);
     scene.setOnSquare(active ? onSquare : null);
     if (!premoves || phase !== 'playing') clearPremove();
     if (phase !== 'playing') {
       scene.setInput(EMPTY_INPUT);
       if (scene.promotion) scene.answerPromotion(null);
     }
-  }, [phase, thinking, premoves]);
+  }, [phase, thinking, premoves, viewPly]);
 }
 
 /** «Проверка хода» (CHE-44): счётчик по id партии и бейдж над клеткой. */
@@ -357,7 +367,11 @@ function AiPanel() {
             </div>
           </div>
         )}
-        <MoveList sans={moves.map((m) => m.san)} />
+        <MoveList
+          sans={moves.map((m) => m.san)}
+          activePly={useHistoryView((s) => s.viewPly)}
+          onSelectPly={over ? undefined : (p) => useHistoryView.getState().view(p, moves.length)}
+        />
         {!over && <MoveCheckSlot side={me} moves={moves} />}
       </PanelBody>
       <PanelFoot>
