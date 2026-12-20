@@ -44,7 +44,7 @@ test('ИИ: мат в один ход из сохранённой партии',
   // «Реванш» — новая партия с противоположным цветом (CHE-76).
   await result(page).getByRole('button', { name: 'Реванш' }).click();
   await expect(result(page)).toHaveCount(0);
-  await expect(square(page, 'e7')).toHaveAccessibleName('e7, чёрный пешка');
+  await expect(square(page, 'e7')).toHaveAccessibleName('e7, чёрная пешка');
   await expect(status(page)).toHaveText('Ваш ход', { timeout: 20_000 });
 });
 
@@ -210,7 +210,7 @@ test('ИИ: предход кликами исполняется сразу, н�
   await expect(status(page)).toHaveText('Ваш ход');
   await expect(premoveSquares(page)).toHaveCount(0);
   await expect(moveList(page).locator('li')).toHaveCount(2);
-  await expect(square(page, 'a2')).toHaveAccessibleName('a2, белый пешка');
+  await expect(square(page, 'a2')).toHaveAccessibleName('a2, белая пешка');
   await expect(page.locator('.notice[role="alert"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

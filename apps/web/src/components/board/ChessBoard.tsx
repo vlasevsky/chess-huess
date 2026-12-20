@@ -14,8 +14,14 @@ import { useBoardTheme, type BoardLayer, type PieceSet } from './theme';
 export { boardSquares };
 
 const NAMES: Record<PieceKind, string> = { k: 'король', q: 'ферзь', r: 'ладья', b: 'слон', n: 'конь', p: 'пешка' };
-const COLOR_NAMES: Record<PieceColor, string> = { w: 'белый', b: 'чёрный' };
+const FEMININE: ReadonlySet<PieceKind> = new Set(['r', 'p']);
 const FILES = 'abcdefgh';
+
+/** Согласованное по роду название фигуры для aria-label клетки (CHE-79). */
+export function pieceAriaName(color: PieceColor, kind: PieceKind): string {
+  const adj = FEMININE.has(kind) ? (color === 'w' ? 'белая' : 'чёрная') : color === 'w' ? 'белый' : 'чёрный';
+  return `${adj} ${NAMES[kind]}`;
+}
 
 /** Брошенная мышью фигура висит, пока ход не сыгран; если ход так и не пришёл — возвращается. */
 const HELD_TIMEOUT_MS = 1500;
@@ -147,7 +153,7 @@ function Squares({
     <div className="cb-grid" role="group" aria-label="Шахматная доска" ref={gridRef} onPointerDown={onPointerDown}>
       {boardSquares(orientation).map((sq, i) => {
         const piece = bySquare.get(sq);
-        const label = piece ? `${sq}, ${COLOR_NAMES[piece.color]} ${NAMES[piece.kind]}` : sq;
+        const label = piece ? `${sq}, ${pieceAriaName(piece.color, piece.kind)}` : sq;
         const isTarget = showMoves && input.targets.includes(sq);
         const cls = [
           'cb-sq',

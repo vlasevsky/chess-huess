@@ -117,7 +117,7 @@ test('без WebGL онлайн-партия /play/<id> идёт на 2D-дос�
   await expect2DScene(page);
   // Доска показывает позицию партии и принимает ввод.
   await expect(page.getByRole('complementary', { name: 'Партия' })).toContainText('Ход соперника');
-  await expect(page.locator('[data-square="e4"]')).toHaveAccessibleName('e4, белый пешка');
+  await expect(page.locator('[data-square="e4"]')).toHaveAccessibleName('e4, белая пешка');
   await expect(page.locator('[data-square="e2"]')).toHaveAccessibleName('e2');
   await expect(page.locator('[data-square="e4"]')).toBeEnabled();
 });
