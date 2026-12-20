@@ -1497,3 +1497,27 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-mv:hover { background: var(--color-surface-wood-elev); }
 .rv-mv.cur { border-color: var(--color-gold-primary); background: color-mix(in srgb, var(--color-gold-primary) 16%, transparent); }
 .rv-mv .rmark { width: 16px; height: 16px; font-size: 10px; flex: none; }
+
+/* ════════ Страница «О проекте» в стиле «Зала Мастера» (CHE-127) ════════ */
+.about-page {
+  position: relative;
+  min-height: 100vh;
+  padding: 32px 24px;
+  display: grid;
+  place-items: start center;
+}
+.about-shell {
+  position: relative;
+  z-index: 1;
+  width: min(760px, 100%);
+  padding: 28px 32px;
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--color-surface-wood) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-brass-border) 65%, transparent);
+  box-shadow: var(--shadow-panel);
+}
+.about-shell .about-links a {
+  color: var(--color-gold-primary);
+  text-decoration-color: color-mix(in srgb, var(--color-gold-primary) 50%, transparent);
+}
+.about-shell .about-links a:hover { color: var(--color-gold-hover); }
