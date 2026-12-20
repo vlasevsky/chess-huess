@@ -1,7 +1,8 @@
 // Разбор партии (контракт §5, CHE-41). Пороги и формулы — README пакета, §«Анализ».
-export { analyzeGame, REVIEW_DEPTH, type AnalyzeOptions } from './analyzeGame';
+export { analyzeGame, DEFAULT_MULTI_PV, REVIEW_DEPTH, type AnalyzeOptions } from './analyzeGame';
 export {
   BRILLIANT_RULES,
+  CLASS_THRESHOLDS,
   LOSS_THRESHOLDS,
   MOVE_BADGE,
   MOVE_RATES,

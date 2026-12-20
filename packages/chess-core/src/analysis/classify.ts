@@ -2,23 +2,49 @@
 import type { Color, Eval, MoveClass } from '@chess/contract';
 import { other, winPercentFor } from './win';
 
-/** Контекст хода, который считает `analyzeGame` (контракт §5, `MoveContext`). */
+/** Контекст хода, который считает `analyzeGame` (контракт §5, `MoveContext`, CHE-93/CHE-94). */
 export interface MoveContext {
-  /** Ход совпал с лучшим ходом движка. */
+  /** Ход совпал с лучшим ходом движка (`lines[0][0]`). */
   isBest?: boolean;
   /** Реальная жертва по правилу «Блестящего» (`isSacrifice` из этого модуля). */
   isSacrifice?: boolean;
-  /** Единственный легальный ход. */
+  /** Единственный легальный ход (синоним `legalMoveCount === 1`). */
   onlyMove?: boolean;
+  /** Число легальных ходов в позиции (1 → `forced`). */
+  legalMoveCount?: number;
+  /** Позиция после хода есть в дебютной базе и все ходы до неё тоже `book`. */
+  isBook?: boolean;
+  /** Ожидаемые очки EP (0..1) второй линии движка со стороны ходящего (для `great`). */
+  secondBestEp?: number;
+  /** Обратное взятие на клетке предыдущего взятия (запрещает `great`). */
+  isRecapture?: boolean;
+  /** Потеря EP (0..1) последнего хода соперника (для `miss`). */
+  prevOpponentLoss?: number;
 }
 
-/** Верхние границы потери win% ходящего (включительно) для каждого класса. */
+/** Пороги классификации ходов v2 по ожидаемым очкам EP = win% / 100 (CHE-94, «Классификация ходов»). */
+export const CLASS_THRESHOLDS = {
+  best: 0.005,
+  excellent: 0.02,
+  good: 0.05,
+  inaccuracy: 0.1,
+  mistake: 0.2,
+  greatMaxLoss: 0.02,
+  greatSecondGap: 0.1,
+  greatMaxBefore: 0.95,
+  missPrevOpponentLoss: 0.1,
+  missMinBefore: 0.7,
+  missMinLoss: 0.05,
+  missMinAfter: 0.3,
+} as const;
+
+/** Верхние границы потери win% ходящего (включительно); оставлено для совместимости с CHE-41. */
 export const LOSS_THRESHOLDS = {
-  best: 0.5,
-  excellent: 2,
-  good: 5,
-  inaccuracy: 10,
-  mistake: 20,
+  best: CLASS_THRESHOLDS.best * 100,
+  excellent: CLASS_THRESHOLDS.excellent * 100,
+  good: CLASS_THRESHOLDS.good * 100,
+  inaccuracy: CLASS_THRESHOLDS.inaccuracy * 100,
+  mistake: CLASS_THRESHOLDS.mistake * 100,
 } as const;
 
 /** Условия «Блестящего» по win% ходящего (Q4 c, d) и допустимая потеря (Q4 a). */
@@ -32,29 +58,62 @@ export function moveLoss(evalBefore: Eval, evalAfter: Eval, color: Color) {
 }
 
 /**
- * Класс хода стороны `color` по оценкам до и после (обе со стороны белых).
- * Без `ctx` — максимум `excellent`: `best` требует знания хода движка, `brilliant` — жертвы.
- * `book` не выставляется (дебютной базы в v1.0 нет).
+ * Класс хода стороны `color` по ожидаемым очкам EP = win% / 100 (CHE-94).
+ * Порядок проверки (первое совпадение побеждает):
+ * 1. forced → 2. book → 3. brilliant → 4. great → 5. best → 6. miss → 7. пороги (excellent..blunder).
+ * Без `ctx` максимум — `excellent`.
  */
 export function classifyMove(evalBefore: Eval, evalAfter: Eval, color: Color, ctx?: MoveContext): MoveClass {
   const { before, after, loss } = moveLoss(evalBefore, evalAfter, color);
+  const beforeEp = before / 100;
+  const afterEp = after / 100;
+  const lossEp = loss / 100;
   const deliveredMate = evalAfter.type === 'mate' && evalAfter.value === 0;
+
   if (ctx) {
+    // 1. forced: единственный легальный ход, даже если это мат.
+    if (ctx.legalMoveCount === 1 || ctx.onlyMove) return 'forced';
+    // 2. book: позиция из дебютной базы и все предыдущие ходы тоже книжные.
+    if (ctx.isBook) return 'book';
+    // 3. brilliant: реальная жертва (CHE-41 Q4).
     if (
       ctx.isSacrifice &&
-      !ctx.onlyMove &&
-      (ctx.isBest || loss <= BRILLIANT_RULES.maxLoss) &&
+      (ctx.isBest || lossEp <= BRILLIANT_RULES.maxLoss / 100) &&
       after >= BRILLIANT_RULES.minWinAfter &&
       before <= BRILLIANT_RULES.maxWinBefore
     ) {
       return 'brilliant';
     }
-    if (ctx.onlyMove || ctx.isBest || deliveredMate || loss <= LOSS_THRESHOLDS.best) return 'best';
+    // 4. great: единственный хороший ход (второй теряет ≥ 0.10 EP), кроме обратного взятия и уже выигранной позиции.
+    if (
+      ctx.secondBestEp !== undefined &&
+      !ctx.isRecapture &&
+      beforeEp < CLASS_THRESHOLDS.greatMaxBefore &&
+      (ctx.isBest || lossEp <= CLASS_THRESHOLDS.greatMaxLoss) &&
+      ctx.secondBestEp <= beforeEp - CLASS_THRESHOLDS.greatSecondGap
+    ) {
+      return 'great';
+    }
+    // 5. best: первая линия движка, мат или потеря ≤ 0.005 EP.
+    if (ctx.isBest || deliveredMate || lossEp <= CLASS_THRESHOLDS.best) return 'best';
+    // 6. miss: соперник ошибся (≥ 0.10 EP), был выигрыш (≥ 0.70), упущен (< 0.70, потеря ≥ 0.05), но не проигран (≥ 0.30).
+    if (
+      ctx.prevOpponentLoss !== undefined &&
+      ctx.prevOpponentLoss >= CLASS_THRESHOLDS.missPrevOpponentLoss &&
+      beforeEp >= CLASS_THRESHOLDS.missMinBefore &&
+      afterEp < CLASS_THRESHOLDS.missMinBefore &&
+      lossEp >= CLASS_THRESHOLDS.missMinLoss &&
+      afterEp >= CLASS_THRESHOLDS.missMinAfter
+    ) {
+      return 'miss';
+    }
   }
-  if (loss <= LOSS_THRESHOLDS.excellent) return 'excellent';
-  if (loss <= LOSS_THRESHOLDS.good) return 'good';
-  if (loss <= LOSS_THRESHOLDS.inaccuracy) return 'inaccuracy';
-  if (loss <= LOSS_THRESHOLDS.mistake) return 'mistake';
+
+  // 7. Пороги потери EP.
+  if (lossEp <= CLASS_THRESHOLDS.excellent) return 'excellent';
+  if (lossEp <= CLASS_THRESHOLDS.good) return 'good';
+  if (lossEp <= CLASS_THRESHOLDS.inaccuracy) return 'inaccuracy';
+  if (lossEp <= CLASS_THRESHOLDS.mistake) return 'mistake';
   return 'blunder';
 }
 

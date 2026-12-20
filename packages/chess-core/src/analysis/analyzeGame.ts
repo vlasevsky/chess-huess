@@ -4,13 +4,18 @@ import { createEngine, ENGINE_NAME, type Engine, type EvaluateResult } from '../
 import { classifyMove, moveAccuracy, moveLoss, sideAccuracy } from './classify';
 import { replayPgn } from './replay';
 import { isSacrifice } from './sacrifice';
+import { winPercentFor } from './win';
 
 /** Глубина Game Review по умолчанию (Q11). */
 export const REVIEW_DEPTH = 12;
+/** Число линий MultiPV по умолчанию (CHE-93/CHE-94: 2 линии для `great` и `miss`). */
+export const DEFAULT_MULTI_PV = 2;
 
 export interface AnalyzeOptions {
   /** Глубина расчёта каждой позиции. Для Game Review — `REVIEW_DEPTH`. */
   depth: number;
+  /** Число линий MultiPV; по умолчанию `DEFAULT_MULTI_PV` (2). */
+  multiPv?: number;
   /** Прогресс: `ply` разобранных полуходов из `total`. */
   onProgress?: (ply: number, total: number) => void;
   /** Свой движок (переиспользование, тесты). Без него создаётся и закрывается свой. */
@@ -31,13 +36,13 @@ function throwIfAborted(signal?: AbortSignal): void {
 }
 
 /**
- * Разбор партии: одна оценка `evaluate(fen, { depth, multiPv: 1 })` на каждую позицию
+ * Разбор партии: одна оценка `evaluate(fen, { depth, multiPv })` на каждую позицию
  * (N ходов → N + 1 позиция) по порядку от начальной, затем класс и точность каждого хода.
  * Детерминирован (контракт §5): только `go depth`, движок `Threads=1` с фиксированным `Hash`,
  * перед первой позицией — `ucinewgame`.
  */
 export async function analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<Analysis> {
-  const { depth, onProgress, signal } = opts;
+  const { depth, multiPv = DEFAULT_MULTI_PV, onProgress, signal } = opts;
   const replay = replayPgn(pgn);
   const total = replay.moves.length;
   throwIfAborted(signal);
@@ -49,11 +54,12 @@ export async function analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<An
     for (let i = 0; i < fens.length; i++) {
       throwIfAborted(signal);
       // Первая позиция — с `ucinewgame`: чистый хеш и для своего, и для чужого движка (контракт §5).
-      evals.push(await engine.evaluate(fens[i]!, { depth, multiPv: 1, signal, newGame: i === 0 }));
+      evals.push(await engine.evaluate(fens[i]!, { depth, multiPv, signal, newGame: i === 0 }));
       if (i > 0) onProgress?.(i, total);
     }
 
     const acc: Record<'w' | 'b', number[]> = { w: [], b: [] };
+    let prevLossEp: number | undefined;
     const moves: MoveAnalysis[] = replay.moves.map((m, i) => {
       const before = evals[i]!;
       const after = evals[i + 1]!;
@@ -61,13 +67,26 @@ export async function analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<An
       const bestMove = line[0] ?? '';
       const evalBefore: Eval = before.eval;
       const evalAfter: Eval = after.eval;
-      const onlyMove = m.legalCount === 1;
+      const secondEval = before.lineEvals?.[1];
+      const secondBestEp = secondEval ? winPercentFor(secondEval, m.color, m.color) / 100 : undefined;
+      const prevMove = i > 0 ? replay.moves[i - 1] : undefined;
+      const isRecapture =
+        prevMove !== undefined &&
+        prevMove.san.includes('x') &&
+        m.san.includes('x') &&
+        prevMove.uci.slice(2, 4) === m.uci.slice(2, 4);
+      const lossInfo = moveLoss(evalBefore, evalAfter, m.color);
       const classification = classifyMove(evalBefore, evalAfter, m.color, {
         isBest: bestMove === m.uci,
-        onlyMove,
-        isSacrifice: !onlyMove && isSacrifice(m.fenBefore, m.uci, after.lines[0] ?? []),
+        legalMoveCount: m.legalCount,
+        onlyMove: m.legalCount === 1,
+        isSacrifice: m.legalCount > 1 && isSacrifice(m.fenBefore, m.uci, after.lines[0] ?? []),
+        secondBestEp,
+        isRecapture,
+        prevOpponentLoss: prevLossEp,
       });
-      acc[m.color].push(moveAccuracy(moveLoss(evalBefore, evalAfter, m.color).loss));
+      prevLossEp = lossInfo.loss / 100;
+      acc[m.color].push(moveAccuracy(lossInfo.loss));
       return {
         ply: m.ply,
         evalBefore,
