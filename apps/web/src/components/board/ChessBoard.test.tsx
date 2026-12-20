@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useSettings } from '@/features/settings/settingsStore';
 import { useBoardStore } from './game/boardStore';
-import { ChessBoard } from './ChessBoard';
+import { ChessBoard, pieceAriaName } from './ChessBoard';
 import { BoardBackground } from './BoardBackground';
 import { GameBoard } from './GameBoard';
 import { cancelDrag } from './game/dragStore';
@@ -21,19 +21,19 @@ describe('ChessBoard', () => {
     useBoardStore.getState().loadMoves([['e2e4', 'e4']]);
     render(<ChessBoard />);
     expect(screen.getAllByRole('button')).toHaveLength(64);
-    expect(screen.getByRole('button', { name: 'e4, белый пешка' })).toHaveClass('last');
+    expect(screen.getByRole('button', { name: 'e4, белая пешка' })).toHaveClass('last');
     expect(screen.getByRole('button', { name: 'e2' })).toHaveClass('last');
     expect(screen.getByRole('button', { name: 'e8, чёрный король' })).toBeInTheDocument();
   });
 
   it('без обработчика клетки неактивны, с обработчиком клик уходит в onSquare', () => {
     const { rerender } = render(<ChessBoard />);
-    expect(screen.getByRole('button', { name: 'e2, белый пешка' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'e2, белая пешка' })).toBeDisabled();
 
     const onSquare = vi.fn();
     useBoardStore.getState().setOnSquare(onSquare);
     rerender(<ChessBoard />);
-    fireEvent.click(screen.getByRole('button', { name: 'e2, белый пешка' }));
+    fireEvent.click(screen.getByRole('button', { name: 'e2, белая пешка' }));
     expect(onSquare).toHaveBeenCalledWith('e2');
   });
 
@@ -80,7 +80,7 @@ describe('ChessBoard', () => {
     useSettings.getState().setShowMoves(false);
     rerender(<ChessBoard />);
     expect(screen.getByRole('button', { name: 'e4' })).not.toHaveClass('target');
-    expect(screen.getByRole('button', { name: 'e2, белый пешка' })).toHaveClass('selected');
+    expect(screen.getByRole('button', { name: 'e2, белая пешка' })).toHaveClass('selected');
     useSettings.getState().setShowMoves(true);
     useBoardStore.getState().setInput({ selected: null, targets: [] });
   });
@@ -91,10 +91,10 @@ describe('ChessBoard: ввод указателем и слои', () => {
     const onSquare = vi.fn((sq: string) => useBoardStore.getState().setInput({ selected: sq, targets: ['e4'] }));
     useBoardStore.getState().setOnSquare(onSquare);
     render(<ChessBoard />);
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'e2, белый пешка' }), { button: 0, pointerId: 1 });
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'e2, белая пешка' }), { button: 0, pointerId: 1 });
     expect(onSquare).toHaveBeenCalledWith('e2');
     // Клик после pointerdown (detail ≥ 1) не дублирует ход.
-    fireEvent.click(screen.getByRole('button', { name: 'e2, белый пешка' }), { detail: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'e2, белая пешка' }), { detail: 1 });
     expect(onSquare).toHaveBeenCalledTimes(1);
   });
 
@@ -149,5 +149,20 @@ describe('GameBoard', () => {
   it('фон — отдельный слой темы', () => {
     const { container } = render(<BoardBackground />);
     expect(container.querySelector('.board-bg')).toHaveAttribute('data-layer', 'master-hall');
+  });
+
+  it('pieceAriaName (CHE-79): правильный род для всех 12 комбинаций цвет × фигура', () => {
+    expect(pieceAriaName('w', 'k')).toBe('белый король');
+    expect(pieceAriaName('w', 'q')).toBe('белый ферзь');
+    expect(pieceAriaName('w', 'r')).toBe('белая ладья');
+    expect(pieceAriaName('w', 'b')).toBe('белый слон');
+    expect(pieceAriaName('w', 'n')).toBe('белый конь');
+    expect(pieceAriaName('w', 'p')).toBe('белая пешка');
+    expect(pieceAriaName('b', 'k')).toBe('чёрный король');
+    expect(pieceAriaName('b', 'q')).toBe('чёрный ферзь');
+    expect(pieceAriaName('b', 'r')).toBe('чёрная ладья');
+    expect(pieceAriaName('b', 'b')).toBe('чёрный слон');
+    expect(pieceAriaName('b', 'n')).toBe('чёрный конь');
+    expect(pieceAriaName('b', 'p')).toBe('чёрная пешка');
   });
 });

@@ -27,5 +27,5 @@ test('drag-and-drop: фигуру тащат мышью на легальную 
   await page.mouse.down();
   await page.mouse.move(e7!.x + e7!.width / 2, e7!.y - 3 * e7!.height, { steps: 6 });
   await page.mouse.up();
-  await expect(square(page, 'e7')).toHaveAccessibleName('e7, чёрный пешка');
+  await expect(square(page, 'e7')).toHaveAccessibleName('e7, чёрная пешка');
 });
