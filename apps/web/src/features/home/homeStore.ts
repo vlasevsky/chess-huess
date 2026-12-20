@@ -1,6 +1,7 @@
 import type { AiLevel } from '@chess/contract';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { DEFAULT_LEVEL } from '@/features/ai/aiStore';
 import { DEFAULT_PRESET, type PresetId } from '@/features/local/clock';
 import type { ColorChoice } from './pickers';
 
@@ -20,7 +21,7 @@ export const HOME_KEY = 'chess.home';
 
 export const DEFAULT_HOME: HomeChoice = {
   mode: 'ai',
-  level: 3,
+  level: DEFAULT_LEVEL,
   aiColor: 'w',
   friendColor: 'random',
   friendPreset: DEFAULT_PRESET,
