@@ -40,6 +40,7 @@ function abortDetail(game: Game, me: Color | null): string {
 
 export const ERRORS: Record<string, string> = {
   not_found: 'Приглашение не найдено. Возможно, его отменили.',
+  foreign_game: 'Это чужая партия. Попросите у игрока ссылку-приглашение.',
   already_full: 'К этой партии уже подключились.',
   aborted: 'Приглашение отменено.',
   network: 'Сервер недоступен. Проверьте соединение и обновите страницу.',
