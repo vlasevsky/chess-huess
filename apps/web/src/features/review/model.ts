@@ -1,7 +1,7 @@
 // Модель Game Review (CHE-45, docs/design/review.md): партия для разбора, навигация по ходам,
 // подписи итога и главный ход стороны для карточки. Чистые функции, без React.
 import { createGame, MOVE_BADGE, nextPly, START_FEN, type MoveBadge, type SideSummary } from '@chess/chess-core';
-import type { Analysis, Color, EndReason, FEN, GameResult, MoveAnalysis, SAN, UCI } from '@chess/contract';
+import type { Analysis, Color, EndReason, FEN, GameResult, MoveAnalysis, MoveClass, SAN, UCI } from '@chess/contract';
 
 export interface ReviewPly {
   /** Номер полухода в партии, 1.. */
@@ -97,6 +97,7 @@ export function sanOf(fen: FEN, uci: UCI): SAN | null {
 
 /** Что показать на доске и в блоке «Текущий ход» для полухода с оценкой. */
 export interface PlyVerdict {
+  classification: MoveClass;
   badge: MoveBadge;
   /** Стрелка лучшего хода; null — сыгран лучший ход. */
   arrow: [from: string, to: string] | null;
@@ -108,15 +109,46 @@ export function plyVerdict(p: ReviewPly, a: MoveAnalysis | undefined): PlyVerdic
   const badge = MOVE_BADGE[a.classification];
   const best = a.bestMove && a.bestMove !== p.uci ? a.bestMove : null;
   return {
+    classification: a.classification,
     badge,
     arrow: best ? [best.slice(0, 2), best.slice(2, 4)] : null,
     bestSan: best ? sanOf(p.fenBefore, best) : null,
   };
 }
 
-/** Вторая строка блока «Текущий ход» без стрелки: лучший ход или ход по плану. */
+/** Пояснения для каждого из 11 классов ходов (CHE-103: детерминированные шаблоны без LLM). */
+export const CLASS_EXPLANATION: Readonly<Record<MoveClass, string>> = {
+  brilliant: 'Сильная жертва, ведущая к перевесу',
+  great: 'Единственный сильный ход в сложной позиции',
+  best: 'Лучший ход в позиции',
+  excellent: 'Сильный ход, почти без потери оценки',
+  good: 'Ход по плану',
+  book: 'Теоретический дебютный ход',
+  inaccuracy: 'Небольшая неточность, был ход точнее',
+  mistake: 'Ошибка: соперник получил перевес',
+  miss: 'Упущенная возможность наказать соперника',
+  blunder: 'Грубый зевок, резко ухудшающий позицию',
+  forced: 'Единственный возможный ход в позиции',
+};
+
+/** Краткая подсказка при наведении на бейдж любого из 11 классов (CHE-97 / CHE-103). */
+export const CLASS_TOOLTIP: Readonly<Record<MoveClass, string>> = {
+  brilliant: 'Блестящий — сильная жертва с сохранением или усилением позиции',
+  great: 'Великолепный — единственный ход, удерживающий позицию или перевес',
+  best: 'Лучший — сильнейший ход по оценке движка',
+  excellent: 'Отличный — сильный ход, почти равный лучшему',
+  good: 'Хороший — крепкий ход без серьёзных потерь',
+  book: 'Книжный — известный теоретический ход дебюта',
+  inaccuracy: 'Неточность — небольшая уступка в оценке',
+  mistake: 'Ошибка — заметная потеря позиции',
+  miss: 'Промах — упущенная возможность использовать ошибку соперника',
+  blunder: 'Зевок — ход, который отдаёт большой перевес',
+  forced: 'Вынужденный — единственный легальный ход',
+};
+
+/** Вторая строка блока «Текущий ход» (CHE-103): точное пояснение по классу хода. */
 export function verdictNote(v: PlyVerdict): string {
-  return v.badge.rate === 'good' ? 'Ход по плану' : 'Лучший ход в позиции';
+  return CLASS_EXPLANATION[v.classification];
 }
 
 /** Разбор для полухода `ply` (1..); разбор идёт по порядку, поэтому индекс — ply − 1. */
