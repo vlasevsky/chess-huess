@@ -12,14 +12,18 @@ export interface GameSettings {
   premoves: boolean;
   /** Нотация ходов: значки фигур (♘f3) или русские буквы (Кf3) (CHE-87). */
   notation?: NotationStyle;
+  /** Показывать координаты a–h и 1–8 на доске (CHE-113). По умолчанию вкл. */
+  showCoords?: boolean;
 }
 
 interface SettingsState extends GameSettings {
   notation: NotationStyle;
+  showCoords: boolean;
   setShowMoves: (on: boolean) => void;
   setAutoQueen: (on: boolean) => void;
   setPremoves: (on: boolean) => void;
   setNotation: (notation: NotationStyle) => void;
+  setShowCoords: (on: boolean) => void;
   setSettings: (s: GameSettings) => void;
 }
 
@@ -29,6 +33,7 @@ export const DEFAULT_SETTINGS: Required<GameSettings> = {
   autoQueen: false,
   premoves: false,
   notation: 'figurine',
+  showCoords: true,
 };
 
 export const useSettings = create<SettingsState>()(
@@ -39,13 +44,20 @@ export const useSettings = create<SettingsState>()(
       setAutoQueen: (autoQueen) => set({ autoQueen }),
       setPremoves: (premoves) => set({ premoves }),
       setNotation: (notation) => set({ notation }),
-      setSettings: ({ showMoves, autoQueen, premoves, notation }) =>
-        set((s) => ({ showMoves, autoQueen, premoves, notation: notation ?? s.notation })),
+      setShowCoords: (showCoords) => set({ showCoords }),
+      setSettings: ({ showMoves, autoQueen, premoves, notation, showCoords }) =>
+        set((s) => ({
+          showMoves,
+          autoQueen,
+          premoves,
+          notation: notation ?? s.notation,
+          showCoords: showCoords ?? s.showCoords,
+        })),
     }),
     {
       name: SETTINGS_KEY,
-      // v1 хранила только autoQueen, v2 добавила premoves, v3 — notation; недостающие поля берутся из DEFAULT_SETTINGS.
-      version: 3,
+      // v1: autoQueen, v2: premoves, v3: notation, v4: showCoords.
+      version: 4,
       migrate: (saved) => ({ ...DEFAULT_SETTINGS, ...(saved as Partial<GameSettings>) }),
       storage: createJSONStorage(() => localStorage),
       partialize: (s): Required<GameSettings> => ({
@@ -53,6 +65,7 @@ export const useSettings = create<SettingsState>()(
         autoQueen: s.autoQueen,
         premoves: s.premoves,
         notation: s.notation,
+        showCoords: s.showCoords,
       }),
     },
   ),

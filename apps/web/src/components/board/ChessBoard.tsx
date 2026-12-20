@@ -113,7 +113,7 @@ export function ChessBoard() {
     >
       <Squares layer={theme.board} gridRef={gridRef} onPointerDown={onPointerDown} />
       {theme.board.frame && <img className="cb-frame" src={theme.board.frame} alt="" draggable={false} />}
-      <Coords orientation={orientation} />
+      {theme.board.frame && <Coords orientation={orientation} />}
       <MoveFx layer="under" />
       <Pieces set={theme.pieces} />
       <MoveFx layer="over" />
@@ -144,6 +144,7 @@ function Squares({
   const dragging = useDragStore((s) => s.dragging);
   // «Показывать доступные ходы» выкл. — цели не рисуем, но ход в них по-прежнему проходит.
   const showMoves = useSettings((s) => s.showMoves);
+  const showCoords = useSettings((s) => s.showCoords ?? true);
 
   const bySquare = new Map(pieces.map((p) => [p.square, p]));
   const light = { backgroundImage: `url('${layer.light}')` };
@@ -186,7 +187,18 @@ function Squares({
             onClick={(e) => {
               if (e.detail === 0) onSquare?.(sq);
             }}
-          />
+          >
+            {!layer.frame && showCoords && col === 0 && (
+              <span className="cb-c-rank" aria-hidden>
+                {sq[1]}
+              </span>
+            )}
+            {!layer.frame && showCoords && row === 7 && (
+              <span className="cb-c-file" aria-hidden>
+                {sq[0]}
+              </span>
+            )}
+          </button>
         );
       })}
     </div>

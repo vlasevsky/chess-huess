@@ -77,7 +77,8 @@ describe('LocalGame', () => {
     click('Начать партию');
     click('Сдаться');
     click('Да');
-    expect(container.querySelector('.board-dim')).not.toBeNull();
+    expect(container.querySelector('.panel-over-layer')).not.toBeNull();
+    expect(container.querySelector('.board-dim')).toBeNull();
     click('Закрыть итог');
     expect(screen.queryByRole('dialog', { name: 'Итог партии' })).toBeNull();
     // Доска без затемнения: видна финальная позиция.

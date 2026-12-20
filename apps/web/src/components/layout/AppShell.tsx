@@ -41,8 +41,7 @@ export function AppShell({
           <div className="plate-row top">{top}</div>
           <div className="board-box">
             {board}
-            {dim && <div className="board-dim" aria-hidden />}
-            {overlay && <div className="over-layer">{overlay}</div>}
+            {dim && !overlay && <div className="board-dim" aria-hidden />}
             {banner !== undefined && (
               <div className="banner-slot" aria-live="polite">
                 {banner}
@@ -55,6 +54,7 @@ export function AppShell({
       <aside className="panel" aria-label={panelLabel}>
         <PanelHead />
         {panel}
+        {overlay && <div className="panel-over-layer">{overlay}</div>}
       </aside>
     </main>
   );

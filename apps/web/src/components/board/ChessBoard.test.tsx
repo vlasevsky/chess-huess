@@ -119,8 +119,8 @@ describe('ChessBoard: ввод указателем и слои', () => {
   it('координаты рисуются кодом и разворачиваются за чёрных', () => {
     useBoardStore.getState().setOrientation('b');
     const { container } = render(<ChessBoard />);
-    expect(container.querySelector('.cb-coords.files')?.textContent).toBe('hgfedcba');
-    expect(container.querySelector('.cb-coords.ranks')?.textContent).toBe('12345678');
+    expect([...container.querySelectorAll('.cb-c-file')].map((n) => n.textContent).join('')).toBe('hgfedcba');
+    expect([...container.querySelectorAll('.cb-c-rank')].map((n) => n.textContent).join('')).toBe('12345678');
     expect(screen.getAllByRole('button')[0]).toHaveAccessibleName(/^h1/);
   });
 

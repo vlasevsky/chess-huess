@@ -8,7 +8,7 @@ import { useBoardStore } from '@/components/board/game/boardStore';
 import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AlertIcon, FirstIcon, LastIcon, NextIcon, PrevIcon, RetryIcon, ShareIcon } from '@/components/ui/icons';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
-import { analysisAt, plyVerdict, reviewHeadline, verdictNote, type PlyVerdict, type ReviewPly } from './model';
+import { analysisAt, CLASS_TOOLTIP, plyVerdict, reviewHeadline, verdictNote, type PlyVerdict, type ReviewPly } from './model';
 import { EvalBar } from './EvalBar';
 import { BestArrow, EvalGraph, formatAccuracy, RateMark, ReviewAvatar, SIDE_NAME, titleOf, useGraphDots, type ReviewPlayer } from './parts';
 import { useReviewKeys } from './hooks';
@@ -66,14 +66,20 @@ export function ReviewBoardLayer() {
   );
 }
 
-const CATS: { rate: MoveRate; label: string }[] = [
-  { rate: 'brilliant', label: 'Блестящие' },
-  { rate: 'great', label: 'Отличные' },
-  { rate: 'mistake', label: 'Ошибки' },
-  { rate: 'blunder', label: 'Зевки' },
+/** Сводка всех 11 классов ходов в разборе (CHE-97): белые слева, чёрные справа. */
+const CATS: { cls: MoveClass; label: string }[] = [
+  { cls: 'brilliant', label: 'Блестящие' },
+  { cls: 'great', label: 'Великолепные' },
+  { cls: 'best', label: 'Лучшие' },
+  { cls: 'excellent', label: 'Отличные' },
+  { cls: 'good', label: 'Хорошие' },
+  { cls: 'book', label: 'Книжные' },
+  { cls: 'inaccuracy', label: 'Неточности' },
+  { cls: 'miss', label: 'Промахи' },
+  { cls: 'mistake', label: 'Ошибки' },
+  { cls: 'blunder', label: 'Зевки' },
+  { cls: 'forced', label: 'Вынужденные' },
 ];
-
-const MARKS: Record<MoveRate, string> = { brilliant: '!!', great: '!', good: '✓', mistake: '?', blunder: '??' };
 
 /** Сравнение игроков: точность, титул, сводка категорий. Белые слева, чёрные справа. */
 function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
@@ -129,16 +135,22 @@ function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
       {col('b')}
       {summary && (
         <div className="cats" aria-label="Ходы по категориям: белые — слева, чёрные — справа">
-          {CATS.map(({ rate, label }) => (
-            <div key={rate} data-testid={`cat-${rate}`}>
-              <span className={`cw${summary.w.counts[rate] ? '' : ' zero'}`}>{summary.w.counts[rate]}</span>
-              <span className="cl">
-                <RateMark rate={rate} mark={MARKS[rate]} />
-                {label}
-              </span>
-              <span className={`cb${summary.b.counts[rate] ? '' : ' zero'}`}>{summary.b.counts[rate]}</span>
-            </div>
-          ))}
+          {CATS.map(({ cls, label }) => {
+            const wCount = summary.w.classCounts[cls];
+            const bCount = summary.b.classCounts[cls];
+            const badge = MOVE_BADGE[cls];
+            const rowZero = wCount === 0 && bCount === 0;
+            return (
+              <div key={cls} data-testid={`cat-${cls}`} className={rowZero ? 'cat-zero' : undefined} title={CLASS_TOOLTIP[cls]}>
+                <span className={`cw${wCount ? '' : ' zero'}`}>{wCount}</span>
+                <span className="cl">
+                  <RateMark rate={badge.rate} mark={badge.mark} />
+                  {label}
+                </span>
+                <span className={`cb${bCount ? '' : ' zero'}`}>{bCount}</span>
+              </div>
+            );
+          })}
         </div>
       )}
     </section>
