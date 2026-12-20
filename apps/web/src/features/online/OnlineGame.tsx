@@ -28,6 +28,7 @@ import { myColor, rulesFor, useOnlineStore } from './onlineStore';
 import { OnlineRematchRow, useRematchBanner, useRematchRedirect } from './Rematch';
 import { subscribeGame, trackActivity } from './socket';
 import { colorName, ERRORS, resultText } from './texts';
+import { inviteShareText, telegramShareUrl, whatsappShareUrl } from './inviteShare';
 import { MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
 
 /** Экран онлайн-партии: лобби (приглашение, ожидание), игра, итог. Маршрут /play/{id}?code=… */
@@ -349,6 +350,8 @@ function WaitingPanel() {
   );
   if (!game) return null;
   const color = myColor(game, me) ?? 'w';
+  const controlText = timeControlText(game.timeControl);
+  const shareText = inviteShareText(controlText);
   const copy = async () => {
     try {
       await navigator.clipboard?.writeText(link);
@@ -377,7 +380,7 @@ function WaitingPanel() {
             Ссылка-приглашение
           </label>
           <div className="field link">
-            <input id="invite-link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
+            <input id="invite-link" readOnly value={link} title={link} onFocus={(e) => e.currentTarget.select()} />
             <button type="button" className={`btn gold${copied ? ' done' : ''}`} onClick={() => void copy()}>
               {copied ? <CheckIcon /> : <CopyIcon />}
               {copied ? 'Скопировано' : 'Скопировать'}
@@ -386,6 +389,26 @@ function WaitingPanel() {
           <span className="visually-hidden" aria-live="polite">
             {copied ? 'Ссылка скопирована' : ''}
           </span>
+          {link && (
+            <div className="row">
+              <a
+                className="btn"
+                href={telegramShareUrl(link, shareText)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Telegram
+              </a>
+              <a
+                className="btn"
+                href={whatsappShareUrl(link, shareText)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                WhatsApp
+              </a>
+            </div>
+          )}
           {share && (
             <button
               type="button"
