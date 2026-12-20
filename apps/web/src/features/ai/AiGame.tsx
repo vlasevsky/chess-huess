@@ -296,6 +296,21 @@ function AiPanel() {
   const turn = turnOf(moves);
   const store = useAiStore.getState();
   const check = !over && checked === turn && turn === me;
+  const canTakeback = !over && moves.length >= (me === 'w' ? 1 : 2);
+
+  useEffect(() => {
+    if (!canTakeback) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.shiftKey) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      const t = e.target;
+      if (t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      useAiStore.getState().takeback();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canTakeback]);
 
   const status = over ? 'Партия окончена' : engineError ? 'ИИ не смог сделать ход' : turn === me ? 'Ваш ход' : 'ИИ думает…';
 
@@ -333,7 +348,17 @@ function AiPanel() {
             <FlipBoardButton />
           </div>
         ) : (
-          <div className="actions two">
+          <div className="actions">
+            <button
+              type="button"
+              className="btn"
+              disabled={!canTakeback}
+              title="Отменить ход (Ctrl+Z)"
+              onClick={() => store.takeback()}
+            >
+              <BackIcon />
+              Отменить ход
+            </button>
             <ResignButton onResign={() => store.resign()} />
             <FlipBoardButton />
           </div>
@@ -348,10 +373,12 @@ function AiResult() {
   const endReason = useAiStore((s) => s.endReason);
   const me = useAiStore((s) => s.me);
   const plies = useAiStore((s) => s.moves.length);
+  const takebacks = useAiStore((s) => s.takebacks);
   const canReview = useCanReview();
   const { title, detail } = aiResultText(result, endReason, me);
+  const meta = [movesMeta(plies, 'без часов'), takebacks > 0 ? `Отмен: ${takebacks}` : null].filter(Boolean).join(' · ');
   return (
-    <ResultCard title={title} ribbon={title !== 'Поражение'} detail={detail} meta={movesMeta(plies, 'без часов')}>
+    <ResultCard title={title} ribbon={title !== 'Поражение'} detail={detail} meta={meta}>
       <ReviewButton />
       <AiAgainButtons primary={!canReview} />
       <ReviewNote />

@@ -139,6 +139,18 @@ describe('сохранение в localStorage', () => {
     store().toSetup();
     expect(store()).toMatchObject({ phase: 'setup', preset: '10+0' });
   });
+
+  it('CHE-106: отмена хода откатывает 1 полуход, сохраняет gameId и считает takebacks', () => {
+    store().start('5+0', 0);
+    const id = store().gameId;
+    expect(store().takeback(0)).toBe(false);
+    store().move('e2e4', 1000);
+    store().move('e7e5', 2000);
+    expect(store().takeback(3000)).toBe(true);
+    expect(store().moves.map((m) => m.uci)).toEqual(['e2e4']);
+    expect(store().takebacks).toBe(1);
+    expect(store().gameId).toBe(id);
+  });
 });
 
 describe('localResultText', () => {
