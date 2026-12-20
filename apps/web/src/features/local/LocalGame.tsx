@@ -20,6 +20,7 @@ import { presetById, remaining } from './clock';
 import { rulesOf, turnOf, useLocalStore } from './localStore';
 import { localResignDetail, localResultText, sideName } from './texts';
 import { colorOfPly, MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
+import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
 
 /** Как часто перерисовываем часы и проверяем флаг. */
 const TICK_MS = 100;
@@ -47,6 +48,9 @@ export function LocalGame() {
 
   useSceneSync();
   useLocalMoveCheck();
+  const movesLen = useLocalStore((s) => s.moves.length);
+  const viewPly = useHistoryView((s) => s.viewPly);
+  useHistoryControls(movesLen, phase === 'playing' && !reviewOpen);
   const resultShown = useResultShown(phase === 'over');
   const setup = phase === 'setup';
   const hud = useLocalHud(!setup);
@@ -64,7 +68,8 @@ export function LocalGame() {
       }
       top={hud?.top}
       bottom={hud?.bottom}
-      dim={overShown}
+      banner={!setup && !reviewOpen && viewPly !== null ? <HistoryBanner /> : undefined}
+      dim={overShown || (!setup && !reviewOpen && viewPly !== null)}
       overlay={overShown && <LocalResult />}
       panelLabel={setup ? 'Вдвоём на одном экране' : reviewOpen ? 'Разбор партии' : 'Партия'}
       panel={setup ? loaded && <SetupPanel /> : reviewOpen ? <LocalReviewPanel /> : <LocalPanel />}
@@ -76,13 +81,18 @@ export function LocalGame() {
 function useSceneSync() {
   const moves = useLocalStore((s) => s.moves);
   const phase = useLocalStore((s) => s.phase);
+  const viewPly = useHistoryView((s) => s.viewPly);
 
   useEffect(() => {
     const scene = useBoardStore.getState();
     const target = moves.map((m) => [m.uci, m.san] as const);
+    if (viewPly !== null) {
+      scene.loadMoves(target.slice(0, viewPly));
+      return;
+    }
     if (target.length === scene.ply + 1) scene.playMove(target.at(-1)!);
     else if (target.length !== scene.ply) scene.loadMoves(target);
-  }, [moves]);
+  }, [moves, viewPly]);
 
   useEffect(() => {
     const scene = useBoardStore.getState();
@@ -96,13 +106,13 @@ function useSceneSync() {
 
   useEffect(() => {
     const scene = useBoardStore.getState();
-    scene.setOnSquare(phase === 'playing' ? onSquare : null);
+    scene.setOnSquare(phase === 'playing' && viewPly === null ? onSquare : null);
     if (phase !== 'playing') {
       scene.setInput(EMPTY_INPUT);
       // Флаг, сдача или ничья во время выбора превращения — меню закрываем.
       if (scene.promotion) scene.answerPromotion(null);
     }
-  }, [phase]);
+  }, [phase, viewPly]);
 }
 
 /** «Проверка хода» (CHE-44): у каждой стороны своя 1/1, счётчик по id партии. */
@@ -258,7 +268,11 @@ function LocalPanel() {
           detail={check ? `Шах ${turn === 'w' ? 'белым' : 'чёрным'}! Защитите короля.` : `На одном экране · ${presetById(preset)?.label ?? ''}`}
           alert={check}
         />
-        <MoveList sans={moves.map((m) => m.san)} />
+        <MoveList
+          sans={moves.map((m) => m.san)}
+          activePly={useHistoryView((s) => s.viewPly)}
+          onSelectPly={over ? undefined : (p) => useHistoryView.getState().view(p, moves.length)}
+        />
         {/* Проверяется последний ход; тратится проверка стороны, которая его сделала. */}
         {!over && (
           <MoveCheckSlot

@@ -85,8 +85,8 @@ interface BoardState {
 
   /** Анимированно сыграть ход. */
   playMove: (move: BoardMove) => void;
-  /** Мгновенно поставить позицию после списка ходов от начальной (восстановление партии). */
-  loadMoves: (moves: readonly BoardMove[]) => void;
+  /** Мгновенно поставить позицию после списка ходов от начальной (восстановление партии или просмотр истории). */
+  loadMoves: (moves: readonly BoardMove[], opts?: { keepPremove?: boolean }) => void;
   setInput: (input: BoardInput) => void;
   setHeld: (held: BoardState['held']) => void;
   setOnSquare: (handler: ((square: string) => void) | null) => void;
@@ -187,8 +187,9 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     });
   },
 
-  loadMoves: (moves) => {
+  loadMoves: (moves, opts) => {
     settlePromotion(null);
+    const prevPremove = opts?.keepPremove ? get().premove : null;
     const generation = get().generation + 1;
     let pieces = initialPieces(generation);
     for (const [uci] of moves) pieces = applyUci(pieces, uci).pieces;
@@ -197,6 +198,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       ...fresh(generation),
       ply: moves.length,
       pieces,
+      premove: prevPremove,
       lastSan: last?.[1] ?? null,
       lastMove: last ? [last[0].slice(0, 2), last[0].slice(2, 4)] : null,
       ...(last ? flags(moves.length - 1, last[1]) : {}),

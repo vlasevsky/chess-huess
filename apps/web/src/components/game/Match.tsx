@@ -126,16 +126,36 @@ export function useCheckedSide(): Color | null {
   return mated ? null : checked;
 }
 
-/** История ходов: пары по строкам, номер приглушён, последний ход — золотая плашка, прокрутка к концу. */
-export function MoveList({ sans }: { sans: readonly string[] }) {
+/** История ходов: пары по строкам, номер приглушён, текущий ход — золотая плашка, прокрутка к концу. */
+export function MoveList({
+  sans,
+  activePly,
+  onSelectPly,
+}: {
+  sans: readonly string[];
+  /** 1-based полуход для подсветки (по умолчанию — последний). */
+  activePly?: number | null;
+  /** Клик по ходу для просмотра истории (CHE-109). */
+  onSelectPly?: (ply: number) => void;
+}) {
   const ref = useRef<HTMLOListElement>(null);
   useEffect(() => {
     const el = ref.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [sans.length]);
+    if (el && activePly == null) el.scrollTop = el.scrollHeight;
+  }, [sans.length, activePly]);
   const rows: [string, string | undefined][] = [];
   for (let i = 0; i < sans.length; i += 2) rows.push([sans[i]!, sans[i + 1]]);
-  const last = sans.length - 1;
+  const curPly = activePly === undefined || activePly === null ? sans.length : activePly;
+  const cell = (san: string | undefined, ply: number) => {
+    const cls = `m${curPly === ply ? ' cur' : ''}`;
+    if (!san) return <span className={cls} />;
+    if (!onSelectPly) return <span className={cls}>{san}</span>;
+    return (
+      <button type="button" className={`${cls} m-btn`} onClick={() => onSelectPly(ply)}>
+        {san}
+      </button>
+    );
+  };
   return (
     <ol className="moves play-moves" ref={ref} aria-label="История ходов">
       {rows.map(([w, b], i) => (
@@ -143,8 +163,8 @@ export function MoveList({ sans }: { sans: readonly string[] }) {
           <span className="n" aria-hidden>
             {i + 1}.
           </span>
-          <span className={`m${last === 2 * i ? ' cur' : ''}`}>{w}</span>
-          <span className={`m${last === 2 * i + 1 ? ' cur' : ''}`}>{b ?? ''}</span>
+          {cell(w, 2 * i + 1)}
+          {cell(b, 2 * i + 2)}
         </li>
       ))}
       {rows.length === 0 && <li className="empty">Ходов пока нет</li>}

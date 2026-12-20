@@ -859,6 +859,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .moves li.empty { display: block; padding: 6px 8px; color: var(--fg-faint); font-size: 15px; background: none; }
 .moves .n { padding-left: 6px; color: var(--fg-faint); font-size: 14px; }
 .moves .m { padding: 4px 8px; border-radius: 6px; color: var(--fg); }
+.moves .m-btn { border: 0; background: transparent; text-align: left; cursor: pointer; }
+.moves .m-btn:hover { background: rgba(244, 232, 204, 0.08); }
 .moves .m.cur { color: var(--fg-on-gold); font-weight: 700; background: linear-gradient(#f6dc94, #d9b45c); }
 .review-slot { display: flex; flex-direction: column; gap: 8px; }
 /* «Проверка хода» (CHE-84): золотая магическая кнопка в единой палитре «Зала Мастера». */
@@ -1042,6 +1044,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   clip-path: polygon(0 0, 100% 0, 50% 50%, 100% 100%, 0 100%, 50% 50%);
 }
 .banner.urgent .play-hourglass { color: #ff8f7a; opacity: 1; }
+.history-banner { pointer-events: auto; gap: 12px; }
+.history-back { min-height: 30px; padding: 4px 12px; font-size: 14px; }
 @keyframes banner-in { from { transform: translateY(-40%); opacity: 0; } }
 
 /* ════════ Модалка профиля ════════ */
