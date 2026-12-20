@@ -858,10 +858,25 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .moves li:nth-child(odd) { background: rgba(244, 232, 204, 0.035); }
 .moves li.empty { display: block; padding: 6px 8px; color: var(--fg-faint); font-size: 15px; background: none; }
 .moves .n { padding-left: 6px; color: var(--fg-faint); font-size: 14px; }
-.moves .m { padding: 4px 8px; border-radius: 6px; color: var(--fg); }
-.moves .m-btn { border: 0; background: transparent; text-align: left; cursor: pointer; }
+.moves .m {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  color: var(--fg);
+}
+.moves .m-btn { background: transparent; text-align: left; cursor: pointer; }
 .moves .m-btn:hover { background: rgba(244, 232, 204, 0.08); }
-.moves .m.cur { color: var(--fg-on-gold); font-weight: 700; background: linear-gradient(#f6dc94, #d9b45c); }
+.moves .m.cur {
+  color: var(--color-text-primary);
+  font-weight: 700;
+  border-color: var(--color-gold-primary);
+  background: color-mix(in srgb, var(--color-gold-primary) 16%, transparent);
+}
+.moves .move-badge { width: 16px; height: 16px; font-size: 10px; border-width: 1.5px; }
 .review-slot { display: flex; flex-direction: column; gap: 8px; }
 /* «Проверка хода» (CHE-84): золотая магическая кнопка в единой палитре «Зала Мастера». */
 .review {
