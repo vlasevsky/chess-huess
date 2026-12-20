@@ -86,7 +86,9 @@ export async function analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<An
         prevOpponentLoss: prevLossEp,
       });
       prevLossEp = lossInfo.loss / 100;
-      acc[m.color].push(moveAccuracy(lossInfo.loss));
+      if (classification !== 'book' && classification !== 'forced') {
+        acc[m.color].push(moveAccuracy(lossInfo.loss));
+      }
       return {
         ply: m.ply,
         evalBefore,
@@ -102,7 +104,10 @@ export async function analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<An
       engine: ENGINE_NAME,
       depth,
       moves,
-      accuracy: { w: sideAccuracy(acc.w), b: sideAccuracy(acc.b) },
+      accuracy: {
+        w: acc.w.length > 0 ? sideAccuracy(acc.w) : 0,
+        b: acc.b.length > 0 ? sideAccuracy(acc.b) : 0,
+      },
       createdAt: new Date().toISOString(),
     };
   } finally {
