@@ -1274,11 +1274,12 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 @keyframes rv-skel { 50% { opacity: 0.45; } }
 
 /* График перелома. */
-.rv-graph { position: relative; flex: none; height: 84px; border-radius: var(--radius-s); background: var(--eval-b); border: 1px solid rgba(226, 191, 106, 0.22); }
+.rv-graph { position: relative; flex: none; height: 96px; border-radius: var(--radius-s); background: var(--color-surface-input); border: 1px solid color-mix(in srgb, var(--color-brass-border) 55%, transparent); touch-action: none; }
+.rv-graph.interactive { cursor: ew-resize; }
 .rv-graph svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; overflow: hidden; }
-.rv-graph .gw { fill: var(--eval-w); opacity: 0.92; }
-.rv-graph .gmid { stroke: rgba(160, 130, 80, 0.55); stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
-.rv-graph .gline { fill: none; stroke: var(--gold); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.rv-graph .gw { fill: var(--color-board-light); opacity: 0.28; }
+.rv-graph .gmid { stroke: color-mix(in srgb, var(--color-gold-primary) 55%, transparent); stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.rv-graph .gline { fill: none; stroke: var(--color-gold-primary); stroke-width: 1.75; vector-effect: non-scaling-stroke; }
 .rv-graph .gcur { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--gold-hi); box-shadow: 0 0 6px var(--gold-glow); pointer-events: none; }
 .rv-graph .gdot {
   position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; padding: 0; border-radius: 50%; background: var(--rate);
