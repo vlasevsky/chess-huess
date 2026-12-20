@@ -228,21 +228,16 @@ function InviteCreatorPlate() {
       color={preview.creatorColor}
       pos="top"
     >
-      <span className="muted">Рейтинг {preview.creator.rating}</span>
+      <span className="muted">в сети</span>
     </PlayerPlate>
   );
 }
 
-/** Моя плашка в лобби: ник, «вы», рейтинг. */
+/** Моя плашка в лобби: ник, «вы» (CHE-123: без рейтинга). */
 function MyLobbyPlate({ pos, color = 'w' }: { pos: 'top' | 'bottom'; color?: Color }) {
   const name = useProfile((s) => s.displayName);
   const avatar = useProfile((s) => s.avatar);
-  const rating = useOnlineStore((s) => s.me?.rating);
-  return (
-    <PlayerPlate avatar={avatar} name={name} tag="вы" active={false} color={color} pos={pos}>
-      {rating !== undefined && <span className="muted">Рейтинг {rating}</span>}
-    </PlayerPlate>
-  );
+  return <PlayerPlate avatar={avatar} name={name} tag="вы" active={false} color={color} pos={pos} />;
 }
 
 function Facts({ color, control }: { color: Color; control: string }) {
@@ -276,7 +271,7 @@ function InvitePanel() {
         <div className="challenger">
           <Avatar id={preview.creator.avatar} size={96} />
           <b>{preview.creator.displayName || 'Соперник'}</b>
-          <span>Рейтинг {preview.creator.rating}</span>
+          <span>в сети</span>
         </div>
         <Facts color={mine} control={timeControlText(preview.timeControl)} />
         <p className="hint-text">После принятия партия начнётся сразу. Белые ходят первыми.</p>
