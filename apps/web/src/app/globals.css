@@ -1417,3 +1417,49 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .sc-side.same { visibility: hidden; }
 .panel-body:has(> .rv-duel) { gap: 12px; }
 @media (max-height: 800px) { .panel-body:has(> .rv-duel) { gap: 9px; padding-top: 12px; } }
+
+/* ════════ Вертикальная шкала оценки слева от доски (CHE-99) ════════ */
+.rv-evalbar {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: var(--frame-inset);
+  bottom: var(--frame-inset);
+  width: 22px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--color-surface-input);
+  border: 1px solid color-mix(in srgb, var(--color-brass-border) 65%, transparent);
+  box-shadow: var(--shadow-btn);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.rv-evalbar.flipped { justify-content: flex-start; }
+.rv-evalbar-w {
+  width: 100%;
+  background: var(--color-board-light);
+  transition: height 300ms var(--ease-out);
+}
+.rv-evalbar-mid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
+  background: var(--color-gold-primary);
+  opacity: 0.85;
+}
+.rv-evalbar-lbl {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 700 10px/1 var(--font-ui);
+  font-variant-numeric: var(--num);
+  white-space: nowrap;
+}
+.rv-evalbar-lbl.top { top: 5px; }
+.rv-evalbar-lbl.bot { bottom: 5px; }
+.rv-evalbar-lbl.on-w { color: var(--color-coord-on-light); }
+.rv-evalbar-lbl.on-b { color: var(--color-text-primary); }
