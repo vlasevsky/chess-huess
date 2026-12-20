@@ -242,7 +242,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     noteServerNow(e.serverNow);
     const { game, moves } = get();
     if (!game) return;
-    bumpVersion();
+    // `presence` не меняет `game`, а `game_over` сам запускает `resync()` — не сбрасываем его версию.
+    if (e.type !== 'presence' && e.type !== 'game_over') bumpVersion();
     switch (e.type) {
       case 'move': {
         if (e.move.ply <= moves.length) return; // свой ход уже применён оптимистично

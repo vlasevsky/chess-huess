@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { NO_WEBGL, play } from './board2d';
+import { NO_WEBGL, play, resign } from './board2d';
 
 /**
  * Онлайн-реванш в двух контекстах браузера против настоящего сервера (CHE-118):
@@ -34,8 +34,7 @@ async function startAndResign(w: Page, b: Page) {
   await expect(w.locator('.play-moves')).toContainText('e5', { timeout: 30_000 });
 
   // Чёрные сдаются.
-  await b.getByRole('button', { name: 'Сдаться' }).click();
-  await b.getByRole('dialog').getByRole('button', { name: 'Да' }).click();
+  await resign(b);
   await expect(w.getByRole('dialog', { name: 'Итог партии' })).toBeVisible({ timeout: 15_000 });
   await expect(b.getByRole('dialog', { name: 'Итог партии' })).toBeVisible({ timeout: 15_000 });
 }
@@ -72,8 +71,7 @@ test('онлайн-реванш: отмена, принятие (смена цв
     await expect(w.getByRole('timer', { name: 'Ваши часы' })).toHaveText('5:00');
 
     // 3. Отказ от реванша в новой партии.
-    await w.getByRole('button', { name: 'Сдаться' }).click();
-    await w.getByRole('dialog').getByRole('button', { name: 'Да' }).click();
+    await resign(w);
     await expect(b.getByRole('dialog', { name: 'Итог партии' })).toBeVisible({ timeout: 15_000 });
 
     await b.getByRole('dialog', { name: 'Итог партии' }).getByRole('button', { name: 'Реванш' }).click();
