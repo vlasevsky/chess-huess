@@ -56,7 +56,7 @@ button { cursor: pointer; }
   grid-template-rows: var(--plate-h) var(--board) var(--plate-h);
   row-gap: var(--plate-gap);
 }
-.plate-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding-inline: 1.5%; }
+.plate-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding-inline: 0; }
 .board-box { position: relative; width: var(--board); height: var(--board); }
 .board-dim { position: absolute; inset: var(--frame-inset); z-index: 4; background: rgba(10, 6, 4, 0.5); pointer-events: none; animation: fade-in var(--t-base) ease-out; }
 .over-layer { position: absolute; inset: var(--frame-inset); z-index: 5; display: grid; place-items: center; pointer-events: none; }
@@ -1174,7 +1174,15 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 
 /* ════════ Низкие экраны (1280×720 и ниже по высоте) ════════ */
 @media (max-height: 800px) {
-  :root { --pad: 16px; }
+  /* CHE-121: на 1280×720 рамка вдвое тоньше, доска на всю высоту окна, клетка ≥ 64 px. */
+  :root {
+    --pad: 10px;
+    --plate-h: 50px;
+    --plate-gap: 4px;
+    --frame-inset: 5.5%;
+  }
+  .cb { overflow: hidden; border-radius: var(--radius-m); }
+  .cb-frame { inset: -8.25%; width: 116.5%; height: 116.5%; }
   .panel-head { padding: 10px 12px 10px 16px; }
   .brand { font-size: 20px; }
   .guest .avatar { width: 30px; height: 30px; }

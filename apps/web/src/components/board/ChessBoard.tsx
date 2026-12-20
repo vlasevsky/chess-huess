@@ -101,7 +101,7 @@ export function ChessBoard() {
     if (pressSquare(square, { pointerId: e.pointerId, x: e.clientX, y: e.clientY })) setCursor('grabbing');
   };
 
-  const style = { '--inset': `${theme.board.inset}%`, '--coord': theme.board.coords } as CSSProperties;
+  const style = { '--inset': `var(--frame-inset, ${theme.board.inset}%)`, '--coord': theme.board.coords } as CSSProperties;
 
   return (
     <div
