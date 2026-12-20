@@ -174,17 +174,20 @@ describe('точность', () => {
 });
 
 describe('MOVE_BADGE', () => {
-  it('8 классов → 5 бейджей', () => {
+  it('11 классов покрыты в MOVE_BADGE', () => {
     const marks = Object.fromEntries(Object.entries(MOVE_BADGE).map(([k, v]) => [k, v.mark]));
     expect(marks).toEqual({
       brilliant: '!!',
+      great: '!',
       best: '!',
       excellent: '!',
       good: '✓',
-      inaccuracy: '✓',
       book: '✓',
+      inaccuracy: '✓',
       mistake: '?',
+      miss: '?',
       blunder: '??',
+      forced: '✓',
     });
     expect(MOVE_BADGE.blunder).toEqual({ mark: '??', label: 'Зевок', rate: 'blunder' });
     expect(MOVE_BADGE.best.rate).toBe('great');
