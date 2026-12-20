@@ -1,7 +1,7 @@
 'use client';
 
-import type { MoveRate } from '@chess/chess-core';
-import type { Color } from '@chess/contract';
+import { MOVE_BADGE, type MoveRate } from '@chess/chess-core';
+import type { Color, MoveClass } from '@chess/contract';
 import { useMemo, useRef, type ReactNode } from 'react';
 import { squareToView } from '@/components/board/game/coords';
 import { useBoardStore } from '@/components/board/game/boardStore';
@@ -184,6 +184,85 @@ function AnalysisBlock() {
   );
 }
 
+/** Кликабельные чипы ключевых моментов в разборе (CHE-102): Зевки, Промахи, Ошибки, Блестящие. */
+const KEY_CHIPS: { cls: MoveClass; label: string }[] = [
+  { cls: 'blunder', label: 'Зевки' },
+  { cls: 'miss', label: 'Промахи' },
+  { cls: 'mistake', label: 'Ошибки' },
+  { cls: 'brilliant', label: 'Блестящие' },
+];
+
+function ReviewChips() {
+  const analysis = useReviewStore((s) => s.analysis);
+  const ply = useReviewStore((s) => s.ply);
+  if (!analysis) return null;
+  const items = KEY_CHIPS.map(({ cls, label }) => ({
+    cls,
+    label,
+    plies: analysis.moves.filter((m) => m.classification === cls).map((m) => m.ply),
+  })).filter((x) => x.plies.length > 0);
+  if (items.length === 0) return null;
+  const jump = (plies: number[]) => {
+    const next = plies.find((p) => p > ply) ?? plies[0]!;
+    useReviewStore.getState().setPly(next);
+  };
+  return (
+    <div className="rv-chips" role="group" aria-label="Ключевые моменты" data-testid="review-chips">
+      {items.map(({ cls, label, plies }) => {
+        const badge = MOVE_BADGE[cls];
+        return (
+          <button key={cls} type="button" className="rv-chip" data-class={cls} onClick={() => jump(plies)}>
+            <RateMark rate={badge.rate} mark={badge.mark} />
+            <span>
+              {label} <b>{plies.length}</b>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Список ходов в разборе со значками классов, синхронизированный с доской и графиком (CHE-102). */
+function ReviewMoveList() {
+  const game = useReviewStore((s) => s.game);
+  const analysis = useReviewStore((s) => s.analysis);
+  const ply = useReviewStore((s) => s.ply);
+  if (!game || game.plies.length === 0) return null;
+  const rows: [ReviewPly, ReviewPly | undefined][] = [];
+  for (let i = 0; i < game.plies.length; i += 2) rows.push([game.plies[i]!, game.plies[i + 1]]);
+  const cell = (p: ReviewPly | undefined) => {
+    if (!p) return <span className="m" />;
+    const a = analysisAt(analysis, p.ply);
+    const badge = a ? MOVE_BADGE[a.classification] : null;
+    const active = ply === p.ply;
+    return (
+      <button
+        type="button"
+        className={`m rv-mv${active ? ' cur' : ''}`}
+        aria-current={active ? 'step' : undefined}
+        onClick={() => useReviewStore.getState().setPly(p.ply)}
+      >
+        <span>{p.san}</span>
+        {badge && <RateMark rate={badge.rate} mark={badge.mark} />}
+      </button>
+    );
+  };
+  return (
+    <ol className="moves rv-moves" aria-label="Ходы в разборе" data-testid="review-moves">
+      {rows.map(([w, b], i) => (
+        <li key={i}>
+          <span className="n" aria-hidden>
+            {i + 1}.
+          </span>
+          {cell(w)}
+          {cell(b)}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** Текущий ход: значок, «22… Qb3 Зевок», ниже «→ Лучше: Na3». */
 function CurrentMove() {
   const ply = useReviewStore((s) => s.ply);
@@ -303,6 +382,8 @@ export function ReviewPanel({
         </div>
         <Duel players={players} />
         <AnalysisBlock />
+        <ReviewChips />
+        <ReviewMoveList />
         <CurrentMove />
         <NavRow />
       </PanelBody>
