@@ -6,6 +6,7 @@ const REASON: Partial<Record<EndReason, string>> = {
   insufficient_material: 'Недостаточно материала',
   threefold: 'Троекратное повторение',
   fifty_moves: 'Правило 50 ходов',
+  agreement: 'Ничья по согласию',
 };
 
 /** Итог партии против ИИ с точки зрения игрока (UX/UI §3.4): «Победа!», «Поражение», «Ничья» + причина. */

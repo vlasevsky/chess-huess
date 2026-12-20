@@ -31,6 +31,8 @@ export interface AiState {
   attempt: number;
   /** Сколько раз отменяли ход в этой партии (CHE-106). */
   takebacks: number;
+  /** На каком полуходе ИИ отклонил ничью (CHE-112): кнопка заблокирована до следующего своего хода. */
+  drawDeclinedAtPly: number | null;
   /** localStorage уже прочитан (до этого экран настройки не показываем, чтобы не мигал). */
   loaded: boolean;
 
@@ -43,6 +45,10 @@ export interface AiState {
   move: (uci: string) => boolean;
   /** Отмена хода (CHE-106): 1 полуход, если думает ИИ, или 2 полухода, если очередь игрока. */
   takeback: () => boolean;
+  /** Ничья по согласию с ИИ (CHE-112). */
+  agreeDraw: () => void;
+  /** Зафиксировать отказ ИИ от ничьей на текущем полуходе (CHE-112). */
+  markDrawDeclined: (ply: number) => void;
   /** Игрок сдаётся (в любой момент партии, в том числе пока ИИ думает). */
   resign: () => void;
   setThinking: (thinking: boolean) => void;
@@ -80,6 +86,7 @@ const initialGame = {
   engineError: false,
   attempt: 0,
   takebacks: 0,
+  drawDeclinedAtPly: null as number | null,
 };
 
 /** Позиция по списку ходов (правила chess-core). */
@@ -185,6 +192,13 @@ export const useAiStore = create<AiState>((set, get) => {
       writeSaved(get());
       return true;
     },
+
+    agreeDraw: () => {
+      if (get().phase !== 'playing') return;
+      finish('1/2-1/2', 'agreement');
+    },
+
+    markDrawDeclined: (ply) => set({ drawDeclinedAtPly: ply }),
 
     resign: () => {
       if (get().phase !== 'playing') return;
