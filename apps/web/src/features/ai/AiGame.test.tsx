@@ -15,7 +15,7 @@ vi.mock('./engine', () => ({
   disposeAiEngine: vi.fn(),
 }));
 
-import { AiGame, MIN_THINK_MS } from './AiGame';
+import { AiGame, aiThinkDelayMs, MAX_THINK_MS, MIN_THINK_MS } from './AiGame';
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/settingsStore';
 import { useAiStore } from './aiStore';
 
@@ -32,7 +32,7 @@ afterEach(() => vi.useRealTimers());
 
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const square = (sq: string) => act(() => useBoardStore.getState().onSquare?.(sq));
-const think = () => act(async () => vi.advanceTimersByTimeAsync(MIN_THINK_MS));
+const think = () => act(async () => vi.advanceTimersByTimeAsync(MAX_THINK_MS));
 
 describe('AiGame', () => {
   it('настройка: 5 уровней из контракта и 3 варианта цвета', () => {
@@ -211,5 +211,15 @@ describe('AiGame', () => {
     expect(useAiStore.getState().moves.map((m) => m.san)).toEqual(['e4', 'd5', 'Nf3', 'dxe4']);
     expect(screen.getByTestId('plate-ai')).toContainElement(screen.getByRole('img', { name: 'Взято: пешка. Перевес +1' }));
     expect(screen.queryByTestId('material-w')).toBeNull();
+  });
+
+  it('aiThinkDelayMs (CHE-131): 400–1200 мс, быстро на вынужденном ходе и reduced-motion', () => {
+    expect(aiThinkDelayMs(1, { random: () => 0.9 })).toBe(MIN_THINK_MS);
+    expect(aiThinkDelayMs(30, { reducedMotion: true, random: () => 0.9 })).toBe(MIN_THINK_MS);
+    const low = aiThinkDelayMs(2, { random: () => 0 });
+    const high = aiThinkDelayMs(40, { random: () => 1 });
+    expect(low).toBeGreaterThanOrEqual(MIN_THINK_MS);
+    expect(high).toBe(MAX_THINK_MS);
+    expect(high).toBeGreaterThan(low);
   });
 });

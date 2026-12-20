@@ -10,7 +10,7 @@ vi.mock('@/features/ai/engine', () => ({
   disposeAiEngine: vi.fn(),
 }));
 
-import { AiGame, MIN_THINK_MS } from '@/features/ai/AiGame';
+import { AiGame, MAX_THINK_MS } from '@/features/ai/AiGame';
 import { useAiStore } from '@/features/ai/aiStore';
 import { LocalGame } from '@/features/local/LocalGame';
 import { useLocalStore } from '@/features/local/localStore';
@@ -40,7 +40,7 @@ afterEach(() => {
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const square = (sq: string) => act(() => useBoardStore.getState().onSquare?.(sq));
-const flush = () => act(async () => vi.advanceTimersByTimeAsync(MIN_THINK_MS));
+const flush = () => act(async () => vi.advanceTimersByTimeAsync(MAX_THINK_MS));
 const reviewButton = () => document.querySelector<HTMLButtonElement>('button.review')!;
 
 /** Весь DOM: текст и значения всех атрибутов (в том числе aria-*, title, data-*). */
