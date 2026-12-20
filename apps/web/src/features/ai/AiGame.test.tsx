@@ -163,7 +163,7 @@ describe('AiGame', () => {
     click('Закрыть итог');
     expect(screen.queryByRole('dialog', { name: 'Итог партии' })).toBeNull();
     click('Итог партии');
-    click('Новая партия');
+    click('Изменить');
     expect(screen.getByRole('form', { name: 'Против ИИ' })).toBeInTheDocument();
   });
 
