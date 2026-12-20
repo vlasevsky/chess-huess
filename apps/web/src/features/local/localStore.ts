@@ -1,5 +1,5 @@
 import { createGame, type ChessGame } from '@chess/chess-core';
-import type { Color, EndReason, GameResult } from '@chess/contract';
+import { AVATAR_IDS, type AvatarId, type Color, type EndReason, type GameResult } from '@chess/contract';
 import { create } from 'zustand';
 import { newGameId } from '@/features/game/gameId';
 import {
@@ -22,6 +22,16 @@ export interface LocalMove {
   san: string;
 }
 
+export interface LocalPlayer {
+  name: string;
+  avatar: AvatarId;
+}
+
+export const DEFAULT_LOCAL_PLAYERS: Record<Color, LocalPlayer> = {
+  w: { name: 'Игрок 1', avatar: 1 },
+  b: { name: 'Игрок 2', avatar: 2 },
+};
+
 export interface LocalState {
   phase: LocalPhase;
   /** Id партии на этом устройстве: ключ счётчиков «Проверки хода» (CHE-44). Новый на каждую партию. */
@@ -35,10 +45,13 @@ export interface LocalState {
   flaggedSide: Color | null;
   /** Сколько раз отменяли ход в этой партии (CHE-106). */
   takebacks: number;
+  /** Имена и аватарки двух игроков (CHE-130). */
+  players: Record<Color, LocalPlayer>;
   /** localStorage уже прочитан (до этого экран настройки не показываем, чтобы не мигал). */
   loaded: boolean;
 
   setPreset: (preset: PresetId) => void;
+  setPlayer: (color: Color, patch: Partial<LocalPlayer>) => void;
   start: (preset?: PresetId, now?: number) => void;
   /** Реванш: новая партия с тем же таймером, цвета не меняются (контракт §3). */
   rematch: (now?: number) => void;
@@ -71,6 +84,8 @@ interface Saved {
   id?: string;
   /** Число отмен в партии (CHE-106). */
   takebacks?: number;
+  /** Имена и аватарки двух игроков (CHE-130). */
+  players?: Record<Color, LocalPlayer>;
 }
 
 const initial = {
@@ -83,6 +98,7 @@ const initial = {
   endReason: null as EndReason | null,
   flaggedSide: null as Color | null,
   takebacks: 0,
+  players: DEFAULT_LOCAL_PLAYERS,
   loaded: false,
 };
 
@@ -137,9 +153,29 @@ export const useLocalStore = create<LocalState>((set, get) => {
       if (presetById(preset)) set({ preset });
     },
 
+    setPlayer: (color, patch) => {
+      set((s) => ({
+        players: {
+          ...s.players,
+          [color]: {
+            name: patch.name !== undefined ? patch.name : s.players[color].name,
+            avatar: patch.avatar !== undefined && AVATAR_IDS.includes(patch.avatar) ? patch.avatar : s.players[color].avatar,
+          },
+        },
+      }));
+    },
+
     start: (preset = get().preset, now = Date.now()) => {
       const p = presetById(preset) ?? presetById(DEFAULT_PRESET)!;
-      set({ ...initial, loaded: true, phase: 'playing', preset: p.id, clock: startClock(p.timeControl), gameId: newGameId() });
+      set({
+        ...initial,
+        loaded: true,
+        phase: 'playing',
+        preset: p.id,
+        players: get().players,
+        clock: startClock(p.timeControl),
+        gameId: newGameId(),
+      });
       get().save(now);
     },
 
@@ -187,7 +223,7 @@ export const useLocalStore = create<LocalState>((set, get) => {
 
     toSetup: () => {
       clearSaved();
-      set({ ...initial, loaded: true, preset: get().preset });
+      set({ ...initial, loaded: true, preset: get().preset, players: get().players });
     },
 
     restore: (now = Date.now()) => {
@@ -213,7 +249,14 @@ export const useLocalStore = create<LocalState>((set, get) => {
           : null;
         const gameId = typeof saved.id === 'string' && saved.id ? saved.id : newGameId();
         const takebacks = typeof saved.takebacks === 'number' && saved.takebacks >= 0 ? Math.floor(saved.takebacks) : 0;
-        set({ ...initial, loaded: true, phase: 'playing', preset: preset.id, moves, clock, gameId, takebacks });
+        const sanitize = (c: Color): LocalPlayer => {
+          const p = saved.players?.[c];
+          const name = typeof p?.name === 'string' && p.name.trim() ? p.name : DEFAULT_LOCAL_PLAYERS[c].name;
+          const avatar = p?.avatar && AVATAR_IDS.includes(p.avatar) ? p.avatar : DEFAULT_LOCAL_PLAYERS[c].avatar;
+          return { name, avatar };
+        };
+        const players = { w: sanitize('w'), b: sanitize('b') };
+        set({ ...initial, loaded: true, phase: 'playing', preset: preset.id, players, moves, clock, gameId, takebacks });
         checkFlag(now);
         return true;
       } catch {
@@ -223,12 +266,18 @@ export const useLocalStore = create<LocalState>((set, get) => {
     },
 
     save: (now = Date.now()) => {
-      const { phase, preset, moves, clock, gameId, takebacks } = get();
+      const { phase, preset, players, moves, clock, gameId, takebacks } = get();
       if (phase !== 'playing') return;
       const left = clock ? stopClock(clock, turnOf(moves), now) : null;
+      const customPlayers =
+        players.w.name !== DEFAULT_LOCAL_PLAYERS.w.name ||
+        players.w.avatar !== DEFAULT_LOCAL_PLAYERS.w.avatar ||
+        players.b.name !== DEFAULT_LOCAL_PLAYERS.b.name ||
+        players.b.avatar !== DEFAULT_LOCAL_PLAYERS.b.avatar;
       const saved: Saved = {
         v: 1,
         preset,
+        ...(customPlayers ? { players } : {}),
         moves: moves.map((m) => m.uci),
         // Остатки на «сейчас»; при восстановлении часы пойдут заново с момента открытия.
         clock: clock && left ? { w: left.w, b: left.b, running: clock.runningSince !== null } : null,

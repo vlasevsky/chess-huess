@@ -17,8 +17,10 @@ import { TimePicker } from '@/features/home/pickers';
 import { choosePromotion } from '@/features/game/promotion';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
 import { presetById, remaining } from './clock';
-import { rulesOf, turnOf, useLocalStore } from './localStore';
+import { DEFAULT_LOCAL_PLAYERS, rulesOf, turnOf, useLocalStore } from './localStore';
 import { localResignDetail, localResultText, sideName } from './texts';
+import { AVATARS } from '@/features/profile/profile';
+import { Avatar } from '@/components/profile/Avatar';
 import { colorOfPly, MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
 import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
 
@@ -146,7 +148,38 @@ async function promote(from: string, to: string, color: Color, ply: number) {
 
 function SetupPanel() {
   const preset = useLocalStore((s) => s.preset);
+  const players = useLocalStore((s) => s.players);
   const store = useLocalStore.getState();
+  const playerRow = (color: Color, label: string) => (
+    <div key={color} className="group">
+      <label className="label" htmlFor={`local-name-${color}`}>
+        {label}
+      </label>
+      <div className="field">
+        <input
+          id={`local-name-${color}`}
+          value={players[color].name}
+          maxLength={24}
+          placeholder={DEFAULT_LOCAL_PLAYERS[color].name}
+          onChange={(e) => store.setPlayer(color, { name: e.target.value })}
+        />
+      </div>
+      <div className="chips" role="group" aria-label={`Аватар: ${label}`}>
+        {AVATARS.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            aria-pressed={players[color].avatar === a.id}
+            className={`chip${players[color].avatar === a.id ? ' on' : ''}`}
+            onClick={() => store.setPlayer(color, { avatar: a.id })}
+          >
+            <Avatar id={a.id} size={22} />
+            {a.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
   return (
     <div className="panel-form" role="form" aria-label="Вдвоём на одном экране">
       <PanelBody>
@@ -158,6 +191,8 @@ function SetupPanel() {
           <h1 className="h2">На одном экране</h1>
           <p className="lede">Ходите по очереди за одной доской. Часы стороны пойдут после её первого хода.</p>
         </div>
+        {playerRow('w', 'Белые')}
+        {playerRow('b', 'Чёрные')}
         <TimePicker
           value={preset}
           onChange={(p) => store.setPreset(p)}
@@ -200,6 +235,7 @@ function useLocalHud(shown: boolean) {
   const moves = useLocalStore((s) => s.moves);
   const phase = useLocalStore((s) => s.phase);
   const clock = useLocalStore((s) => s.clock);
+  const players = useLocalStore((s) => s.players);
   const over = phase === 'over';
   const turn = turnOf(moves);
   const now = useTicker(shown && !over && clock?.runningSince != null);
@@ -211,11 +247,13 @@ function useLocalHud(shown: boolean) {
   const row = (color: Color, pos: 'top' | 'bottom') => {
     const active = !over && turn === color;
     const ms = clock && !reviewOpen ? remaining(clock, color, turn, now) : null;
+    const displayName = players[color].name.trim() || DEFAULT_LOCAL_PLAYERS[color].name;
     return (
       <>
         <PlayerPlate
-          avatar={color === 'w' ? 1 : 2}
-          name={sideName(color)}
+          avatar={players[color].avatar}
+          name={displayName}
+          tag={sideName(color).toLowerCase()}
           active={active}
           color={color}
           material={material}
@@ -374,16 +412,16 @@ function LocalAgainButtons({ primary = false }: { primary?: boolean }) {
   );
 }
 
-const LOCAL_PLAYERS = {
-  w: { name: sideName('w'), avatar: 1 as const },
-  b: { name: sideName('b'), avatar: 2 as const },
-};
-
-/** Панель разбора на одном экране: «Белые» / «Чёрные», итог без «вы». */
+/** Панель разбора на одном экране: выбранные имена и аватарки (CHE-130). */
 function LocalReviewPanel() {
   const plies = useLocalStore((s) => s.moves.length);
   const preset = useLocalStore((s) => s.preset);
-  return <ReviewPanel players={LOCAL_PLAYERS} me={null} meta={movesMeta(plies, presetById(preset)?.label)} actions={<LocalAgainButtons />} />;
+  const players = useLocalStore((s) => s.players);
+  const reviewPlayers = {
+    w: { name: players.w.name.trim() || DEFAULT_LOCAL_PLAYERS.w.name, avatar: players.w.avatar },
+    b: { name: players.b.name.trim() || DEFAULT_LOCAL_PLAYERS.b.name, avatar: players.b.avatar },
+  };
+  return <ReviewPanel players={reviewPlayers} me={null} meta={movesMeta(plies, presetById(preset)?.label)} actions={<LocalAgainButtons />} />;
 }
 
 /** Заголовок ленты уже называет победителя: в подписи остаётся причина («Победа белых — мат» → «Мат»). */
