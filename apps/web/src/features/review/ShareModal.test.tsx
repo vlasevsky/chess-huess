@@ -51,7 +51,7 @@ describe('карточка итогов', () => {
     expect(screen.getByTestId('card-w')).toHaveTextContent('Победа');
     expect(screen.getByTestId('card-b')).toHaveTextContent('Чародей');
     expect(screen.getByTestId('card-b')).not.toHaveTextContent('Победа');
-    expect(screen.getByTestId('card-moment-b')).toHaveTextContent('Главный промах · чёрные3… Nf6Зевок');
+    expect(screen.getByTestId('card-moment-b')).toHaveTextContent('Главный промах · чёрные3… ♘f6Зевок');
     expect(screen.getByTestId('card-moment-w')).toHaveTextContent('Лучший ход · белые');
     expect(card).toHaveTextContent('Начало');
     expect(card).toHaveTextContent('4-й ход');

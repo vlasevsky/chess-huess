@@ -13,6 +13,8 @@ import { BestArrow, EvalGraph, formatAccuracy, RateMark, ReviewAvatar, SIDE_NAME
 import { useReviewKeys } from './hooks';
 import { useReviewStore } from './reviewStore';
 import { ShareModal } from './ShareModal';
+import { formatSan } from '@/features/game/notation';
+import { useSettings } from '@/features/settings/settingsStore';
 
 /** Строка «Победа · соперник сдался · 28 ходов · 5+0». */
 export function useHeadline(me: Color | null) {
@@ -228,6 +230,7 @@ function ReviewMoveList() {
   const game = useReviewStore((s) => s.game);
   const analysis = useReviewStore((s) => s.analysis);
   const ply = useReviewStore((s) => s.ply);
+  const notation = useSettings((s) => s.notation);
   if (!game || game.plies.length === 0) return null;
   const rows: [ReviewPly, ReviewPly | undefined][] = [];
   for (let i = 0; i < game.plies.length; i += 2) rows.push([game.plies[i]!, game.plies[i + 1]]);
@@ -243,7 +246,7 @@ function ReviewMoveList() {
         aria-current={active ? 'step' : undefined}
         onClick={() => useReviewStore.getState().setPly(p.ply)}
       >
-        <span>{p.san}</span>
+        <span>{formatSan(p.san, notation)}</span>
         {badge && <RateMark rate={badge.rate} mark={badge.mark} />}
       </button>
     );
@@ -267,6 +270,7 @@ function ReviewMoveList() {
 function CurrentMove() {
   const ply = useReviewStore((s) => s.ply);
   const status = useReviewStore((s) => s.status);
+  const notation = useSettings((s) => s.notation);
   const { p, v } = useVerdict(ply);
   let body: ReactNode;
   let rate: MoveRate | undefined;
@@ -282,7 +286,7 @@ function CurrentMove() {
       <div>
         <div className="l1">
           <span className="no">{p.no}</span>
-          {p.san}
+          {formatSan(p.san, notation)}
         </div>
         <div className="l2">{status === 'error' ? 'Оценки нет: разбор не удался.' : 'Оценка появится, когда движок дойдёт до хода.'}</div>
       </div>
@@ -294,14 +298,14 @@ function CurrentMove() {
         <RateMark rate={v.badge.rate} mark={v.badge.mark} />
         <div className="l1">
           <span className="no">{p.no}</span>
-          {p.san}
+          {formatSan(p.san, notation)}
           <span className="word">{v.badge.label}</span>
         </div>
         <div className="l2">
           {v.arrow && v.bestSan ? (
             <>
               <span className="arr" aria-hidden />
-              Лучше: <b>{v.bestSan}</b>
+              Лучше: <b>{formatSan(v.bestSan, notation)}</b>
             </>
           ) : (
             verdictNote(v)

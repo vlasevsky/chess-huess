@@ -8,6 +8,8 @@ import { useBoardStore } from '@/components/board/game/boardStore';
 import { Avatar } from '@/components/profile/Avatar';
 import { CloseIcon, FlipIcon, OrbIcon } from '@/components/ui/icons';
 import { formatClock, LOW_TIME_MS } from '@/features/local/clock';
+import { formatSan } from '@/features/game/notation';
+import { useSettings } from '@/features/settings/settingsStore';
 import { PlateMaterial } from './Material';
 import { useResultView } from './resultView';
 
@@ -139,6 +141,7 @@ export function MoveList({
   onSelectPly?: (ply: number) => void;
 }) {
   const ref = useRef<HTMLOListElement>(null);
+  const notation = useSettings((s) => s.notation);
   useEffect(() => {
     const el = ref.current;
     if (el && activePly == null) el.scrollTop = el.scrollHeight;
@@ -149,10 +152,11 @@ export function MoveList({
   const cell = (san: string | undefined, ply: number) => {
     const cls = `m${curPly === ply ? ' cur' : ''}`;
     if (!san) return <span className={cls} />;
-    if (!onSelectPly) return <span className={cls}>{san}</span>;
+    const text = formatSan(san, notation);
+    if (!onSelectPly) return <span className={cls}>{text}</span>;
     return (
       <button type="button" className={`${cls} m-btn`} onClick={() => onSelectPly(ply)}>
-        {san}
+        {text}
       </button>
     );
   };
