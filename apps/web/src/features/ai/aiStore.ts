@@ -2,6 +2,16 @@ import { createGame, type ChessGame } from '@chess/chess-core';
 import { AI_LEVELS, type AiLevel, type Color, type EndReason, type GameResult } from '@chess/contract';
 import { create } from 'zustand';
 import { newGameId } from '@/features/game/gameId';
+import {
+  afterMove,
+  flagged,
+  flagResult,
+  presetById,
+  startClock,
+  stopClock,
+  type Clock,
+  type PresetId,
+} from '@/features/local/clock';
 
 /** setup — выбор уровня и цвета; playing — партия; over — итог поверх доски. */
 export type AiPhase = 'setup' | 'playing' | 'over';
@@ -18,6 +28,9 @@ export interface AiState {
   gameId: string;
   level: AiLevel;
   colorChoice: ColorChoice;
+  /** Контроль времени (CHE-110); по умолчанию 'none' (без лимита). */
+  preset: PresetId;
+  clock: Clock | null;
   /** Цвет игрока в текущей партии (для 'random' выбирается при старте). */
   me: Color;
   moves: AiMove[];
@@ -38,11 +51,16 @@ export interface AiState {
 
   setLevel: (level: AiLevel) => void;
   setColorChoice: (choice: ColorChoice) => void;
-  start: (random?: () => number) => void;
+  setPreset: (preset: PresetId) => void;
+  start: (random?: () => number, now?: number) => void;
   /** Реванш: тот же уровень, цвет противоположный фактическому в прошлой партии (контракт §3). */
-  rematch: () => void;
+  rematch: (now?: number) => void;
   /** Ход стороны, чья очередь (игрока или ИИ). false — нелегальный ход или партия не идёт. */
-  move: (uci: string) => boolean;
+  move: (uci: string, now?: number) => boolean;
+  /** Проверка флага часов (CHE-110). */
+  tick: (now?: number) => void;
+  /** Сохранить партию (с остатками часов) в localStorage. */
+  save: (now?: number) => void;
   /** Отмена хода (CHE-106): 1 полуход, если думает ИИ, или 2 полухода, если очередь игрока. */
   takeback: () => boolean;
   /** Ничья по согласию с ИИ (CHE-112). */
@@ -73,6 +91,9 @@ interface Saved {
   id?: string;
   /** Число отмен в партии (CHE-106). */
   takebacks?: number;
+  /** Контроль времени и остатки часов (CHE-110). */
+  preset?: PresetId;
+  clock?: { w: number; b: number; running: boolean } | null;
 }
 
 const initialGame = {
@@ -80,6 +101,7 @@ const initialGame = {
   gameId: '',
   me: 'w' as Color,
   moves: [] as AiMove[],
+  clock: null as Clock | null,
   result: '*' as GameResult,
   endReason: null as EndReason | null,
   thinking: false,
@@ -112,7 +134,8 @@ function storage(): Storage | null {
   }
 }
 
-function writeSaved(s: AiState) {
+function writeSaved(s: AiState, now = Date.now()) {
+  const left = s.clock ? stopClock(s.clock, turnOf(s.moves), now) : null;
   const saved: Saved = {
     v: 1,
     level: s.level,
@@ -121,6 +144,12 @@ function writeSaved(s: AiState) {
     moves: s.moves.map((m) => m.uci),
     id: s.gameId,
     ...(s.takebacks > 0 ? { takebacks: s.takebacks } : {}),
+    ...(s.preset !== 'none'
+      ? {
+          preset: s.preset,
+          clock: s.clock && left ? { w: left.w, b: left.b, running: s.clock.runningSince !== null } : null,
+        }
+      : {}),
   };
   try {
     storage()?.setItem(AI_GAME_KEY, JSON.stringify(saved));
@@ -134,15 +163,32 @@ function clearSaved() {
 }
 
 export const useAiStore = create<AiState>((set, get) => {
-  const finish = (result: GameResult, endReason: EndReason) => {
-    set({ phase: 'over', result, endReason, thinking: false, engineError: false });
+  const finish = (result: GameResult, endReason: EndReason, now = Date.now()) => {
+    const { clock, moves } = get();
+    set({
+      phase: 'over',
+      result,
+      endReason,
+      thinking: false,
+      engineError: false,
+      clock: clock ? stopClock(clock, turnOf(moves), now) : null,
+    });
     clearSaved();
+  };
+
+  const checkFlag = (now: number): boolean => {
+    const { phase, clock, moves } = get();
+    const turn = turnOf(moves);
+    if (phase !== 'playing' || !flagged(clock, turn, now)) return false;
+    finish(flagResult(rulesOf(moves).fen(), turn), 'timeout', now);
+    return true;
   };
 
   return {
     ...initialGame,
     level: DEFAULT_LEVEL,
     colorChoice: 'w',
+    preset: 'none',
     loaded: false,
 
     setLevel: (level) => {
@@ -151,30 +197,51 @@ export const useAiStore = create<AiState>((set, get) => {
 
     setColorChoice: (colorChoice) => set({ colorChoice }),
 
-    start: (random = Math.random) => {
-      const { colorChoice } = get();
+    setPreset: (preset) => {
+      if (presetById(preset)) set({ preset });
+    },
+
+    start: (random = Math.random, now = Date.now()) => {
+      const { colorChoice, preset } = get();
       const me: Color = colorChoice === 'random' ? (random() < 0.5 ? 'w' : 'b') : colorChoice;
-      set({ ...initialGame, loaded: true, phase: 'playing', me, gameId: newGameId() });
-      writeSaved(get());
+      const p = presetById(preset) ?? presetById('none')!;
+      set({ ...initialGame, loaded: true, phase: 'playing', me, clock: startClock(p.timeControl), gameId: newGameId() });
+      writeSaved(get(), now);
     },
 
-    rematch: () => {
-      const me: Color = get().me === 'w' ? 'b' : 'w';
-      set({ ...initialGame, loaded: true, phase: 'playing', me, gameId: newGameId() });
-      writeSaved(get());
+    rematch: (now = Date.now()) => {
+      const { me: prevMe, preset } = get();
+      const me: Color = prevMe === 'w' ? 'b' : 'w';
+      const p = presetById(preset) ?? presetById('none')!;
+      set({ ...initialGame, loaded: true, phase: 'playing', me, clock: startClock(p.timeControl), gameId: newGameId() });
+      writeSaved(get(), now);
     },
 
-    move: (uci) => {
-      if (get().phase !== 'playing') return false;
-      const { moves } = get();
+    move: (uci, now = Date.now()) => {
+      if (get().phase !== 'playing' || checkFlag(now)) return false;
+      const { moves, clock, preset } = get();
       const rules = rulesOf(moves);
+      const mover = rules.turn();
       const made = rules.move(uci);
       if (!made) return false;
-      set({ moves: [...moves, { uci: made.uci, san: made.san }], engineError: false });
+      const tc = presetById(preset)?.timeControl ?? null;
+      set({
+        moves: [...moves, { uci: made.uci, san: made.san }],
+        clock: clock && tc ? afterMove(clock, tc, mover, made.ply, now) : clock,
+        engineError: false,
+      });
       const status = rules.status();
-      if (status.over && status.reason) finish(status.result, status.reason);
-      else writeSaved(get());
+      if (status.over && status.reason) finish(status.result, status.reason, now);
+      else writeSaved(get(), now);
       return true;
+    },
+
+    tick: (now = Date.now()) => {
+      checkFlag(now);
+    },
+
+    save: (now = Date.now()) => {
+      if (get().phase === 'playing') writeSaved(get(), now);
     },
 
     takeback: () => {
@@ -234,7 +301,13 @@ export const useAiStore = create<AiState>((set, get) => {
         if (rules.status().over) throw new Error('finished');
         const gameId = typeof saved.id === 'string' && saved.id ? saved.id : newGameId();
         const takebacks = typeof saved.takebacks === 'number' && saved.takebacks >= 0 ? Math.floor(saved.takebacks) : 0;
-        set({ ...initialGame, loaded: true, phase: 'playing', level: saved.level, colorChoice, me: saved.me, moves, gameId, takebacks });
+        const presetInfo = saved.preset ? presetById(saved.preset) : presetById('none');
+        const preset: PresetId = presetInfo?.id ?? 'none';
+        const clock: Clock | null =
+          presetInfo?.timeControl && saved.clock
+            ? { w: saved.clock.w, b: saved.clock.b, runningSince: saved.clock.running ? Date.now() : null }
+            : null;
+        set({ ...initialGame, loaded: true, phase: 'playing', level: saved.level, colorChoice, preset, clock, me: saved.me, moves, gameId, takebacks });
         return true;
       } catch {
         clearSaved();

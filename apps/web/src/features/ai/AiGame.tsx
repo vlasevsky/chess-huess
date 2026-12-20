@@ -12,6 +12,7 @@ import { useProfile } from '@/features/profile/profileStore';
 import { useMaterial } from '@/components/game/Material';
 import { ResignButton } from '@/components/game/GameActions';
 import {
+  Clock,
   FlipBoardButton,
   MatchStatus,
   MoveList,
@@ -23,7 +24,8 @@ import {
 } from '@/components/game/Match';
 import { useResultShown, useResultView } from '@/components/game/resultView';
 import { BackIcon } from '@/components/ui/icons';
-import { ColorPicker, LevelPicker } from '@/features/home/pickers';
+import { ColorPicker, LevelPicker, TimePicker } from '@/features/home/pickers';
+import { presetById, remaining } from '@/features/local/clock';
 import { choosePromotion } from '@/features/game/promotion';
 import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
 import { useSettings } from '@/features/settings/settingsStore';
@@ -191,7 +193,12 @@ function useAiTurn() {
     const ac = new AbortController();
     const rules = rulesOf(store.moves);
     const fen = rules.fen();
-    const thinkMs = aiThinkDelayMs(rules.legalMoves().length, { reducedMotion: prefersReducedMotion() });
+    let thinkMs = aiThinkDelayMs(rules.legalMoves().length, { reducedMotion: prefersReducedMotion() });
+    if (store.clock) {
+      const aiColor: Color = store.me === 'w' ? 'b' : 'w';
+      const aiMs = remaining(store.clock, aiColor, aiColor, Date.now());
+      thinkMs = Math.min(thinkMs, Math.max(150, Math.floor(aiMs / 30)));
+    }
     store.setThinking(true);
     Promise.all([aiEngine().bestMove(fen, level, ac.signal), delay(thinkMs, ac.signal)])
       .then(([uci]) => {
@@ -250,6 +257,7 @@ async function promote(from: string, to: string, color: Color, ply: number) {
 function SetupPanel() {
   const level = useAiStore((s) => s.level);
   const colorChoice = useAiStore((s) => s.colorChoice);
+  const preset = useAiStore((s) => s.preset);
   const store = useAiStore.getState();
   return (
     <div className="panel-form" role="form" aria-label="Против ИИ">
@@ -260,10 +268,11 @@ function SetupPanel() {
         </Link>
         <div>
           <h1 className="h2">Против ИИ</h1>
-          <p className="lede">Компьютер играет прямо в браузере, без сети. Часов нет — думайте сколько нужно.</p>
+          <p className="lede">Компьютер играет прямо в браузере, без сети. Выберите сложность, цвет и контроль времени.</p>
         </div>
         <LevelPicker level={level} onChange={(l) => store.setLevel(l)} />
         <ColorPicker value={colorChoice} onChange={(c) => store.setColorChoice(c)} />
+        <TimePicker value={preset} onChange={(p) => store.setPreset(p)} />
       </PanelBody>
       <PanelFoot>
         <button type="button" className="btn primary block" onClick={() => store.start()}>
@@ -272,6 +281,26 @@ function SetupPanel() {
       </PanelFoot>
     </div>
   );
+}
+
+function useAiTicker(running: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) return;
+    let saved = Date.now();
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      const s = useAiStore.getState();
+      s.tick(t);
+      if (t - saved >= 1000) {
+        s.save(t);
+        saved = t;
+      }
+      setNow(t);
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [running]);
+  return now;
 }
 
 function usePosition() {
@@ -286,20 +315,31 @@ function AiPlate() {
   const me = useAiStore((s) => s.me);
   const level = useAiStore((s) => s.level);
   const thinking = useAiStore((s) => s.thinking);
+  const clock = useAiStore((s) => s.clock);
+  const reviewOpen = useReviewOpen();
   const material = usePosition();
   const ai: Color = me === 'w' ? 'b' : 'w';
+  const turn = turnOf(moves);
+  const active = phase === 'playing' && turn === ai;
+  const now = useAiTicker(phase === 'playing' && clock?.runningSince != null);
+  const ms = clock && !reviewOpen ? remaining(clock, ai, turn, now) : null;
   return (
-    <PlayerPlate
-      avatar="ai"
-      name={AI_LEVEL_NAMES[level]}
-      tag={`ИИ · уровень ${level}`}
-      active={phase === 'playing' && turnOf(moves) === ai}
-      color={ai}
-      material={material}
-      thinking={thinking}
-      testId="plate-ai"
-      pos="top"
-    />
+    <>
+      <PlayerPlate
+        avatar="ai"
+        name={AI_LEVEL_NAMES[level]}
+        tag={`ИИ · уровень ${level}`}
+        active={active}
+        color={ai}
+        material={material}
+        thinking={thinking}
+        testId="plate-ai"
+        pos="top"
+      />
+      {ms !== null && (
+        <Clock ms={ms} running={active && clock?.runningSince != null} active={active} label="Часы: ИИ" />
+      )}
+    </>
   );
 }
 
@@ -309,18 +349,29 @@ function MyPlate() {
   const moves = useAiStore((s) => s.moves);
   const phase = useAiStore((s) => s.phase);
   const me = useAiStore((s) => s.me);
+  const clock = useAiStore((s) => s.clock);
+  const reviewOpen = useReviewOpen();
   const material = usePosition();
+  const turn = turnOf(moves);
+  const active = phase === 'playing' && turn === me;
+  const now = useAiTicker(phase === 'playing' && clock?.runningSince != null);
+  const ms = clock && !reviewOpen ? remaining(clock, me, turn, now) : null;
   return (
-    <PlayerPlate
-      avatar={myAvatar}
-      name={myName}
-      tag={`вы · ${me === 'w' ? 'белые' : 'чёрные'}`}
-      active={phase === 'playing' && turnOf(moves) === me}
-      color={me}
-      material={material}
-      testId="plate-me"
-      pos="bottom"
-    />
+    <>
+      <PlayerPlate
+        avatar={myAvatar}
+        name={myName}
+        tag={`вы · ${me === 'w' ? 'белые' : 'чёрные'}`}
+        active={active}
+        color={me}
+        material={material}
+        testId="plate-me"
+        pos="bottom"
+      />
+      {ms !== null && (
+        <Clock ms={ms} running={active && clock?.runningSince != null} active={active} label="Часы: вы" />
+      )}
+    </>
   );
 }
 
@@ -460,9 +511,11 @@ function AiResult() {
   const me = useAiStore((s) => s.me);
   const plies = useAiStore((s) => s.moves.length);
   const takebacks = useAiStore((s) => s.takebacks);
+  const preset = useAiStore((s) => s.preset);
   const canReview = useCanReview();
   const { title, detail } = aiResultText(result, endReason, me);
-  const meta = [movesMeta(plies, 'без часов'), takebacks > 0 ? `Отмен: ${takebacks}` : null].filter(Boolean).join(' · ');
+  const controlLabel = preset === 'none' ? 'без часов' : (presetById(preset)?.label ?? 'без часов');
+  const meta = [movesMeta(plies, controlLabel), takebacks > 0 ? `Отмен: ${takebacks}` : null].filter(Boolean).join(' · ');
   return (
     <ResultCard title={title} ribbon={title !== 'Поражение'} detail={detail} meta={meta}>
       <ReviewButton />
