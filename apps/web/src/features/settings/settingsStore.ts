@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import type { NotationStyle } from '@/features/game/notation';
 
 /** Настройки игры (UX/UI §6). В v1.0 живут только в localStorage. */
 export interface GameSettings {
@@ -9,17 +10,26 @@ export interface GameSettings {
   autoQueen: boolean;
   /** Предходы: ход, запланированный во время хода соперника (CHE-62). По умолчанию выкл. */
   premoves: boolean;
+  /** Нотация ходов: значки фигур (♘f3) или русские буквы (Кf3) (CHE-87). */
+  notation?: NotationStyle;
 }
 
 interface SettingsState extends GameSettings {
+  notation: NotationStyle;
   setShowMoves: (on: boolean) => void;
   setAutoQueen: (on: boolean) => void;
   setPremoves: (on: boolean) => void;
+  setNotation: (notation: NotationStyle) => void;
   setSettings: (s: GameSettings) => void;
 }
 
 export const SETTINGS_KEY = 'chess.settings';
-export const DEFAULT_SETTINGS: GameSettings = { showMoves: true, autoQueen: false, premoves: false };
+export const DEFAULT_SETTINGS: Required<GameSettings> = {
+  showMoves: true,
+  autoQueen: false,
+  premoves: false,
+  notation: 'figurine',
+};
 
 export const useSettings = create<SettingsState>()(
   persist(
@@ -28,15 +38,22 @@ export const useSettings = create<SettingsState>()(
       setShowMoves: (showMoves) => set({ showMoves }),
       setAutoQueen: (autoQueen) => set({ autoQueen }),
       setPremoves: (premoves) => set({ premoves }),
-      setSettings: ({ showMoves, autoQueen, premoves }) => set({ showMoves, autoQueen, premoves }),
+      setNotation: (notation) => set({ notation }),
+      setSettings: ({ showMoves, autoQueen, premoves, notation }) =>
+        set((s) => ({ showMoves, autoQueen, premoves, notation: notation ?? s.notation })),
     }),
     {
       name: SETTINGS_KEY,
-      // v1 хранила только autoQueen, v2 добавила premoves; недостающие поля берутся из DEFAULT_SETTINGS при слиянии.
-      version: 2,
+      // v1 хранила только autoQueen, v2 добавила premoves, v3 — notation; недостающие поля берутся из DEFAULT_SETTINGS.
+      version: 3,
       migrate: (saved) => ({ ...DEFAULT_SETTINGS, ...(saved as Partial<GameSettings>) }),
       storage: createJSONStorage(() => localStorage),
-      partialize: (s): GameSettings => ({ showMoves: s.showMoves, autoQueen: s.autoQueen, premoves: s.premoves }),
+      partialize: (s): Required<GameSettings> => ({
+        showMoves: s.showMoves,
+        autoQueen: s.autoQueen,
+        premoves: s.premoves,
+        notation: s.notation,
+      }),
     },
   ),
 );
