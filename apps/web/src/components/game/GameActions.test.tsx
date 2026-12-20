@@ -1,6 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CONFIRM_ARM_MS, CONFIRM_TIMEOUT_MS } from './ConfirmButton';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { AgreeDrawButton, DrawOfferNotice, OfferDrawButton, ResignButton } from './GameActions';
 
 describe('ResignButton — вопрос «Вы уверены, что хотите сдаться?» (CHE-72)', () => {
@@ -73,46 +72,32 @@ describe('ничья', () => {
     expect(onDecline).toHaveBeenCalledTimes(1);
   });
 
-  it('вдвоём: ничья по согласию тоже в 2 клика', () => {
-    vi.useFakeTimers();
+  it('вдвоём (CHE-122): клик по «Ничья» открывает модалку «Вопрос» без смены текста кнопки; «Да» соглашается, «Нет» отменяет', () => {
     const onAgree = vi.fn();
-    render(<AgreeDrawButton onAgree={onAgree} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ничья' }));
-    expect(onAgree).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(CONFIRM_ARM_MS));
-    fireEvent.click(screen.getByRole('button', { name: 'Оба согласны?' }));
-    expect(onAgree).toHaveBeenCalledTimes(1);
-    vi.useRealTimers();
-  });
-});
-
-describe('ConfirmButton — 2 клика (ничья вдвоём)', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
-
-  it('случайный двойной клик не срабатывает', () => {
-    const onAgree = vi.fn();
-    render(<AgreeDrawButton onAgree={onAgree} />);
+    render(<AgreeDrawButton turn="w" onAgree={onAgree} />);
     const btn = screen.getByRole('button', { name: 'Ничья' });
     fireEvent.click(btn);
-    fireEvent.click(btn);
+    expect(btn).toHaveTextContent('Ничья');
     expect(onAgree).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('alertdialog', { name: 'Белые предлагают ничью. Чёрные, согласны?' });
+    expect(dialog).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Нет' }));
+    expect(onAgree).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    fireEvent.click(btn);
+    fireEvent.click(screen.getByRole('button', { name: 'Да' }));
+    expect(onAgree).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
-  it('без второго клика кнопка возвращается сама', () => {
-    render(<AgreeDrawButton onAgree={vi.fn()} />);
+  it('вдвоём (CHE-122): ход чёрных — спрашивает белых, Esc закрывает без автосброса', () => {
+    const onAgree = vi.fn();
+    render(<AgreeDrawButton turn="b" onAgree={onAgree} />);
     fireEvent.click(screen.getByRole('button', { name: 'Ничья' }));
-    act(() => vi.advanceTimersByTime(CONFIRM_TIMEOUT_MS));
-    expect(screen.getByRole('button', { name: 'Ничья' })).toBeInTheDocument();
-  });
-
-  it('Esc и уход фокуса отменяют подтверждение', () => {
-    render(<AgreeDrawButton onAgree={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ничья' }));
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Оба согласны?' }), { key: 'Escape' });
-    expect(screen.getByRole('button', { name: 'Ничья' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Ничья' }));
-    fireEvent.blur(screen.getByRole('button', { name: 'Оба согласны?' }));
-    expect(screen.getByRole('button', { name: 'Ничья' })).toBeInTheDocument();
+    const dialog = screen.getByRole('alertdialog', { name: 'Чёрные предлагают ничью. Белые, согласны?' });
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(onAgree).not.toHaveBeenCalled();
   });
 });
