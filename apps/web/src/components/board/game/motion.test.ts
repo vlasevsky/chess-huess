@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrivalMs, captureDelayMs, CHECK_PULSE_MS, DROP_SETTLE_MS, DUST_MS, LAND_MS, MATE_FADE_MS, MATE_FLASH_MS, moveDurationMs, MOVE_MAX_MS, MOVE_MIN_MS, QUAKE_MS, SPARK_MS } from './motion';
+import { arrivalMs, CAPTURE_FADE_MS, captureDelayMs, CHECK_PULSE_MS, DROP_SETTLE_MS, DUST_MS, LAND_MS, MATE_FADE_MS, MATE_FLASH_MS, moveDurationMs, MOVE_MAX_MS, MOVE_MIN_MS, QUAKE_MS, SPARK_MS } from './motion';
 import { boardSquares, squareToView, viewToSquare } from './coords';
 
 describe('motion', () => {
@@ -11,10 +11,13 @@ describe('motion', () => {
     }
   });
 
-  it('взятая фигура исчезает сразу после дропа и ближе к концу перелёта иначе', () => {
+  it('взятая фигура исчезает не позже приземления бьющей (CHE-83)', () => {
     expect(captureDelayMs('d1', 'd7', true)).toBe(0);
-    expect(captureDelayMs('d1', 'd7', false)).toBeGreaterThan(0);
-    expect(captureDelayMs('d1', 'd7', false)).toBeLessThan(moveDurationMs('d1', 'd7'));
+    expect(captureDelayMs('d1', 'd7', true) + CAPTURE_FADE_MS).toBeLessThanOrEqual(arrivalMs('d1', 'd7', true));
+    for (const [f, t] of [['e2', 'e3'], ['d1', 'd7'], ['a1', 'h8']] as const) {
+      expect(captureDelayMs(f, t, false)).toBeGreaterThan(0);
+      expect(captureDelayMs(f, t, false) + CAPTURE_FADE_MS).toBeLessThanOrEqual(arrivalMs(f, t, false));
+    }
   });
 });
 
