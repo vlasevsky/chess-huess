@@ -84,10 +84,12 @@ describe('онлайн-реванш на карточке итога и в ра�
     expect(await within(card()).findByRole('button', { name: 'Реванш' })).toBeEnabled();
   });
 
-  it('предложение соперника: баннер с ником, «Принять реванш» / «Отклонить»; отзыв убирает их', async () => {
+  it('предложение соперника: баннер с ником и кнопками «Принять»/«Отклонить»; отзыв убирает их', async () => {
     await open();
     ev({ type: 'rematch_offer', by: 'b' });
-    expect(banner()).toHaveTextContent('Тихий Филин предлагает реванш');
+    expect(banner()).toHaveTextContent('Тихий Филин зовёт на реванш');
+    expect(within(banner()!).getByRole('button', { name: 'Принять' })).toBeEnabled();
+    expect(within(banner()!).getByRole('button', { name: 'Отклонить' })).toBeEnabled();
     const accept = within(card()).getByRole('button', { name: 'Принять реванш' });
     expect(accept).toHaveClass('gold');
     vi.mocked(api.rematch).mockResolvedValueOnce(game({ rematchGameId: 'g2' }));
@@ -95,6 +97,22 @@ describe('онлайн-реванш на карточке итога и в ра�
     expect(api.rematch).toHaveBeenCalledWith('g1', 'accept');
     // Ответ — старая партия с rematchGameId: переходим в новую.
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/play/g2'));
+  });
+
+  it('устаревший resync после game_over не стирает отправленный rematch offer', async () => {
+    await open();
+    let resolveResync!: (v: { game: Game; moves: Move[] }) => void;
+    vi.mocked(api.getGame).mockReturnValueOnce(new Promise((r) => { resolveResync = r; }));
+    // Пришёл game_over → запустился фоновый resync, игрок успел нажать «Реванш».
+    ev({ type: 'game_over', game: game() });
+    vi.mocked(api.rematch).mockResolvedValueOnce(game({ rematchOfferBy: 'w' }));
+    fireEvent.click(within(card()).getByRole('button', { name: 'Реванш' }));
+    await within(card()).findByRole('status');
+    // Запоздалый GET вернул старую партию без rematchOfferBy — состояние «Ждём ответа» сохраняется.
+    await act(async () => {
+      resolveResync({ game: game({ rematchOfferBy: null }), moves: MOVES });
+    });
+    expect(within(card()).getByRole('status')).toHaveTextContent('Ждём ответа соперника…');
   });
 
   it('отзыв предложения соперником — снова «Реванш»', async () => {
@@ -151,9 +169,9 @@ describe('онлайн-реванш на карточке итога и в ра�
     expect(screen.getByRole('heading', { name: 'Разбор партии' })).toBeInTheDocument();
     expect(subscribed).toEqual(['g1']);
     ev({ type: 'rematch_offer', by: 'b' });
-    expect(banner()).toHaveTextContent('Тихий Филин предлагает реванш');
+    expect(banner()).toHaveTextContent('Тихий Филин зовёт на реванш');
     expect(screen.getByRole('button', { name: 'Принять реванш' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Отклонить' })).toBeInTheDocument();
+    expect(within(banner()!).getByRole('button', { name: 'Отклонить' })).toBeInTheDocument();
   });
 
   it('отменённая партия — реванша нет', async () => {

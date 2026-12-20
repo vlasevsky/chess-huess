@@ -101,10 +101,15 @@ function errorCode(e: unknown): string {
   return e instanceof ApiRequestError ? e.code : 'network';
 }
 
+/** Монотонный счётчик мутаций состояния: защищает свежие события/реванш от устаревшего `resync()`. */
+let stateVersion = 0;
+const bumpVersion = () => ++stateVersion;
+
 export const useOnlineStore = create<OnlineState>((set, get) => ({
   ...initial,
 
   open: async (gameId, code) => {
+    bumpVersion();
     set({ ...initial, gameId, code });
     try {
       const me = await api.me();
@@ -201,9 +206,12 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
   rematch: async (action) => {
     const { gameId, game, me, rematchBusy } = get();
     if (!gameId || !game || rematchBusy) return;
+    bumpVersion();
     set({ rematchBusy: true });
     try {
       const next = await api.rematch(gameId, action);
+      if (get().gameId !== gameId) return;
+      bumpVersion();
       set({
         game: next,
         rematchBusy: false,
@@ -219,8 +227,11 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
   resync: async () => {
     const { gameId, phase } = get();
     if (!gameId || phase === 'invite' || phase === 'error' || phase === 'loading') return;
+    const version = stateVersion;
     try {
       const { game, moves } = await api.getGame(gameId);
+      // Пока летел GET, пришло более свежее событие или мутация (например, rematch/offer) — не затираем её.
+      if (stateVersion !== version || get().gameId !== gameId) return;
       set({ game, moves, phase: phaseOf(game), synced: get().synced + 1 });
     } catch {
       // сеть: попробуем при следующем событии/переподключении
@@ -231,6 +242,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     noteServerNow(e.serverNow);
     const { game, moves } = get();
     if (!game) return;
+    bumpVersion();
     switch (e.type) {
       case 'move': {
         if (e.move.ply <= moves.length) return; // свой ход уже применён оптимистично
@@ -273,5 +285,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
   },
 
   setSocket: (socket) => set({ socket }),
-  reset: () => set(initial),
+  reset: () => {
+    bumpVersion();
+    set(initial);
+  },
 }));
