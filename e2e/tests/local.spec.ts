@@ -47,7 +47,7 @@ test('вдвоём: детский мат 5+0 — часы, перезагруз
   await expect(clock(page, 'белые')).toHaveText(frozen);
   if (SHOTS) await page.screenshot({ path: 'screenshots/local-mate.png' });
 
-  await result(page).getByRole('button', { name: 'Новая партия' }).click();
+  await result(page).getByRole('button', { name: 'Реванш' }).click();
   await expect(result(page)).toHaveCount(0);
   await expect(status(page)).toHaveText('Ход белых');
   await expect(moveList(page)).toHaveText('Ходов пока нет');
@@ -65,7 +65,7 @@ test('вдвоём без лимита: сдача и ничья по согла
   // Сдаётся сторона, чей ход.
   await expect(result(page)).toContainText('Чёрные сдались');
 
-  await result(page).getByRole('button', { name: 'Новая партия' }).click();
+  await result(page).getByRole('button', { name: 'Реванш' }).click();
   await play(page, 'd2d4');
   await page.getByRole('button', { name: 'Ничья' }).click();
   await page.waitForTimeout(400);

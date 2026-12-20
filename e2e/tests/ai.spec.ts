@@ -41,11 +41,11 @@ test('ИИ: мат в один ход из сохранённой партии',
   expect(await page.evaluate(() => localStorage.getItem('chess.ai'))).toBeNull();
   if (SHOTS) await page.screenshot({ path: 'screenshots/ai-mate.png' });
 
-  // «Ещё партию» — новая партия с начальной позиции.
-  await result(page).getByRole('button', { name: 'Ещё партию' }).click();
+  // «Реванш» — новая партия с противоположным цветом (CHE-76).
+  await result(page).getByRole('button', { name: 'Реванш' }).click();
   await expect(result(page)).toHaveCount(0);
-  await expect(square(page, 'e2')).toHaveAccessibleName('e2, белый пешка');
-  await expect(status(page)).toHaveText('Ваш ход');
+  await expect(square(page, 'e7')).toHaveAccessibleName('e7, чёрный пешка');
+  await expect(status(page)).toHaveText('Ваш ход', { timeout: 20_000 });
 });
 
 test('ИИ: партия белыми с ответами движка, перезагрузка и сдача', async ({ page }) => {
@@ -78,8 +78,8 @@ test('ИИ: партия белыми с ответами движка, пере
   await expect(result(page)).toContainText('Вы сдались');
   await expect(status(page)).toHaveText('Партия окончена');
 
-  // «Сменить уровень» — назад к настройке.
-  await result(page).getByRole('button', { name: 'Сменить уровень' }).click();
+  // «Новая партия» — назад к настройке (CHE-76).
+  await result(page).getByRole('button', { name: 'Новая партия' }).click();
   await expect(form).toBeVisible();
 });
 
