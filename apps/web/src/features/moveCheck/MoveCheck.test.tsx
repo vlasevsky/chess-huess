@@ -88,11 +88,12 @@ describe('«Проверка хода» против ИИ', () => {
     for (const s of consoleSpy) expect(s).not.toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem(checkKey(useAiStore.getState().gameId, 'w'))!)).toEqual({ v: 1, ply: 0, cls: 'excellent' });
 
-    // Мой следующий ход убирает бейдж; проверка остаётся использованной.
+    // Мой следующий ход убирает бейдж на доске; проверка остаётся использованной, а бейдж в списке ходов живёт до конца партии (CHE-92).
     bestMove.mockResolvedValue('b8c6');
     square('g1');
     square('f3');
     expect(document.querySelector('.rate-badge')).toBeNull();
+    expect(screen.getByTestId('move-badge-1')).toBeInTheDocument();
     expect(reviewButton()).toHaveTextContent('Использовано');
   });
 

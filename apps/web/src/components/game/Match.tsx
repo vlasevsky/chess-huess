@@ -1,7 +1,7 @@
 'use client';
 
 import type { AvatarId, Color } from '@chess/contract';
-import type { Material } from '@chess/chess-core';
+import { MOVE_BADGE, type Material } from '@chess/chess-core';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useBoardTheme } from '@/components/board/theme';
 import { useBoardStore } from '@/components/board/game/boardStore';
@@ -9,6 +9,7 @@ import { Avatar } from '@/components/profile/Avatar';
 import { CloseIcon, FlipIcon, OrbIcon } from '@/components/ui/icons';
 import { formatClock, LOW_TIME_MS } from '@/features/local/clock';
 import { formatSan } from '@/features/game/notation';
+import { useMoveCheck } from '@/features/moveCheck/moveCheckStore';
 import { useSettings } from '@/features/settings/settingsStore';
 import { PlateMaterial } from './Material';
 import { useResultView } from './resultView';
@@ -142,6 +143,8 @@ export function MoveList({
 }) {
   const ref = useRef<HTMLOListElement>(null);
   const notation = useSettings((s) => s.notation);
+  const wCheck = useMoveCheck((s) => (s.gameId ? s.slots.w.result : null));
+  const bCheck = useMoveCheck((s) => (s.gameId ? s.slots.b.result : null));
   useEffect(() => {
     const el = ref.current;
     if (el && activePly == null) el.scrollTop = el.scrollHeight;
@@ -153,10 +156,23 @@ export function MoveList({
     const cls = `m${curPly === ply ? ' cur' : ''}`;
     if (!san) return <span className={cls} />;
     const text = formatSan(san, notation);
-    if (!onSelectPly) return <span className={cls}>{text}</span>;
+    const zeroPly = ply - 1;
+    const checked = wCheck?.ply === zeroPly ? wCheck : bCheck?.ply === zeroPly ? bCheck : null;
+    const badge = checked ? MOVE_BADGE[checked.cls] : null;
+    const content = (
+      <>
+        <span>{text}</span>
+        {badge && (
+          <span className="rmark move-badge" data-rate={badge.rate} title={badge.label} data-testid={`move-badge-${ply}`}>
+            {badge.mark}
+          </span>
+        )}
+      </>
+    );
+    if (!onSelectPly) return <span className={cls}>{content}</span>;
     return (
       <button type="button" className={`${cls} m-btn`} onClick={() => onSelectPly(ply)}>
-        {text}
+        {content}
       </button>
     );
   };
