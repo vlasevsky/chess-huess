@@ -418,8 +418,33 @@ describe('summarizeGame', () => {
     expect(summarizeGame(a, pgn).w.title).toBe('trap_master');
   });
 
-  it('все 10 титулов названы', () => {
-    expect(Object.keys(TITLES)).toHaveLength(10);
+  it('все 11 титулов названы', () => {
+    expect(Object.keys(TITLES)).toHaveLength(11);
+  });
+
+  it('CHE-96: партия из 4 книжных ходов не даёт точность 99%; classCounts покрывает 11 классов', () => {
+    const pgn = '[Result "1/2-1/2"]\n\n1. e4 e5 2. Nf3 Nc6 1/2-1/2';
+    const a = analysisFor(pgn, [cp(0), cp(0), cp(0), cp(0), cp(0)], [], {
+      1: 'book', 2: 'book', 3: 'book', 4: 'book',
+    });
+    const s = summarizeGame(a, pgn);
+    expect(s.w.accuracy).toBe(0);
+    expect(s.b.accuracy).toBe(0);
+    expect(s.w.classCounts.book).toBe(2);
+    expect(s.b.classCounts.book).toBe(2);
+    expect(Object.keys(s.w.classCounts)).toHaveLength(11);
+  });
+
+  it('CHE-96: great → «Искра гения», 3+ miss → «Упустивший удачу», keyMoments включает great и miss', () => {
+    const pgn = '[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0';
+    const evals = Array.from({ length: 7 }, () => cp(0));
+    const withGreat = analysisFor(pgn, evals, [], { 1: 'great' });
+    expect(summarizeGame(withGreat, pgn).w.title).toBe('spark');
+    expect(keyMoments(withGreat).some((k) => k.classification === 'great')).toBe(true);
+
+    const withMisses = analysisFor(pgn, evals, [], { 1: 'miss', 3: 'miss', 5: 'miss' });
+    expect(summarizeGame(withMisses, pgn).w.title).toBe('missed_chance');
+    expect(keyMoments(withMisses).filter((k) => k.classification === 'miss')).toHaveLength(3);
   });
 
   it('PGN не совпадает с разбором — ошибка', () => {

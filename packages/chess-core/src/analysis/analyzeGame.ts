@@ -67,7 +67,9 @@ export async function analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<An
         onlyMove,
         isSacrifice: !onlyMove && isSacrifice(m.fenBefore, m.uci, after.lines[0] ?? []),
       });
-      acc[m.color].push(moveAccuracy(moveLoss(evalBefore, evalAfter, m.color).loss));
+      if (classification !== 'book' && classification !== 'forced') {
+        acc[m.color].push(moveAccuracy(moveLoss(evalBefore, evalAfter, m.color).loss));
+      }
       return {
         ply: m.ply,
         evalBefore,
@@ -83,7 +85,10 @@ export async function analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<An
       engine: ENGINE_NAME,
       depth,
       moves,
-      accuracy: { w: sideAccuracy(acc.w), b: sideAccuracy(acc.b) },
+      accuracy: {
+        w: acc.w.length > 0 ? sideAccuracy(acc.w) : 0,
+        b: acc.b.length > 0 ? sideAccuracy(acc.b) : 0,
+      },
       createdAt: new Date().toISOString(),
     };
   } finally {
