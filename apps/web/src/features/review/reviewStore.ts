@@ -40,6 +40,8 @@ export interface ReviewState {
   ply: number;
   /** Модалка карточки открыта. */
   shareOpen: boolean;
+  /** Режим пошагового прохода по ключевым моментам (CHE-134). */
+  keyMode: boolean;
 
   /** Партия закончилась: запомнить и сразу начать разбор в фоне. Та же партия — ничего. */
   prepare: (game: ReviewGame) => void;
@@ -51,6 +53,9 @@ export interface ReviewState {
   go: (where: NavTarget) => void;
   setPly: (ply: number) => void;
   setShareOpen: (open: boolean) => void;
+  enterKeyMoments: () => void;
+  stepKeyMoment: (delta: -1 | 1) => void;
+  exitKeyMoments: () => void;
 }
 
 const empty = {
@@ -65,6 +70,7 @@ const empty = {
   open: false,
   ply: 0,
   shareOpen: false,
+  keyMode: false,
 };
 
 let running: AbortController | null = null;
@@ -126,13 +132,37 @@ export const useReviewStore = create<ReviewState>((set, get) => {
       set(empty);
     },
     go: (where) => {
-      const { game, ply } = get();
-      if (game) set({ ply: navigate(ply, game.plies.length, where) });
+      const { game, ply, moments } = get();
+      if (!game) return;
+      const next = navigate(ply, game.plies.length, where);
+      const stillKey = get().keyMode && moments.some((m) => m.ply === next);
+      set({ ply: next, keyMode: stillKey });
     },
     setPly: (ply) => {
-      const { game } = get();
-      if (game) set({ ply: Math.max(0, Math.min(game.plies.length, ply)) });
+      const { game, moments } = get();
+      if (!game) return;
+      const clamped = Math.max(0, Math.min(game.plies.length, ply));
+      const stillKey = get().keyMode && moments.some((m) => m.ply === clamped);
+      set({ ply: clamped, keyMode: stillKey });
     },
     setShareOpen: (shareOpen) => set({ shareOpen }),
+    enterKeyMoments: () => {
+      const { moments } = get();
+      if (moments.length === 0) return;
+      set({ keyMode: true, ply: moments[0]!.ply });
+    },
+    stepKeyMoment: (delta) => {
+      const { moments, ply } = get();
+      if (moments.length === 0) return;
+      const idx = moments.findIndex((m) => m.ply === ply);
+      const nextIdx = idx < 0 ? 0 : idx + delta;
+      if (nextIdx >= moments.length) {
+        set({ keyMode: false });
+        return;
+      }
+      if (nextIdx < 0) return;
+      set({ keyMode: true, ply: moments[nextIdx]!.ply });
+    },
+    exitKeyMoments: () => set({ keyMode: false }),
   };
 });

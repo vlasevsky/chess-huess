@@ -266,6 +266,47 @@ function ReviewMoveList() {
   );
 }
 
+/** Полоса режима «Ключевые моменты» над карточкой хода (CHE-134). */
+function KeyMomentsBar() {
+  const status = useReviewStore((s) => s.status);
+  const moments = useReviewStore((s) => s.moments);
+  const keyMode = useReviewStore((s) => s.keyMode);
+  const ply = useReviewStore((s) => s.ply);
+  if (status !== 'done') return null;
+  if (moments.length === 0) {
+    return (
+      <p className="review-note" data-testid="key-moments-empty">
+        Ровная партия без серьёзных ошибок
+      </p>
+    );
+  }
+  const store = useReviewStore.getState();
+  if (!keyMode) {
+    return (
+      <button type="button" className="btn block" data-testid="key-moments-enter" onClick={() => store.enterKeyMoments()}>
+        Ключевые моменты ({moments.length})
+      </button>
+    );
+  }
+  const idx = Math.max(0, moments.findIndex((m) => m.ply === ply));
+  const isLast = idx >= moments.length - 1;
+  return (
+    <div className="offer rv-keybar" role="region" aria-label="Ключевые моменты" data-testid="key-moments-bar">
+      <p>
+        Ключевой момент {idx + 1} из {moments.length}
+      </p>
+      <div className="row">
+        <button type="button" className="btn" disabled={idx <= 0} onClick={() => store.stepKeyMoment(-1)}>
+          Назад
+        </button>
+        <button type="button" className="btn gold" onClick={() => (isLast ? store.exitKeyMoments() : store.stepKeyMoment(1))}>
+          {isLast ? 'Смотреть всю партию' : 'Дальше'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Текущий ход: значок, «22… Qb3 Зевок», ниже «→ Лучше: Na3». */
 function CurrentMove() {
   const ply = useReviewStore((s) => s.ply);
@@ -388,6 +429,7 @@ export function ReviewPanel({
         <AnalysisBlock />
         <ReviewChips />
         <ReviewMoveList />
+        <KeyMomentsBar />
         <CurrentMove />
         <NavRow />
       </PanelBody>
