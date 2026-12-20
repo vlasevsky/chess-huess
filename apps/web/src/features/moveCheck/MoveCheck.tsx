@@ -5,6 +5,7 @@ import type { Color, FEN } from '@chess/contract';
 import { useEffect, useMemo } from 'react';
 import { useBoardStore, type BoardMark } from '@/components/board/game/boardStore';
 import { LensIcon } from '@/components/ui/icons';
+import { useReviewStore } from '@/features/review/reviewStore';
 import { FREE_CHECKS, useMoveCheck, type CheckSlot } from './moveCheckStore';
 
 /** Ход партии: проверке нужен только UCI. */
@@ -52,10 +53,12 @@ export function useMoveCheckGame(
   const boundId = useMoveCheck((s) => s.gameId);
   const w = useMoveCheck((s) => s.slots.w.result);
   const b = useMoveCheck((s) => s.slots.b.result);
+  const reviewOpen = useReviewStore((s) => s.open);
 
   useEffect(() => {
     const marks: BoardMark[] = [];
-    if (gameId && boundId === gameId) {
+    // В Game Review доска показывает собственные бейджи разбора — не дублируем и не залипаем (CHE-82).
+    if (!reviewOpen && gameId && boundId === gameId) {
       for (const [color, r] of [['w', w], ['b', b]] as const) {
         if (!sides.includes(color) || !r || !badgeVisible(r.ply, moves.length) || colorOfPly(r.ply, initialFen) !== color) continue;
         const badge = MOVE_BADGE[r.cls];
@@ -63,7 +66,7 @@ export function useMoveCheckGame(
       }
     }
     useBoardStore.getState().setMarks(marks);
-  }, [gameId, boundId, w, b, moves, initialFen, sides]);
+  }, [reviewOpen, gameId, boundId, w, b, moves, initialFen, sides]);
 
   useEffect(() => () => useBoardStore.getState().setMarks([]), []);
 }
@@ -105,6 +108,7 @@ export function MoveCheckSlot({
     void useMoveCheck.getState().check(side, { fenBefore, uci: moves[ply]!.uci, ply });
   };
 
+  const usedBadge = slot?.result ? MOVE_BADGE[slot.result.cls] : null;
   const note = used
     ? 'Полный разбор откроется после партии.'
     : failed
@@ -129,6 +133,11 @@ export function MoveCheckSlot({
         </span>
         <span className="cnt">{used ? `${FREE_CHECKS}/${FREE_CHECKS}` : `${FREE_CHECKS}/${FREE_CHECKS} бесплатно`}</span>
       </button>
+      {usedBadge && (
+        <p className="review-note" data-testid="move-check-verdict">
+          Оценка хода: <b>{usedBadge.mark} {usedBadge.label}</b>
+        </p>
+      )}
       {note && (
         <p className={`review-note${failed ? ' error' : ''}`} id="review-note" role={failed ? 'alert' : undefined}>
           {note}

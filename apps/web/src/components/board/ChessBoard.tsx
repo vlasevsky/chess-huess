@@ -208,9 +208,9 @@ function Marks() {
             style={{ '--rate': `var(--rate-${m.rate})`, transform: `translate(${col * 100}%, ${row * 100}%)` } as CSSProperties}
           >
             <span className={`cb-mark-flash${m.rate === 'brilliant' ? ' bright' : ''}`} aria-hidden />
-            <div className={`rate-badge ${m.rate}`} role="status">
+            <div className={`rate-badge ${m.rate}`} role="status" title={`${m.mark} ${m.label}`}>
               <b aria-hidden>{m.mark}</b>
-              {m.label}
+              <span className="visually-hidden">{m.label}</span>
             </div>
           </div>
         );

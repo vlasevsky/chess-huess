@@ -212,43 +212,41 @@ button { cursor: pointer; }
     filter var(--t-vfx) var(--ease-out) calc(var(--fall-delay, 0ms) + 120ms);
 }
 
-/* ════════ Бейдж «Проверки хода» над клеткой (CHE-44, docs/design/match.md) ════════ */
-.cb-marks { position: absolute; inset: var(--inset); z-index: 0; pointer-events: none; }
+/* ════════ Бейдж «Проверки хода» в углу клетки (CHE-82: не закрывает соседние клетки) ════════ */
+.cb-marks { position: absolute; inset: var(--inset); z-index: 2; pointer-events: none; }
 .cb-mark-cell { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; }
 .rate-badge {
   position: absolute;
-  left: 50%;
-  bottom: 78%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px 4px 4px;
-  border-radius: 999px;
-  white-space: nowrap;
-  font: 700 15px/1 var(--font-ui);
+  top: 4%;
+  right: 4%;
+  display: grid;
+  place-items: center;
+  width: 34%;
+  height: 34%;
+  min-width: 22px;
+  min-height: 22px;
+  border-radius: 50%;
+  font: 700 13px/1 var(--font-ui);
   color: var(--rate-on-light);
   background: var(--rate);
-  border: 2px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), 0 0 18px color-mix(in srgb, var(--rate) 70%, transparent);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5), 0 0 12px color-mix(in srgb, var(--rate) 65%, transparent);
   animation: badge-in var(--t-vfx) var(--ease-out);
 }
-/* Значок и слово на тёмных оценках (!, ??) — белые, на светлых — тёмные (контраст, review.md). */
+/* Значок на тёмных оценках (!, ??) — белый, на светлых — тёмный (контраст, review.md). */
 .rate-badge.great, .rate-badge.blunder { color: var(--rate-on-dark); }
-.rate-badge b { display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.18); font-size: 15px; }
-.rate-badge::after { content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); border: 7px solid transparent; border-top-color: rgba(255, 255, 255, 0.85); }
-@keyframes badge-in { from { transform: translate(-50%, 40%) scale(0.6); opacity: 0; } }
-/* Вспышка цвета оценки на клетке; у «Блестящего» ярче и шире. */
+.rate-badge b { display: grid; place-items: center; font-size: inherit; line-height: 1; }
+@keyframes badge-in { from { transform: scale(0.5); opacity: 0; } }
+/* Вспышка оценки внутри клетки, не перекрывая соседние клетки и не перекрашивая фигуру. */
 .cb-mark-flash {
   position: absolute;
-  inset: -20%;
-  border-radius: 50%;
+  inset: 0;
   opacity: 0;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--rate) 75%, transparent), transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--rate) 55%, transparent), transparent);
   animation: mark-flash var(--t-vfx) var(--ease-out);
 }
-.cb-mark-flash.bright { inset: -45%; background: radial-gradient(closest-side, var(--rate), color-mix(in srgb, var(--rate) 40%, transparent) 55%, transparent); }
-@keyframes mark-flash { 0% { opacity: 0; transform: scale(0.6); } 35% { opacity: 1; } 100% { opacity: 0; transform: scale(1.15); } }
+.cb-mark-flash.bright { background: radial-gradient(closest-side, color-mix(in srgb, var(--rate) 75%, transparent), transparent); }
+@keyframes mark-flash { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: 0; } }
 
 /* ════════ VFX хода (CHE-39): накладки под и над слоем фигур, ключ — полуход ════════ */
 .cb-fx { position: absolute; inset: var(--inset); pointer-events: none; }
