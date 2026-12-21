@@ -93,6 +93,15 @@ class AccountApiTest extends IntegrationTest {
     }
 
     @Test
+    void passwordLongerThanBcryptLimitIsRejected() throws Exception {
+        String name = unique();
+        send("/api/v1/auth/register", "{\"email\":\"%s@example.com\",\"password\":\"%s\",\"username\":\"%s\"}"
+                .formatted(name, "я".repeat(40), name), ip())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("invalid_params"));
+    }
+
+    @Test
     void accountChangesUsername() throws Exception {
         String name = unique();
         JsonNode me = register(name, ip());
