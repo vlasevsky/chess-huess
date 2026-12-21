@@ -631,7 +631,7 @@ export function ReviewPanel({
                 data-testid="review-next-error"
                 onClick={() => useReviewStore.getState().nextKeyMoment()}
               >
-                Следующая ошибка{momentIdx >= 0 ? ` (${momentIdx + 1}/${moments.length})` : ` (${moments.length})`}
+                Следующий момент{momentIdx >= 0 ? ` (${momentIdx + 1}/${moments.length})` : ` (${moments.length})`}
               </button>
               <button
                 ref={shareRef}
