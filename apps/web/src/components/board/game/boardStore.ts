@@ -5,6 +5,7 @@ import { applyUci, initialPieces, type BoardPiece, type PieceColor } from './boa
 import { emitBoardMove } from './boardEvents';
 import { clearDropped, isDropPending, markDropped, wasDropped } from './drop';
 import { arrivalMs } from './motion';
+import { playChessSound } from '@/features/sound/sounds';
 
 /** Ход для доски: UCI + SAN (по SAN видно шах и мат). */
 export type BoardMove = readonly [uci: string, san: string];
@@ -188,6 +189,17 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       mate: flagged.mated,
       landsInMs: arrivalMs(from, to, dropped),
     });
+    playChessSound(
+      flagged.mated
+        ? 'mate'
+        : flagged.checked !== null
+          ? 'check'
+          : result.captured !== null
+            ? 'capture'
+            : result.moved.length === 2
+              ? 'castle'
+              : 'move',
+    );
   },
 
   loadMoves: (moves, opts) => {

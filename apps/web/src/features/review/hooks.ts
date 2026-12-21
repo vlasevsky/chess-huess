@@ -51,14 +51,21 @@ export function useReviewScene() {
   const open = useReviewStore((s) => s.open);
   const ply = useReviewStore((s) => s.ply);
   const game = useReviewStore((s) => s.game);
+  const previewLine = useReviewStore((s) => s.previewLine);
   const sceneGen = useBoardStore((s) => s.generation);
   const scenePly = useBoardStore((s) => s.ply);
   useEffect(() => {
     if (!open || !game) return;
     const scene = useBoardStore.getState();
+    if (previewLine) {
+      const base = game.plies.slice(0, previewLine.basePly).map((p) => [p.uci, p.san] as const);
+      const extra = previewLine.moves.slice(0, previewLine.step).map((m) => [m.uci, m.san] as const);
+      scene.loadMoves([...base, ...extra]);
+      return;
+    }
     if (scene.ply === ply) return;
     scene.loadMoves(game.plies.slice(0, ply).map((p) => [p.uci, p.san] as const));
-  }, [open, ply, game, sceneGen, scenePly]);
+  }, [open, ply, game, previewLine, sceneGen, scenePly]);
 }
 
 /** Позиция для плашек (взятые фигуры, перевес): на разборе — выбранного хода. */

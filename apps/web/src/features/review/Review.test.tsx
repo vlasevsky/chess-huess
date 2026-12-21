@@ -92,14 +92,15 @@ describe('экран разбора', () => {
     expect(useReviewStore.getState().ply).toBe(1);
   });
 
-  it('кнопка «Начать разбор» переводит из сводки в пошаговый разбор сразу на 1-й ход, без «Ключевых моментов»', async () => {
+  it('кнопка «Начать разбор» переводит из сводки на первый ключевой момент, в подвале — «Следующая ошибка»', async () => {
     await openDone();
     fireEvent.click(screen.getByTestId('review-start'));
     expect(screen.getByRole('tab', { name: 'По ходам' })).toHaveAttribute('aria-selected', 'true');
-    expect(useReviewStore.getState().ply).toBe(1);
-    expect(current()).toHaveTextContent('1.e4');
-    expect(screen.queryByTestId('key-moments-enter')).toBeNull();
-    expect(screen.queryByTestId('key-moments-bar')).toBeNull();
+    expect(useReviewStore.getState().ply).toBe(3);
+    expect(screen.getByTestId('review-next-error')).toHaveTextContent('Следующая ошибка');
+    fireEvent.click(screen.getByTestId('review-next-error'));
+    expect(useReviewStore.getState().ply).toBe(6);
+    expect(current()).toHaveTextContent('3…♘f6Зевок');
     expect(screen.getByTestId('review-moves').querySelector('li.cur-row')).not.toBeNull();
   });
 
