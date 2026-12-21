@@ -113,6 +113,10 @@ public class Game {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    /** Когда партия закончилась (contract §3 «История и статистика»); null, пока не finished. */
+    @Column(name = "finished_at")
+    private Instant finishedAt;
+
     protected Game() {
     }
 
@@ -158,6 +162,25 @@ public class Game {
         }
         g.clockRunningSince = null;
         g.deadlineAt = now.plus(FIRST_MOVE_TIMEOUT);
+        return g;
+    }
+
+    /**
+     * Законченная партия с ИИ, сыгранная на устройстве (contract §3 «История и статистика»):
+     * {@code id} придумал клиент, ходы и итог уже проверены сервисом.
+     */
+    public static Game savedVsAi(UUID id, UUID userId, String color, short aiLevel, String currentFen, String pgn,
+                                 String result, String endReason, Instant finishedAt, Instant now) {
+        boolean white = "w".equals(color);
+        Game g = create(userId, "vs_ai", white ? userId : null, white ? null : userId, aiLevel, finishedAt);
+        g.id = id;
+        g.status = "finished";
+        g.currentFen = currentFen;
+        g.pgn = pgn;
+        g.result = result;
+        g.endReason = endReason;
+        g.finishedAt = finishedAt;
+        g.updatedAt = now;
         return g;
     }
 
@@ -303,6 +326,7 @@ public class Game {
         this.status = "finished";
         this.result = result;
         this.endReason = endReason;
+        this.finishedAt = now;
         this.drawOfferBy = null;
         this.takebackOfferBy = null;
         this.updatedAt = now;
@@ -397,4 +421,5 @@ public class Game {
     public Instant getDeadlineAt() { return deadlineAt; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+    public Instant getFinishedAt() { return finishedAt; }
 }

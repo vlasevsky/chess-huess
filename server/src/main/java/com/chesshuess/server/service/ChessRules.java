@@ -7,6 +7,7 @@ import com.github.bhlangonijr.chesslib.Side;
 import com.github.bhlangonijr.chesslib.Square;
 import com.github.bhlangonijr.chesslib.move.Move;
 import com.github.bhlangonijr.chesslib.move.MoveList;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -50,14 +51,41 @@ public final class ChessRules {
         return r;
     }
 
-    /** Делает ход в UCI. Пусто, если ход нелегальный (в т.ч. превращение без фигуры). */
-    public Optional<Applied> apply(String uci) {
+    /** Вся партия разом: SAN и позиция после каждого хода, итог по правилам после последнего. */
+    public record Played(List<String> sans, List<String> fens, Status status) {
+    }
+
+    /**
+     * Проигрывает партию от {@code initialFen}. Пусто, если ход нелегальный или сделан после конца
+     * партии. Быстрее цикла из {@link #apply}: тот пересчитывает SAN всей истории на каждом ходу.
+     */
+    public static Optional<Played> play(String initialFen, List<String> ucis) {
+        ChessRules r = new ChessRules(initialFen);
+        List<String> fens = new ArrayList<>(ucis.size());
+        Status status = Status.ONGOING;
+        for (String uci : ucis) {
+            Optional<Move> legal = status.over() ? Optional.empty() : r.legal(uci);
+            if (legal.isEmpty()) {
+                return Optional.empty();
+            }
+            r.board.doMove(legal.get());
+            r.history.add(legal.get());
+            fens.add(r.fen());
+            status = r.status();
+        }
+        return Optional.of(new Played(List.of(r.history.toSanArray()), fens, status));
+    }
+
+    private Optional<Move> legal(String uci) {
         if (uci == null || !UCI.matcher(uci).matches()) {
             return Optional.empty();
         }
-        Optional<Move> legal = board.legalMoves().stream()
-                .filter(m -> m.toString().equals(uci))
-                .findFirst();
+        return board.legalMoves().stream().filter(m -> m.toString().equals(uci)).findFirst();
+    }
+
+    /** Делает ход в UCI. Пусто, если ход нелегальный (в т.ч. превращение без фигуры). */
+    public Optional<Applied> apply(String uci) {
+        Optional<Move> legal = legal(uci);
         if (legal.isEmpty()) {
             return Optional.empty();
         }

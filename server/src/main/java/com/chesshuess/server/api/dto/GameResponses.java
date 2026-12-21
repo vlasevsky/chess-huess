@@ -12,6 +12,16 @@ public final class GameResponses {
     public record MakeMove(GameDto game, MoveDto move) {
     }
 
+    /** Страница истории; {@code nextCursor} == null — дальше пусто. */
+    public record GamePage(List<GameDto> items, String nextCursor) {
+    }
+
+    public record ScoreLine(long wins, long draws, long losses) {
+    }
+
+    public record PlayerStats(ScoreLine online, ScoreLine vsAi) {
+    }
+
     public record WithMoves(GameDto game, List<MoveDto> moves) {
     }
 

@@ -176,7 +176,7 @@ class GameApiTest extends IntegrationTest {
         Player p = guest();
         post(p, "/api/v1/games", "{\"mode\":\"online\",\"timeControl\":{\"initialSec\":300,\"incrementSec\":2}}")
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("invalid_params"));
-        // contract §1: только пресеты 1+1, 3+2, 5+0, 10+0; у vs_ai часов нет.
+        // contract §1: только пресеты 1+1, 3+2, 5+0, 10+0; у vs_ai и local часы идут на клиенте.
         post(p, "/api/v1/games", "{\"mode\":\"online\",\"timeControl\":{\"initialSec\":180,\"incrementSec\":2}}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.timeControl.initialSec").value(180))
@@ -184,7 +184,9 @@ class GameApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.clock").isEmpty())
                 .andExpect(jsonPath("$.clockRunningSince").isEmpty());
         post(p, "/api/v1/games", "{\"mode\":\"vs_ai\",\"aiLevel\":2,\"timeControl\":{\"initialSec\":300,\"incrementSec\":0}}")
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("invalid_params"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.timeControl.initialSec").value(300))
+                .andExpect(jsonPath("$.clock").isEmpty());
         post(p, "/api/v1/games", "{\"mode\":\"local\",\"timeControl\":{\"initialSec\":60,\"incrementSec\":0}}")
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("invalid_params"));
         post(p, "/api/v1/games", "{\"mode\":\"local\",\"timeControl\":{\"initialSec\":60,\"incrementSec\":1}}")

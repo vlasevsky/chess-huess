@@ -4,30 +4,41 @@ import com.chesshuess.server.api.dto.GameDto;
 import com.chesshuess.server.api.dto.GameRequests;
 import com.chesshuess.server.api.dto.GameResponses;
 import com.chesshuess.server.service.GameService;
+import com.chesshuess.server.service.HistoryService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Партии (contract §3). Сохранение vs_ai/local, история и анализ — отдельными задачами. */
+/** Партии (contract §3). Анализ на сервере зарезервирован на v1.0.5+. */
 @RestController
 @RequestMapping("/api/v1/games")
 public class GameController {
 
     private final GameService games;
+    private final HistoryService history;
 
-    public GameController(GameService games) {
+    public GameController(GameService games, HistoryService history) {
         this.games = games;
+        this.history = history;
     }
 
     @PostMapping
     public GameDto create(@Valid @RequestBody GameRequests.Create req) {
         return games.create(CurrentUser.require(), req);
+    }
+
+    @Operation(summary = "Сохранить законченную партию с ИИ; повтор с тем же id ничего не меняет")
+    @PutMapping("/{id}")
+    public GameDto save(@PathVariable UUID id, @Valid @RequestBody GameRequests.Save req) {
+        return history.saveVsAi(id, CurrentUser.require(), req);
     }
 
     @GetMapping("/{id}")
