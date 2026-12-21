@@ -55,10 +55,10 @@ describe('ничья', () => {
   it('онлайн: своё предложение блокирует кнопку', () => {
     const onOffer = vi.fn();
     const { rerender } = render(<OfferDrawButton offer={null} onOffer={onOffer} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Предложить ничью' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ничья' }));
     expect(onOffer).toHaveBeenCalledTimes(1);
     rerender(<OfferDrawButton offer="mine" onOffer={onOffer} />);
-    expect(screen.getByRole('button', { name: 'Ничья предложена' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Предложено' })).toBeDisabled();
   });
 
   it('онлайн: входящее предложение можно принять или отклонить', () => {

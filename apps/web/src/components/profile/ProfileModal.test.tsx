@@ -44,7 +44,7 @@ describe('модалка профиля', () => {
     expect(useProfile.getState()).toMatchObject({ displayName: 'Ночная Сова', avatar: 2 });
     expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).state).toEqual({
       showMoves: false,
-      autoQueen: false,
+      autoQueen: true,
       premoves: false,
       notation: 'figurine',
       showCoords: true,
@@ -64,7 +64,7 @@ describe('модалка профиля', () => {
     fireEvent.click(screen.getByLabelText('Сразу превращать пешку в ферзя'));
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(useSettings.getState().autoQueen).toBe(true);
+    expect(useSettings.getState().autoQueen).toBe(false);
     expect(syncProfile).not.toHaveBeenCalled();
   });
 

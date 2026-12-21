@@ -23,14 +23,14 @@ beforeEach(() => {
 const radio = (name: string) => screen.getByRole('radio', { name });
 
 describe('Главная', () => {
-  it('доска и панель «Новая партия» с двумя режимами, по умолчанию — против ИИ, Подмастерье', () => {
+  it('доска и панель «Новая партия» с двумя режимами, по умолчанию — против ИИ, Ученик', () => {
     render(<HomePage />);
     expect(screen.getByRole('heading', { name: 'Новая партия' })).toBeInTheDocument();
     expect(screen.getByLabelText('Доска')).toContainElement(screen.getByTestId('board-stub'));
     expect(screen.getAllByRole('radio', { name: /Против ИИ|С другом по ссылке/ })).toHaveLength(2);
     expect(radio('Против ИИ')).toHaveAttribute('aria-checked', 'true');
-    expect(radio('Подмастерье')).toBeChecked();
-    expect(screen.getByText('Знает основы, но зевает фигуры.')).toBeInTheDocument();
+    expect(radio('Ученик')).toBeChecked();
+    expect(screen.getByText('Только учится и часто ошибается.')).toBeInTheDocument();
   });
 
   it('«Чёрные» поворачивают доску; «Начать партию» стартует ИИ с выбранным уровнем и ведёт на /ai', () => {

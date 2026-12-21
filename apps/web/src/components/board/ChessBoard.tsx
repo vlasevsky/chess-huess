@@ -1,7 +1,8 @@
 'use client';
 
-import { memo, useEffect, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { memo, useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { PromotionBackdrop, PromotionPicker } from '@/components/game/PromotionPicker';
+import { arrowPath } from '@/features/review/parts';
 import { useSettings } from '@/features/settings/settingsStore';
 import type { BoardPiece, PieceColor, PieceKind } from './game/boardState';
 import { useBoardStore } from './game/boardStore';
@@ -39,9 +40,18 @@ function setCursor(cursor: string) {
 export function ChessBoard() {
   const theme = useBoardTheme((s) => s.theme);
   const orientation = useBoardStore((s) => s.orientation);
+  const ply = useBoardStore((s) => s.ply);
   const interactive = useBoardStore((s) => s.onSquare !== null);
   const gridRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const rmbStartRef = useRef<string | null>(null);
+  const [drawings, setDrawings] = useState<{ ply: number; arrows: [string, string][]; circles: string[] }>({
+    ply: 0,
+    arrows: [],
+    circles: [],
+  });
+  const activeArrows = drawings.ply === ply ? drawings.arrows : [];
+  const activeCircles = drawings.ply === ply ? drawings.circles : [];
   // Сквош фигуры и дрожь клетки — WAAPI по готовым элементам (CHE-39).
   useMoveFx(rootRef);
 
@@ -59,10 +69,45 @@ export function ChessBoard() {
       movePointer({ pointerId: e.pointerId, x: e.clientX, y: e.clientY }, point, square);
     };
     const up = (e: PointerEvent) => {
+      if (e.button === 2 && rmbStartRef.current) {
+        const from = rmbStartRef.current;
+        rmbStartRef.current = null;
+        const to = locate(e).square;
+        if (to) {
+          const curPly = useBoardStore.getState().ply;
+          if (to === from) {
+            // Клик ПКМ по клетке: если был предход — снимаем его; иначе подсвечиваем клетку.
+            if (useBoardStore.getState().cancelPremove()) {
+              cancelDrag();
+            } else {
+              setDrawings((d) => {
+                const circles = d.ply === curPly ? d.circles : [];
+                const arrows = d.ply === curPly ? d.arrows : [];
+                const exists = circles.includes(to);
+                return { ply: curPly, arrows, circles: exists ? circles.filter((c) => c !== to) : [...circles, to] };
+              });
+            }
+          } else {
+            // Протяжка ПКМ от клетки к клетке: рисуем или убираем стрелку как на Chess.com.
+            setDrawings((d) => {
+              const circles = d.ply === curPly ? d.circles : [];
+              const arrows = d.ply === curPly ? d.arrows : [];
+              const exists = arrows.some(([a, b]) => a === from && b === to);
+              return {
+                ply: curPly,
+                circles,
+                arrows: exists ? arrows.filter(([a, b]) => !(a === from && b === to)) : [...arrows, [from, to]],
+              };
+            });
+          }
+        }
+        return;
+      }
       releasePointer({ pointerId: e.pointerId }, locate(e).square);
       setCursor('');
     };
     const cancel = () => {
+      rmbStartRef.current = null;
       cancelDrag();
       setCursor('');
     };
@@ -84,17 +129,28 @@ export function ChessBoard() {
     };
   }, []);
 
-  // ПКМ по доске снимает предход вместо контекстного меню; без предхода меню обычное.
+  // ПКМ по доске: снимает предход или рисует стрелки — браузерное контекстное меню подавляем.
   const onContextMenu = (e: ReactMouseEvent<HTMLDivElement>) => {
+    e.preventDefault();
     if (useBoardStore.getState().cancelPremove()) {
-      e.preventDefault();
       cancelDrag();
     }
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
     const square = (e.target as HTMLElement).closest<HTMLElement>('[data-square]')?.dataset.square;
+    if (e.button === 2) {
+      if (square) {
+        e.preventDefault();
+        rmbStartRef.current = square;
+      }
+      return;
+    }
+    if (e.button !== 0) return;
+    // ЛКМ по доске очищает нарисованные стрелки и кружки.
+    if (activeArrows.length > 0 || activeCircles.length > 0) {
+      setDrawings({ ply, arrows: [], circles: [] });
+    }
     if (!square) return;
     // Без выделения текста и «призрака» картинки при перетаскивании.
     e.preventDefault();
@@ -111,15 +167,41 @@ export function ChessBoard() {
       data-orientation={orientation}
       onContextMenu={onContextMenu}
     >
-      <Squares layer={theme.board} gridRef={gridRef} onPointerDown={onPointerDown} />
+      <Squares layer={theme.board} gridRef={gridRef} onPointerDown={onPointerDown} circles={activeCircles} />
       {theme.board.frame && <img className="cb-frame" src={theme.board.frame} alt="" draggable={false} />}
       {theme.board.frame && <Coords orientation={orientation} />}
       <MoveFx layer="under" />
       <Pieces set={theme.pieces} />
       <MoveFx layer="over" />
+      {activeArrows.length > 0 && <UserArrows arrows={activeArrows} orientation={orientation} />}
       <Marks />
       <Promotion set={theme.pieces} />
     </div>
+  );
+}
+
+/** Слой пользовательских стрелок, нарисованных ПКМ на доске (как на Chess.com). */
+function UserArrows({ arrows, orientation }: { arrows: readonly [string, string][]; orientation: PieceColor }) {
+  return (
+    <svg className="cb-user-arrows" viewBox="0 0 80 80" aria-hidden data-testid="user-arrows">
+      <defs>
+        <marker id="cb-uah" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto">
+          <path d="M0,0L10,5L0,10Z" fill="rgba(235, 168, 52, 0.88)" />
+        </marker>
+      </defs>
+      {arrows.map(([from, to]) => (
+        <path
+          key={`${from}-${to}`}
+          d={arrowPath(from, to, orientation)}
+          fill="none"
+          stroke="rgba(235, 168, 52, 0.88)"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          markerEnd="url(#cb-uah)"
+        />
+      ))}
+    </svg>
   );
 }
 
@@ -127,10 +209,12 @@ function Squares({
   layer,
   gridRef,
   onPointerDown,
+  circles,
 }: {
   layer: BoardLayer;
   gridRef: React.RefObject<HTMLDivElement | null>;
   onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => void;
+  circles: readonly string[];
 }) {
   const pieces = useBoardStore((s) => s.pieces);
   const orientation = useBoardStore((s) => s.orientation);
@@ -160,6 +244,7 @@ function Squares({
           'cb-sq',
           isLightSquare(sq) ? 'light' : 'dark',
           lastMove?.includes(sq) ? 'last' : '',
+          circles.includes(sq) ? 'rmb-mark' : '',
           premove?.includes(sq) ? 'premove' : '',
           input.selected === sq ? 'selected' : '',
           input.premove && (input.selected === sq || isTarget) ? 'pre' : '',

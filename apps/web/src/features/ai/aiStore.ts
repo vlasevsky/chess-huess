@@ -81,7 +81,7 @@ export interface AiState {
 
 /** localStorage: незаконченная партия против ИИ. На сервер не уходит. */
 export const AI_GAME_KEY = 'chess.ai';
-export const DEFAULT_LEVEL: AiLevel = 2;
+export const DEFAULT_LEVEL: AiLevel = 1;
 
 interface Saved {
   v: 1;

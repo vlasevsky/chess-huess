@@ -143,7 +143,7 @@ describe('онлайн: 30 секунд на первый ход', () => {
       move(2, 'e7e5', 'e5', AFTER_E5, ago(40_000)),
     ]);
     expect(banner()).toBeNull();
-    expect(screen.getByRole('button', { name: 'Предложить ничью' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ничья' })).toBeInTheDocument();
   });
 
   it('баннер связи важнее подсказки', async () => {

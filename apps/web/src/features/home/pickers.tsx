@@ -4,6 +4,7 @@ import { AI_LEVEL_NAMES, AI_LEVELS, type AiLevel, type Color } from '@chess/cont
 import { useId } from 'react';
 import { useBoardTheme } from '@/components/board/theme';
 import { AiAvatar } from '@/components/profile/Avatar';
+import { NextIcon, PrevIcon } from '@/components/ui/icons';
 import { AI_LEVEL_NOTES } from '@/features/ai/texts';
 import { PRESETS, type PresetId } from '@/features/local/clock';
 
@@ -16,27 +17,56 @@ export type ColorChoice = Color | 'random';
 
 export function LevelPicker({ level, onChange, disabled }: { level: AiLevel; onChange: (l: AiLevel) => void; disabled?: boolean }) {
   const name = useId();
+  const prev = () => {
+    if (level > 1) onChange((level - 1) as AiLevel);
+  };
+  const next = () => {
+    if (level < 5) onChange((level + 1) as AiLevel);
+  };
   return (
     <fieldset className="group" disabled={disabled}>
       <legend className="label">Сложность</legend>
-      <div className="levels">
-        {AI_LEVELS.map((l) => (
-          <label key={l} className={`level${level === l ? ' on' : ''}`}>
-            <input type="radio" name={name} value={l} checked={level === l} onChange={() => onChange(l)} />
-            <span className="pips" aria-hidden>
-              {AI_LEVELS.map((i) => (
-                <i key={i} className={i <= l ? 'on' : ''} />
+      <div className="level-card">
+        <button
+          type="button"
+          className="btn icon level-step"
+          aria-label="Предыдущий уровень"
+          disabled={disabled || level <= 1}
+          onClick={prev}
+        >
+          <PrevIcon />
+        </button>
+        <div className="level-center">
+          <AiAvatar level={level} size={68} />
+          <div className="level-info">
+            <b className="level-title">{AI_LEVEL_NAMES[level]}</b>
+            <p className="level-desc">{AI_LEVEL_NOTES[level]}</p>
+            <div className="level-dots" role="radiogroup" aria-label="Уровень сложности">
+              {AI_LEVELS.map((l) => (
+                <label key={l} className={`level-dot${l <= level ? ' on' : ''}${l === level ? ' cur' : ''}`} title={AI_LEVEL_NAMES[l]}>
+                  <input
+                    type="radio"
+                    name={name}
+                    value={l}
+                    checked={level === l}
+                    onChange={() => onChange(l)}
+                    className="visually-hidden"
+                  />
+                  <span className="visually-hidden">{AI_LEVEL_NAMES[l]}</span>
+                </label>
               ))}
-            </span>
-            {AI_LEVEL_NAMES[l]}
-          </label>
-        ))}
-      </div>
-      <div className="level-note">
-        <AiAvatar level={level} size={40} />
-        <p style={{ margin: 0 }}>
-          <b>{AI_LEVEL_NAMES[level]}</b> {AI_LEVEL_NOTES[level]}
-        </p>
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          className="btn icon level-step"
+          aria-label="Следующий уровень"
+          disabled={disabled || level >= 5}
+          onClick={next}
+        >
+          <NextIcon />
+        </button>
       </div>
     </fieldset>
   );

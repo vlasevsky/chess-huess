@@ -1745,3 +1745,57 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   transition: color var(--t-fast), background-color var(--t-fast), border-color var(--t-fast);
 }
 .resume-x:hover { color: var(--danger); background: var(--danger-bg); border-color: rgba(229, 96, 74, 0.5); }
+
+/* Карточка выбора уровня ИИ со стрелками < и > (крупный портрет и шрифт). */
+.level-card {
+  display: grid;
+  grid-template-columns: 36px 1fr 36px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px;
+  border-radius: var(--radius-m);
+  background: var(--surface-sunk);
+  border: 1px solid color-mix(in srgb, var(--color-brass-border) 55%, transparent);
+}
+.level-step { min-width: 36px; min-height: 36px; padding: 0; }
+.level-center {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.level-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.level-title { font: 700 20px/1.1 var(--font-display); color: var(--gold-hi); }
+.level-desc { margin: 0; font-size: 13.5px; line-height: 1.25; color: var(--fg-muted); }
+.level-dots { display: flex; gap: 6px; margin-top: 3px; }
+.level-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(244, 232, 204, 0.2);
+  border: 1px solid rgba(226, 191, 106, 0.3);
+  cursor: pointer;
+  transition: transform var(--t-fast), background-color var(--t-fast);
+}
+.level-dot.on { background: var(--gold); border-color: var(--gold-hi); }
+.level-dot.cur { transform: scale(1.25); box-shadow: 0 0 6px var(--gold-glow); }
+
+/* Стрелки и подсветка клеток ПКМ на доске (как на Chess.com). */
+.cb-user-arrows {
+  position: absolute;
+  inset: var(--inset);
+  width: calc(100% - 2 * var(--inset));
+  height: calc(100% - 2 * var(--inset));
+  z-index: 4;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+}
+.cb-sq.rmb-mark::before {
+  background: rgba(235, 112, 52, 0.42);
+  box-shadow: inset 0 0 0 2px rgba(246, 190, 96, 0.75);
+}
+
+/* Чёрные взятые фигуры на тёмной плашке: тонкий светлый контур для читаемости. */
+.play-captured.b img {
+  filter: drop-shadow(0 0 2px rgba(244, 232, 204, 0.8)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+}
