@@ -89,12 +89,18 @@ interface Move {
   createdAt: ISODate;
 }
 
+interface OpeningInfo {
+  eco: string;              // код ECO, например 'C42'
+  name: string;             // название дебюта, например 'Русская партия'
+}
+
 interface Analysis {
   gameId: UUID;
   engine: string;           // 'stockfish-19-lite-wasm'
   depth: number;
   moves: MoveAnalysis[];
   accuracy: { w: number; b: number }; // 0..100
+  opening?: OpeningInfo;    // дебют из базы ECO (например, «C42 Русская партия»)
   createdAt: ISODate;
 }
 
@@ -108,8 +114,9 @@ interface MoveAnalysis {
 }
 
 type Eval = { type: 'cp'; value: number } | { type: 'mate'; value: number }; // со стороны белых
-type MoveClass = 'brilliant' | 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder' | 'book';
-// 'book' зарезервирован: в v1.0 дебютной базы нет, chess-core его не выставляет.
+type MoveClass =
+  | 'brilliant' | 'great' | 'best' | 'excellent' | 'good' | 'book'
+  | 'inaccuracy' | 'mistake' | 'miss' | 'blunder' | 'forced';
 ```
 
 Таблицы: `users`, `games`, `moves`, `analyses`. Доступ: партию читают только её участники; ходы онлайн-партии пишет только сервер после проверки. Для `vs_ai` и `local` клиент сохраняет партию целиком (`PUT /games/:id`).
@@ -273,6 +280,7 @@ interface Engine {
 analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<Analysis>;
 interface AnalyzeOptions {
   depth: number;
+  multiPv?: number;         // число линий движка, по умолчанию 2 (для great и miss)
   onProgress?: (ply: number, total: number) => void;
   engine?: Engine;          // чужой движок; без него — свой createEngine() и dispose() в конце
   signal?: AbortSignal;     // отмена: промис отклоняется с signal.reason
@@ -282,13 +290,19 @@ classifyMove(evalBefore: Eval, evalAfter: Eval, color: Color, ctx?: MoveContext)
 interface MoveContext {
   isBest?: boolean;         // ход совпал с лучшим ходом движка
   isSacrifice?: boolean;    // реальная жертва (правило «Блестящего», chess-core README)
-  onlyMove?: boolean;       // единственный легальный ход
+  onlyMove?: boolean;       // единственный легальный ход (legacy-синоним legalMoveCount === 1)
+  secondBestEp?: number;    // EP (0..1) второй линии движка (для great)
+  prevOpponentLoss?: number;// потеря EP последнего хода соперника (для miss)
+  isBook?: boolean;         // позиция после хода есть в дебютной базе ECO и все ходы до неё — book
+  legalMoveCount?: number;  // число легальных ходов (1 → forced)
+  isRecapture?: boolean;    // обратное взятие на клетке предыдущего взятия (запрещает great)
 }
-// Без ctx максимум — 'excellent'. 'best' требует isBest/onlyMove (или мат), 'brilliant' — isSacrifice.
+// Без ctx максимум — 'excellent'. 'forced'/'book'/'brilliant'/'great'/'best'/'miss' требуют ctx.
 
 // Итоги для Game Review и карточки (считаются на клиенте из Analysis + PGN, детерминированно)
-MOVE_BADGE: Record<MoveClass, { mark: '!!' | '!' | '✓' | '?' | '??'; label: string; rate: MoveRate }>;
-type MoveRate = 'brilliant' | 'great' | 'good' | 'mistake' | 'blunder'; // токены --rate-*
+// 11 записей (по одной на каждый MoveClass, без склейки).
+MOVE_BADGE: Record<MoveClass, { mark: string; label: string; rate: MoveRate }>;
+type MoveRate = 'brilliant' | 'great' | 'good' | 'mistake' | 'blunder'; // переходные токены --rate-* (→ --color-class-* в CHE-97)
 TITLES: Record<TitleId, string>;     // фановые титулы, русские названия
 summarizeGame(analysis: Analysis, pgn: string): Record<Color, SideSummary>;
 evalCurve(analysis: Analysis): number[];          // win% белых: старт + после каждого полухода
@@ -319,9 +333,16 @@ keyMoments(analysis: Analysis): KeyMoment[];
 
 Часы Pass & Play живут на клиенте (стор `apps/web`, при необходимости помощник в `chess-core`); интерфейс `chess-core` для них не меняется.
 
-## 6. 3D-ассеты (владелец — UX/UI, потребитель — Frontend)
+## 6. 2D-ассеты (владелец — UX/UI, потребитель — Frontend)
 
-- Формат GLB, ось Y вверх, 1 единица = 1 клетка, фигура стоит в начале координат.
-- Имена файлов: `pieces/<set>/<color>-<piece>.glb`, `piece ∈ {k,q,r,b,n,p}`, `set ∈ {light-order, dusk-order}`.
-- Анимации внутри GLB с именами: `idle`, `move`, `attack`, `death`.
-- Доска: `board/board.glb`, клетки как отдельные меши `sq_a1` ... `sq_h8`.
+После отказа от 3D (CHE-38) все игровые и UI-ассеты — 2D, лежат в `apps/web/public/assets/` (решение 20.12.2026).
+
+- **Фигуры:** `assets/theme/pieces/<set>/{w,b}{K,Q,R,B,N,P}.{svg|webp}` (для встроенного резервного набора `cburnett` допустим существующий путь `assets/pieces/cburnett/{w,b}{K,Q,R,B,N,P}.svg`).
+  - Набор `master-hall` («Зал Мастера», по умолчанию): 12 файлов WebP `256×256` с прозрачным фоном (растр сохраняет объём и блики 2.5D), единая базовая линия и масштаб.
+  - Набор `cburnett` («Классические фигуры», второй набор в настройках): 12 файлов SVG.
+  - Код берёт расширение (`.webp` или `.svg`) из описания набора (`PieceSet`), без обёртки WebP в SVG.
+- **Текстуры темы** (дерево стола, светлая/тёмная клетки): бесшовные WebP до `1024×1024` (фон стола до `2048×2048`), путь `assets/theme/textures/`.
+- **Рамки, углы и плашки** (каменная рамка доски, латунные углы, деревянная плашка, разделитель): WebP на прозрачном фоне для 9-slice, путь `assets/theme/frames/`.
+- **Портреты ИИ и аватарки гостей:** WebP `256×256` с одинаковым внешним диаметром (рамка входит в картинку), путь `assets/theme/portraits/` (`ai-1`…`ai-5`, `guest-knight`, `guest-mage`, `guest-ranger`).
+- **Бейджи классов ходов:** 11 векторных SVG (читаются на `16 px`), путь `assets/theme/badges/`.
+- **Бюджет темы:** общий вес всех ассетов темы ≤ 1.5 МБ; лицензии и источники фиксируются в `apps/web/public/assets/LICENSES.md`.

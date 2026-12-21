@@ -1,5 +1,5 @@
 import { Client } from '@stomp/stompjs';
-import { gameActivityDestination, gameTopic, type ActivityMessage, type GameEvent } from '@chess/contract';
+import { gameActivityDestination, gameReactionDestination, gameTopic, type ActivityMessage, type GameEvent, type ReactionId } from '@chess/contract';
 import { freshAccessToken, wsUrl } from './api';
 
 export type SocketStatus = 'connecting' | 'online' | 'reconnecting';
@@ -10,6 +10,8 @@ const HEARTBEAT_MS = 10_000;
 export interface GameSocket {
   /** Сигнал активности `SEND /app/games/{id}/activity`; без связи — молча пропускается. */
   activity: (active: boolean) => void;
+  /** Быстрая фраза-реакция `SEND /app/games/{id}/reaction`. */
+  react?: (code: ReactionId) => void;
   close: () => void;
 }
 
@@ -60,6 +62,10 @@ export function subscribeGame(
       if (!client.connected) return;
       const body: ActivityMessage = { active };
       client.publish({ destination: gameActivityDestination(gameId), body: JSON.stringify(body) });
+    },
+    react: (code) => {
+      if (!client.connected) return;
+      client.publish({ destination: gameReactionDestination(gameId), body: JSON.stringify({ code }) });
     },
     close: () => {
       closed = true;

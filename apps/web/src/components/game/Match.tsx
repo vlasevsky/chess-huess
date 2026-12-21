@@ -1,13 +1,16 @@
 'use client';
 
-import type { AvatarId, Color } from '@chess/contract';
-import type { Material } from '@chess/chess-core';
+import type { AiLevel, AvatarId, Color } from '@chess/contract';
+import { MOVE_BADGE, type Material } from '@chess/chess-core';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useBoardTheme } from '@/components/board/theme';
 import { useBoardStore } from '@/components/board/game/boardStore';
-import { Avatar } from '@/components/profile/Avatar';
-import { CloseIcon, FlipIcon, OrbIcon } from '@/components/ui/icons';
+import { AiAvatar, Avatar } from '@/components/profile/Avatar';
+import { CloseIcon, FlipIcon } from '@/components/ui/icons';
 import { formatClock, LOW_TIME_MS } from '@/features/local/clock';
+import { formatSan } from '@/features/game/notation';
+import { useMoveCheck } from '@/features/moveCheck/moveCheckStore';
+import { useSettings } from '@/features/settings/settingsStore';
 import { PlateMaterial } from './Material';
 import { useResultView } from './resultView';
 
@@ -17,6 +20,7 @@ import { useResultView } from './resultView';
  */
 export function PlayerPlate({
   avatar,
+  aiLevel,
   name,
   tag,
   presence,
@@ -28,8 +32,9 @@ export function PlayerPlate({
   pos,
   children,
 }: {
-  /** Аватарка, 'ai' — медальон с хрустальным шаром, null — пустое гнездо. */
+  /** Аватарка, 'ai' — портрет уровня ИИ, null — пустое гнездо. */
   avatar: AvatarId | 'ai' | null | undefined;
+  aiLevel?: AiLevel;
   name: string;
   tag?: string;
   /** Точка «в сети» у онлайн-соперника. */
@@ -46,11 +51,9 @@ export function PlayerPlate({
   return (
     <div className={`plate ${pos}${active ? ' active' : ''}`} data-testid={testId} data-color={color}>
       {avatar === 'ai' ? (
-        <span className="ai-socket" aria-hidden>
-          <OrbIcon />
-        </span>
+        <AiAvatar level={aiLevel ?? 3} size={46} className="ava" />
       ) : (
-        <Avatar id={avatar} size={64} className="ava" />
+        <Avatar id={avatar} size={46} className="ava" />
       )}
       <div className="info">
         <div className="name">
@@ -126,16 +129,60 @@ export function useCheckedSide(): Color | null {
   return mated ? null : checked;
 }
 
-/** История ходов: пары по строкам, номер приглушён, последний ход — золотая плашка, прокрутка к концу. */
-export function MoveList({ sans }: { sans: readonly string[] }) {
+/** История ходов: пары по строкам, номер приглушён, текущий ход — золотая плашка, прокрутка к концу. */
+export function MoveList({
+  sans,
+  activePly,
+  onSelectPly,
+}: {
+  sans: readonly string[];
+  /** 1-based полуход для подсветки (по умолчанию — последний). */
+  activePly?: number | null;
+  /** Клик по ходу для просмотра истории (CHE-109). */
+  onSelectPly?: (ply: number) => void;
+}) {
   const ref = useRef<HTMLOListElement>(null);
+  const notation = useSettings((s) => s.notation);
+  const wCheck = useMoveCheck((s) => (s.gameId ? s.slots.w.result : null));
+  const bCheck = useMoveCheck((s) => (s.gameId ? s.slots.b.result : null));
   useEffect(() => {
     const el = ref.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [sans.length]);
+    if (el && activePly == null) el.scrollTop = el.scrollHeight;
+  }, [sans.length, activePly]);
   const rows: [string, string | undefined][] = [];
   for (let i = 0; i < sans.length; i += 2) rows.push([sans[i]!, sans[i + 1]]);
-  const last = sans.length - 1;
+  const curPly = activePly === undefined || activePly === null ? sans.length : activePly;
+  const cell = (san: string | undefined, ply: number) => {
+    const cls = `m${curPly === ply ? ' cur' : ''}`;
+    if (!san) return <span className={cls} />;
+    const text = formatSan(san, notation);
+    const zeroPly = ply - 1;
+    const checked = wCheck?.ply === zeroPly ? wCheck : bCheck?.ply === zeroPly ? bCheck : null;
+    const badge = checked ? MOVE_BADGE[checked.cls] : null;
+    const content = (
+      <>
+        <span>{text}</span>
+        {badge && checked && (
+          <span
+            className="rmark rmark-img move-badge"
+            data-rate={badge.rate}
+            data-class={checked.cls}
+            title={badge.label}
+            data-testid={`move-badge-${ply}`}
+          >
+            <img src={`/assets/badges/${checked.cls}.png`} alt="" draggable={false} />
+            <span className="visually-hidden">{badge.mark}</span>
+          </span>
+        )}
+      </>
+    );
+    if (!onSelectPly) return <span className={cls}>{content}</span>;
+    return (
+      <button type="button" className={`${cls} m-btn`} onClick={() => onSelectPly(ply)}>
+        {content}
+      </button>
+    );
+  };
   return (
     <ol className="moves play-moves" ref={ref} aria-label="История ходов">
       {rows.map(([w, b], i) => (
@@ -143,8 +190,8 @@ export function MoveList({ sans }: { sans: readonly string[] }) {
           <span className="n" aria-hidden>
             {i + 1}.
           </span>
-          <span className={`m${last === 2 * i ? ' cur' : ''}`}>{w}</span>
-          <span className={`m${last === 2 * i + 1 ? ' cur' : ''}`}>{b ?? ''}</span>
+          {cell(w, 2 * i + 1)}
+          {cell(b, 2 * i + 2)}
         </li>
       ))}
       {rows.length === 0 && <li className="empty">Ходов пока нет</li>}
@@ -213,9 +260,8 @@ export function ResultCard({
         <CloseIcon size={24} />
       </button>
       {ribbon ? (
-        <div className="ribbon">
-          <img src="/assets/theme/master-hall/banner.webp" alt="" />
-          <h2 className={title.length > 9 ? 'long' : undefined}>{title}</h2>
+        <div className="result-head win">
+          <h2>{title}</h2>
         </div>
       ) : (
         <h2 className="result-title">{title}</h2>

@@ -81,6 +81,17 @@ export type AvatarId = (typeof AVATAR_IDS)[number];
 export const PRESENCE_STATUSES = ['online', 'idle', 'offline'] as const;
 export type PresenceStatus = (typeof PRESENCE_STATUSES)[number];
 
+/** Быстрые фразы-реакции в онлайн-партии (рассылаются через WebSocket без хранения в БД). */
+export const REACTION_IDS = ['gl', 'nice', 'sorry', 'noob', 'gg'] as const;
+export type ReactionId = (typeof REACTION_IDS)[number];
+export const REACTION_LABELS: Readonly<Record<ReactionId, string>> = {
+  gl: 'Удачи!',
+  nice: 'Отличный ход!',
+  sorry: 'Прости!',
+  noob: 'Ну ты и лох!',
+  gg: 'GG!',
+};
+
 // ───────────────────────── §2. Модели данных ─────────────────────────
 
 export interface Profile {
@@ -131,6 +142,8 @@ export interface Game {
   inviteCode: string | null;
   /** online: кто предложил ничью и ждёт ответа. */
   drawOfferBy: Color | null;
+  /** online: кто запросил отмену хода и ждёт ответа (CHE-104). */
+  takebackOfferBy?: Color | null;
   /** online, `finished`: кто предложил реванш и ждёт ответа. Для `vs_ai`/`local` всегда `null`. */
   rematchOfferBy: Color | null;
   /** online, `finished`: соперник отказал, реванш в этой партии больше не предлагается. Для `vs_ai`/`local` — `false`. */
@@ -168,14 +181,16 @@ export type Eval = { type: 'cp'; value: number } | { type: 'mate'; value: number
 
 export const MOVE_CLASSES = [
   'brilliant',
+  'great',
   'best',
   'excellent',
   'good',
+  'book',
   'inaccuracy',
   'mistake',
+  'miss',
   'blunder',
-  /** Зарезервирован: в v1.0 дебютной базы нет. */
-  'book',
+  'forced',
 ] as const;
 export type MoveClass = (typeof MOVE_CLASSES)[number];
 
@@ -189,6 +204,13 @@ export interface MoveAnalysis {
   classification: MoveClass;
 }
 
+export interface OpeningInfo {
+  /** Код ECO, например `'C42'`. */
+  eco: string;
+  /** Название дебюта, например `'Русская партия'`. */
+  name: string;
+}
+
 export interface Analysis {
   gameId: UUID;
   /** `ENGINE_NAME` из chess-core: 'stockfish-19-lite-wasm'. */
@@ -197,6 +219,8 @@ export interface Analysis {
   moves: MoveAnalysis[];
   /** 0..100 */
   accuracy: { w: number; b: number };
+  /** Дебют из базы ECO (для подписи в разборе и карточке). */
+  opening?: OpeningInfo;
   createdAt: ISODate;
 }
 
@@ -259,6 +283,8 @@ export const isValidDisplayName = (name: string): boolean => {
 
 /** Онлайн: сколько ждём первый ход стороны, потом партия → `aborted`. */
 export const FIRST_MOVE_TIMEOUT_MS = 30_000;
+/** Онлайн: таймаут ожидания ответа соперника на запрос отмены хода (CHE-104/107). */
+export const TAKEBACK_TIMEOUT_MS = 15_000;
 /** Онлайн: сколько живёт партия в `waiting`, потом → `aborted`. */
 export const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 /** Без активности дольше этого игрок `idle`. */
@@ -323,6 +349,15 @@ export interface DrawRequest {
   action: DrawAction;
 }
 /**
+ * Отмена хода в активной онлайн-партии (CHE-104): `offer` — запросить, `accept`/`decline` — ответить,
+ * `cancel` — отозвать свой запрос.
+ */
+export const TAKEBACK_ACTIONS = ['offer', 'accept', 'decline', 'cancel'] as const;
+export type TakebackAction = (typeof TAKEBACK_ACTIONS)[number];
+export interface TakebackRequest {
+  action: TakebackAction;
+}
+/**
  * Реванш в онлайн-партии (`finished`). `offer` повторно — без изменений, встречный `offer` = согласие;
  * `accept`/`decline` — сопернику предложившего, `cancel` — предложившему.
  */
@@ -380,6 +415,7 @@ export interface ApiEndpoints {
   };
   'POST /games/{id}/resign': { req: void; res: Game; errors: 'game_over' };
   'POST /games/{id}/draw': { req: DrawRequest; res: Game; errors: 'no_offer' | 'game_over' };
+  'POST /games/{id}/takeback': { req: TakebackRequest; res: GameWithMoves; errors: 'no_offer' | 'game_over' | 'invalid_params' };
   'POST /games/{id}/rematch': {
     req: RematchRequest;
     res: Game;
@@ -402,6 +438,8 @@ export const WS_PATH = '/ws' as const;
 export const gameTopic = (gameId: UUID): string => `/topic/games/${gameId}`;
 /** STOMP-назначение сигнала активности (`SEND`, тело `ActivityMessage`). */
 export const gameActivityDestination = (gameId: UUID): string => `/app/games/${gameId}/activity`;
+/** STOMP-назначение быстрой реакции (`SEND`, тело `{ code: ReactionId }`). */
+export const gameReactionDestination = (gameId: UUID): string => `/app/games/${gameId}/reaction`;
 
 /** Тело `SEND /app/games/{id}/activity`: `true` — активность, `false` — вкладка скрыта. */
 export interface ActivityMessage {
@@ -419,6 +457,11 @@ export type GameEvent = (
   | { type: 'draw_offer'; by: Color }
   /** `by` — цвет отклонившего. */
   | { type: 'draw_declined'; by: Color }
+  /** Онлайн-отмена хода (CHE-104): запрос, отзыв, отказ и принятый откат позиции. */
+  | { type: 'takeback_offer'; by: Color }
+  | { type: 'takeback_cancelled'; by: Color }
+  | { type: 'takeback_declined'; by: Color }
+  | { type: 'takeback'; by: Color; game: Game; moves: Move[] }
   | { type: 'game_over'; game: Game }
   | { type: 'presence'; status: { w: PresenceStatus; b: PresenceStatus } }
   /** Реванш (топик законченной партии); `by` — цвет в ней. */
@@ -429,6 +472,8 @@ export type GameEvent = (
   | { type: 'rematch_declined'; by: Color }
   /** Создана партия-реванш: клиент переходит на `/play/{gameId}`. */
   | { type: 'rematch'; gameId: UUID }
+  /** Быстрая фраза-реакция игрока в онлайне. */
+  | { type: 'reaction'; by: Color; code: ReactionId }
 ) & { serverNow: ISODate };
 
 export type GameEventType = GameEvent['type'];

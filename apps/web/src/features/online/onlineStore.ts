@@ -1,5 +1,16 @@
 import { createGame, type ChessGame } from '@chess/chess-core';
-import type { Color, Game, GameEvent, InvitePreview, Move, PresenceStatus, Profile, RematchAction } from '@chess/contract';
+import type {
+  Color,
+  Game,
+  GameEvent,
+  InvitePreview,
+  Move,
+  PresenceStatus,
+  Profile,
+  ReactionId,
+  RematchAction,
+  TakebackAction,
+} from '@chess/contract';
 import { create } from 'zustand';
 import { syncProfile } from '@/features/profile/sync';
 import { api, ApiRequestError } from './api';
@@ -28,6 +39,8 @@ export interface OnlineState {
   error: string | null;
   /** Статус игроков из события `presence` (контракт §4, «Присутствие»); `null` — события ещё не было. */
   presence: { w: PresenceStatus; b: PresenceStatus } | null;
+  /** Был ли соперник хотя бы раз в сети в этой партии (CHE-119: не показывать ложный баннер реконнекта при старте). */
+  opponentSeenOnline: boolean;
   /**
    * Счётчик сверок с сервером (открытие, `GET` после реконнекта): ходы заменены целиком,
    * сцена ставит позицию мгновенно, без проигрывания пропущенных ходов (3D* §4).
@@ -39,18 +52,26 @@ export interface OnlineState {
   sending: boolean;
   /** Запрос реванша летит на сервер: кнопки реванша неактивны. */
   rematchBusy: boolean;
+  /** Запрос отмены хода летит на сервер (CHE-107). */
+  takebackBusy: boolean;
+  /** Когда пришёл запрос отмены хода (для 15-секундной полоски таймера, CHE-107). */
+  takebackOfferAt: number | null;
   /**
    * Кто отказался от реванша (событие `rematch_declined`). После обновления вкладки `GET`
    * говорит только `rematchDeclined: true` — тогда `null`.
    */
   rematchDeclinedBy: Color | null;
+  /** Последняя быстрая реакция от каждой стороны (исчезает через ~3.5 с). */
+  reactions: { w: { code: ReactionId; at: number } | null; b: { code: ReactionId; at: number } | null };
 
   open: (gameId: string, code: string | null) => Promise<void>;
+  clearReaction: (by: Color, at: number) => void;
   join: () => Promise<void>;
   abort: () => Promise<void>;
   move: (uci: string) => Promise<void>;
   resign: () => Promise<void>;
   draw: (action: 'offer' | 'accept' | 'decline') => Promise<void>;
+  takeback: (action: TakebackAction) => Promise<void>;
   /** Реванш в законченной партии (контракт §3): ответ — старая партия, новая — в `rematchGameId`. */
   rematch: (action: RematchAction) => Promise<void>;
   resync: () => Promise<void>;
@@ -69,12 +90,16 @@ const initial = {
   preview: null,
   error: null,
   presence: null as { w: PresenceStatus; b: PresenceStatus } | null,
+  opponentSeenOnline: false,
   synced: 0,
   socket: 'connecting' as SocketStatus,
   busy: false,
   sending: false,
   rematchBusy: false,
+  takebackBusy: false,
+  takebackOfferAt: null as number | null,
   rematchDeclinedBy: null as Color | null,
+  reactions: { w: null, b: null } as { w: { code: ReactionId; at: number } | null; b: { code: ReactionId; at: number } | null },
 };
 
 export function myColor(game: Game | null, me: Profile | null): Color | null {
@@ -101,10 +126,15 @@ function errorCode(e: unknown): string {
   return e instanceof ApiRequestError ? e.code : 'network';
 }
 
+/** Монотонный счётчик мутаций состояния: защищает свежие события/реванш от устаревшего `resync()`. */
+let stateVersion = 0;
+const bumpVersion = () => ++stateVersion;
+
 export const useOnlineStore = create<OnlineState>((set, get) => ({
   ...initial,
 
   open: async (gameId, code) => {
+    bumpVersion();
     set({ ...initial, gameId, code });
     try {
       const me = await api.me();
@@ -115,6 +145,10 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
         const { game, moves } = await api.getGame(gameId);
         set({ game, moves, phase: phaseOf(game), synced: get().synced + 1 });
       } catch (e) {
+        if (errorCode(e) === 'not_found' && !code) {
+          set({ phase: 'error', error: 'foreign_game' });
+          return;
+        }
         if (errorCode(e) !== 'not_found' || !code) throw e;
         // Не участник: показываем превью приглашения.
         const preview = await api.invite(gameId, code);
@@ -160,7 +194,12 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     if (!local) return;
     // Оптимистично: ход виден сразу, сервер подтверждает или откатываем через resync.
     const optimistic: Move = { ...local, gameId };
-    set({ moves: [...moves, optimistic], game: { ...game, currentFen: local.fenAfter, drawOfferBy: null }, sending: true });
+    set({
+      moves: [...moves, optimistic],
+      game: { ...game, currentFen: local.fenAfter, drawOfferBy: null, takebackOfferBy: null },
+      takebackOfferAt: null,
+      sending: true,
+    });
     try {
       const res = await api.move(gameId, uci, local.ply);
       const cur = get().moves;
@@ -198,12 +237,39 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     }
   },
 
+  takeback: async (action) => {
+    const { gameId, takebackBusy } = get();
+    if (!gameId || takebackBusy) return;
+    bumpVersion();
+    set({ takebackBusy: true });
+    try {
+      const { game, moves } = await api.takeback(gameId, action);
+      if (get().gameId !== gameId) return;
+      bumpVersion();
+      const accepted = action === 'accept' || (action === 'offer' && !game.takebackOfferBy);
+      set({
+        game,
+        moves,
+        phase: phaseOf(game),
+        takebackBusy: false,
+        takebackOfferAt: game.takebackOfferBy ? Date.now() : null,
+        ...(accepted ? { synced: get().synced + 1 } : {}),
+      });
+    } catch {
+      set({ takebackBusy: false });
+      await get().resync();
+    }
+  },
+
   rematch: async (action) => {
     const { gameId, game, me, rematchBusy } = get();
     if (!gameId || !game || rematchBusy) return;
+    bumpVersion();
     set({ rematchBusy: true });
     try {
       const next = await api.rematch(gameId, action);
+      if (get().gameId !== gameId) return;
+      bumpVersion();
       set({
         game: next,
         rematchBusy: false,
@@ -219,11 +285,21 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
   resync: async () => {
     const { gameId, phase } = get();
     if (!gameId || phase === 'invite' || phase === 'error' || phase === 'loading') return;
+    const version = stateVersion;
     try {
       const { game, moves } = await api.getGame(gameId);
+      // Пока летел GET, пришло более свежее событие или мутация (например, rematch/offer) — не затираем её.
+      if (stateVersion !== version || get().gameId !== gameId) return;
       set({ game, moves, phase: phaseOf(game), synced: get().synced + 1 });
     } catch {
       // сеть: попробуем при следующем событии/переподключении
+    }
+  },
+
+  clearReaction: (by, at) => {
+    const cur = get().reactions[by];
+    if (cur && cur.at === at) {
+      set({ reactions: { ...get().reactions, [by]: null } });
     }
   },
 
@@ -231,20 +307,27 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     noteServerNow(e.serverNow);
     const { game, moves } = get();
     if (!game) return;
+    // `presence`, `reaction` и `game_over` не сбрасывают версию ресинка.
+    if (e.type !== 'presence' && e.type !== 'game_over' && e.type !== 'reaction') bumpVersion();
     switch (e.type) {
+      case 'reaction': {
+        const at = Date.now();
+        set({ reactions: { ...get().reactions, [e.by]: { code: e.code, at } } });
+        return;
+      }
       case 'move': {
         if (e.move.ply <= moves.length) return; // свой ход уже применён оптимистично
         if (e.move.ply !== moves.length + 1) {
           void get().resync();
           return;
         }
-        const next = { ...game, ...e.game, drawOfferBy: null };
-        set({ moves: [...moves, e.move], game: next, phase: phaseOf(next) });
+        const next = { ...game, ...e.game, drawOfferBy: null, takebackOfferBy: null };
+        set({ moves: [...moves, e.move], game: next, phase: phaseOf(next), takebackOfferAt: null });
         return;
       }
       case 'joined':
       case 'game_over':
-        set({ game: e.game, phase: phaseOf(e.game) });
+        set({ game: e.game, phase: phaseOf(e.game), takebackOfferAt: null });
         if (e.type === 'game_over') void get().resync();
         return;
       case 'draw_offer':
@@ -253,9 +336,29 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
       case 'draw_declined':
         set({ game: { ...game, drawOfferBy: null } });
         return;
-      case 'presence':
-        set({ presence: e.status });
+      case 'takeback_offer':
+        set({ game: { ...game, takebackOfferBy: e.by }, takebackOfferAt: Date.now() });
         return;
+      case 'takeback_cancelled':
+      case 'takeback_declined':
+        set({ game: { ...game, takebackOfferBy: null }, takebackOfferAt: null });
+        return;
+      case 'takeback':
+        set({
+          game: e.game,
+          moves: e.moves,
+          phase: phaseOf(e.game),
+          synced: get().synced + 1,
+          takebackOfferAt: null,
+        });
+        return;
+      case 'presence': {
+        const me = myColor(game, get().me);
+        const opp = me ? (me === 'w' ? 'b' : 'w') : null;
+        const seen = get().opponentSeenOnline || (opp !== null && e.status[opp] !== 'offline');
+        set({ presence: e.status, opponentSeenOnline: seen });
+        return;
+      }
       case 'rematch_offer':
         set({ game: { ...game, rematchOfferBy: e.by } });
         return;
@@ -273,5 +376,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
   },
 
   setSocket: (socket) => set({ socket }),
-  reset: () => set(initial),
+  reset: () => {
+    bumpVersion();
+    set(initial);
+  },
 }));

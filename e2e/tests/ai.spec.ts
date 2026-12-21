@@ -27,31 +27,31 @@ test('ИИ: мат в один ход из сохранённой партии',
   await page.goto('/ai');
   await expect(page.getByTestId('plate-ai')).toContainText('Ученик');
   await expect(status(page)).toHaveText('Ваш ход');
-  await expect(moveList(page)).toContainText('Nf6');
+  await expect(moveList(page)).toContainText('♘f6');
   await expect(square(page, 'h5')).toHaveAccessibleName('h5, белый ферзь');
 
   await play(page, 'h5f7');
   await expect(result(page)).toContainText('Победа!');
   await expect(result(page)).toContainText('Мат');
   await expect(status(page)).toHaveText('Партия окончена');
-  await expect(moveList(page)).toContainText('Qxf7#');
+  await expect(moveList(page)).toContainText('♕xf7#');
   await expect(square(page, 'e8')).toHaveClass(/check/);
   // Доска больше не принимает ходы, сохранение стёрто.
   await expect(square(page, 'a2')).toBeDisabled();
   expect(await page.evaluate(() => localStorage.getItem('chess.ai'))).toBeNull();
   if (SHOTS) await page.screenshot({ path: 'screenshots/ai-mate.png' });
 
-  // «Ещё партию» — новая партия с начальной позиции.
-  await result(page).getByRole('button', { name: 'Ещё партию' }).click();
+  // «Реванш» — новая партия с противоположным цветом (CHE-76).
+  await result(page).getByRole('button', { name: 'Реванш' }).click();
   await expect(result(page)).toHaveCount(0);
-  await expect(square(page, 'e2')).toHaveAccessibleName('e2, белый пешка');
-  await expect(status(page)).toHaveText('Ваш ход');
+  await expect(square(page, 'e7')).toHaveAccessibleName('e7, чёрная пешка');
+  await expect(status(page)).toHaveText('Ваш ход', { timeout: 20_000 });
 });
 
 test('ИИ: партия белыми с ответами движка, перезагрузка и сдача', async ({ page }) => {
   await page.goto('/ai');
   const form = page.getByRole('form', { name: 'Против ИИ' });
-  await form.getByText('Ученик').click();
+  await form.locator('label.level-dot', { hasText: 'Ученик' }).click();
   await form.getByText('Белые', { exact: true }).click();
   await form.getByRole('button', { name: 'Начать партию' }).click();
 
@@ -78,15 +78,15 @@ test('ИИ: партия белыми с ответами движка, пере
   await expect(result(page)).toContainText('Вы сдались');
   await expect(status(page)).toHaveText('Партия окончена');
 
-  // «Сменить уровень» — назад к настройке.
-  await result(page).getByRole('button', { name: 'Сменить уровень' }).click();
+  // «Изменить» — назад к настройке (CHE-85).
+  await result(page).getByRole('button', { name: 'Изменить' }).click();
   await expect(form).toBeVisible();
 });
 
 test('ИИ: за чёрных движок ходит первым, доска развёрнута', async ({ page }) => {
   await page.goto('/ai');
   const form = page.getByRole('form', { name: 'Против ИИ' });
-  await form.getByText('Ученик').click();
+  await form.locator('label.level-dot', { hasText: 'Ученик' }).click();
   await form.getByText('Чёрные', { exact: true }).click();
   await form.getByRole('button', { name: 'Начать партию' }).click();
 
@@ -138,7 +138,7 @@ async function withPremovesAndSlowEngine(page: Page) {
 async function startArchmage(page: Page) {
   await page.goto('/ai');
   const form = page.getByRole('form', { name: 'Против ИИ' });
-  await form.locator('label.level', { hasText: 'Архимаг' }).click();
+  await form.locator('label.level-dot', { hasText: 'Архимаг' }).click();
   await form.getByText('Белые', { exact: true }).click();
   await form.getByRole('button', { name: 'Начать партию' }).click();
   await expect(page.getByTestId('plate-ai')).toContainText('Архимаг');
@@ -173,7 +173,7 @@ async function expectKnightPremove(page: Page) {
 async function expectNf3Played(page: Page) {
   await expect(blackMove(page, 0)).not.toBeEmpty({ timeout: 20_000 });
   // Следующий ответ ИИ не раньше чем через MIN_THINK_MS + ENGINE_DELAY_MS, Nf3 должен успеть сильно раньше.
-  await expect(whiteMove(page, 1)).toHaveText('Nf3', { timeout: 1_000 });
+  await expect(whiteMove(page, 1)).toHaveText('♘f3', { timeout: 1_000 });
   await expect(square(page, 'f3')).toHaveAccessibleName('f3, белый конь');
   await expect(premoveSquares(page)).toHaveCount(0);
   await expect(status(page)).toHaveText('ИИ думает…');
@@ -210,7 +210,7 @@ test('ИИ: предход кликами исполняется сразу, н�
   await expect(status(page)).toHaveText('Ваш ход');
   await expect(premoveSquares(page)).toHaveCount(0);
   await expect(moveList(page).locator('li')).toHaveCount(2);
-  await expect(square(page, 'a2')).toHaveAccessibleName('a2, белый пешка');
+  await expect(square(page, 'a2')).toHaveAccessibleName('a2, белая пешка');
   await expect(page.locator('.notice[role="alert"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

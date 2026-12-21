@@ -2,22 +2,22 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useBoardStore } from '@/components/board/game/boardStore';
+import { ConfirmDialog } from '@/components/game/GameActions';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
-import { AlertIcon, DuoIcon, LinkIcon, OrbIcon } from '@/components/ui/icons';
+import { AlertIcon, CloseIcon, LinkIcon, OrbIcon } from '@/components/ui/icons';
 import { useAiStore } from '@/features/ai/aiStore';
 import { presetById } from '@/features/local/clock';
-import { useLocalStore } from '@/features/local/localStore';
 import { createOnlineGame } from '@/features/online/createGame';
 import { useHome, type HomeMode } from './homeStore';
 import { ColorPicker, LevelPicker, TimePicker } from './pickers';
+import { clearSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot, subscribeSavedGames } from './savedGame';
 
 const MODES: { id: HomeMode; icon: React.ReactNode; title: string; desc: string }[] = [
   { id: 'ai', icon: <OrbIcon />, title: 'Против ИИ', desc: '5 уровней сложности' },
   { id: 'friend', icon: <LinkIcon />, title: 'С другом по ссылке', desc: 'Партия по ссылке-приглашению' },
-  { id: 'local', icon: <DuoIcon />, title: 'На одном экране', desc: 'Вдвоём, по очереди' },
 ];
 
 /** Главная (docs/design/home.md): доска в стартовой позиции, справа выбор режима и быстрый старт. */
@@ -26,29 +26,50 @@ export function HomeScreen() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmOverwrite, setConfirmOverwrite] = useState(false);
+  const saved = useSyncExternalStore(subscribeSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot);
 
   useEffect(() => {
     void useHome.persist.rehydrate();
+    if (useHome.getState().mode !== 'ai' && useHome.getState().mode !== 'friend') {
+      useHome.getState().set({ mode: 'ai' });
+    }
     const board = useBoardStore.getState();
     board.setOnSquare(null);
-    board.loadMoves([]);
   }, []);
 
-  const orientation =
-    (home.mode === 'ai' && home.aiColor === 'b') || (home.mode === 'friend' && home.friendColor === 'b') ? 'b' : 'w';
+  useEffect(() => {
+    const board = useBoardStore.getState();
+    const active = saved[0];
+    if (active && active.moves.length > 0) {
+      board.loadMoves(active.moves);
+    } else {
+      board.loadMoves([]);
+    }
+  }, [saved]);
+
+  const mode: HomeMode = home.mode === 'friend' ? 'friend' : 'ai';
+  const orientation = saved[0]
+    ? saved[0].me
+    : (mode === 'ai' && home.aiColor === 'b') || (mode === 'friend' && home.friendColor === 'b')
+      ? 'b'
+      : 'w';
+
+  const startAiNow = () => {
+    const ai = useAiStore.getState();
+    ai.setLevel(home.level);
+    ai.setColorChoice(home.aiColor);
+    ai.start();
+    router.push('/ai');
+  };
 
   const start = async () => {
-    if (home.mode === 'ai') {
-      const ai = useAiStore.getState();
-      ai.setLevel(home.level);
-      ai.setColorChoice(home.aiColor);
-      ai.start();
-      router.push('/ai');
-    } else if (home.mode === 'local') {
-      const local = useLocalStore.getState();
-      local.setPreset(home.localPreset);
-      local.start();
-      router.push('/local');
+    if (mode === 'ai') {
+      if (saved.length > 0) {
+        setConfirmOverwrite(true);
+        return;
+      }
+      startAiNow();
     } else {
       setBusy(true);
       setError(null);
@@ -61,10 +82,10 @@ export function HomeScreen() {
     }
   };
 
-  const pick = (mode: HomeMode) => {
+  const pick = (next: HomeMode) => {
     if (busy) return;
     setError(null);
-    home.set({ mode });
+    home.set({ mode: next });
   };
 
   return (
@@ -78,19 +99,46 @@ export function HomeScreen() {
               <h1 className="h2">Новая партия</h1>
               <p className="lede">Выберите, с кем играть.</p>
             </div>
+            {saved.length > 0 && (
+              <div className="offer resume-card" role="region" aria-label="Незаконченная партия" data-testid="resume-card">
+                <button
+                  type="button"
+                  className="resume-x"
+                  aria-label="Сбросить незаконченную партию"
+                  title="Сбросить незаконченную партию"
+                  onClick={() => {
+                    useAiStore.getState().toSetup();
+                    clearSavedGames();
+                  }}
+                >
+                  <CloseIcon size={15} />
+                </button>
+                <p>Продолжить партию</p>
+                {saved.map((g) => (
+                  <div key={g.mode} className="row" style={{ alignItems: 'center' }}>
+                    <span className="hint-text" style={{ flex: 1 }}>
+                      {g.title} · {g.detail}
+                    </span>
+                    <Link className="btn gold" href={g.href}>
+                      Продолжить
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="modes" role="radiogroup" aria-label="Режим">
               {MODES.map((m) => (
                 <button
                   key={m.id}
                   type="button"
                   role="radio"
-                  aria-checked={home.mode === m.id}
+                  aria-checked={mode === m.id}
                   className="mode"
                   aria-label={m.title}
                   aria-describedby={`mode-${m.id}-d`}
                   onClick={() => pick(m.id)}
-                  onKeyDown={(e) => arrowRadio(e, MODES.map((x) => x.id), home.mode, pick)}
-                  tabIndex={home.mode === m.id ? 0 : -1}
+                  onKeyDown={(e) => arrowRadio(e, MODES.map((x) => x.id), mode, pick)}
+                  tabIndex={mode === m.id ? 0 : -1}
                 >
                   <span className="medal">{m.icon}</span>
                   <span>
@@ -103,13 +151,13 @@ export function HomeScreen() {
                 </button>
               ))}
             </div>
-            {home.mode === 'ai' && (
+            {mode === 'ai' && (
               <>
                 <LevelPicker level={home.level} onChange={(level) => home.set({ level })} />
                 <ColorPicker value={home.aiColor} onChange={(aiColor) => home.set({ aiColor })} />
               </>
             )}
-            {home.mode === 'friend' && (
+            {mode === 'friend' && (
               <>
                 <ColorPicker value={home.friendColor} onChange={(friendColor) => home.set({ friendColor })} disabled={busy} />
                 <TimePicker value={home.friendPreset} onChange={(friendPreset) => home.set({ friendPreset })} disabled={busy} />
@@ -124,18 +172,11 @@ export function HomeScreen() {
                 )}
               </>
             )}
-            {home.mode === 'local' && (
-              <TimePicker
-                value={home.localPreset}
-                onChange={(localPreset) => home.set({ localPreset })}
-                hint="Ходите по очереди. Часы переключаются сами после каждого хода."
-              />
-            )}
           </PanelBody>
           <PanelFoot>
             <button type="button" className="btn primary block" disabled={busy} aria-busy={busy} onClick={() => void start()}>
               {busy && <span className="spin" aria-hidden />}
-              {home.mode !== 'friend'
+              {mode !== 'friend'
                 ? 'Начать партию'
                 : busy
                   ? 'Создаём ссылку…'
@@ -147,6 +188,19 @@ export function HomeScreen() {
               <Link href="/about">О проекте</Link>
             </p>
           </PanelFoot>
+          {confirmOverwrite && saved[0] && (
+            <ConfirmDialog
+              title="Начать новую партию?"
+              detail={`Незаконченная партия (${saved[0].detail}) будет потеряна.`}
+              yesLabel="Да"
+              noLabel="Нет"
+              onYes={() => {
+                setConfirmOverwrite(false);
+                startAiNow();
+              }}
+              onNo={() => setConfirmOverwrite(false)}
+            />
+          )}
         </>
       }
     />

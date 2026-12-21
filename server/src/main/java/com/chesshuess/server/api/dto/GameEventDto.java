@@ -1,6 +1,7 @@
 package com.chesshuess.server.api.dto;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -44,6 +45,30 @@ public sealed interface GameEventDto {
         }
     }
 
+    record TakebackOffer(String type, String by) implements GameEventDto {
+        public TakebackOffer(String by) {
+            this("takeback_offer", by);
+        }
+    }
+
+    record TakebackCancelled(String type, String by) implements GameEventDto {
+        public TakebackCancelled(String by) {
+            this("takeback_cancelled", by);
+        }
+    }
+
+    record TakebackDeclined(String type, String by) implements GameEventDto {
+        public TakebackDeclined(String by) {
+            this("takeback_declined", by);
+        }
+    }
+
+    record Takeback(String type, String by, GameDto game, List<MoveDto> moves) implements GameEventDto {
+        public Takeback(String by, GameDto game, List<MoveDto> moves) {
+            this("takeback", by, game, moves);
+        }
+    }
+
     record GameOver(String type, GameDto game) implements GameEventDto {
         public GameOver(GameDto game) {
             this("game_over", game);
@@ -80,6 +105,13 @@ public sealed interface GameEventDto {
     record Rematch(String type, UUID gameId) implements GameEventDto {
         public Rematch(UUID gameId) {
             this("rematch", gameId);
+        }
+    }
+
+    /** Быстрая фраза-реакция игрока в онлайне. */
+    record Reaction(String type, String by, String code) implements GameEventDto {
+        public Reaction(String by, String code) {
+            this("reaction", by, code);
         }
     }
 }

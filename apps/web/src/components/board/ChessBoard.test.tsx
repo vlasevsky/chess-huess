@@ -2,11 +2,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useSettings } from '@/features/settings/settingsStore';
 import { useBoardStore } from './game/boardStore';
-import { ChessBoard } from './ChessBoard';
+import { ChessBoard, pieceAriaName } from './ChessBoard';
 import { BoardBackground } from './BoardBackground';
 import { GameBoard } from './GameBoard';
 import { cancelDrag } from './game/dragStore';
-import { CBURNETT, useBoardTheme } from './theme';
+import { MASTER_HALL_PIECES, useBoardTheme } from './theme';
 
 afterEach(() => {
   const s = useBoardStore.getState();
@@ -21,19 +21,19 @@ describe('ChessBoard', () => {
     useBoardStore.getState().loadMoves([['e2e4', 'e4']]);
     render(<ChessBoard />);
     expect(screen.getAllByRole('button')).toHaveLength(64);
-    expect(screen.getByRole('button', { name: 'e4, белый пешка' })).toHaveClass('last');
+    expect(screen.getByRole('button', { name: 'e4, белая пешка' })).toHaveClass('last');
     expect(screen.getByRole('button', { name: 'e2' })).toHaveClass('last');
     expect(screen.getByRole('button', { name: 'e8, чёрный король' })).toBeInTheDocument();
   });
 
   it('без обработчика клетки неактивны, с обработчиком клик уходит в onSquare', () => {
     const { rerender } = render(<ChessBoard />);
-    expect(screen.getByRole('button', { name: 'e2, белый пешка' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'e2, белая пешка' })).toBeDisabled();
 
     const onSquare = vi.fn();
     useBoardStore.getState().setOnSquare(onSquare);
     rerender(<ChessBoard />);
-    fireEvent.click(screen.getByRole('button', { name: 'e2, белый пешка' }));
+    fireEvent.click(screen.getByRole('button', { name: 'e2, белая пешка' }));
     expect(onSquare).toHaveBeenCalledWith('e2');
   });
 
@@ -52,8 +52,8 @@ describe('ChessBoard', () => {
     expect(useBoardStore.getState().premove).toBeNull();
     expect(useBoardStore.getState().input.selected).toBeNull();
     expect(container.querySelector('.premove')).toBeNull();
-    // Без предхода ПКМ — обычное меню.
-    expect(fireEvent.contextMenu(screen.getByRole('button', { name: 'c3' }))).toBe(true);
+    // ПКМ на доске подавляет контекстное меню браузера (используется для стрелок и отмены предхода).
+    expect(fireEvent.contextMenu(screen.getByRole('button', { name: 'c3' }))).toBe(false);
 
     act(() => useBoardStore.getState().setPremove(['e4', 'e5']));
     fireEvent.keyDown(window, { key: 'Escape' });
@@ -80,7 +80,7 @@ describe('ChessBoard', () => {
     useSettings.getState().setShowMoves(false);
     rerender(<ChessBoard />);
     expect(screen.getByRole('button', { name: 'e4' })).not.toHaveClass('target');
-    expect(screen.getByRole('button', { name: 'e2, белый пешка' })).toHaveClass('selected');
+    expect(screen.getByRole('button', { name: 'e2, белая пешка' })).toHaveClass('selected');
     useSettings.getState().setShowMoves(true);
     useBoardStore.getState().setInput({ selected: null, targets: [] });
   });
@@ -91,20 +91,20 @@ describe('ChessBoard: ввод указателем и слои', () => {
     const onSquare = vi.fn((sq: string) => useBoardStore.getState().setInput({ selected: sq, targets: ['e4'] }));
     useBoardStore.getState().setOnSquare(onSquare);
     render(<ChessBoard />);
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'e2, белый пешка' }), { button: 0, pointerId: 1 });
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'e2, белая пешка' }), { button: 0, pointerId: 1 });
     expect(onSquare).toHaveBeenCalledWith('e2');
     // Клик после pointerdown (detail ≥ 1) не дублирует ход.
-    fireEvent.click(screen.getByRole('button', { name: 'e2, белый пешка' }), { detail: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'e2, белая пешка' }), { detail: 1 });
     expect(onSquare).toHaveBeenCalledTimes(1);
   });
 
   it('фигуры — отдельный слой картинок из набора темы, набор меняется на лету', () => {
     const { container } = render(<ChessBoard />);
     expect(container.querySelectorAll('.cb-piece')).toHaveLength(32);
-    expect(container.querySelector('[data-piece="wk"] img')).toHaveAttribute('src', '/assets/pieces/cburnett/wK.svg');
+    expect(container.querySelector('[data-piece="wk"] img')).toHaveAttribute('src', '/assets/pieces/master-hall/wK.svg');
     act(() => useBoardTheme.getState().setLayer('pieces', { id: 'test', src: (c, k) => `/t/${c}${k}.svg` }));
     expect(container.querySelector('[data-piece="wk"] img')).toHaveAttribute('src', '/t/wk.svg');
-    act(() => useBoardTheme.getState().setLayer('pieces', CBURNETT));
+    act(() => useBoardTheme.getState().setLayer('pieces', MASTER_HALL_PIECES));
   });
 
   it('ход двигает фигуру transform-ом, а не пересозданием', () => {
@@ -119,8 +119,8 @@ describe('ChessBoard: ввод указателем и слои', () => {
   it('координаты рисуются кодом и разворачиваются за чёрных', () => {
     useBoardStore.getState().setOrientation('b');
     const { container } = render(<ChessBoard />);
-    expect(container.querySelector('.cb-coords.files')?.textContent).toBe('hgfedcba');
-    expect(container.querySelector('.cb-coords.ranks')?.textContent).toBe('12345678');
+    expect([...container.querySelectorAll('.cb-c-file')].map((n) => n.textContent).join('')).toBe('hgfedcba');
+    expect([...container.querySelectorAll('.cb-c-rank')].map((n) => n.textContent).join('')).toBe('12345678');
     expect(screen.getAllByRole('button')[0]).toHaveAccessibleName(/^h1/);
   });
 
@@ -149,5 +149,20 @@ describe('GameBoard', () => {
   it('фон — отдельный слой темы', () => {
     const { container } = render(<BoardBackground />);
     expect(container.querySelector('.board-bg')).toHaveAttribute('data-layer', 'master-hall');
+  });
+
+  it('pieceAriaName (CHE-79): правильный род для всех 12 комбинаций цвет × фигура', () => {
+    expect(pieceAriaName('w', 'k')).toBe('белый король');
+    expect(pieceAriaName('w', 'q')).toBe('белый ферзь');
+    expect(pieceAriaName('w', 'r')).toBe('белая ладья');
+    expect(pieceAriaName('w', 'b')).toBe('белый слон');
+    expect(pieceAriaName('w', 'n')).toBe('белый конь');
+    expect(pieceAriaName('w', 'p')).toBe('белая пешка');
+    expect(pieceAriaName('b', 'k')).toBe('чёрный король');
+    expect(pieceAriaName('b', 'q')).toBe('чёрный ферзь');
+    expect(pieceAriaName('b', 'r')).toBe('чёрная ладья');
+    expect(pieceAriaName('b', 'b')).toBe('чёрный слон');
+    expect(pieceAriaName('b', 'n')).toBe('чёрный конь');
+    expect(pieceAriaName('b', 'p')).toBe('чёрная пешка');
   });
 });

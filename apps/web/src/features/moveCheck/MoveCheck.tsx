@@ -5,6 +5,7 @@ import type { Color, FEN } from '@chess/contract';
 import { useEffect, useMemo } from 'react';
 import { useBoardStore, type BoardMark } from '@/components/board/game/boardStore';
 import { LensIcon } from '@/components/ui/icons';
+import { useReviewStore } from '@/features/review/reviewStore';
 import { FREE_CHECKS, useMoveCheck, type CheckSlot } from './moveCheckStore';
 
 /** Ход партии: проверке нужен только UCI. */
@@ -52,18 +53,49 @@ export function useMoveCheckGame(
   const boundId = useMoveCheck((s) => s.gameId);
   const w = useMoveCheck((s) => s.slots.w.result);
   const b = useMoveCheck((s) => s.slots.b.result);
+  const reviewOpen = useReviewStore((s) => s.open);
 
   useEffect(() => {
     const marks: BoardMark[] = [];
-    if (gameId && boundId === gameId) {
+    // В Game Review доска показывает собственные бейджи разбора — не дублируем и не залипаем (CHE-82).
+    if (!reviewOpen && gameId && boundId === gameId) {
+      // Проверяем, не забрал ли соперник нашу фигуру на целевой клетке — не вешаем свой ?? на чужую фигуру.
+      const g = createGame(initialFen);
+      for (const m of moves) g.move(m.uci);
+      const boardRows = g.fen().split(' ')[0]?.split('/') ?? [];
+      const colorAt = (sq: string): Color | null => {
+        const file = sq.charCodeAt(0) - 97;
+        const rank = 8 - Number(sq[1]);
+        const row = boardRows[rank];
+        if (!row) return null;
+        let col = 0;
+        for (const ch of row) {
+          const n = Number(ch);
+          if (n >= 1 && n <= 8) col += n;
+          else {
+            if (col === file) return ch === ch.toUpperCase() ? 'w' : 'b';
+            col += 1;
+          }
+        }
+        return null;
+      };
       for (const [color, r] of [['w', w], ['b', b]] as const) {
         if (!sides.includes(color) || !r || !badgeVisible(r.ply, moves.length) || colorOfPly(r.ply, initialFen) !== color) continue;
+        const sq = moves[r.ply]!.uci.slice(2, 4);
+        if (colorAt(sq) !== color) continue;
         const badge = MOVE_BADGE[r.cls];
-        marks.push({ key: `${gameId}-${r.ply}`, square: moves[r.ply]!.uci.slice(2, 4), mark: badge.mark, label: badge.label, rate: badge.rate });
+        marks.push({
+          key: `${gameId}-${r.ply}`,
+          square: sq,
+          mark: badge.mark,
+          label: badge.label,
+          rate: badge.rate,
+          cls: r.cls,
+        });
       }
     }
     useBoardStore.getState().setMarks(marks);
-  }, [gameId, boundId, w, b, moves, initialFen, sides]);
+  }, [reviewOpen, gameId, boundId, w, b, moves, initialFen, sides]);
 
   useEffect(() => () => useBoardStore.getState().setMarks([]), []);
 }
@@ -105,6 +137,7 @@ export function MoveCheckSlot({
     void useMoveCheck.getState().check(side, { fenBefore, uci: moves[ply]!.uci, ply });
   };
 
+  const usedBadge = slot?.result ? MOVE_BADGE[slot.result.cls] : null;
   const note = used
     ? 'Полный разбор откроется после партии.'
     : failed
@@ -125,10 +158,15 @@ export function MoveCheckSlot({
       >
         <span className="lbl">
           {checking ? <span className="spin" aria-hidden /> : <LensIcon />}
-          {used ? 'Использовано' : checking ? 'Проверяем…' : 'Проверить ход'}
+          {checking ? 'Проверяем…' : 'Проверить ход'}
         </span>
-        <span className="cnt">{used ? `${FREE_CHECKS}/${FREE_CHECKS}` : `${FREE_CHECKS}/${FREE_CHECKS} бесплатно`}</span>
+        <span className="cnt">{used ? 'Использовано' : `${FREE_CHECKS} за партию`}</span>
       </button>
+      {usedBadge && (
+        <p className="review-note" data-testid="move-check-verdict">
+          Оценка хода: <b>{usedBadge.mark} {usedBadge.label}</b>
+        </p>
+      )}
       {note && (
         <p className={`review-note${failed ? ' error' : ''}`} id="review-note" role={failed ? 'alert' : undefined}>
           {note}

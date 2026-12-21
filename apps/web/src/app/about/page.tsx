@@ -1,24 +1,31 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { BoardBackground } from '@/components/board/BoardBackground';
+import { SITE_NAME, SITE_SLOGAN } from '@/features/about/brand';
 import { ENGINE_LICENSE, STOCKFISH_JS_VERSION, STOCKFISH_VERSION } from '@/features/about/engineLicense';
 
-export const metadata: Metadata = { title: 'О проекте — Chess-Huess' };
+export const metadata: Metadata = {
+  title: 'О проекте',
+  description: SITE_SLOGAN,
+};
 
 export default function AboutPage() {
   return (
-    <main className="page">
-      <header className="page-head">
-        <Link className="brand" href="/">
-          <img src="/assets/pieces/cburnett/wN.svg" alt="" width={24} height={24} />
-          Chess-Huess
-        </Link>
-        <Link className="quiet-link" href="/">
-          ← К доске
-        </Link>
-      </header>
-      <div className="about">
-        <h2>О проекте</h2>
-        <p>Шахматы в волшебном замке: играйте в браузере, без регистрации.</p>
+    <main className="page about-page">
+      <BoardBackground />
+      <div className="about-shell">
+        <header className="page-head">
+          <Link className="brand" href="/">
+            <img src="/assets/pieces/master-hall/wN.svg" alt="" width={26} height={26} />
+            {SITE_NAME}
+          </Link>
+          <Link className="quiet-link" href="/">
+            ← К доске
+          </Link>
+        </header>
+        <div className="about">
+          <h2>О проекте</h2>
+          <p>{SITE_SLOGAN}</p>
 
         <section className="about-credit" aria-labelledby="about-engine">
           <h3 id="about-engine">Шахматный движок: Stockfish (GPLv3)</h3>
@@ -47,12 +54,13 @@ export default function AboutPage() {
         </section>
 
         <section className="about-credit" aria-labelledby="about-art">
-          <h3 id="about-art">Фигуры и шрифты</h3>
+          <h3 id="about-art">Оформление и шрифты</h3>
           <p>
-            Фигуры — открытый набор cburnett (автор Colin M.L. Burnett). Шрифты Alegreya SC и Alegreya Sans — Juan Pablo
-            del Peral, Huerta Tipográfica, лицензия SIL Open Font License 1.1.
+            Фигуры, доска и оформление выполнены в авторском стиле «Зал Мастера». Шрифты Alegreya SC и Alegreya Sans —
+            Juan Pablo del Peral, Huerta Tipográfica, лицензия SIL Open Font License 1.1.
           </p>
         </section>
+      </div>
       </div>
     </main>
   );

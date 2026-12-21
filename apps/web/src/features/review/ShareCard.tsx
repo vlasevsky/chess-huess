@@ -5,8 +5,10 @@ import { forwardRef } from 'react';
 import { cardDate, cardMoment, cardTitle, lastMoveCaption, neutralReason } from './model';
 import { EvalGraph, formatAccuracy, RateMark, ReviewAvatar, SIDE_NAME, titleOf, useGraphDots, type ReviewPlayer } from './parts';
 import { useReviewStore } from './reviewStore';
+import { formatSan } from '@/features/game/notation';
+import { useSettings } from '@/features/settings/settingsStore';
 
-const KNIGHT = '/assets/pieces/cburnett/wN.svg';
+const KNIGHT = '/assets/pieces/master-hall/wN.svg';
 const BANNER = '/assets/theme/master-hall/banner.webp';
 
 /**
@@ -18,12 +20,16 @@ export const ShareCard = forwardRef<HTMLDivElement, { players: Record<Color, Rev
   ref,
 ) {
   const game = useReviewStore((s) => s.game);
+  const opening = useReviewStore((s) => s.analysis?.opening);
   const summary = useReviewStore((s) => s.summary);
   const curve = useReviewStore((s) => s.curve);
   const dots = useGraphDots();
+  const notation = useSettings((s) => s.notation);
   if (!game || !summary) return null;
   const winner: Color | null = game.result === '1-0' ? 'w' : game.result === '0-1' ? 'b' : null;
-  const line = [neutralReason(game.result, game.endReason), meta, cardDate(date)].filter(Boolean).join(' · ');
+  const line = [neutralReason(game.result, game.endReason), opening ? `${opening.eco} ${opening.name}` : null, meta, cardDate(date)]
+    .filter(Boolean)
+    .join(' · ');
 
   const player = (c: Color) => {
     const s = summary[c];
@@ -65,7 +71,7 @@ export const ShareCard = forwardRef<HTMLDivElement, { players: Record<Color, Rev
           {m.kind === 'best' ? 'Лучший ход' : 'Главный промах'} · {SIDE_NAME[c]}
         </div>
         <div className="v">
-          {m.ply.no} {m.ply.san}
+          {m.ply.no} {formatSan(m.ply.san, notation)}
           <span className="w">{m.badge.label}</span>
         </div>
       </div>

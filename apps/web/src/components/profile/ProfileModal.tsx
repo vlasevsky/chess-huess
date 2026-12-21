@@ -24,6 +24,7 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
   const [showMoves, setShowMoves] = useState(settings.showMoves);
   const [autoQueen, setAutoQueen] = useState(settings.autoQueen);
   const [premoves, setPremoves] = useState(settings.premoves);
+  const [showCoords, setShowCoords] = useState(settings.showCoords);
   const premovesHintId = useId();
   const error = nameError(name);
   const titleId = useId();
@@ -41,7 +42,14 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
   const save = () => {
     if (error) return;
     useProfile.getState().setProfile({ displayName: name, avatar });
-    useSettings.getState().setSettings({ showMoves, autoQueen, premoves });
+    useSettings.getState().setSettings({
+      showMoves,
+      autoQueen,
+      premoves,
+      notation: 'figurine',
+      showCoords,
+      pieceSet: 'master-hall',
+    });
     // Ник и аватар уходят сопернику через сервер; без сервера остаются локально.
     void syncProfile({ createGuest: false });
     onClose();
@@ -180,6 +188,20 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
                     aria-describedby={premovesHintId}
                     checked={premoves}
                     onChange={(e) => setPremoves(e.target.checked)}
+                  />
+                </label>
+                <label className="toggle">
+                  <span>
+                    <b>Координаты на доске</b>
+                    <small>Подписи полей a–h и 1–8 в углах крайних клеток.</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="switch"
+                    aria-label="Координаты на доске"
+                    checked={showCoords}
+                    onChange={(e) => setShowCoords(e.target.checked)}
                   />
                 </label>
               </div>

@@ -7,7 +7,7 @@ const req = { from: 'g7', to: 'h8', color: 'w' as const };
 
 describe('превращение пешки', () => {
   beforeEach(() => {
-    useSettings.setState(DEFAULT_SETTINGS);
+    useSettings.setState({ ...DEFAULT_SETTINGS, autoQueen: false });
     useBoardStore.getState().reset();
   });
 
@@ -43,9 +43,18 @@ describe('превращение пешки', () => {
 });
 
 describe('настройки', () => {
-  it('«автоферзь» по умолчанию выключен и сохраняется в localStorage', () => {
+  it('автоферзь выключен, предходы включены по умолчанию и сохраняются в localStorage', () => {
     expect(DEFAULT_SETTINGS.autoQueen).toBe(false);
+    expect(DEFAULT_SETTINGS.premoves).toBe(true);
     useSettings.getState().setAutoQueen(true);
-    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).state).toEqual({ showMoves: true, autoQueen: true, premoves: false });
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).state).toEqual({
+      showMoves: true,
+      autoQueen: true,
+      premoves: true,
+      notation: 'figurine',
+      showCoords: true,
+      pieceSet: 'master-hall',
+      sound: true,
+    });
   });
 });

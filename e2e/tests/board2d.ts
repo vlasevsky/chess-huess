@@ -22,7 +22,7 @@ export async function play(page: Page, uci: string) {
   await square(page, from).click();
   await expect(square(page, from)).toHaveAttribute('aria-pressed', 'true');
   await square(page, to).click();
-  await expect(square(page, to)).toHaveAccessibleName(/, (белый|чёрный) /);
+  await expect(square(page, to)).toHaveAccessibleName(/, (белый|белая|чёрный|чёрная) /);
 }
 
 export const moveList = (page: Page) => page.locator('.play-moves');

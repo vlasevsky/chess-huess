@@ -1,7 +1,7 @@
 // Модель Game Review (CHE-45, docs/design/review.md): партия для разбора, навигация по ходам,
 // подписи итога и главный ход стороны для карточки. Чистые функции, без React.
 import { createGame, MOVE_BADGE, nextPly, START_FEN, type MoveBadge, type SideSummary } from '@chess/chess-core';
-import type { Analysis, Color, EndReason, FEN, GameResult, MoveAnalysis, SAN, UCI } from '@chess/contract';
+import type { Analysis, Color, EndReason, FEN, GameResult, MoveAnalysis, MoveClass, SAN, UCI } from '@chess/contract';
 
 export interface ReviewPly {
   /** Номер полухода в партии, 1.. */
@@ -61,7 +61,7 @@ export function buildReviewGame(
   return { key, initialFen, plies, pgn, result, endReason };
 }
 
-/** Разбор есть, если у каждой стороны хотя бы 2 хода (docs/design/review.md, «Короткая партия»). */
+/** Разбор есть со 2-го хода партии (≥ 3 полуходов, обе стороны сделали ход; CHE-117). */
 export function canReview(plies: readonly { color: Color }[]): boolean {
   let w = 0;
   let b = 0;
@@ -69,7 +69,7 @@ export function canReview(plies: readonly { color: Color }[]): boolean {
     if (p.color === 'w') w++;
     else b++;
   }
-  return w >= 2 && b >= 2;
+  return w >= 1 && b >= 1 && plies.length >= 3;
 }
 
 export type NavTarget = 'first' | 'prev' | 'next' | 'last';
@@ -97,26 +97,163 @@ export function sanOf(fen: FEN, uci: UCI): SAN | null {
 
 /** Что показать на доске и в блоке «Текущий ход» для полухода с оценкой. */
 export interface PlyVerdict {
+  classification: MoveClass;
   badge: MoveBadge;
   /** Стрелка лучшего хода; null — сыгран лучший ход. */
   arrow: [from: string, to: string] | null;
   bestSan: SAN | null;
 }
 
+/** Классы, для которых стрелка лучшего хода не рисуется (CHE-101). */
+const NO_ARROW_CLASSES: ReadonlySet<MoveClass> = new Set(['best', 'brilliant', 'great', 'book', 'forced']);
+const ERROR_CLASSES: ReadonlySet<MoveClass> = new Set(['inaccuracy', 'mistake', 'miss', 'blunder']);
+
+/** Фигура на клетке FEN (нижний регистр: p, n, b, r, q, k) или null. */
+function pieceAtFen(fen: FEN, sq: string): string | null {
+  const board = fen.split(' ')[0];
+  if (!board || sq.length < 2) return null;
+  const file = sq.charCodeAt(0) - 97;
+  const rank = 8 - Number(sq[1]);
+  if (file < 0 || file > 7 || rank < 0 || rank > 7) return null;
+  const row = board.split('/')[rank];
+  if (!row) return null;
+  let col = 0;
+  for (const ch of row) {
+    const n = Number(ch);
+    if (n >= 1 && n <= 8) {
+      col += n;
+    } else {
+      if (col === file) return ch.toLowerCase();
+      col += 1;
+    }
+  }
+  return null;
+}
+
+const PIECE_ACCUSATIVE: Record<string, string> = {
+  q: 'ферзя',
+  r: 'ладью',
+  b: 'слона',
+  n: 'коня',
+  p: 'пешку',
+};
+
+/** Объяснение ошибки и сильнейшее наказание соперника (3–4 полухода для «Показать продолжение»). */
+export interface PunishmentInfo {
+  /** Красная стрелка ответа соперника на доске. */
+  replyArrow: [from: string, to: string];
+  /** Первый ответ соперника в SAN. */
+  replySan: SAN;
+  /** До 4 полуходов продолжения от позиции после ошибки. */
+  line: { uci: UCI; san: SAN }[];
+  /** Понятное объяснение на русском, почему ход плохой. */
+  reason: string;
+}
+
+/** Строит объяснение ошибки и линию наказания по оценке следующей позиции (`analysis.moves[ply]`). */
+export function punishmentOf(
+  p: ReviewPly,
+  a: MoveAnalysis | undefined,
+  nextA: MoveAnalysis | undefined,
+  fmtSan: (san: SAN) => string = (s) => s,
+): PunishmentInfo | null {
+  if (!a || !ERROR_CLASSES.has(a.classification)) return null;
+  const rawLine = nextA?.bestLine?.length ? nextA.bestLine : nextA?.bestMove ? [nextA.bestMove] : [];
+  if (rawLine.length === 0) return null;
+
+  const g = createGame(p.fenAfter);
+  const line: { uci: UCI; san: SAN }[] = [];
+  for (const uci of rawLine.slice(0, 4)) {
+    const m = g.move(uci);
+    if (!m) break;
+    line.push({ uci: m.uci, san: m.san });
+  }
+  const first = line[0];
+  if (!first) return null;
+
+  const from = first.uci.slice(0, 2);
+  const to = first.uci.slice(2, 4);
+  const replyText = fmtSan(first.san);
+
+  // Определяем, в чью пользу мат (evalAfter со стороны белых).
+  const oppMate =
+    a.evalAfter.type === 'mate' && ((p.color === 'w' && a.evalAfter.value < 0) || (p.color === 'b' && a.evalAfter.value > 0));
+
+  let reason: string;
+  if (first.san.endsWith('#')) {
+    reason = `Соперник ставит мат: ${replyText}`;
+  } else if (oppMate && a.evalAfter.type === 'mate') {
+    const n = Math.abs(a.evalAfter.value);
+    const word = n === 1 ? 'ход' : n < 5 ? 'хода' : 'ходов';
+    reason = `Ведёт к мату в ${n} ${word} (${replyText})`;
+  } else if (first.san.includes('x')) {
+    const victim = pieceAtFen(p.fenAfter, to);
+    const victimName = victim ? PIECE_ACCUSATIVE[victim] : null;
+    if (victimName) {
+      reason = to === p.to ? `Под боем: соперник забирает ${victimName} (${replyText})` : `Соперник забирает ${victimName} (${replyText})`;
+    } else {
+      reason = `Соперник бьёт в ответ: ${replyText}`;
+    }
+  } else if (first.san.endsWith('+')) {
+    reason = `Соперник отвечает шахом: ${replyText}`;
+  } else {
+    reason = `Сильный ответ соперника: ${replyText}`;
+  }
+
+  return {
+    replyArrow: [from, to],
+    replySan: first.san,
+    line,
+    reason,
+  };
+}
+
 export function plyVerdict(p: ReviewPly, a: MoveAnalysis | undefined): PlyVerdict | null {
   if (!a) return null;
   const badge = MOVE_BADGE[a.classification];
-  const best = a.bestMove && a.bestMove !== p.uci ? a.bestMove : null;
+  const showArrow = !NO_ARROW_CLASSES.has(a.classification) && a.bestMove && a.bestMove !== p.uci;
+  const best = showArrow ? a.bestMove : null;
   return {
+    classification: a.classification,
     badge,
     arrow: best ? [best.slice(0, 2), best.slice(2, 4)] : null,
     bestSan: best ? sanOf(p.fenBefore, best) : null,
   };
 }
 
-/** Вторая строка блока «Текущий ход» без стрелки: лучший ход или ход по плану. */
+/** Пояснения для каждого из 11 классов ходов (CHE-103: детерминированные шаблоны без LLM). */
+export const CLASS_EXPLANATION: Readonly<Record<MoveClass, string>> = {
+  brilliant: 'Сильная жертва, ведущая к перевесу',
+  great: 'Единственный сильный ход в сложной позиции',
+  best: 'Лучший ход в позиции',
+  excellent: 'Сильный ход, почти без потери оценки',
+  good: 'Ход по плану',
+  book: 'Теоретический дебютный ход',
+  inaccuracy: 'Небольшая неточность, был ход точнее',
+  mistake: 'Ошибка: соперник получил перевес',
+  miss: 'Упущенная возможность наказать соперника',
+  blunder: 'Грубый зевок, резко ухудшающий позицию',
+  forced: 'Единственный возможный ход в позиции',
+};
+
+/** Краткая подсказка при наведении на бейдж любого из 11 классов (CHE-97 / CHE-103). */
+export const CLASS_TOOLTIP: Readonly<Record<MoveClass, string>> = {
+  brilliant: 'Блестящий — сильная жертва с сохранением или усилением позиции',
+  great: 'Великолепный — единственный ход, удерживающий позицию или перевес',
+  best: 'Лучший — сильнейший ход по оценке движка',
+  excellent: 'Отличный — сильный ход, почти равный лучшему',
+  good: 'Хороший — крепкий ход без серьёзных потерь',
+  book: 'Книжный — известный теоретический ход дебюта',
+  inaccuracy: 'Неточность — небольшая уступка в оценке',
+  mistake: 'Ошибка — заметная потеря позиции',
+  miss: 'Промах — упущенная возможность использовать ошибку соперника',
+  blunder: 'Зевок — ход, который отдаёт большой перевес',
+  forced: 'Вынужденный — единственный легальный ход',
+};
+
+/** Вторая строка блока «Текущий ход» (CHE-103): точное пояснение по классу хода. */
 export function verdictNote(v: PlyVerdict): string {
-  return v.badge.rate === 'good' ? 'Ход по плану' : 'Лучший ход в позиции';
+  return CLASS_EXPLANATION[v.classification];
 }
 
 /** Разбор для полухода `ply` (1..); разбор идёт по порядку, поэтому индекс — ply − 1. */

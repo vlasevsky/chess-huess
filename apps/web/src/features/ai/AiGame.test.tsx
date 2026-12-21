@@ -10,12 +10,13 @@ vi.mock('@/components/board/GameBoard', () => ({
 }));
 
 const bestMove = vi.fn<(fen: string, level: number, signal?: AbortSignal) => Promise<string>>();
+const evaluate = vi.fn<(fen: string, opts: { depth: number; signal?: AbortSignal }) => Promise<{ eval: { type: 'cp'; value: number } | { type: 'mate'; value: number }; lines: string[][] }>>();
 vi.mock('./engine', () => ({
-  aiEngine: () => ({ bestMove, evaluate: vi.fn(), dispose: vi.fn() }),
+  aiEngine: () => ({ bestMove, evaluate, dispose: vi.fn() }),
   disposeAiEngine: vi.fn(),
 }));
 
-import { AiGame, MIN_THINK_MS } from './AiGame';
+import { AiGame, aiThinkDelayMs, MAX_THINK_MS, MIN_THINK_MS, shouldAiAcceptDraw } from './AiGame';
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/settingsStore';
 import { useAiStore } from './aiStore';
 
@@ -24,15 +25,16 @@ beforeEach(() => {
   localStorage.clear();
   useSettings.getState().setSettings(DEFAULT_SETTINGS);
   bestMove.mockReset();
+  evaluate.mockReset();
   useAiStore.getState().toSetup();
-  useAiStore.getState().setLevel(2);
+  useAiStore.getState().setLevel(1);
   useAiStore.getState().setColorChoice('w');
 });
 afterEach(() => vi.useRealTimers());
 
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const square = (sq: string) => act(() => useBoardStore.getState().onSquare?.(sq));
-const think = () => act(async () => vi.advanceTimersByTimeAsync(MIN_THINK_MS));
+const think = () => act(async () => vi.advanceTimersByTimeAsync(MAX_THINK_MS));
 
 describe('AiGame', () => {
   it('настройка: 5 уровней из контракта и 3 варианта цвета', () => {
@@ -45,18 +47,19 @@ describe('AiGame', () => {
       'Мастер',
       'Архимаг',
     ]);
-    expect(screen.getByRole('radio', { name: 'Подмастерье' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Ученик' })).toBeChecked();
     const color = screen.getByRole('group', { name: 'Цвет' });
     expect([...color.querySelectorAll('label')].map((l) => l.textContent)).toEqual(['Белые', 'Случайно', 'Чёрные']);
   });
 
   it('ход игрока → ИИ думает → отвечает ходом движка нужного уровня', async () => {
+    useSettings.getState().setPremoves(false);
     bestMove.mockResolvedValue('e7e5');
     render(<AiGame />);
     fireEvent.click(screen.getByRole('radio', { name: 'Мастер' }));
     click('Начать партию');
     expect(screen.getByText('Ваш ход')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Ничья' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ничья' })).toBeDisabled();
     square('e2');
     square('e4');
     expect(screen.getByText('ИИ думает…')).toBeInTheDocument();
@@ -69,7 +72,8 @@ describe('AiGame', () => {
     expect(screen.getByText('Ваш ход')).toBeInTheDocument();
   });
 
-  it('предходы выкл. (по умолчанию): во время хода ИИ доска не принимает клики', () => {
+  it('предходы выкл.: во время хода ИИ доска не принимает клики', () => {
+    useSettings.getState().setPremoves(false);
     bestMove.mockResolvedValue('e7e5');
     render(<AiGame />);
     click('Начать партию');
@@ -163,7 +167,7 @@ describe('AiGame', () => {
     click('Закрыть итог');
     expect(screen.queryByRole('dialog', { name: 'Итог партии' })).toBeNull();
     click('Итог партии');
-    click('Новая партия');
+    click('Изменить');
     expect(screen.getByRole('form', { name: 'Против ИИ' })).toBeInTheDocument();
   });
 
@@ -211,5 +215,62 @@ describe('AiGame', () => {
     expect(useAiStore.getState().moves.map((m) => m.san)).toEqual(['e4', 'd5', 'Nf3', 'dxe4']);
     expect(screen.getByTestId('plate-ai')).toContainElement(screen.getByRole('img', { name: 'Взято: пешка. Перевес +1' }));
     expect(screen.queryByTestId('material-w')).toBeNull();
+  });
+
+  it('aiThinkDelayMs (CHE-131): 400–1200 мс, быстро на вынужденном ходе и reduced-motion', () => {
+    expect(aiThinkDelayMs(1, { random: () => 0.9 })).toBe(MIN_THINK_MS);
+    expect(aiThinkDelayMs(30, { reducedMotion: true, random: () => 0.9 })).toBe(MIN_THINK_MS);
+    const low = aiThinkDelayMs(2, { random: () => 0 });
+    const high = aiThinkDelayMs(40, { random: () => 1 });
+    expect(low).toBeGreaterThanOrEqual(MIN_THINK_MS);
+    expect(high).toBe(MAX_THINK_MS);
+    expect(high).toBeGreaterThan(low);
+  });
+
+  it('CHE-112: отказ от ничьей (< 20 ходов) блокирует кнопку до следующего своего хода', async () => {
+    bestMove.mockResolvedValueOnce('e7e5').mockResolvedValueOnce('b8c6');
+    render(<AiGame />);
+    click('Начать партию');
+    square('e2');
+    square('e4');
+    await think();
+    const drawBtn = screen.getByRole('button', { name: 'Ничья' });
+    expect(drawBtn).toBeEnabled();
+    fireEvent.click(drawBtn);
+    expect(screen.getByTestId('ai-draw-declined')).toHaveTextContent('ИИ отклонил ничью');
+    expect(drawBtn).toBeDisabled();
+
+    // После следующего хода игрока + ответа ИИ кнопка снова активна.
+    square('g1');
+    square('f3');
+    await think();
+    expect(screen.queryByTestId('ai-draw-declined')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ничья' })).toBeEnabled();
+  });
+
+  it('CHE-112: согласие ИИ на ничью при ≥ 20 ходах и |cp| ≤ 50', async () => {
+    expect(shouldAiAcceptDraw(39, { type: 'cp', value: 0 })).toBe(false);
+    expect(shouldAiAcceptDraw(40, { type: 'cp', value: 80 })).toBe(false);
+    expect(shouldAiAcceptDraw(40, { type: 'mate', value: 2 })).toBe(false);
+    expect(shouldAiAcceptDraw(40, { type: 'cp', value: -45 })).toBe(true);
+
+    evaluate.mockResolvedValueOnce({ eval: { type: 'cp', value: 15 }, lines: [] });
+    render(<AiGame />);
+    click('Начать партию');
+    // Подкладываем 40 полуходов (20 полных ходов) в стор.
+    const filler = Array.from({ length: 10 }, () => [
+      { uci: 'g1f3', san: 'Nf3' },
+      { uci: 'g8f6', san: 'Nf6' },
+      { uci: 'f3g1', san: 'Ng1' },
+      { uci: 'f6g8', san: 'Ng8' },
+    ]).flat();
+    act(() => useAiStore.setState({ moves: filler }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ничья' }));
+    });
+    expect(evaluate).toHaveBeenCalledTimes(1);
+    const dlg = screen.getByRole('dialog', { name: 'Итог партии' });
+    expect(dlg).toHaveTextContent('Ничья');
+    expect(dlg).toHaveTextContent('Ничья по согласию');
   });
 });

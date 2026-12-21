@@ -66,6 +66,11 @@ public class GameController {
         return games.draw(id, CurrentUser.require(), req.action());
     }
 
+    @PostMapping("/{id}/takeback")
+    public GameResponses.WithMoves takeback(@PathVariable UUID id, @Valid @RequestBody GameRequests.Takeback req) {
+        return games.takeback(id, CurrentUser.require(), req.action());
+    }
+
     @PostMapping("/{id}/rematch")
     public GameDto rematch(@PathVariable UUID id, @Valid @RequestBody GameRequests.Rematch req) {
         return games.rematch(id, CurrentUser.require(), req.action());

@@ -93,16 +93,42 @@ describe('classifyMove: пороги по потере win%', () => {
     expect(classifyMove(b, a, 'w', { isBest: true })).toBe('best');
   });
 
-  it('единственный ход и матующий ход = best', () => {
-    expect(classifyMove(cp(0), cp(800), 'b', { onlyMove: true })).toBe('best');
-    expect(classifyMove(cp(500), mate(0), 'w', {})).toBe('best');
+  it('единственный ход = forced (даже если это мат), обычный матующий ход = best', () => {
+    expect(classifyMove(cp(0), cp(800), 'b', { onlyMove: true })).toBe('forced');
+    expect(classifyMove(cp(500), mate(0), 'w', { legalMoveCount: 1 })).toBe('forced');
+    expect(classifyMove(cp(500), mate(0), 'w', { legalMoveCount: 3 })).toBe('best');
   });
 
-  it('book не выставляется', () => {
-    for (const loss of [0, 1, 3, 7, 15, 40]) {
-      const [b, a] = whiteMoveLosing(loss);
-      expect(classifyMove(b, a, 'w', {})).not.toBe('book');
-    }
+  it('book выставляется только при ctx.isBook, но forced важнее book', () => {
+    const [b, a] = whiteMoveLosing(15);
+    expect(classifyMove(b, a, 'w', { isBook: true })).toBe('book');
+    expect(classifyMove(b, a, 'w', { isBook: true, legalMoveCount: 1 })).toBe('forced');
+    expect(classifyMove(b, a, 'w', {})).not.toBe('book');
+  });
+
+  it('great: единственный хороший ход (вторая линия теряет ≥ 0.10 EP), но не обратное взятие и не при EP ≥ 0.95', () => {
+    const [b, a] = whiteMoveLosing(1); // before = 0.60, after = 0.59, loss = 0.01 <= 0.02
+    expect(classifyMove(b, a, 'w', { secondBestEp: 0.49 })).toBe('great');
+    // Разрыв меньше 0.10 — не great.
+    expect(classifyMove(b, a, 'w', { secondBestEp: 0.52 })).toBe('excellent');
+    // Обратное взятие — не great.
+    expect(classifyMove(b, a, 'w', { secondBestEp: 0.45, isRecapture: true, isBest: true })).toBe('best');
+    // Уже выигранная позиция (beforeEp >= 0.95) — не great.
+    const won = cp(cpForWin(96));
+    expect(classifyMove(won, won, 'w', { secondBestEp: 0.5, isBest: true })).toBe('best');
+    // brilliant важнее great.
+    expect(classifyMove(b, a, 'w', { isSacrifice: true, secondBestEp: 0.45, isBest: true })).toBe('brilliant');
+  });
+
+  it('miss: соперник ошибся (≥ 0.10), был выигрыш (≥ 0.70), упущен (< 0.70, потеря ≥ 0.05), но after ≥ 0.30', () => {
+    const before = cp(cpForWin(78));
+    const afterMiss = cp(cpForWin(60)); // потеря 0.18 >= 0.05, after = 0.60 in [0.30, 0.70)
+    expect(classifyMove(before, afterMiss, 'w', { prevOpponentLoss: 0.15 })).toBe('miss');
+    // Если соперник не ошибался (< 0.10) — обычная mistake.
+    expect(classifyMove(before, afterMiss, 'w', { prevOpponentLoss: 0.05 })).toBe('mistake');
+    // Если after упал ниже 0.30 — это уже blunder, а не miss.
+    const afterBlunder = cp(cpForWin(20));
+    expect(classifyMove(before, afterBlunder, 'w', { prevOpponentLoss: 0.25 })).toBe('blunder');
   });
 });
 
@@ -146,8 +172,8 @@ describe('«Блестящий»', () => {
     const [b, a] = whiteMoveLosing(15);
     expect(classifyMove(b, a, 'w', { isSacrifice: true })).toBe('mistake');
   });
-  it('единственный ход — не brilliant', () => {
-    expect(classifyMove(cp(0), mate(2), 'w', { ...base, onlyMove: true })).toBe('best');
+  it('единственный ход — forced, а не brilliant', () => {
+    expect(classifyMove(cp(0), mate(2), 'w', { ...base, onlyMove: true })).toBe('forced');
   });
   it('не ход движка, но потеря ≤ 2 — brilliant; > 2 — нет', () => {
     const [b1, a1] = whiteMoveLosing(1.5);
@@ -174,17 +200,20 @@ describe('точность', () => {
 });
 
 describe('MOVE_BADGE', () => {
-  it('8 классов → 5 бейджей', () => {
+  it('11 классов покрыты в MOVE_BADGE', () => {
     const marks = Object.fromEntries(Object.entries(MOVE_BADGE).map(([k, v]) => [k, v.mark]));
     expect(marks).toEqual({
       brilliant: '!!',
+      great: '!',
       best: '!',
       excellent: '!',
       good: '✓',
-      inaccuracy: '✓',
       book: '✓',
+      inaccuracy: '✓',
       mistake: '?',
+      miss: '?',
       blunder: '??',
+      forced: '✓',
     });
     expect(MOVE_BADGE.blunder).toEqual({ mark: '??', label: 'Зевок', rate: 'blunder' });
     expect(MOVE_BADGE.best.rate).toBe('great');
@@ -236,13 +265,14 @@ describe('analyzeGame (поддельный движок)', () => {
       engine: s.engine,
       onProgress: (p, t) => progress.push([p, t]),
     });
-    expect(a.moves.map((m) => m.classification)).toEqual(['brilliant', 'best', 'best']);
+    expect(a.moves.map((m) => m.classification)).toEqual(['brilliant', 'forced', 'best']);
     expect(a.moves.map((m) => m.ply)).toEqual([1, 2, 3]);
     expect(a.moves[0]!.bestMove).toBe('c4g8');
     expect(a.moves[0]!.bestLine).toEqual(['c4g8', 'a8g8', 'h6f7']);
     expect(a.moves[0]!.evalBefore).toEqual(cp(0));
     expect(a.moves[2]!.evalAfter).toEqual(mate(0));
-    expect(a.accuracy).toEqual({ w: 100, b: 100 });
+    // У чёрных единственный ход Rxg8 — forced, поэтому не раздувает точность до 100% (CHE-96).
+    expect(a.accuracy).toEqual({ w: 100, b: 0 });
     expect(a.gameId).toBe('');
     expect(a.engine).toBe('stockfish-19-lite-wasm');
     expect(a.depth).toBe(12);
@@ -252,7 +282,7 @@ describe('analyzeGame (поддельный движок)', () => {
       [3, 3],
     ]);
     expect(s.calls).toHaveLength(4);
-    expect(s.calls.every((c) => c.depth === 12 && c.multiPv === 1)).toBe(true);
+    expect(s.calls.every((c) => c.depth === 12 && c.multiPv === 2)).toBe(true);
     expect(s.isDisposed()).toBe(false); // чужой движок не закрываем
   });
 
@@ -415,8 +445,33 @@ describe('summarizeGame', () => {
     expect(summarizeGame(a, pgn).w.title).toBe('trap_master');
   });
 
-  it('все 10 титулов названы', () => {
-    expect(Object.keys(TITLES)).toHaveLength(10);
+  it('все 11 титулов названы', () => {
+    expect(Object.keys(TITLES)).toHaveLength(11);
+  });
+
+  it('CHE-96: партия из 4 книжных ходов не даёт точность 99%; classCounts покрывает 11 классов', () => {
+    const pgn = '[Result "1/2-1/2"]\n\n1. e4 e5 2. Nf3 Nc6 1/2-1/2';
+    const a = analysisFor(pgn, [cp(0), cp(0), cp(0), cp(0), cp(0)], [], {
+      1: 'book', 2: 'book', 3: 'book', 4: 'book',
+    });
+    const s = summarizeGame(a, pgn);
+    expect(s.w.accuracy).toBe(0);
+    expect(s.b.accuracy).toBe(0);
+    expect(s.w.classCounts.book).toBe(2);
+    expect(s.b.classCounts.book).toBe(2);
+    expect(Object.keys(s.w.classCounts)).toHaveLength(11);
+  });
+
+  it('CHE-96: great → «Искра гения», 3+ miss → «Упустивший удачу», keyMoments включает great и miss', () => {
+    const pgn = '[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0';
+    const evals = Array.from({ length: 7 }, () => cp(0));
+    const withGreat = analysisFor(pgn, evals, [], { 1: 'great' });
+    expect(summarizeGame(withGreat, pgn).w.title).toBe('spark');
+    expect(keyMoments(withGreat).some((k) => k.classification === 'great')).toBe(true);
+
+    const withMisses = analysisFor(pgn, evals, [], { 1: 'miss', 3: 'miss', 5: 'miss' });
+    expect(summarizeGame(withMisses, pgn).w.title).toBe('missed_chance');
+    expect(keyMoments(withMisses).filter((k) => k.classification === 'miss')).toHaveLength(3);
   });
 
   it('PGN не совпадает с разбором — ошибка', () => {

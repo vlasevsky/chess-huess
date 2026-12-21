@@ -74,6 +74,17 @@ describe('онлайн-HUD: часы и баннеры', () => {
     expect(screen.queryByRole('timer')).not.toBeInTheDocument();
   });
 
+  it('старт партии (CHE-119): офлайн до первого подключения соперника не показывает ложный баннер реконнекта', async () => {
+    await open(game());
+    act(() => handlers.onStatus!('online'));
+    act(() => handlers.onEvent!({ type: 'presence', status: { w: 'online', b: 'offline' }, serverNow: NOW }));
+    expect(screen.queryByText('Соперник переподключается…')).not.toBeInTheDocument();
+
+    act(() => handlers.onEvent!({ type: 'presence', status: { w: 'online', b: 'online' }, serverNow: NOW }));
+    act(() => handlers.onEvent!({ type: 'presence', status: { w: 'online', b: 'offline' }, serverNow: NOW }));
+    expect(screen.getByRole('status')).toHaveTextContent('Соперник переподключается…');
+  });
+
   it('обрыв связи и офлайн соперника — баннер, партия остаётся на экране', async () => {
     await open(game());
     act(() => handlers.onStatus!('online'));
@@ -132,7 +143,7 @@ describe('онлайн: 30 секунд на первый ход', () => {
       move(2, 'e7e5', 'e5', AFTER_E5, ago(40_000)),
     ]);
     expect(banner()).toBeNull();
-    expect(screen.getByRole('button', { name: 'Предложить ничью' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ничья' })).toBeInTheDocument();
   });
 
   it('баннер связи важнее подсказки', async () => {

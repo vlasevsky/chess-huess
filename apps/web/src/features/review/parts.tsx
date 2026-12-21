@@ -2,24 +2,33 @@
 
 // Общие части экрана разбора и карточки итогов (CHE-45).
 import { MOVE_BADGE, TITLES, type MoveRate, type TitleId } from '@chess/chess-core';
-import type { AvatarId, Color } from '@chess/contract';
-import { useMemo } from 'react';
+import type { AiLevel, AvatarId, Color, MoveClass } from '@chess/contract';
+import { useMemo, useRef, type PointerEvent } from 'react';
 import { squareToView } from '@/components/board/game/coords';
-import { Avatar } from '@/components/profile/Avatar';
-import { OrbIcon } from '@/components/ui/icons';
+import { AiAvatar, Avatar } from '@/components/profile/Avatar';
 import { momentLabel } from './model';
 import { useReviewStore } from './reviewStore';
 
-/** Игрок на разборе и карточке: имя и аватарка ('ai' — медальон с шаром). */
+/** Игрок на разборе и карточке: имя, аватарка ('ai' / { aiLevel } — портрет ИИ) и статус присутствия в дуэли. */
 export interface ReviewPlayer {
   name: string;
-  avatar: AvatarId | 'ai' | null | undefined;
+  avatar: AvatarId | 'ai' | { aiLevel: AiLevel } | null | undefined;
+  /** Онлайн-разбор (CHE-117): «смотрит разбор» / «ждёт реванша» / «ушёл». */
+  status?: string | null;
 }
 
 export const SIDE_NAME: Record<Color, string> = { w: 'белые', b: 'чёрные' };
 
-/** Кружок оценки со значком (`!!` `!` `✓` `?` `??`). Цвет — токен `--rate-*`, значок контрастный. */
-export function RateMark({ rate, mark, className }: { rate: MoveRate; mark: string; className?: string }) {
+/** Бейдж класса хода: при переданном `cls` показывает графический бейдж темы «Зал Мастера» (CHE-97/136). */
+export function RateMark({ rate, mark, cls, className }: { rate: MoveRate; mark: string; cls?: MoveClass; className?: string }) {
+  if (cls) {
+    return (
+      <span className={`rmark rmark-img${className ? ` ${className}` : ''}`} data-rate={rate} data-class={cls} aria-hidden>
+        <img src={`/assets/badges/${cls}.png`} alt="" draggable={false} />
+        <span className="visually-hidden">{mark}</span>
+      </span>
+    );
+  }
   return (
     <span className={`rmark${className ? ` ${className}` : ''}`} data-rate={rate} aria-hidden>
       {mark}
@@ -27,30 +36,57 @@ export function RateMark({ rate, mark, className }: { rate: MoveRate; mark: stri
   );
 }
 
-/** Аватарка на разборе и карточке: портрет или медальон ИИ. */
+/** Аватарка на разборе и карточке: портрет игрока или портрет уровня ИИ. */
 export function ReviewAvatar({ avatar, size }: { avatar: ReviewPlayer['avatar']; size: number }) {
   if (avatar === 'ai') {
-    return (
-      <span className="ai-ava" style={{ width: size, height: size }} aria-hidden>
-        <OrbIcon size={Math.round(size * 0.6)} />
-      </span>
-    );
+    return <AiAvatar level={3} size={size} />;
+  }
+  if (avatar && typeof avatar === 'object' && 'aiLevel' in avatar) {
+    return <AiAvatar level={avatar.aiLevel} size={size} />;
   }
   return <Avatar id={avatar} size={size} />;
 }
 
 
-/** Стрелка лучшего хода: viewBox 0..80, клетка = 10. Ход конём — уголком (длинная сторона, потом короткая). */
-export function BestArrow({ from, to, orientation }: { from: string; to: string; orientation: Color }) {
+/** Стрелка лучшего хода или ответа соперника (variant='danger'): viewBox 0..80, клетка = 10. */
+export function BestArrow({
+  from,
+  to,
+  orientation,
+  variant = 'best',
+}: {
+  from: string;
+  to: string;
+  orientation: Color;
+  variant?: 'best' | 'danger';
+}) {
   const d = arrowPath(from, to, orientation);
+  const isDanger = variant === 'danger';
+  const color = isDanger ? 'var(--danger)' : 'var(--arrow-best)';
+  const markerId = isDanger ? 'rv-ah-danger' : 'rv-ah';
   return (
-    <svg className="rv-arrow" viewBox="0 0 80 80" aria-hidden data-testid="best-arrow" data-from={from} data-to={to}>
+    <svg
+      className={`rv-arrow${isDanger ? ' rv-arrow-danger' : ''}`}
+      viewBox="0 0 80 80"
+      aria-hidden
+      data-testid={isDanger ? 'reply-arrow' : 'best-arrow'}
+      data-from={from}
+      data-to={to}
+    >
       <defs>
-        <marker id="rv-ah" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto">
-          <path d="M0,0L10,5L0,10Z" fill="var(--arrow-best)" />
+        <marker id={markerId} viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto">
+          <path d="M0,0L10,5L0,10Z" fill={color} />
         </marker>
       </defs>
-      <path d={d} fill="none" stroke="var(--arrow-best)" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" markerEnd="url(#rv-ah)" />
+      <path
+        d={d}
+        fill="none"
+        stroke={color}
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        markerEnd={`url(#${markerId})`}
+      />
     </svg>
   );
 }
@@ -111,8 +147,39 @@ export function EvalGraph({
   const n = Math.max(1, curve.length - 1);
   const pts = curve.map((w, i) => [(i / n) * 1000, 100 - w] as const);
   const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
+  const boxRef = useRef<HTMLDivElement>(null);
+  const scrubbing = useRef(false);
+
+  const pickAt = (e: PointerEvent<HTMLDivElement>) => {
+    if (!onPick || !boxRef.current) return;
+    const rect = boxRef.current.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    onPick(Math.round(ratio * n));
+  };
+
   return (
-    <div className={`rv-graph${className ? ` ${className}` : ''}`} role="group" aria-label="График перелома партии">
+    <div
+      ref={boxRef}
+      className={`rv-graph${onPick ? ' interactive' : ''}${className ? ` ${className}` : ''}`}
+      role="group"
+      aria-label="График перелома партии"
+      onPointerDown={(e) => {
+        if (!onPick || (e.target instanceof Element && e.target.closest('button'))) return;
+        scrubbing.current = true;
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        pickAt(e);
+      }}
+      onPointerMove={(e) => {
+        if (scrubbing.current) pickAt(e);
+      }}
+      onPointerUp={() => {
+        scrubbing.current = false;
+      }}
+      onPointerCancel={() => {
+        scrubbing.current = false;
+      }}
+    >
       {asImage ? (
         <img className="gimg" src={graphImage(line)} alt="" />
       ) : (
@@ -166,13 +233,16 @@ export function graphImage(line: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-/** Точки графика из ключевых моментов chess-core (`!!`, `?`, `??` и переломы). */
+const DOT_CLASSES: ReadonlySet<MoveClass> = new Set(['brilliant', 'great', 'miss', 'mistake', 'blunder']);
+
+/** Точки графика только для ключевых классов (CHE-100: brilliant, great, miss, mistake, blunder). */
 export function useGraphDots(): GraphDot[] {
   const moments = useReviewStore((s) => s.moments);
   const game = useReviewStore((s) => s.game);
   return useMemo(() => {
     if (!game) return [];
     return moments.flatMap((m, i) => {
+      if (!DOT_CLASSES.has(m.classification)) return [];
       const p = game.plies[m.ply - 1] ?? game.plies[i];
       if (!p) return [];
       const badge = MOVE_BADGE[m.classification];

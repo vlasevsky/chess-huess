@@ -9,6 +9,7 @@ import {
   type InvitePreview,
   type MakeMoveResponse,
   type RematchAction,
+  type TakebackAction,
   type TimeControl,
   type Profile,
   type UpdateProfileRequest,
@@ -164,6 +165,7 @@ export const api = {
     request<MakeMoveResponse>('POST', `/games/${id}/moves`, { uci, ply }),
   resign: (id: string) => request<Game>('POST', `/games/${id}/resign`),
   draw: (id: string, action: DrawAction) => request<Game>('POST', `/games/${id}/draw`, { action }),
+  takeback: (id: string, action: TakebackAction) => request<GameWithMoves>('POST', `/games/${id}/takeback`, { action }),
   rematch: (id: string, action: RematchAction) => request<Game>('POST', `/games/${id}/rematch`, { action }),
 };
 

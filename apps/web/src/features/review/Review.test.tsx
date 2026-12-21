@@ -53,25 +53,27 @@ const key = (k: string) => act(() => void fireEvent.keyDown(window, { key: k }))
 const current = () => screen.getByTestId('review-current');
 
 describe('экран разбора', () => {
-  it('итог, точность, титулы и сводка категорий', async () => {
+  it('итог, точность и сводка 11 категорий', async () => {
     await openDone();
     expect(screen.getByRole('heading', { name: 'Разбор партии' })).toBeInTheDocument();
     expect(screen.getByText('Победа')).toBeInTheDocument();
     expect(screen.getByText(/мат · 4 хода · 5\+0/)).toBeInTheDocument();
     expect(screen.getByTestId('review-w')).toHaveTextContent('%');
-    expect(screen.getByTestId('review-w')).toHaveTextContent('«');
     expect(screen.getByTestId('cat-blunder')).toHaveTextContent(/^0.*Зевки1$/);
   });
 
-  it('открывается на последнем ходе; ← → Home End и кнопки листают ходы', async () => {
+  it('открывается на сводке; вкладка «По ходам» и ← → Home End листают ходы', async () => {
     await openDone();
-    expect(current()).toHaveTextContent('4.Qxf7#Отличный');
+    expect(screen.getByRole('tab', { name: 'Сводка' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('review-miss-card')).toHaveTextContent('Ход 3… ♘f6');
+    fireEvent.click(screen.getByRole('tab', { name: 'По ходам' }));
+    expect(current()).toHaveTextContent('4.♕xf7#Лучший');
     expect(screen.getByRole('button', { name: 'Следующий ход' })).toBeDisabled();
     expect(useBoardStore.getState().ply).toBe(7);
 
     key('ArrowLeft');
-    expect(current()).toHaveTextContent('3…Nf6Зевок');
-    expect(current()).toHaveTextContent('Лучше: Qe7');
+    expect(current()).toHaveTextContent('3…♘f6Зевок');
+    expect(current()).toHaveTextContent('Лучше было ♕e7');
     expect(useBoardStore.getState().ply).toBe(6);
     expect(useBoardStore.getState().lastMove).toEqual(['g8', 'f6']);
 
@@ -88,6 +90,18 @@ describe('экран разбора', () => {
     fireEvent.click(screen.getByRole('button', { name: 'К началу партии' }));
     fireEvent.click(screen.getByRole('button', { name: 'Следующий ход' }));
     expect(useReviewStore.getState().ply).toBe(1);
+  });
+
+  it('кнопка «Начать разбор» переводит из сводки на первый ключевой момент, в подвале — «Следующий момент»', async () => {
+    await openDone();
+    fireEvent.click(screen.getByTestId('review-start'));
+    expect(screen.getByRole('tab', { name: 'По ходам' })).toHaveAttribute('aria-selected', 'true');
+    expect(useReviewStore.getState().ply).toBe(3);
+    expect(screen.getByTestId('review-next-error')).toHaveTextContent('Следующий момент');
+    fireEvent.click(screen.getByTestId('review-next-error'));
+    expect(useReviewStore.getState().ply).toBe(6);
+    expect(current()).toHaveTextContent('3…♘f6Зевок');
+    expect(screen.getByTestId('review-moves').querySelector('li.cur-row')).not.toBeNull();
   });
 
   it('зевок: клетка цветом оценки, бейдж и стрелка лучшего хода; лучший ход — без стрелки', async () => {
@@ -122,10 +136,11 @@ describe('экран разбора', () => {
     act(() => useReviewStore.getState().openReview());
     render(<Screen />);
     expect(screen.getByRole('status')).toHaveTextContent('Разбираем партию…0 из 7');
+    fireEvent.click(screen.getByRole('tab', { name: 'По ходам' }));
     expect(screen.getByRole('button', { name: /Поделиться карточкой/ })).toBeDisabled();
     expect(current()).toHaveTextContent('Оценка появится');
     key('ArrowLeft');
-    expect(current()).toHaveTextContent('3…Nf6');
+    expect(current()).toHaveTextContent('3…♘f6');
   });
 
   it('движок упал: карточка ошибки, точность «—», повтор', async () => {

@@ -1,6 +1,15 @@
 'use client';
 
-import { invitePath, type Color, type PlayerInfo, type PresenceStatus } from '@chess/contract';
+import {
+  invitePath,
+  REACTION_IDS,
+  REACTION_LABELS,
+  TAKEBACK_TIMEOUT_MS,
+  type Color,
+  type PlayerInfo,
+  type PresenceStatus,
+  type ReactionId,
+} from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
@@ -28,7 +37,11 @@ import { myColor, rulesFor, useOnlineStore } from './onlineStore';
 import { OnlineRematchRow, useRematchBanner, useRematchRedirect } from './Rematch';
 import { subscribeGame, trackActivity } from './socket';
 import { colorName, ERRORS, resultText } from './texts';
+import { inviteShareText, telegramShareUrl, whatsappShareUrl } from './inviteShare';
 import { MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
+import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
+import { recordHistoryGame } from '@/features/history/historyStore';
+import { formatSeriesScore, getSeriesScore, recordSeriesResult } from './seriesStore';
 
 /** Экран онлайн-партии: лобби (приглашение, ожидание), игра, итог. Маршрут /play/{id}?code=… */
 export function OnlineGame({ gameId, code }: { gameId: string; code: string | null }) {
@@ -45,6 +58,7 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
   }, [gameId, code]);
 
   // Сокет — только участнику.
+  const reactRef = useRef<((code: ReactionId) => void) | null>(null);
   useEffect(() => {
     if (!participant) return;
     const s = useOnlineStore.getState();
@@ -58,8 +72,10 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
         void s.resync();
       },
     });
+    reactRef.current = (code) => socket.react?.(code);
     activity = trackActivity(socket.activity);
     return () => {
+      reactRef.current = null;
       activity.stop();
       socket.close();
     };
@@ -75,7 +91,7 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
   const orientation: Color = color ?? inviteColor ?? 'w';
   const inGame = (phase === 'playing' || phase === 'over') && game;
 
-  if (inGame) return <GameScreen color={color} orientation={orientation} />;
+  if (inGame) return <GameScreen color={color} orientation={orientation} onReact={(c) => reactRef.current?.(c)} />;
   if (phase === 'waiting') return <WaitingScreen orientation={orientation} />;
 
   let view: { top?: ReactNode; bottom?: ReactNode; panel: ReactNode; label: string };
@@ -99,17 +115,22 @@ function useSceneSync() {
   const moves = useOnlineStore((s) => s.moves);
   const phase = useOnlineStore((s) => s.phase);
   const synced = useOnlineStore((s) => s.synced);
+  const viewPly = useHistoryView((s) => s.viewPly);
   const seenSync = useRef(synced);
 
   useEffect(() => {
     const scene = useBoardStore.getState();
     const target = moves.map((m) => [m.uci, m.san] as const);
+    if (viewPly !== null) {
+      scene.loadMoves(target.slice(0, viewPly), { keepPremove: true });
+      return;
+    }
     // После сверки с сервером (обновление вкладки, реконнект) — сразу актуальная позиция,
     // пропущенные ходы не проигрываются (3D* §4). Иначе — анимация одного нового хода.
     const resynced = seenSync.current !== synced;
     seenSync.current = synced;
     if (!resynced && target.length === scene.ply + 1) scene.playMove(target.at(-1)!);
-    else if (target.length !== scene.ply) scene.loadMoves(target);
+    else if (target.length !== scene.ply) scene.loadMoves(target, { keepPremove: !resynced });
     // Пришёл ход соперника — предход уходит на сервер сразу, если ещё легален (CHE-62).
     // После сверки позиции (loadMoves) предхода уже нет.
     const s = useOnlineStore.getState();
@@ -121,7 +142,7 @@ function useSceneSync() {
         if (uci) void s.move(uci);
       }
     }
-  }, [moves, synced]);
+  }, [moves, synced, viewPly]);
 
   useEffect(() => {
     const scene = useBoardStore.getState();
@@ -135,10 +156,10 @@ function useSceneSync() {
 
   useEffect(() => {
     const scene = useBoardStore.getState();
-    scene.setOnSquare(phase === 'playing' ? onSquare : null);
+    scene.setOnSquare(phase === 'playing' && viewPly === null ? onSquare : null);
     // Партия закончилась (сдача, ничья) — открытое меню превращения закрываем.
     if (phase !== 'playing' && scene.promotion) scene.answerPromotion(null);
-  }, [phase]);
+  }, [phase, viewPly]);
 
   // Предход живёт только при включённой настройке, в идущей партии и при живом соединении:
   // при реконнекте локальный предход сбрасывается (CHE-62).
@@ -228,21 +249,16 @@ function InviteCreatorPlate() {
       color={preview.creatorColor}
       pos="top"
     >
-      <span className="muted">Рейтинг {preview.creator.rating}</span>
+      <span className="muted">в сети</span>
     </PlayerPlate>
   );
 }
 
-/** Моя плашка в лобби: ник, «вы», рейтинг. */
+/** Моя плашка в лобби: ник, «вы» (CHE-123: без рейтинга). */
 function MyLobbyPlate({ pos, color = 'w' }: { pos: 'top' | 'bottom'; color?: Color }) {
   const name = useProfile((s) => s.displayName);
   const avatar = useProfile((s) => s.avatar);
-  const rating = useOnlineStore((s) => s.me?.rating);
-  return (
-    <PlayerPlate avatar={avatar} name={name} tag="вы" active={false} color={color} pos={pos}>
-      {rating !== undefined && <span className="muted">Рейтинг {rating}</span>}
-    </PlayerPlate>
-  );
+  return <PlayerPlate avatar={avatar} name={name} tag="вы" active={false} color={color} pos={pos} />;
 }
 
 function Facts({ color, control }: { color: Color; control: string }) {
@@ -276,7 +292,7 @@ function InvitePanel() {
         <div className="challenger">
           <Avatar id={preview.creator.avatar} size={96} />
           <b>{preview.creator.displayName || 'Соперник'}</b>
-          <span>Рейтинг {preview.creator.rating}</span>
+          <span>в сети</span>
         </div>
         <Facts color={mine} control={timeControlText(preview.timeControl)} />
         <p className="hint-text">После принятия партия начнётся сразу. Белые ходят первыми.</p>
@@ -354,6 +370,8 @@ function WaitingPanel() {
   );
   if (!game) return null;
   const color = myColor(game, me) ?? 'w';
+  const controlText = timeControlText(game.timeControl);
+  const shareText = inviteShareText(controlText);
   const copy = async () => {
     try {
       await navigator.clipboard?.writeText(link);
@@ -382,7 +400,7 @@ function WaitingPanel() {
             Ссылка-приглашение
           </label>
           <div className="field link">
-            <input id="invite-link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
+            <input id="invite-link" readOnly value={link} title={link} onFocus={(e) => e.currentTarget.select()} />
             <button type="button" className={`btn gold${copied ? ' done' : ''}`} onClick={() => void copy()}>
               {copied ? <CheckIcon /> : <CopyIcon />}
               {copied ? 'Скопировано' : 'Скопировать'}
@@ -391,6 +409,26 @@ function WaitingPanel() {
           <span className="visually-hidden" aria-live="polite">
             {copied ? 'Ссылка скопирована' : ''}
           </span>
+          {link && (
+            <div className="row">
+              <a
+                className="btn"
+                href={telegramShareUrl(link, shareText)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Telegram
+              </a>
+              <a
+                className="btn"
+                href={whatsappShareUrl(link, shareText)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                WhatsApp
+              </a>
+            </div>
+          )}
           {share && (
             <button
               type="button"
@@ -423,7 +461,7 @@ function WaitingPanel() {
 }
 
 /** Match онлайн: плашки с часами, баннер связи / первого хода, панель партии, итог поверх доски. */
-function GameScreen({ color, orientation }: { color: Color | null; orientation: Color }) {
+function GameScreen({ color, orientation, onReact }: { color: Color | null; orientation: Color; onReact: (code: ReactionId) => void }) {
   const game = useOnlineStore((s) => s.game)!;
   const moves = useOnlineStore((s) => s.moves);
   const presence = useOnlineStore((s) => s.presence);
@@ -438,6 +476,8 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
   useReviewGame(over && game.status === 'finished', moves.map((m) => m.uci), game.result, game.endReason, game.initialFen);
   useReviewScene();
   const reviewOpen = useReviewOpen();
+  const viewPly = useHistoryView((s) => s.viewPly);
+  useHistoryControls(moves.length, !over && !reviewOpen);
   const resultShown = useResultShown(over) && !reviewOpen;
   // Срок первого хода (полуходы 0 и 1); дальше — обычные часы.
   const deadline = over ? null : firstMoveDeadline(game, moves);
@@ -447,7 +487,8 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
   // По нашим часам срок первого хода вышел, а `game_over` нет — та же сверка, что и при флаге.
   const firstMoveExpired = deadline !== null && now >= deadline;
   useFlagResync(flagged || firstMoveExpired);
-  const oppOffline = !over && color !== null && socket === 'online' && presence?.[opp] === 'offline';
+  const opponentSeenOnline = useOnlineStore((s) => s.opponentSeenOnline);
+  const oppOffline = !over && color !== null && socket === 'online' && opponentSeenOnline && presence?.[opp] === 'offline';
   const material = useMaterial(useReviewFen(game.currentFen), game.initialFen);
   const connection = socket === 'reconnecting' ? 'Соединение потеряно, переподключаемся…' : oppOffline ? 'Соперник переподключается…' : null;
   const rematchBanner = useRematchBanner();
@@ -470,6 +511,8 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
       banner={
         connection ? (
           <ReconnectBanner key={connection} text={connection} />
+        ) : !over && !reviewOpen && viewPly !== null ? (
+          <HistoryBanner />
         ) : firstMove ? (
           <FirstMoveNotice key={deadline} banner={firstMove} />
         ) : (
@@ -482,36 +525,147 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
       }
       top={<Plate info={player(opp)} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={reviewOpen ? null : clockOf(opp)} running={running && turn === opp} material={material} />}
       bottom={<Plate info={player(me)} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={reviewOpen ? null : myMs} running={running && turn === me} material={material} />}
-      dim={resultShown}
+      dim={resultShown || (!over && !reviewOpen && viewPly !== null)}
       overlay={resultShown && <OnlineResult color={color} />}
       panelLabel={reviewOpen ? 'Разбор партии' : 'Партия'}
       panel={
         reviewOpen ? (
           <OnlineReviewPanel color={color} />
         ) : (
-          <GamePanel color={color} lowTime={!over && myMs !== null && myMs < LOW_TIME_MS && turn === me} />
+          <GamePanel color={color} lowTime={!over && myMs !== null && myMs < LOW_TIME_MS && turn === me} onReact={onReact} />
         )
       }
     />
   );
 }
 
-function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }) {
+function TakebackOfferNotice({
+  oppName,
+  startedAt,
+  busy,
+  onAccept,
+  onDecline,
+}: {
+  oppName: string;
+  startedAt: number | null;
+  busy: boolean;
+  onAccept: () => void;
+  onDecline: () => void;
+}) {
+  const [leftMs, setLeftMs] = useState(TAKEBACK_TIMEOUT_MS);
+  const declinedRef = useRef(false);
+  useEffect(() => {
+    declinedRef.current = false;
+    const origin = startedAt ?? Date.now();
+    const tick = () => {
+      const left = Math.max(0, TAKEBACK_TIMEOUT_MS - (Date.now() - origin));
+      setLeftMs(left);
+      if (left === 0 && !declinedRef.current) {
+        declinedRef.current = true;
+        onDecline();
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 100);
+    return () => window.clearInterval(id);
+  }, [startedAt, onDecline]);
+  const pct = Math.max(0, Math.min(100, (leftMs / TAKEBACK_TIMEOUT_MS) * 100));
+  return (
+    <div className="offer takeback-offer" role="region" aria-label="Запрос отмены хода" data-testid="takeback-offer">
+      <p>{oppName} просит отменить ход</p>
+      <div className="takeback-timer" aria-hidden>
+        <i style={{ width: `${pct}%` }} />
+      </div>
+      <div className="row">
+        <button type="button" className="btn gold" disabled={busy} onClick={onAccept}>
+          Принять
+        </button>
+        <button type="button" className="btn" disabled={busy} onClick={onDecline}>
+          Отклонить
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ReactionBar({ onReact }: { onReact: (code: ReactionId) => void }) {
+  const [cooling, setCooling] = useState(false);
+  const send = (code: ReactionId) => {
+    if (cooling) return;
+    onReact(code);
+    setCooling(true);
+    window.setTimeout(() => setCooling(false), 3000);
+  };
+  return (
+    <div className="react-bar" role="group" aria-label="Быстрые реакции" data-testid="reaction-bar">
+      {REACTION_IDS.map((id) => (
+        <button key={id} type="button" className="react-chip" disabled={cooling} onClick={() => send(id)}>
+          {REACTION_LABELS[id]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ReactionBubble({ color }: { color: Color }) {
+  const reaction = useOnlineStore((s) => s.reactions[color]);
+  useEffect(() => {
+    if (!reaction) return;
+    const id = window.setTimeout(() => useOnlineStore.getState().clearReaction(color, reaction.at), 3500);
+    return () => window.clearTimeout(id);
+  }, [color, reaction]);
+  if (!reaction) return null;
+  return (
+    <span className="react-bubble" role="status" data-testid={`reaction-bubble-${color}`}>
+      {REACTION_LABELS[reaction.code]}
+    </span>
+  );
+}
+
+function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: boolean; onReact: (code: ReactionId) => void }) {
   const game = useOnlineStore((s) => s.game)!;
   const moves = useOnlineStore((s) => s.moves);
   const phase = useOnlineStore((s) => s.phase);
+  const takebackBusy = useOnlineStore((s) => s.takebackBusy);
+  const takebackOfferAt = useOnlineStore((s) => s.takebackOfferAt);
   const checked = useCheckedSide();
   const me = color ?? 'w';
   const opp: Color = me === 'w' ? 'b' : 'w';
+  const oppName = (opp === 'w' ? game.white : game.black)?.displayName || 'Соперник';
   const turn: Color = moves.length % 2 === 0 ? 'w' : 'b';
   const store = useOnlineStore.getState();
   const offerByOpp = game.drawOfferBy === opp;
   const offerByMe = game.drawOfferBy === me;
+  const takebackByOpp = game.takebackOfferBy === opp;
+  const takebackByMe = game.takebackOfferBy === me;
+  const canTakeback =
+    color !== null && moves.length >= (color === 'w' ? 1 : 2) && !takebackByMe && !takebackByOpp && !takebackBusy;
   const over = phase === 'over';
   const aborted = over && game.status === 'aborted';
   const resultClosed = useResultView((s) => s.closed) && over;
   const check = !over && color !== null && checked === turn && turn === me;
-  const control = `С другом по ссылке · ${timeControlText(game.timeControl)}`;
+  const series = color ? getSeriesScore(game.id) : null;
+  const controlBase = `С другом по ссылке · ${timeControlText(game.timeControl)}`;
+  const control = series ? `${controlBase} · Серия ${formatSeriesScore(series.me, series.opp)}` : controlBase;
+
+  useEffect(() => {
+    if (!over || game.status !== 'finished' || !color || game.result === '*') return;
+    recordSeriesResult(game.id, color, game.result);
+    if (moves.length >= 3) {
+      recordHistoryGame({
+        id: game.id,
+        mode: 'online',
+        me: color,
+        white: { name: game.white?.displayName || 'Белые', avatar: game.white?.avatar ?? 1 },
+        black: { name: game.black?.displayName || 'Чёрные', avatar: game.black?.avatar ?? 2 },
+        result: game.result,
+        endReason: game.endReason,
+        ucis: moves.map((m) => m.uci),
+        initialFen: game.initialFen,
+        meta: movesMeta(moves.length, timeControlText(game.timeControl)),
+      });
+    }
+  }, [over, game, color, moves]);
 
   return (
     <>
@@ -525,12 +679,44 @@ function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }
         {offerByOpp && !over && (
           <DrawOfferNotice onAccept={() => void store.draw('accept')} onDecline={() => void store.draw('decline')} />
         )}
-        <MoveList sans={moves.map((m) => m.san)} />
+        {takebackByOpp && !over && (
+          <TakebackOfferNotice
+            oppName={oppName}
+            startedAt={takebackOfferAt}
+            busy={takebackBusy}
+            onAccept={() => void store.takeback('accept')}
+            onDecline={() => void store.takeback('decline')}
+          />
+        )}
+        {takebackByMe && !over && (
+          <div className="offer" role="status" data-testid="takeback-wait">
+            <p>Запрошена отмена хода — ждём ответа…</p>
+            <div className="row">
+              <button type="button" className="btn" disabled={takebackBusy} onClick={() => void store.takeback('cancel')}>
+                Отменить запрос
+              </button>
+            </div>
+          </div>
+        )}
+        <MoveList
+          sans={moves.map((m) => m.san)}
+          activePly={useHistoryView((s) => s.viewPly)}
+          onSelectPly={over ? undefined : (p) => useHistoryView.getState().view(p, moves.length)}
+        />
+        {!over && color && <ReactionBar onReact={onReact} />}
         {!over && color && <MoveCheckSlot side={color} moves={moves} initialFen={game.initialFen} />}
       </PanelBody>
       <PanelFoot>
         {!over && color ? (
-          <div className={`actions${moves.length >= 2 ? '' : ' two'}`}>
+          <div className="actions">
+            <button
+              type="button"
+              className="btn"
+              disabled={!canTakeback}
+              onClick={() => void store.takeback('offer')}
+            >
+              Отменить
+            </button>
             {/* До первых ходов обеих сторон ничья не нужна, а её предложение сдвинуло бы `updatedAt` — срок белых. */}
             {moves.length >= 2 && (
               <OfferDrawButton offer={offerByMe ? 'mine' : offerByOpp ? 'theirs' : null} onOffer={() => void store.draw('offer')} />
@@ -584,16 +770,24 @@ function OnlineResult({ color }: { color: Color | null }) {
   );
 }
 
-/** Панель разбора онлайн-партии: свой ник — из профиля, соперника — из PlayerInfo. */
+/** Панель разбора онлайн-партии: свой ник — из профиля, соперника — из PlayerInfo + статус (CHE-117). */
 function OnlineReviewPanel({ color }: { color: Color | null }) {
   const game = useOnlineStore((s) => s.game)!;
+  const presence = useOnlineStore((s) => s.presence);
+  const socket = useOnlineStore((s) => s.socket);
   const plies = useOnlineStore((s) => s.moves.length);
   const myName = useProfile((s) => s.displayName);
   const myAvatar = useProfile((s) => s.avatar);
+  const oppStatus = (c: Color): string | null => {
+    if (!color || c === color) return null;
+    if (game.rematchOfferBy === c) return 'ждёт реванша';
+    if (socket === 'online' && presence?.[c] === 'offline') return 'ушёл';
+    return 'смотрит разбор';
+  };
   const player = (c: Color): ReviewPlayer => {
     if (c === color) return { name: myName, avatar: myAvatar };
     const info = c === 'w' ? game.white : game.black;
-    return { name: info?.displayName || 'Соперник', avatar: info?.avatar };
+    return { name: info?.displayName || 'Соперник', avatar: info?.avatar, status: oppStatus(c) };
   };
   return (
     <ReviewPanel
@@ -647,6 +841,7 @@ export function Plate({
         pos={pos}
       >
         {!you && presence !== 'online' && <span className="muted play-presence">{PRESENCE_TEXT[presence]}</span>}
+        <ReactionBubble color={color} />
       </PlayerPlate>
       {ms !== null && <Clock ms={ms} running={running} active={active} label={you ? 'Ваши часы' : 'Часы соперника'} />}
     </>

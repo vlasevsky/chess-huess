@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useSyncExternalStore } from 'react';
-import { ChevronIcon } from '@/components/ui/icons';
 import { useProfile } from '@/features/profile/profileStore';
 import { Avatar } from './Avatar';
 import { ProfileModal } from './ProfileModal';
@@ -15,7 +14,7 @@ export const useIsClient = () =>
     () => false,
   );
 
-/** Плашка гостя в шапке панели (UX/UI §3.1): аватар + ник + шеврон, клик открывает профиль и настройки. */
+/** Аватар гостя в шапке панели: компактная круглая кнопка, ник и настройки внутри модалки профиля. */
 export function GuestBadge() {
   const name = useProfile((s) => s.displayName);
   const avatar = useProfile((s) => s.avatar);
@@ -25,14 +24,13 @@ export function GuestBadge() {
     <>
       <button
         type="button"
-        className="guest"
+        className="guest guest-icon"
         aria-haspopup="dialog"
         aria-label={client ? `Профиль: ${name}` : 'Профиль'}
+        title={client ? `${name} — профиль и настройки` : 'Профиль и настройки'}
         onClick={() => setOpen(true)}
       >
-        <Avatar id={client ? avatar : null} size={34} />
-        <span className="guest-name">{client ? name : ' '}</span>
-        <ChevronIcon />
+        <Avatar id={client ? avatar : 1} size={34} />
       </button>
       {open && <ProfileModal onClose={() => setOpen(false)} />}
     </>

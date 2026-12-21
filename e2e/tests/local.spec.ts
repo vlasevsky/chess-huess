@@ -38,7 +38,7 @@ test('вдвоём: детский мат 5+0 — часы, перезагруз
   await expect(result(page)).toContainText('Победа чёрных');
   await expect(result(page)).toContainText('Мат');
   await expect(status(page)).toHaveText('Партия окончена');
-  await expect(moveList(page)).toContainText('Qh4#');
+  await expect(moveList(page)).toContainText('♕h4#');
   await expect(square(page, 'e1')).toHaveClass(/check/);
   await expect(square(page, 'a2')).toBeDisabled();
   // Часы встали.
@@ -47,7 +47,7 @@ test('вдвоём: детский мат 5+0 — часы, перезагруз
   await expect(clock(page, 'белые')).toHaveText(frozen);
   if (SHOTS) await page.screenshot({ path: 'screenshots/local-mate.png' });
 
-  await result(page).getByRole('button', { name: 'Новая партия' }).click();
+  await result(page).getByRole('button', { name: 'Реванш' }).click();
   await expect(result(page)).toHaveCount(0);
   await expect(status(page)).toHaveText('Ход белых');
   await expect(moveList(page)).toHaveText('Ходов пока нет');
@@ -65,10 +65,11 @@ test('вдвоём без лимита: сдача и ничья по согла
   // Сдаётся сторона, чей ход.
   await expect(result(page)).toContainText('Чёрные сдались');
 
-  await result(page).getByRole('button', { name: 'Новая партия' }).click();
+  await result(page).getByRole('button', { name: 'Реванш' }).click();
   await play(page, 'd2d4');
   await page.getByRole('button', { name: 'Ничья' }).click();
-  await page.waitForTimeout(400);
-  await page.getByRole('button', { name: 'Оба согласны?' }).click();
+  const drawDialog = page.getByRole('alertdialog', { name: /предлагают ничью/ });
+  await expect(drawDialog).toBeVisible();
+  await drawDialog.getByRole('button', { name: 'Да' }).click();
   await expect(result(page)).toContainText('Ничья по согласию');
 });

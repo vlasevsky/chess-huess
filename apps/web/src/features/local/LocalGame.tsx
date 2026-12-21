@@ -9,7 +9,7 @@ import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview }
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { useMaterial } from '@/components/game/Material';
-import { AgreeDrawButton, ResignButton } from '@/components/game/GameActions';
+import { AgreeDrawButton, ConfirmDialog, ResignButton } from '@/components/game/GameActions';
 import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ShowResultButton, useCheckedSide } from '@/components/game/Match';
 import { useResultShown, useResultView } from '@/components/game/resultView';
 import { BackIcon } from '@/components/ui/icons';
@@ -17,9 +17,12 @@ import { TimePicker } from '@/features/home/pickers';
 import { choosePromotion } from '@/features/game/promotion';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
 import { presetById, remaining } from './clock';
-import { rulesOf, turnOf, useLocalStore } from './localStore';
+import { DEFAULT_LOCAL_PLAYERS, rulesOf, turnOf, useLocalStore } from './localStore';
 import { localResignDetail, localResultText, sideName } from './texts';
+import { AVATARS } from '@/features/profile/profile';
+import { Avatar } from '@/components/profile/Avatar';
 import { colorOfPly, MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
+import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
 
 /** Как часто перерисовываем часы и проверяем флаг. */
 const TICK_MS = 100;
@@ -47,6 +50,9 @@ export function LocalGame() {
 
   useSceneSync();
   useLocalMoveCheck();
+  const movesLen = useLocalStore((s) => s.moves.length);
+  const viewPly = useHistoryView((s) => s.viewPly);
+  useHistoryControls(movesLen, phase === 'playing' && !reviewOpen);
   const resultShown = useResultShown(phase === 'over');
   const setup = phase === 'setup';
   const hud = useLocalHud(!setup);
@@ -64,7 +70,8 @@ export function LocalGame() {
       }
       top={hud?.top}
       bottom={hud?.bottom}
-      dim={overShown}
+      banner={!setup && !reviewOpen && viewPly !== null ? <HistoryBanner /> : undefined}
+      dim={overShown || (!setup && !reviewOpen && viewPly !== null)}
       overlay={overShown && <LocalResult />}
       panelLabel={setup ? 'Вдвоём на одном экране' : reviewOpen ? 'Разбор партии' : 'Партия'}
       panel={setup ? loaded && <SetupPanel /> : reviewOpen ? <LocalReviewPanel /> : <LocalPanel />}
@@ -76,13 +83,18 @@ export function LocalGame() {
 function useSceneSync() {
   const moves = useLocalStore((s) => s.moves);
   const phase = useLocalStore((s) => s.phase);
+  const viewPly = useHistoryView((s) => s.viewPly);
 
   useEffect(() => {
     const scene = useBoardStore.getState();
     const target = moves.map((m) => [m.uci, m.san] as const);
+    if (viewPly !== null) {
+      scene.loadMoves(target.slice(0, viewPly));
+      return;
+    }
     if (target.length === scene.ply + 1) scene.playMove(target.at(-1)!);
     else if (target.length !== scene.ply) scene.loadMoves(target);
-  }, [moves]);
+  }, [moves, viewPly]);
 
   useEffect(() => {
     const scene = useBoardStore.getState();
@@ -96,13 +108,13 @@ function useSceneSync() {
 
   useEffect(() => {
     const scene = useBoardStore.getState();
-    scene.setOnSquare(phase === 'playing' ? onSquare : null);
+    scene.setOnSquare(phase === 'playing' && viewPly === null ? onSquare : null);
     if (phase !== 'playing') {
       scene.setInput(EMPTY_INPUT);
       // Флаг, сдача или ничья во время выбора превращения — меню закрываем.
       if (scene.promotion) scene.answerPromotion(null);
     }
-  }, [phase]);
+  }, [phase, viewPly]);
 }
 
 /** «Проверка хода» (CHE-44): у каждой стороны своя 1/1, счётчик по id партии. */
@@ -136,7 +148,38 @@ async function promote(from: string, to: string, color: Color, ply: number) {
 
 function SetupPanel() {
   const preset = useLocalStore((s) => s.preset);
+  const players = useLocalStore((s) => s.players);
   const store = useLocalStore.getState();
+  const playerRow = (color: Color, label: string) => (
+    <div key={color} className="group">
+      <label className="label" htmlFor={`local-name-${color}`}>
+        {label}
+      </label>
+      <div className="field">
+        <input
+          id={`local-name-${color}`}
+          value={players[color].name}
+          maxLength={24}
+          placeholder={DEFAULT_LOCAL_PLAYERS[color].name}
+          onChange={(e) => store.setPlayer(color, { name: e.target.value })}
+        />
+      </div>
+      <div className="chips" role="group" aria-label={`Аватар: ${label}`}>
+        {AVATARS.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            aria-pressed={players[color].avatar === a.id}
+            className={`chip${players[color].avatar === a.id ? ' on' : ''}`}
+            onClick={() => store.setPlayer(color, { avatar: a.id })}
+          >
+            <Avatar id={a.id} size={22} />
+            {a.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
   return (
     <div className="panel-form" role="form" aria-label="Вдвоём на одном экране">
       <PanelBody>
@@ -148,6 +191,8 @@ function SetupPanel() {
           <h1 className="h2">На одном экране</h1>
           <p className="lede">Ходите по очереди за одной доской. Часы стороны пойдут после её первого хода.</p>
         </div>
+        {playerRow('w', 'Белые')}
+        {playerRow('b', 'Чёрные')}
         <TimePicker
           value={preset}
           onChange={(p) => store.setPreset(p)}
@@ -190,6 +235,7 @@ function useLocalHud(shown: boolean) {
   const moves = useLocalStore((s) => s.moves);
   const phase = useLocalStore((s) => s.phase);
   const clock = useLocalStore((s) => s.clock);
+  const players = useLocalStore((s) => s.players);
   const over = phase === 'over';
   const turn = turnOf(moves);
   const now = useTicker(shown && !over && clock?.runningSince != null);
@@ -201,11 +247,13 @@ function useLocalHud(shown: boolean) {
   const row = (color: Color, pos: 'top' | 'bottom') => {
     const active = !over && turn === color;
     const ms = clock && !reviewOpen ? remaining(clock, color, turn, now) : null;
+    const displayName = players[color].name.trim() || DEFAULT_LOCAL_PLAYERS[color].name;
     return (
       <>
         <PlayerPlate
-          avatar={color === 'w' ? 1 : 2}
-          name={sideName(color)}
+          avatar={players[color].avatar}
+          name={displayName}
+          tag={sideName(color).toLowerCase()}
           active={active}
           color={color}
           material={material}
@@ -232,6 +280,22 @@ function LocalPanel() {
   const store = useLocalStore.getState();
   const resultClosed = useResultView((s) => s.closed) && over;
   const check = !over && checked === turn;
+  const canTakeback = !over && moves.length > 0;
+  const [askTakeback, setAskTakeback] = useState(false);
+
+  useEffect(() => {
+    if (!canTakeback) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.shiftKey) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      const t = e.target;
+      if (t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      setAskTakeback(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canTakeback]);
 
   return (
     <>
@@ -242,7 +306,11 @@ function LocalPanel() {
           detail={check ? `Шах ${turn === 'w' ? 'белым' : 'чёрным'}! Защитите короля.` : `На одном экране · ${presetById(preset)?.label ?? ''}`}
           alert={check}
         />
-        <MoveList sans={moves.map((m) => m.san)} />
+        <MoveList
+          sans={moves.map((m) => m.san)}
+          activePly={useHistoryView((s) => s.viewPly)}
+          onSelectPly={over ? undefined : (p) => useHistoryView.getState().view(p, moves.length)}
+        />
         {/* Проверяется последний ход; тратится проверка стороны, которая его сделала. */}
         {!over && (
           <MoveCheckSlot
@@ -263,12 +331,33 @@ function LocalPanel() {
           </div>
         ) : (
           <div className="actions">
-            <AgreeDrawButton onAgree={() => store.agreeDraw()} />
+            <button
+              type="button"
+              className="btn"
+              disabled={!canTakeback}
+              title="Отменить ход (Ctrl+Z)"
+              onClick={() => setAskTakeback(true)}
+            >
+              <BackIcon />
+              Отменить ход
+            </button>
+            <AgreeDrawButton turn={turn} onAgree={() => store.agreeDraw()} />
             <ResignButton onResign={() => store.resign()} detail={localResignDetail(turn)} />
             <FlipBoardButton />
           </div>
         )}
       </PanelFoot>
+      {askTakeback && canTakeback && (
+        <ConfirmDialog
+          title={`${turn === 'w' ? 'Белые' : 'Чёрные'}, разрешаете отменить ход?`}
+          detail="Последний ход будет возвращён, часы не откатятся."
+          onYes={() => {
+            setAskTakeback(false);
+            store.takeback();
+          }}
+          onNo={() => setAskTakeback(false)}
+        />
+      )}
     </>
   );
 }
@@ -286,13 +375,17 @@ function LocalResult() {
   const flaggedSide = useLocalStore((s) => s.flaggedSide);
   const plies = useLocalStore((s) => s.moves.length);
   const preset = useLocalStore((s) => s.preset);
+  const takebacks = useLocalStore((s) => s.takebacks);
   const canReview = useCanReview();
+  const meta = [movesMeta(plies, presetById(preset)?.label), takebacks > 0 ? `Отмен: ${takebacks}` : null]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <ResultCard
       title={shortTitle(result, endReason)}
       ribbon
       detail={resultReason(localResultText(result, endReason, flaggedSide))}
-      meta={movesMeta(plies, presetById(preset)?.label)}
+      meta={meta}
     >
       <ReviewButton />
       <LocalAgainButtons primary={!canReview} />
@@ -302,33 +395,38 @@ function LocalResult() {
 }
 
 /**
- * «Реванш» и «Новая партия»: в карточке итога и в подвале разбора. Реванш на одном экране —
- * тот же таймер, цвета те же (контракт §3, «Реванш»); «Новая партия» — к выбору таймера.
+ * «Реванш» и «Новая партия» (CHE-85): обе сразу начинают новую партию с текущим контролем,
+ * «Изменить» возвращает к выбору таймера.
  */
 function LocalAgainButtons({ primary = false }: { primary?: boolean }) {
   const store = useLocalStore.getState();
   return (
-    <div className="row">
-      <button type="button" className={primary ? 'btn primary block' : 'btn block'} onClick={() => store.rematch()}>
-        Реванш
+    <>
+      <div className="row">
+        <button type="button" className={primary ? 'btn primary block' : 'btn block'} onClick={() => store.rematch()}>
+          Реванш
+        </button>
+        <button type="button" className="btn block" onClick={() => store.start()}>
+          Новая партия
+        </button>
+      </div>
+      <button type="button" className="btn ghost block" onClick={() => store.toSetup()}>
+        Изменить
       </button>
-      <button type="button" className="btn block" onClick={() => store.toSetup()}>
-        Новая партия
-      </button>
-    </div>
+    </>
   );
 }
 
-const LOCAL_PLAYERS = {
-  w: { name: sideName('w'), avatar: 1 as const },
-  b: { name: sideName('b'), avatar: 2 as const },
-};
-
-/** Панель разбора на одном экране: «Белые» / «Чёрные», итог без «вы». */
+/** Панель разбора на одном экране: выбранные имена и аватарки (CHE-130). */
 function LocalReviewPanel() {
   const plies = useLocalStore((s) => s.moves.length);
   const preset = useLocalStore((s) => s.preset);
-  return <ReviewPanel players={LOCAL_PLAYERS} me={null} meta={movesMeta(plies, presetById(preset)?.label)} actions={<LocalAgainButtons />} />;
+  const players = useLocalStore((s) => s.players);
+  const reviewPlayers = {
+    w: { name: players.w.name.trim() || DEFAULT_LOCAL_PLAYERS.w.name, avatar: players.w.avatar },
+    b: { name: players.b.name.trim() || DEFAULT_LOCAL_PLAYERS.b.name, avatar: players.b.avatar },
+  };
+  return <ReviewPanel players={reviewPlayers} me={null} meta={movesMeta(plies, presetById(preset)?.label)} actions={<LocalAgainButtons />} />;
 }
 
 /** Заголовок ленты уже называет победителя: в подписи остаётся причина («Победа белых — мат» → «Мат»). */

@@ -10,7 +10,7 @@ vi.mock('@/features/ai/engine', () => ({
   disposeAiEngine: vi.fn(),
 }));
 
-import { AiGame, MIN_THINK_MS } from '@/features/ai/AiGame';
+import { AiGame, MAX_THINK_MS } from '@/features/ai/AiGame';
 import { useAiStore } from '@/features/ai/aiStore';
 import { LocalGame } from '@/features/local/LocalGame';
 import { useLocalStore } from '@/features/local/localStore';
@@ -40,7 +40,7 @@ afterEach(() => {
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const square = (sq: string) => act(() => useBoardStore.getState().onSquare?.(sq));
-const flush = () => act(async () => vi.advanceTimersByTimeAsync(MIN_THINK_MS));
+const flush = () => act(async () => vi.advanceTimersByTimeAsync(MAX_THINK_MS));
 const reviewButton = () => document.querySelector<HTMLButtonElement>('button.review')!;
 
 /** Весь DOM: текст и значения всех атрибутов (в том числе aria-*, title, data-*). */
@@ -51,7 +51,7 @@ function everything(): string {
 }
 
 describe('«Проверка хода» против ИИ', () => {
-  it('до хода выключена; после — «Проверить ход 1/1 бесплатно» → бейдж над клеткой → «Использовано 1/1»', async () => {
+  it('до хода выключена; после — «Проверить ход 1 за партию» → бейдж над клеткой → «Использовано»', async () => {
     bestMove.mockResolvedValue('e7e5');
     render(<AiGame />);
     click('Начать партию');
@@ -62,7 +62,7 @@ describe('«Проверка хода» против ИИ', () => {
     square('e4');
     // Доступна сразу после хода, пока ИИ думает.
     expect(reviewButton()).toBeEnabled();
-    expect(reviewButton()).toHaveTextContent('Проверить ход1/1 бесплатно');
+    expect(reviewButton()).toHaveTextContent('Проверить ход1 за партию');
     await flush(); // ИИ ответил e5 — окно проверки ещё открыто
 
     click(/Проверить ход/);
@@ -76,7 +76,7 @@ describe('«Проверка хода» против ИИ', () => {
     expect(cell).not.toBeNull();
     expect(cell.querySelector('.rate-badge')).toHaveTextContent('!Отличный');
     expect(reviewButton()).toBeDisabled();
-    expect(reviewButton()).toHaveTextContent('Использовано1/1');
+    expect(reviewButton()).toHaveTextContent('Проверить ходИспользовано');
     expect(screen.getByText('Полный разбор откроется после партии.')).toBeInTheDocument();
 
     // Лучший ход движка не утекает: ни в DOM, ни в aria, ни в localStorage, ни в консоль.
@@ -88,11 +88,12 @@ describe('«Проверка хода» против ИИ', () => {
     for (const s of consoleSpy) expect(s).not.toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem(checkKey(useAiStore.getState().gameId, 'w'))!)).toEqual({ v: 1, ply: 0, cls: 'excellent' });
 
-    // Мой следующий ход убирает бейдж; проверка остаётся использованной.
+    // Мой следующий ход убирает бейдж на доске; проверка остаётся использованной, а бейдж в списке ходов живёт до конца партии (CHE-92).
     bestMove.mockResolvedValue('b8c6');
     square('g1');
     square('f3');
     expect(document.querySelector('.rate-badge')).toBeNull();
+    expect(screen.getByTestId('move-badge-1')).toBeInTheDocument();
     expect(reviewButton()).toHaveTextContent('Использовано');
   });
 
@@ -111,7 +112,7 @@ describe('«Проверка хода» против ИИ', () => {
     await flush();
     expect(screen.getByRole('alert')).toHaveTextContent('Не удалось проверить, попробуйте ещё раз.');
     expect(reviewButton()).toBeEnabled();
-    expect(reviewButton()).toHaveTextContent('1/1 бесплатно');
+    expect(reviewButton()).toHaveTextContent('1 за партию');
     expect(document.querySelector('.rate-badge')).toBeNull();
 
     setCheckEngineFactory(() => fakeEngine());
@@ -158,7 +159,7 @@ describe('«Проверка хода» на одном экране', () => {
     square('e7');
     square('e5');
     expect(reviewButton()).toBeEnabled();
-    expect(reviewButton()).toHaveTextContent('1/1 бесплатно');
+    expect(reviewButton()).toHaveTextContent('1 за партию');
     click(/Проверить ход/);
     await flush();
     expect(document.querySelectorAll('.rate-badge')).toHaveLength(2);

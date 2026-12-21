@@ -92,13 +92,13 @@ test('два игрока: часы, обрыв и возврат, обновл�
   // Возврат: баннеры уходят, у чёрных актуальная позиция с пропущенным ходом.
   await black.context.setOffline(false);
   await expect(banner(b)).toHaveCount(0, { timeout: 15_000 });
-  await expect(moveList(b)).toContainText('Nf3');
+  await expect(moveList(b)).toContainText('♘f3');
   await expect(banner(w)).toHaveCount(0, { timeout: 15_000 });
   await expect(b.getByText('Ваш ход')).toBeVisible();
 
   // Обновление вкладки белыми: тот же игрок возвращается в партию.
   await w.reload();
-  await expect(moveList(w)).toContainText('Nf3');
+  await expect(moveList(w)).toContainText('♘f3');
   await expect(w.getByText('Ход соперника')).toBeVisible();
   // Остаток белых после Nf3 (+1 с прибавки) — около минуты, часы стоят.
   await expect(timer(w, 'Ваши часы')).toHaveText(/^(1:0[01]|0:5\d)$/);

@@ -43,29 +43,40 @@ const HALL = '/assets/theme/master-hall';
 
 export const MASTER_HALL_BACKGROUND: BackgroundLayer = {
   id: 'master-hall',
-  css: `radial-gradient(ellipse 75% 70% at 38% 50%, rgba(18, 12, 8, 0) 0%, rgba(18, 12, 8, 0.35) 62%, rgba(10, 6, 4, 0.82) 100%), url('${HALL}/bg-table.webp') center / cover no-repeat`,
-  filter: 'brightness(0.86) saturate(0.95)',
+  css: `radial-gradient(ellipse 75% 70% at 38% 50%, rgba(30, 22, 17, 0.32) 0%, rgba(18, 12, 8, 0.86) 66%, rgba(10, 6, 4, 0.96) 100%), url('${HALL}/bg-wood.png') center / 380px`,
 };
 
 export const MASTER_HALL_BOARD: BoardLayer = {
   id: 'master-hall',
-  frame: `${HALL}/board-frame.webp`,
-  inset: 11.8,
-  light: `${HALL}/tile-light.webp`,
-  dark: `${HALL}/tile-dark.webp`,
+  frame: null,
+  inset: 2.2,
+  light: `${HALL}/tile-light.png`,
+  dark: `${HALL}/tile-dark.png`,
   coords: '#f3e2b4',
 };
 
-/** Открытый сет cburnett (лицензия — apps/web/public/assets/LICENSES.md). */
+/** Кастомный векторный сет фигур «Зал Мастера» (CHE-115): слоновая кость и обсидиан с чётким контуром. */
+export const MASTER_HALL_PIECES: PieceSet = {
+  id: 'master-hall',
+  src: (color, kind) => `/assets/pieces/master-hall/${color}${kind.toUpperCase()}.svg`,
+};
+
+/** Открытый сет cburnett (лицензия — apps/web/public/assets/LICENSES.md). Остаётся в настройках как «Классические фигуры». */
 export const CBURNETT: PieceSet = {
   id: 'cburnett',
   src: (color, kind) => `/assets/pieces/cburnett/${color}${kind.toUpperCase()}.svg`,
 };
 
+export const PIECE_SETS = {
+  'master-hall': MASTER_HALL_PIECES,
+  cburnett: CBURNETT,
+} as const;
+export type PieceSetId = keyof typeof PIECE_SETS;
+
 export const MASTER_HALL: BoardTheme = {
   background: MASTER_HALL_BACKGROUND,
   board: MASTER_HALL_BOARD,
-  pieces: CBURNETT,
+  pieces: MASTER_HALL_PIECES,
 };
 
 interface ThemeState {

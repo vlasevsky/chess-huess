@@ -1,4 +1,21 @@
+import type { Metadata } from 'next';
 import { OnlineGame } from '@/features/online/OnlineGame';
+
+export const metadata: Metadata = {
+  title: 'Приглашение на партию',
+  description: 'Откройте ссылку, чтобы присоединиться к шахматной партии в Chess-Huess.',
+  openGraph: {
+    title: 'Вас зовут на партию — Chess-Huess',
+    description: 'Откройте ссылку, чтобы сесть за доску и сыграть партию без регистрации.',
+    type: 'website',
+    locale: 'ru_RU',
+  },
+  twitter: {
+    card: 'summary',
+    title: 'Вас зовут на партию — Chess-Huess',
+    description: 'Откройте ссылку, чтобы сесть за доску без регистрации.',
+  },
+};
 
 export default async function OnlineGamePage({
   params,

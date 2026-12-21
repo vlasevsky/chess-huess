@@ -32,9 +32,10 @@ describe('партия для разбора', () => {
     expect(buildReviewGame('k', ['e2e4', 'e2e4'], '*', null).plies).toHaveLength(1);
   });
 
-  it('короткая партия (меньше 2 ходов у стороны) — без разбора', () => {
+  it('короткая партия (до 2-го хода) — без разбора, со 2-го хода — разбор есть', () => {
     const plies = (n: number) => buildReviewGame('k', ['e2e4', 'e7e5', 'g1f3', 'b8c6'].slice(0, n), '0-1', 'resign').plies;
-    expect(canReview(plies(3))).toBe(false);
+    expect(canReview(plies(2))).toBe(false);
+    expect(canReview(plies(3))).toBe(true);
     expect(canReview(plies(4))).toBe(true);
   });
 });
@@ -74,6 +75,16 @@ describe('оценка хода', () => {
     expect(best.arrow).toBeNull();
     expect(verdictNote(best)).toBe('Лучший ход в позиции');
     expect(verdictNote(plyVerdict(g.plies[3]!, a.moves[3])!)).toBe('Ход по плану');
+  });
+
+  it('CHE-101: для brilliant/great/book/forced стрелка скрыта, для miss — показана', () => {
+    const base = a.moves[5]!;
+    for (const classification of ['best', 'brilliant', 'great', 'book', 'forced'] as const) {
+      expect(plyVerdict(g.plies[5]!, { ...base, classification })!.arrow).toBeNull();
+    }
+    const miss = plyVerdict(g.plies[5]!, { ...base, classification: 'miss' })!;
+    expect(miss.arrow).toEqual(['d8', 'e7']);
+    expect(miss.bestSan).toBe('Qe7');
   });
 
   it('разбор ещё не дошёл — оценки нет', () => {

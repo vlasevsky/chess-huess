@@ -1,7 +1,8 @@
 'use client';
 
-import { memo, useEffect, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { memo, useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { PromotionBackdrop, PromotionPicker } from '@/components/game/PromotionPicker';
+import { arrowPath } from '@/features/review/parts';
 import { useSettings } from '@/features/settings/settingsStore';
 import type { BoardPiece, PieceColor, PieceKind } from './game/boardState';
 import { useBoardStore } from './game/boardStore';
@@ -14,8 +15,14 @@ import { useBoardTheme, type BoardLayer, type PieceSet } from './theme';
 export { boardSquares };
 
 const NAMES: Record<PieceKind, string> = { k: 'король', q: 'ферзь', r: 'ладья', b: 'слон', n: 'конь', p: 'пешка' };
-const COLOR_NAMES: Record<PieceColor, string> = { w: 'белый', b: 'чёрный' };
+const FEMININE: ReadonlySet<PieceKind> = new Set(['r', 'p']);
 const FILES = 'abcdefgh';
+
+/** Согласованное по роду название фигуры для aria-label клетки (CHE-79). */
+export function pieceAriaName(color: PieceColor, kind: PieceKind): string {
+  const adj = FEMININE.has(kind) ? (color === 'w' ? 'белая' : 'чёрная') : color === 'w' ? 'белый' : 'чёрный';
+  return `${adj} ${NAMES[kind]}`;
+}
 
 /** Брошенная мышью фигура висит, пока ход не сыгран; если ход так и не пришёл — возвращается. */
 const HELD_TIMEOUT_MS = 1500;
@@ -33,9 +40,18 @@ function setCursor(cursor: string) {
 export function ChessBoard() {
   const theme = useBoardTheme((s) => s.theme);
   const orientation = useBoardStore((s) => s.orientation);
+  const ply = useBoardStore((s) => s.ply);
   const interactive = useBoardStore((s) => s.onSquare !== null);
   const gridRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const rmbStartRef = useRef<string | null>(null);
+  const [drawings, setDrawings] = useState<{ ply: number; arrows: [string, string][]; circles: string[] }>({
+    ply: 0,
+    arrows: [],
+    circles: [],
+  });
+  const activeArrows = drawings.ply === ply ? drawings.arrows : [];
+  const activeCircles = drawings.ply === ply ? drawings.circles : [];
   // Сквош фигуры и дрожь клетки — WAAPI по готовым элементам (CHE-39).
   useMoveFx(rootRef);
 
@@ -53,10 +69,45 @@ export function ChessBoard() {
       movePointer({ pointerId: e.pointerId, x: e.clientX, y: e.clientY }, point, square);
     };
     const up = (e: PointerEvent) => {
+      if (e.button === 2 && rmbStartRef.current) {
+        const from = rmbStartRef.current;
+        rmbStartRef.current = null;
+        const to = locate(e).square;
+        if (to) {
+          const curPly = useBoardStore.getState().ply;
+          if (to === from) {
+            // Клик ПКМ по клетке: если был предход — снимаем его; иначе подсвечиваем клетку.
+            if (useBoardStore.getState().cancelPremove()) {
+              cancelDrag();
+            } else {
+              setDrawings((d) => {
+                const circles = d.ply === curPly ? d.circles : [];
+                const arrows = d.ply === curPly ? d.arrows : [];
+                const exists = circles.includes(to);
+                return { ply: curPly, arrows, circles: exists ? circles.filter((c) => c !== to) : [...circles, to] };
+              });
+            }
+          } else {
+            // Протяжка ПКМ от клетки к клетке: рисуем или убираем стрелку как на Chess.com.
+            setDrawings((d) => {
+              const circles = d.ply === curPly ? d.circles : [];
+              const arrows = d.ply === curPly ? d.arrows : [];
+              const exists = arrows.some(([a, b]) => a === from && b === to);
+              return {
+                ply: curPly,
+                circles,
+                arrows: exists ? arrows.filter(([a, b]) => !(a === from && b === to)) : [...arrows, [from, to]],
+              };
+            });
+          }
+        }
+        return;
+      }
       releasePointer({ pointerId: e.pointerId }, locate(e).square);
       setCursor('');
     };
     const cancel = () => {
+      rmbStartRef.current = null;
       cancelDrag();
       setCursor('');
     };
@@ -78,17 +129,28 @@ export function ChessBoard() {
     };
   }, []);
 
-  // ПКМ по доске снимает предход вместо контекстного меню; без предхода меню обычное.
+  // ПКМ по доске: снимает предход или рисует стрелки — браузерное контекстное меню подавляем.
   const onContextMenu = (e: ReactMouseEvent<HTMLDivElement>) => {
+    e.preventDefault();
     if (useBoardStore.getState().cancelPremove()) {
-      e.preventDefault();
       cancelDrag();
     }
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
     const square = (e.target as HTMLElement).closest<HTMLElement>('[data-square]')?.dataset.square;
+    if (e.button === 2) {
+      if (square) {
+        e.preventDefault();
+        rmbStartRef.current = square;
+      }
+      return;
+    }
+    if (e.button !== 0) return;
+    // ЛКМ по доске очищает нарисованные стрелки и кружки.
+    if (activeArrows.length > 0 || activeCircles.length > 0) {
+      setDrawings({ ply, arrows: [], circles: [] });
+    }
     if (!square) return;
     // Без выделения текста и «призрака» картинки при перетаскивании.
     e.preventDefault();
@@ -105,15 +167,41 @@ export function ChessBoard() {
       data-orientation={orientation}
       onContextMenu={onContextMenu}
     >
-      <Squares layer={theme.board} gridRef={gridRef} onPointerDown={onPointerDown} />
+      <Squares layer={theme.board} gridRef={gridRef} onPointerDown={onPointerDown} circles={activeCircles} />
       {theme.board.frame && <img className="cb-frame" src={theme.board.frame} alt="" draggable={false} />}
-      <Coords orientation={orientation} />
+      {theme.board.frame && <Coords orientation={orientation} />}
       <MoveFx layer="under" />
       <Pieces set={theme.pieces} />
       <MoveFx layer="over" />
+      {activeArrows.length > 0 && <UserArrows arrows={activeArrows} orientation={orientation} />}
       <Marks />
       <Promotion set={theme.pieces} />
     </div>
+  );
+}
+
+/** Слой пользовательских стрелок, нарисованных ПКМ на доске (как на Chess.com). */
+function UserArrows({ arrows, orientation }: { arrows: readonly [string, string][]; orientation: PieceColor }) {
+  return (
+    <svg className="cb-user-arrows" viewBox="0 0 80 80" aria-hidden data-testid="user-arrows">
+      <defs>
+        <marker id="cb-uah" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto">
+          <path d="M0,0L10,5L0,10Z" fill="rgba(235, 168, 52, 0.88)" />
+        </marker>
+      </defs>
+      {arrows.map(([from, to]) => (
+        <path
+          key={`${from}-${to}`}
+          d={arrowPath(from, to, orientation)}
+          fill="none"
+          stroke="rgba(235, 168, 52, 0.88)"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          markerEnd="url(#cb-uah)"
+        />
+      ))}
+    </svg>
   );
 }
 
@@ -121,10 +209,12 @@ function Squares({
   layer,
   gridRef,
   onPointerDown,
+  circles,
 }: {
   layer: BoardLayer;
   gridRef: React.RefObject<HTMLDivElement | null>;
   onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => void;
+  circles: readonly string[];
 }) {
   const pieces = useBoardStore((s) => s.pieces);
   const orientation = useBoardStore((s) => s.orientation);
@@ -138,6 +228,7 @@ function Squares({
   const dragging = useDragStore((s) => s.dragging);
   // «Показывать доступные ходы» выкл. — цели не рисуем, но ход в них по-прежнему проходит.
   const showMoves = useSettings((s) => s.showMoves);
+  const showCoords = useSettings((s) => s.showCoords ?? true);
 
   const bySquare = new Map(pieces.map((p) => [p.square, p]));
   const light = { backgroundImage: `url('${layer.light}')` };
@@ -147,12 +238,13 @@ function Squares({
     <div className="cb-grid" role="group" aria-label="Шахматная доска" ref={gridRef} onPointerDown={onPointerDown}>
       {boardSquares(orientation).map((sq, i) => {
         const piece = bySquare.get(sq);
-        const label = piece ? `${sq}, ${COLOR_NAMES[piece.color]} ${NAMES[piece.kind]}` : sq;
+        const label = piece ? `${sq}, ${pieceAriaName(piece.color, piece.kind)}` : sq;
         const isTarget = showMoves && input.targets.includes(sq);
         const cls = [
           'cb-sq',
           isLightSquare(sq) ? 'light' : 'dark',
           lastMove?.includes(sq) ? 'last' : '',
+          circles.includes(sq) ? 'rmb-mark' : '',
           premove?.includes(sq) ? 'premove' : '',
           input.selected === sq ? 'selected' : '',
           input.premove && (input.selected === sq || isTarget) ? 'pre' : '',
@@ -180,7 +272,18 @@ function Squares({
             onClick={(e) => {
               if (e.detail === 0) onSquare?.(sq);
             }}
-          />
+          >
+            {!layer.frame && showCoords && col === 0 && (
+              <span className="cb-c-rank" aria-hidden>
+                {sq[1]}
+              </span>
+            )}
+            {!layer.frame && showCoords && row === 7 && (
+              <span className="cb-c-file" aria-hidden>
+                {sq[0]}
+              </span>
+            )}
+          </button>
         );
       })}
     </div>
@@ -208,9 +311,22 @@ function Marks() {
             style={{ '--rate': `var(--rate-${m.rate})`, transform: `translate(${col * 100}%, ${row * 100}%)` } as CSSProperties}
           >
             <span className={`cb-mark-flash${m.rate === 'brilliant' ? ' bright' : ''}`} aria-hidden />
-            <div className={`rate-badge ${m.rate}`} role="status">
-              <b aria-hidden>{m.mark}</b>
-              {m.label}
+            <div
+              className={`rate-badge ${m.rate}${m.cls ? ' rate-badge-img' : ''}`}
+              role="status"
+              title={`${m.mark} ${m.label}`}
+            >
+              {m.cls ? (
+                <>
+                  <img src={`/assets/badges/${m.cls}.png`} alt="" draggable={false} />
+                  <b className="visually-hidden" aria-hidden>
+                    {m.mark}
+                  </b>
+                </>
+              ) : (
+                <b aria-hidden>{m.mark}</b>
+              )}
+              <span className="visually-hidden">{m.label}</span>
             </div>
           </div>
         );
@@ -220,6 +336,8 @@ function Marks() {
 }
 
 function Coords({ orientation }: { orientation: PieceColor }) {
+  const showCoords = useSettings((s) => s.showCoords ?? true);
+  if (!showCoords) return null;
   const files = orientation === 'w' ? FILES.split('') : FILES.split('').reverse();
   const ranks = orientation === 'w' ? ['8', '7', '6', '5', '4', '3', '2', '1'] : ['1', '2', '3', '4', '5', '6', '7', '8'];
   return (

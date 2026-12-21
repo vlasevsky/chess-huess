@@ -37,6 +37,7 @@ async function openShare() {
   await act(async () => {});
   act(() => useReviewStore.getState().openReview());
   render(<ReviewPanel players={PLAYERS} me="w" meta="4 хода" actions={null} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'По ходам' }));
   fireEvent.click(screen.getByRole('button', { name: /Поделиться карточкой/ }));
   return screen.getByRole('dialog', { name: 'Карточка итогов' });
 }
@@ -51,7 +52,7 @@ describe('карточка итогов', () => {
     expect(screen.getByTestId('card-w')).toHaveTextContent('Победа');
     expect(screen.getByTestId('card-b')).toHaveTextContent('Чародей');
     expect(screen.getByTestId('card-b')).not.toHaveTextContent('Победа');
-    expect(screen.getByTestId('card-moment-b')).toHaveTextContent('Главный промах · чёрные3… Nf6Зевок');
+    expect(screen.getByTestId('card-moment-b')).toHaveTextContent('Главный промах · чёрные3… ♘f6Зевок');
     expect(screen.getByTestId('card-moment-w')).toHaveTextContent('Лучший ход · белые');
     expect(card).toHaveTextContent('Начало');
     expect(card).toHaveTextContent('4-й ход');

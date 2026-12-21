@@ -1,9 +1,11 @@
 import type { Promotion } from '@chess/chess-core';
+import type { MoveClass } from '@chess/contract';
 import { create } from 'zustand';
 import { applyUci, initialPieces, type BoardPiece, type PieceColor } from './boardState';
 import { emitBoardMove } from './boardEvents';
 import { clearDropped, isDropPending, markDropped, wasDropped } from './drop';
 import { arrivalMs } from './motion';
+import { playChessSound } from '@/features/sound/sounds';
 
 /** Ход для доски: UCI + SAN (по SAN видно шах и мат). */
 export type BoardMove = readonly [uci: string, san: string];
@@ -28,6 +30,8 @@ export interface BoardMark {
   mark: string;
   label: string;
   rate: string;
+  /** Класс хода из 11 классов для графического бейджа темы «Зал Мастера». */
+  cls?: MoveClass;
 }
 
 /** Ход пешки на последнюю горизонталь ждёт выбора фигуры. */
@@ -85,8 +89,8 @@ interface BoardState {
 
   /** Анимированно сыграть ход. */
   playMove: (move: BoardMove) => void;
-  /** Мгновенно поставить позицию после списка ходов от начальной (восстановление партии). */
-  loadMoves: (moves: readonly BoardMove[]) => void;
+  /** Мгновенно поставить позицию после списка ходов от начальной (восстановление партии или просмотр истории). */
+  loadMoves: (moves: readonly BoardMove[], opts?: { keepPremove?: boolean }) => void;
   setInput: (input: BoardInput) => void;
   setHeld: (held: BoardState['held']) => void;
   setOnSquare: (handler: ((square: string) => void) | null) => void;
@@ -185,10 +189,22 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       mate: flagged.mated,
       landsInMs: arrivalMs(from, to, dropped),
     });
+    playChessSound(
+      flagged.mated
+        ? 'mate'
+        : flagged.checked !== null
+          ? 'check'
+          : result.captured !== null
+            ? 'capture'
+            : result.moved.length === 2
+              ? 'castle'
+              : 'move',
+    );
   },
 
-  loadMoves: (moves) => {
+  loadMoves: (moves, opts) => {
     settlePromotion(null);
+    const prevPremove = opts?.keepPremove ? get().premove : null;
     const generation = get().generation + 1;
     let pieces = initialPieces(generation);
     for (const [uci] of moves) pieces = applyUci(pieces, uci).pieces;
@@ -197,6 +213,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       ...fresh(generation),
       ply: moves.length,
       pieces,
+      premove: prevPremove,
       lastSan: last?.[1] ?? null,
       lastMove: last ? [last[0].slice(0, 2), last[0].slice(2, 4)] : null,
       ...(last ? flags(moves.length - 1, last[1]) : {}),
