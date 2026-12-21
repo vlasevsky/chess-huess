@@ -187,13 +187,17 @@ export function HomeScreen() {
                     ? 'Попробовать ещё раз'
                     : 'Создать ссылку'}
             </button>
-            <p className="foot-note">
-              {session.status !== 'account' && (
+            {session.status !== 'account' && (
+              <p className="foot-note">
                 <button type="button" className="link-btn" onClick={() => useAccountDialog.getState().openAuth('login')}>
                   {session.status === 'expired' ? 'Войти снова' : 'Войти в аккаунт'}
                 </button>
-              )}
+              </p>
+            )}
+            <p className="foot-note">
               <Link href="/about">О проекте</Link>
+              <Link href="/privacy">Конфиденциальность</Link>
+              <Link href="/terms">Условия</Link>
             </p>
           </PanelFoot>
           {confirmOverwrite && saved[0] && (

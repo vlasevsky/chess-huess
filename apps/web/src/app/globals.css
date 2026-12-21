@@ -1235,6 +1235,12 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .about p { margin: 8px 0; color: var(--fg-muted); }
 .about-credit { margin-top: 24px; padding: 18px 20px; border-radius: var(--radius-m); border: 1px solid var(--gold-line); background: var(--surface); }
 .about-credit h3 { margin: 0 0 6px; font-size: 17px; color: var(--fg); }
+/* /privacy и /terms: длинный текст без карточек. */
+.legal h1 { margin: 0 0 8px; font: 700 28px/1.1 var(--font-display); color: var(--gold); }
+.legal h2 { margin: 28px 0 8px; font-size: 20px; color: var(--fg); }
+.legal ul { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; color: var(--fg-muted); }
+.legal a { color: var(--gold); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.legal a:hover { color: var(--gold-hi); }
 .about-links { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .about-links a { color: var(--gold); text-underline-offset: 3px; }
 .about-links a:hover { color: var(--gold-hi); }
@@ -1809,6 +1815,12 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   background: color-mix(in srgb, var(--color-surface-wood) 94%, transparent);
   border: 1px solid color-mix(in srgb, var(--color-brass-border) 65%, transparent);
   box-shadow: var(--shadow-panel);
+}
+@media (max-width: 600px) {
+  .about-page { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .about-shell { padding: 12px 4px; }
+  .about-shell .page-head { padding: 10px 16px; }
+  .about-shell .about { padding: 24px 16px; }
 }
 .about-shell .about-links a {
   color: var(--color-gold-primary);
