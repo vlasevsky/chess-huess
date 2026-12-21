@@ -7,10 +7,11 @@ import { useBoardTheme } from '@/components/board/theme';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AiAvatar, Avatar } from '@/components/profile/Avatar';
 import { CloseIcon, FlipIcon } from '@/components/ui/icons';
-import { formatClock, LOW_TIME_MS } from '@/features/local/clock';
+import { CRITICAL_TIME_MS, formatClock, LOW_TIME_MS } from '@/features/local/clock';
 import { formatSan } from '@/features/game/notation';
 import { useMoveCheck } from '@/features/moveCheck/moveCheckStore';
 import { useSettings } from '@/features/settings/settingsStore';
+import { ClockMonster, type ClockMood } from './ClockMonster';
 import { PlateMaterial } from './Material';
 import { useResultView } from './resultView';
 
@@ -80,16 +81,21 @@ export function PlayerPlate({
   );
 }
 
-/** Часы-капсула у правого края доски. Идут — светлое золото; < 30 с — красные с песочными часами. */
+/**
+ * Часы игрока рядом с плашкой: монстрик-будильник и время. Стоят — белые, он спит; идут — жёлтые;
+ * < 30 с — красные, испуган; < 10 с на своём ходу — сплошной красный; 0 — глаза крестиками.
+ */
 export function Clock({ ms, running, active = running, label }: { ms: number; running: boolean; active?: boolean; label: string }) {
   const low = ms < LOW_TIME_MS;
   // Пульс — у того, чей ход, даже если часы ещё не пошли (UX/UI §3.3).
-  const cls = ['clock', 'play-clock', running && !low ? 'run' : '', low ? 'low' : '', low && active ? 'pulse' : '']
+  const pulse = low && active;
+  const cls = ['clock', 'play-clock', running && !low ? 'run' : '', low ? 'low' : '', pulse ? 'pulse' : '', pulse && ms < CRITICAL_TIME_MS ? 'crit' : '']
     .filter(Boolean)
     .join(' ');
+  const mood: ClockMood = ms <= 0 ? 'out' : low ? 'scared' : running ? 'awake' : 'asleep';
   return (
     <div className={cls} role="timer" aria-label={label}>
-      {low && <span className="ico" aria-hidden />}
+      <ClockMonster mood={mood} />
       {formatClock(ms)}
     </div>
   );

@@ -499,40 +499,68 @@ button { cursor: pointer; }
 .play-captured .play-count { margin-left: calc(var(--s) * var(--mat-text-gap)); color: var(--fg-muted); }
 .play-advantage { flex: none; color: var(--gold-hi); }
 
+/* Часы-будильник (CHE-158): капсула в рост плашки, слева монстрик-будильник (ClockMonster.tsx), справа цифры.
+   Ширина постоянная, цифры прижаты вправо: при смене состояния и «10:00 → 9:59» ничего не прыгает. */
 .clock {
+  position: relative;
   flex: none;
-  min-width: calc(var(--plate-h) * 1.9);
-  height: calc(var(--plate-h) * 0.74);
-  padding: 0 calc(var(--plate-h) * 0.22);
+  width: calc(var(--plate-h) * 2.5);
+  height: var(--plate-h);
+  padding: 0 calc(var(--plate-h) * 0.2) 0 calc(var(--plate-h) * 0.12);
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 4px;
   border-radius: var(--radius-m);
-  font: 700 calc(var(--plate-h) * 0.44) / 1 var(--font-ui);
+  font: 700 calc(var(--plate-h) * 0.42) / 1 var(--font-display);
   font-variant-numeric: var(--num);
-  letter-spacing: 0.01em;
-  color: var(--fg-muted);
-  background: linear-gradient(#2b211a, #1a130e);
-  border: 1px solid rgba(226, 191, 106, 0.25);
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6), 0 4px 10px rgba(0, 0, 0, 0.4);
-  transition: background-color var(--t-base), color var(--t-base);
+  color: var(--clock-idle-fg);
+  background: var(--clock-idle-bg);
+  border: 2px solid var(--clock-line);
+  box-shadow: 0 3px 0 var(--clock-line-soft);
+  transition: background-color var(--t-base) var(--ease-out), color var(--t-base) var(--ease-out), box-shadow var(--t-base) var(--ease-out);
 }
-.clock.run {
-  color: var(--fg-on-gold);
-  background: linear-gradient(#fbecc0, #e8cf8e);
-  border-color: var(--gold-hi);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 0 16px var(--gold-glow), 0 4px 10px rgba(0, 0, 0, 0.4);
+.clock.run { color: var(--clock-line); background: var(--clock-run-bg); box-shadow: 0 3px 0 var(--clock-line); }
+.clock.low { color: var(--clock-low-fg); background: var(--clock-low-bg); }
+.clock.low.pulse { box-shadow: 0 3px 0 var(--clock-line); }
+/* Последние 10 секунд на своём ходу: сплошной красный, цифры белые. */
+.clock.crit { color: var(--clock-crit-fg); background: var(--clock-crit-bg); }
+/* Пульс — кольцо отдельным слоем: меняется только opacity, без перерисовки тени. */
+.clock.pulse::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 4px var(--clock-low-ring);
+  pointer-events: none;
+  animation: low-pulse 1s ease-in-out infinite;
 }
-.clock.low {
-  color: var(--clock-low-fg);
-  background: linear-gradient(#9a2f20, var(--clock-low-bg));
-  border-color: #ff9a80;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 0 18px rgba(236, 64, 48, 0.55);
+@keyframes low-pulse { 50% { opacity: 0.15; } }
+
+.clock-mon { flex: none; width: calc(var(--plate-h) * 0.74); height: calc(var(--plate-h) * 0.74); overflow: visible; }
+.clock-mon .cm-line { stroke: var(--clock-line); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.clock-mon .cm-body { fill: var(--color-board-dark); transition: fill var(--t-base) var(--ease-out); }
+.clock-mon.asleep .cm-body { fill: var(--clock-mon-idle); }
+.clock-mon .cm-bell { fill: var(--clock-mon-bell); }
+.clock-mon .cm-white { fill: #ffffff; }
+.clock-mon .cm-ink { fill: var(--clock-line); }
+.clock-mon .cm-none { fill: none; }
+.clock-mon .cm-drop { fill: #ffffff; stroke-width: 1.8; }
+.clock-mon .cm-eyes { transform-origin: 24px 26px; animation: mp-blink 5.2s ease-in-out infinite; }
+.clock.pulse .clock-mon { animation: clock-ring 1s ease-in-out infinite; }
+.clock.crit .clock-mon { animation-duration: 0.5s; }
+/* Звонит: короткая дрожь и пауза, цифры стоят на месте. */
+@keyframes clock-ring {
+  0%, 50%, 100% { transform: none; }
+  10%, 30% { transform: rotate(-8deg); }
+  20%, 40% { transform: rotate(8deg); }
 }
-.clock.pulse { animation: low-pulse 1s ease-in-out infinite; }
-.clock .ico { width: 0.5em; height: 0.66em; background: currentColor; opacity: 0.7; clip-path: polygon(0 0, 100% 0, 50% 50%, 100% 100%, 0 100%, 50% 50%); }
-@keyframes low-pulse { 50% { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 0 4px rgba(236, 64, 48, 0.25); } }
+
+/* Узкая доска: часы уже, чтобы в плашке хватало места нику и взятым (онлайн в этом же ряду ещё и реакции). */
+@media (max-width: 1360px) {
+  .clock { width: calc(var(--plate-h) * 1.9); font-size: calc(var(--plate-h) * 0.34); padding-inline: calc(var(--plate-h) * 0.07) calc(var(--plate-h) * 0.12); gap: 2px; }
+  .clock-mon { width: calc(var(--plate-h) * 0.58); height: calc(var(--plate-h) * 0.58); }
+}
 
 /* ════════ Правая панель ════════ */
 .panel {
@@ -2123,7 +2151,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .chip { background: #ffffff; border: 1.5px solid #d2e0ec; color: #506078; }
 .chip.on { background: #e6f7fb; border-color: #26b5ce; color: #1f2638; font-weight: 700; }
 
-/* Плашки игроков, часы и модалки в светлой теме */
+/* Плашки игроков и модалки в светлой теме */
 .plate {
   background: #ffffff !important;
   border: 2px solid #232b3d !important;
@@ -2133,14 +2161,6 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   border-color: #26b5ce !important;
   box-shadow: 0 0 0 3px rgba(56, 201, 224, 0.28), 0 4px 12px rgba(31, 38, 56, 0.1) !important;
 }
-.clock {
-  background: #ffffff;
-  color: #1f2638;
-  border: 2px solid #232b3d;
-  box-shadow: 0 3px 0 rgba(35, 43, 61, 0.15);
-}
-.clock.run { background: #fff7d6; border-color: #232b3d; color: #1f2638; }
-.clock.low { background: #ffe2e2; border-color: #e24c4b; color: #b92222; }
 .modal {
   background: #ffffff !important;
   border: 2.5px solid #232b3d !important;
@@ -2322,7 +2342,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mp-body, .mp-eyes, .mp-sweat, .peek-monster, .peek-eyes { animation: none !important; }
+  .mp-body, .mp-eyes, .mp-sweat, .peek-monster, .peek-eyes, .clock .clock-mon, .clock .cm-eyes, .clock.pulse::after { animation: none !important; }
 }
 
 /* ════════ Фиксы светлой темы: аватарки (.av.on), оверлей итога (.panel-over-layer), превращение (.promo) ════════ */
