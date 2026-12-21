@@ -101,7 +101,7 @@ describe('ChessBoard: ввод указателем и слои', () => {
   it('фигуры — отдельный слой картинок из набора темы, набор меняется на лету', () => {
     const { container } = render(<ChessBoard />);
     expect(container.querySelectorAll('.cb-piece')).toHaveLength(32);
-    expect(container.querySelector('[data-piece="wk"] img')).toHaveAttribute('src', '/assets/pieces/master-hall/wK.png');
+    expect(container.querySelector('[data-piece="wk"] img')).toHaveAttribute('src', '/assets/pieces/master-hall/wK.svg');
     act(() => useBoardTheme.getState().setLayer('pieces', { id: 'test', src: (c, k) => `/t/${c}${k}.svg` }));
     expect(container.querySelector('[data-piece="wk"] img')).toHaveAttribute('src', '/t/wk.svg');
     act(() => useBoardTheme.getState().setLayer('pieces', MASTER_HALL_PIECES));

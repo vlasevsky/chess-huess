@@ -1,11 +1,10 @@
 import { AI_LEVEL_NAMES, AI_LEVELS, type AiLevel } from '@chess/contract';
 import { AI_GAME_KEY } from '@/features/ai/aiStore';
-import { LOCAL_GAME_KEY } from '@/features/local/localStore';
 import { movesMeta } from '@/components/game/Match';
 
 export interface SavedGameSummary {
-  mode: 'ai' | 'local';
-  href: '/ai' | '/local';
+  mode: 'ai';
+  href: '/ai';
   title: string;
   detail: string;
 }
@@ -41,23 +40,6 @@ export function readSavedGames(): SavedGameSummary[] {
     // битое сохранение игнорируем — оно очистится при открытии /ai
   }
 
-  try {
-    const rawLocal = st.getItem(LOCAL_GAME_KEY);
-    if (rawLocal) {
-      const s = JSON.parse(rawLocal) as { v?: unknown; moves?: unknown };
-      if (s.v === 1 && Array.isArray(s.moves) && s.moves.length > 0) {
-        out.push({
-          mode: 'local',
-          href: '/local',
-          title: 'На одном экране',
-          detail: movesMeta(s.moves.length),
-        });
-      }
-    }
-  } catch {
-    // битое сохранение игнорируем
-  }
-
   return out;
 }
 
@@ -69,7 +51,7 @@ let cachedList: readonly SavedGameSummary[] = EMPTY_SAVED;
 export function getSavedGamesSnapshot(): readonly SavedGameSummary[] {
   const st = safeStorage();
   if (!st) return EMPTY_SAVED;
-  const key = `${st.getItem(AI_GAME_KEY) ?? ''}\n${st.getItem(LOCAL_GAME_KEY) ?? ''}`;
+  const key = st.getItem(AI_GAME_KEY) ?? '';
   if (key !== cachedKey) {
     cachedKey = key;
     const list = readSavedGames();

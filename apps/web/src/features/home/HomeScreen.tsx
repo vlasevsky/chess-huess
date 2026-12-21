@@ -6,20 +6,17 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
-import { AlertIcon, DuoIcon, LinkIcon, OrbIcon } from '@/components/ui/icons';
+import { AlertIcon, LinkIcon, OrbIcon } from '@/components/ui/icons';
 import { useAiStore } from '@/features/ai/aiStore';
 import { presetById } from '@/features/local/clock';
-import { useLocalStore } from '@/features/local/localStore';
 import { createOnlineGame } from '@/features/online/createGame';
 import { useHome, type HomeMode } from './homeStore';
 import { ColorPicker, LevelPicker, TimePicker } from './pickers';
 import { getSavedGamesSnapshot, getServerSavedGamesSnapshot, subscribeSavedGames } from './savedGame';
-import { getLastGameSnapshot, getServerLastGameSnapshot, subscribeLastGame } from './lastGame';
 
 const MODES: { id: HomeMode; icon: React.ReactNode; title: string; desc: string }[] = [
   { id: 'ai', icon: <OrbIcon />, title: 'Против ИИ', desc: '5 уровней сложности' },
   { id: 'friend', icon: <LinkIcon />, title: 'С другом по ссылке', desc: 'Партия по ссылке-приглашению' },
-  { id: 'local', icon: <DuoIcon />, title: 'На одном экране', desc: 'Вдвоём, по очереди' },
 ];
 
 /** Главная (docs/design/home.md): доска в стартовой позиции, справа выбор режима и быстрый старт. */
@@ -29,30 +26,28 @@ export function HomeScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const saved = useSyncExternalStore(subscribeSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot);
-  const lastGame = useSyncExternalStore(subscribeLastGame, getLastGameSnapshot, getServerLastGameSnapshot);
 
   useEffect(() => {
     void useHome.persist.rehydrate();
+    if (useHome.getState().mode !== 'ai' && useHome.getState().mode !== 'friend') {
+      useHome.getState().set({ mode: 'ai' });
+    }
     const board = useBoardStore.getState();
     board.setOnSquare(null);
     board.loadMoves([]);
   }, []);
 
+  const mode: HomeMode = home.mode === 'friend' ? 'friend' : 'ai';
   const orientation =
-    (home.mode === 'ai' && home.aiColor === 'b') || (home.mode === 'friend' && home.friendColor === 'b') ? 'b' : 'w';
+    (mode === 'ai' && home.aiColor === 'b') || (mode === 'friend' && home.friendColor === 'b') ? 'b' : 'w';
 
   const start = async () => {
-    if (home.mode === 'ai') {
+    if (mode === 'ai') {
       const ai = useAiStore.getState();
       ai.setLevel(home.level);
       ai.setColorChoice(home.aiColor);
       ai.start();
       router.push('/ai');
-    } else if (home.mode === 'local') {
-      const local = useLocalStore.getState();
-      local.setPreset(home.localPreset);
-      local.start();
-      router.push('/local');
     } else {
       setBusy(true);
       setError(null);
@@ -65,10 +60,10 @@ export function HomeScreen() {
     }
   };
 
-  const pick = (mode: HomeMode) => {
+  const pick = (next: HomeMode) => {
     if (busy) return;
     setError(null);
-    home.set({ mode });
+    home.set({ mode: next });
   };
 
   return (
@@ -97,32 +92,19 @@ export function HomeScreen() {
                 ))}
               </div>
             )}
-            {saved.length === 0 && lastGame && (
-              <div className="offer" role="region" aria-label="Последняя партия" data-testid="last-game-card">
-                <p>Последняя партия</p>
-                <div className="row" style={{ alignItems: 'center' }}>
-                  <span className="hint-text" style={{ flex: 1 }}>
-                    {lastGame.title} · {lastGame.resultLabel} ({lastGame.movesMeta})
-                  </span>
-                  <Link className="btn" href={lastGame.href}>
-                    Ещё раз
-                  </Link>
-                </div>
-              </div>
-            )}
             <div className="modes" role="radiogroup" aria-label="Режим">
               {MODES.map((m) => (
                 <button
                   key={m.id}
                   type="button"
                   role="radio"
-                  aria-checked={home.mode === m.id}
+                  aria-checked={mode === m.id}
                   className="mode"
                   aria-label={m.title}
                   aria-describedby={`mode-${m.id}-d`}
                   onClick={() => pick(m.id)}
-                  onKeyDown={(e) => arrowRadio(e, MODES.map((x) => x.id), home.mode, pick)}
-                  tabIndex={home.mode === m.id ? 0 : -1}
+                  onKeyDown={(e) => arrowRadio(e, MODES.map((x) => x.id), mode, pick)}
+                  tabIndex={mode === m.id ? 0 : -1}
                 >
                   <span className="medal">{m.icon}</span>
                   <span>
@@ -135,13 +117,13 @@ export function HomeScreen() {
                 </button>
               ))}
             </div>
-            {home.mode === 'ai' && (
+            {mode === 'ai' && (
               <>
                 <LevelPicker level={home.level} onChange={(level) => home.set({ level })} />
                 <ColorPicker value={home.aiColor} onChange={(aiColor) => home.set({ aiColor })} />
               </>
             )}
-            {home.mode === 'friend' && (
+            {mode === 'friend' && (
               <>
                 <ColorPicker value={home.friendColor} onChange={(friendColor) => home.set({ friendColor })} disabled={busy} />
                 <TimePicker value={home.friendPreset} onChange={(friendPreset) => home.set({ friendPreset })} disabled={busy} />
@@ -156,18 +138,11 @@ export function HomeScreen() {
                 )}
               </>
             )}
-            {home.mode === 'local' && (
-              <TimePicker
-                value={home.localPreset}
-                onChange={(localPreset) => home.set({ localPreset })}
-                hint="Ходите по очереди. Часы переключаются сами после каждого хода."
-              />
-            )}
           </PanelBody>
           <PanelFoot>
             <button type="button" className="btn primary block" disabled={busy} aria-busy={busy} onClick={() => void start()}>
               {busy && <span className="spin" aria-hidden />}
-              {home.mode !== 'friend'
+              {mode !== 'friend'
                 ? 'Начать партию'
                 : busy
                   ? 'Создаём ссылку…'

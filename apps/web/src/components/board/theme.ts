@@ -55,10 +55,10 @@ export const MASTER_HALL_BOARD: BoardLayer = {
   coords: '#f3e2b4',
 };
 
-/** Кастомный 2.5D-сет фигур «Зал Мастера» (CHE-115): резная слоновая кость и полированный обсидиан с золотом. */
+/** Кастомный векторный сет фигур «Зал Мастера» (CHE-115): слоновая кость и обсидиан с чётким контуром. */
 export const MASTER_HALL_PIECES: PieceSet = {
   id: 'master-hall',
-  src: (color, kind) => `/assets/pieces/master-hall/${color}${kind.toUpperCase()}.png`,
+  src: (color, kind) => `/assets/pieces/master-hall/${color}${kind.toUpperCase()}.svg`,
 };
 
 /** Открытый сет cburnett (лицензия — apps/web/public/assets/LICENSES.md). Остаётся в настройках как «Классические фигуры». */

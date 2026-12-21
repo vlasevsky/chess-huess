@@ -11,7 +11,6 @@ vi.mock('@/features/online/createGame', () => ({ createOnlineGame: (...a: unknow
 
 import { useAiStore } from '@/features/ai/aiStore';
 import { DEFAULT_HOME, useHome } from '@/features/home/homeStore';
-import { useLocalStore } from '@/features/local/localStore';
 import HomePage from './page';
 
 beforeEach(() => {
@@ -24,11 +23,11 @@ beforeEach(() => {
 const radio = (name: string) => screen.getByRole('radio', { name });
 
 describe('Главная', () => {
-  it('доска и панель «Новая партия» с тремя режимами, по умолчанию — против ИИ, Подмастерье', () => {
+  it('доска и панель «Новая партия» с двумя режимами, по умолчанию — против ИИ, Подмастерье', () => {
     render(<HomePage />);
     expect(screen.getByRole('heading', { name: 'Новая партия' })).toBeInTheDocument();
     expect(screen.getByLabelText('Доска')).toContainElement(screen.getByTestId('board-stub'));
-    expect(screen.getAllByRole('radio', { name: /Против ИИ|С другом по ссылке|На одном экране/ })).toHaveLength(3);
+    expect(screen.getAllByRole('radio', { name: /Против ИИ|С другом по ссылке/ })).toHaveLength(2);
     expect(radio('Против ИИ')).toHaveAttribute('aria-checked', 'true');
     expect(radio('Подмастерье')).toBeChecked();
     expect(screen.getByText('Знает основы, но зевает фигуры.')).toBeInTheDocument();
@@ -42,15 +41,6 @@ describe('Главная', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Начать партию' }));
     expect(useAiStore.getState()).toMatchObject({ phase: 'playing', level: 4, me: 'b' });
     expect(push).toHaveBeenCalledWith('/ai');
-  });
-
-  it('«На одном экране» — время на партию и старт на /local', () => {
-    render(<HomePage />);
-    fireEvent.click(radio('На одном экране'));
-    fireEvent.click(radio('3+2'));
-    fireEvent.click(screen.getByRole('button', { name: 'Начать партию' }));
-    expect(useLocalStore.getState()).toMatchObject({ phase: 'playing', preset: '3+2' });
-    expect(push).toHaveBeenCalledWith('/local');
   });
 
   it('«С другом по ссылке»: создаёт партию и ведёт в лобби; ошибка — плашка и «Попробовать ещё раз»', async () => {
@@ -67,8 +57,8 @@ describe('Главная', () => {
 
   it('выбор запоминается в localStorage', () => {
     render(<HomePage />);
-    fireEvent.click(radio('На одном экране'));
-    expect(JSON.parse(localStorage.getItem('chess.home')!).state.mode).toBe('local');
+    fireEvent.click(radio('С другом по ссылке'));
+    expect(JSON.parse(localStorage.getItem('chess.home')!).state.mode).toBe('friend');
   });
 
   it('ссылка «О проекте» (исходники Stockfish, GPLv3) видна на главной', () => {
