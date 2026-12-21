@@ -2,8 +2,13 @@ import {
   SERVER_NOW_HEADER,
   type ApiError,
   type AuthTokens,
+  type Challenge,
+  type ChallengeAction,
   type Color,
+  type CreateChallengeRequest,
   type DrawAction,
+  type FriendAction,
+  type FriendsState,
   type Game,
   type GameWithMoves,
   type GoogleAuthResult,
@@ -12,7 +17,9 @@ import {
   type LoginRequest,
   type MakeMoveResponse,
   type Page,
+  type PlayerCard,
   type PlayerStats,
+  type PublicProfile,
   type RegisterRequest,
   type RematchAction,
   type SaveGameRequest,
@@ -277,6 +284,12 @@ function rememberProfile(profile: Profile): Profile {
   return profile;
 }
 
+function toSearch(query: ListGamesQuery): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) if (v !== undefined) q.set(k, String(v));
+  return q.size > 0 ? `?${q}` : '';
+}
+
 export const api = {
   /** Профиль из последнего ответа сервера, без запроса. */
   me: () => ensureAuth().then((t) => t.profile),
@@ -287,12 +300,19 @@ export const api = {
     request<Game>('POST', '/games', { mode: 'online', color, timeControl }),
   /** Законченная партия с ИИ. Повтор с тем же `id` безопасен. */
   saveGame: (id: string, req: SaveGameRequest) => request<Game>('PUT', `/games/${id}`, req),
-  listGames: (query: ListGamesQuery = {}) => {
-    const q = new URLSearchParams();
-    for (const [k, v] of Object.entries(query)) if (v !== undefined) q.set(k, String(v));
-    return request<Page<Game>>('GET', `/me/games${q.size > 0 ? `?${q}` : ''}`);
-  },
+  listGames: (query: ListGamesQuery = {}) => request<Page<Game>>('GET', `/me/games${toSearch(query)}`),
   stats: () => request<PlayerStats>('GET', '/me/stats'),
+  friends: () => request<FriendsState>('GET', '/me/friends'),
+  friendAction: (playerId: string, action: FriendAction) =>
+    request<FriendsState>('POST', `/me/friends/${playerId}`, { action }),
+  searchPlayers: (q: string) =>
+    request<{ items: PlayerCard[] }>('GET', `/players?q=${encodeURIComponent(q)}`).then((r) => r.items),
+  player: (id: string) => request<PublicProfile>('GET', `/players/${id}`),
+  playerGames: (id: string, query: ListGamesQuery = {}) =>
+    request<Page<Game>>('GET', `/players/${id}/games${toSearch(query)}`),
+  challenge: (req: CreateChallengeRequest) => request<Challenge>('POST', '/me/challenges', req),
+  answerChallenge: (id: string, action: ChallengeAction) =>
+    request<{ gameId: string | null }>('POST', `/me/challenges/${id}`, { action }),
   getGame: (id: string) => request<GameWithMoves>('GET', `/games/${id}`),
   invite: (id: string, code: string) =>
     request<InvitePreview>('GET', `/games/${id}/invite?code=${encodeURIComponent(code)}`),

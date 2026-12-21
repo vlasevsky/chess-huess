@@ -1,5 +1,14 @@
-import { Client } from '@stomp/stompjs';
-import { gameActivityDestination, gameReactionDestination, gameTopic, type ActivityMessage, type GameEvent, type ReactionId } from '@chess/contract';
+import { Client, ReconnectionTimeMode } from '@stomp/stompjs';
+import {
+  gameActivityDestination,
+  gameReactionDestination,
+  gameTopic,
+  playerTopic,
+  type ActivityMessage,
+  type GameEvent,
+  type PlayerEvent,
+  type ReactionId,
+} from '@chess/contract';
 import { freshAccessToken, wsUrl } from './api';
 
 export type SocketStatus = 'connecting' | 'online' | 'reconnecting';
@@ -15,30 +24,31 @@ export interface GameSocket {
   close: () => void;
 }
 
+interface TopicHandlers<E> {
+  onEvent: (e: E) => void;
+  onStatus: (s: SocketStatus) => void;
+  onConnected: () => void;
+}
+
 /**
- * Подписка на события партии (contract §4). Переподключается сама;
- * после каждого (пере)подключения зовёт onConnected — там клиент сверяет партию через GET
- * (порядок «подписка, потом GET» не теряет ход между ними).
+ * Подписка на один топик (contract §4). Переподключается сама;
+ * после каждого (пере)подключения зовёт onConnected — там клиент сверяется с сервером через GET
+ * (порядок «подписка, потом GET» не теряет событие между ними).
  */
-export function subscribeGame(
-  gameId: string,
-  handlers: {
-    onEvent: (e: GameEvent) => void;
-    onStatus: (s: SocketStatus) => void;
-    onConnected: () => void;
-  },
-): GameSocket {
+function subscribeTopic<E>(topic: string, handlers: TopicHandlers<E>, maxReconnectDelay = 2000) {
   let closed = false;
   const client = new Client({
     brokerURL: wsUrl(),
     reconnectDelay: 2000,
+    reconnectTimeMode: ReconnectionTimeMode.EXPONENTIAL,
+    maxReconnectDelay,
     heartbeatIncoming: HEARTBEAT_MS,
     heartbeatOutgoing: HEARTBEAT_MS,
     beforeConnect: async (c) => {
       c.connectHeaders = { Authorization: `Bearer ${await freshAccessToken()}` };
     },
     onConnect: () => {
-      client.subscribe(gameTopic(gameId), (frame) => handlers.onEvent(JSON.parse(frame.body) as GameEvent));
+      client.subscribe(topic, (frame) => handlers.onEvent(JSON.parse(frame.body) as E));
       handlers.onStatus('online');
       handlers.onConnected();
     },
@@ -58,6 +68,23 @@ export function subscribeGame(
   handlers.onStatus('connecting');
   client.activate();
   return {
+    client,
+    close: () => {
+      closed = true;
+      window.removeEventListener('offline', offline);
+      void client.deactivate();
+    },
+  };
+}
+
+/** Личный канал игрока: одно соединение на весь сайт. Оно фоновое, поэтому стучится всё реже. */
+export const subscribePlayer = (playerId: string, handlers: TopicHandlers<PlayerEvent>): { close: () => void } =>
+  subscribeTopic(playerTopic(playerId), handlers, 30_000);
+
+/** События партии. */
+export function subscribeGame(gameId: string, handlers: TopicHandlers<GameEvent>): GameSocket {
+  const { client, close } = subscribeTopic(gameTopic(gameId), handlers);
+  return {
     activity: (active) => {
       if (!client.connected) return;
       const body: ActivityMessage = { active };
@@ -67,11 +94,7 @@ export function subscribeGame(
       if (!client.connected) return;
       client.publish({ destination: gameReactionDestination(gameId), body: JSON.stringify({ code }) });
     },
-    close: () => {
-      closed = true;
-      window.removeEventListener('offline', offline);
-      void client.deactivate();
-    },
+    close,
   };
 }
 
