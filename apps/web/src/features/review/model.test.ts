@@ -77,6 +77,16 @@ describe('оценка хода', () => {
     expect(verdictNote(plyVerdict(g.plies[3]!, a.moves[3])!)).toBe('Ход по плану');
   });
 
+  it('CHE-101: для brilliant/great/book/forced стрелка скрыта, для miss — показана', () => {
+    const base = a.moves[5]!;
+    for (const classification of ['best', 'brilliant', 'great', 'book', 'forced'] as const) {
+      expect(plyVerdict(g.plies[5]!, { ...base, classification })!.arrow).toBeNull();
+    }
+    const miss = plyVerdict(g.plies[5]!, { ...base, classification: 'miss' })!;
+    expect(miss.arrow).toEqual(['d8', 'e7']);
+    expect(miss.bestSan).toBe('Qe7');
+  });
+
   it('разбор ещё не дошёл — оценки нет', () => {
     expect(plyVerdict(g.plies[0]!, undefined)).toBeNull();
   });
