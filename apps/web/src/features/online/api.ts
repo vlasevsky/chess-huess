@@ -8,10 +8,14 @@ import {
   type GameWithMoves,
   type GoogleAuthResult,
   type InvitePreview,
+  type ListGamesQuery,
   type LoginRequest,
   type MakeMoveResponse,
+  type Page,
+  type PlayerStats,
   type RegisterRequest,
   type RematchAction,
+  type SaveGameRequest,
   type TakebackAction,
   type TimeControl,
   type Profile,
@@ -281,6 +285,14 @@ export const api = {
   linkGoogle: (idToken: string) => request<Profile>('POST', '/me/google', { idToken }).then(rememberProfile),
   createOnline: (color: Color | 'random', timeControl: TimeControl | null) =>
     request<Game>('POST', '/games', { mode: 'online', color, timeControl }),
+  /** Законченная партия с ИИ. Повтор с тем же `id` безопасен. */
+  saveGame: (id: string, req: SaveGameRequest) => request<Game>('PUT', `/games/${id}`, req),
+  listGames: (query: ListGamesQuery = {}) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(query)) if (v !== undefined) q.set(k, String(v));
+    return request<Page<Game>>('GET', `/me/games${q.size > 0 ? `?${q}` : ''}`);
+  },
+  stats: () => request<PlayerStats>('GET', '/me/stats'),
   getGame: (id: string) => request<GameWithMoves>('GET', `/games/${id}`),
   invite: (id: string, code: string) =>
     request<InvitePreview>('GET', `/games/${id}/invite?code=${encodeURIComponent(code)}`),

@@ -1,8 +1,10 @@
 // Правила, движок и анализ (docs/contract.md §5). Владелец: Frontend.
 export {
   START_FEN,
+  countPlies,
   createGame,
   isValidFen,
+  movesFromPgn,
   nextPly,
   type ChessGame,
   type GameStatusInfo,

@@ -601,6 +601,7 @@ function useAiReview() {
       ucis: moves.map((m) => m.uci),
       initialFen: START_FEN,
       meta: movesMeta(moves.length, controlLabel),
+      timeControl: presetById(preset)?.timeControl ?? null,
     });
   }, [phase, gameId, moves, result, endReason, me, level, preset, myName, myAvatar]);
 }

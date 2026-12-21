@@ -1,5 +1,6 @@
 import { createGame, openingTimeline, START_FEN } from '@chess/chess-core';
-import type { AiLevel, AvatarId, Color, EndReason, FEN, GameResult, UCI } from '@chess/contract';
+import type { AiLevel, AvatarId, Color, EndReason, FEN, GameResult, TimeControl, UCI, UUID } from '@chess/contract';
+import { getSession } from '@/features/online/api';
 
 export const HISTORY_KEY = 'chess.history.v1';
 const MAX_HISTORY = 50;
@@ -9,6 +10,10 @@ export interface HistoryPlayer {
   avatar: AvatarId | { aiLevel: AiLevel };
 }
 
+/**
+ * Партия, записанная в браузере. У гостя это и есть история, у аккаунта — очередь партий с ИИ,
+ * которые ещё не дошли до сервера (`transfer.ts`).
+ */
 export interface HistoryEntry {
   id: string;
   mode: 'ai' | 'online';
@@ -19,10 +24,27 @@ export interface HistoryEntry {
   result: GameResult;
   endReason: EndReason | null;
   ucis: UCI[];
+  /** Партия с сервера: ходы ещё в тексте PGN. В браузер не записывается. */
+  pgn?: string;
   initialFen: FEN;
   meta: string;
   opening?: string;
+  /** Нет у записей, сделанных до аккаунтов: там контроль виден только в `meta`. */
+  timeControl?: TimeControl | null;
+  /** Аккаунт, которому партия принадлежит. Нет — партия гостя. */
+  owner?: UUID;
+  /** `id` партии на сервере, если свой не подошёл (не UUID). */
+  serverId?: UUID;
+  /** Уже на сервере: запись дожидается, пока её сменит серверная. */
+  sent?: true;
+  /** Сервер партию не принял: она остаётся только здесь. */
+  rejected?: true;
+  /** Онлайн-партия, которой нет в этом аккаунте: принадлежит прежнему гостю. */
+  foreignTo?: UUID;
 }
+
+/** Под каким id партия из браузера живёт на сервере. */
+export const ownServerId = (e: HistoryEntry): string => e.serverId ?? e.id.replace(/^ai-/, '');
 
 function safeStorage(): Storage | null {
   try {
@@ -34,11 +56,11 @@ function safeStorage(): Storage | null {
 
 const listeners = new Set<() => void>();
 const EMPTY: readonly HistoryEntry[] = [];
-let cacheRaw = '';
+let cacheRaw: string | null = null;
 let cacheList: readonly HistoryEntry[] = EMPTY;
 
 function notify() {
-  cacheRaw = '';
+  cacheRaw = null;
   for (const fn of listeners) fn();
 }
 
@@ -53,6 +75,21 @@ export function readHistory(): HistoryEntry[] {
   } catch {
     return [];
   }
+}
+
+/** Меняет записи разом. `false` — хранилище недоступно или переполнено, ничего не изменилось. */
+export function updateHistory(change: (list: HistoryEntry[]) => HistoryEntry[]): boolean {
+  const st = safeStorage();
+  if (!st) return false;
+  try {
+    const next = change(readHistory());
+    if (next.length > 0) st.setItem(HISTORY_KEY, JSON.stringify(next));
+    else st.removeItem(HISTORY_KEY);
+  } catch {
+    return false;
+  }
+  notify();
+  return true;
 }
 
 export function getHistorySnapshot(): readonly HistoryEntry[] {
@@ -82,11 +119,11 @@ export function subscribeHistory(fn: () => void): () => void {
 }
 
 /** Вычисляет итоговое название дебюта для списка истории. */
-function detectOpeningLabel(ucis: readonly UCI[], initialFen: FEN): string | undefined {
+export function detectOpeningLabel(ucis: readonly UCI[], initialFen: FEN): string | undefined {
   if (initialFen !== START_FEN || ucis.length === 0) return undefined;
   const g = createGame(initialFen);
   const fens: FEN[] = [];
-  for (const u of ucis.slice(0, 20)) {
+  for (const u of ucis.slice(0, OPENING_PLIES)) {
     if (!g.move(u)) break;
     fens.push(g.fen());
   }
@@ -95,32 +132,34 @@ function detectOpeningLabel(ucis: readonly UCI[], initialFen: FEN): string | und
   const last = chain[chain.length - 1]!;
   return `${last.eco} ${last.name}`;
 }
+/** Сколько первых полуходов хватает, чтобы назвать дебют. */
+export const OPENING_PLIES = 20;
 
-/** Сохранить завершённую партию в локальную историю (дедупликация по id). */
-export function recordHistoryGame(entry: Omit<HistoryEntry, 'playedAt' | 'opening'>): void {
+/**
+ * Записывает законченную партию (дедупликация по id). Онлайн-партии аккаунта здесь не нужны:
+ * они уже на сервере.
+ */
+export function recordHistoryGame(entry: Omit<HistoryEntry, 'playedAt' | 'opening' | 'owner'>): void {
   if (entry.ucis.length < 3) return;
-  const st = safeStorage();
-  if (!st) return;
-  const list = readHistory();
-  if (list.some((x) => x.id === entry.id)) return;
+  const session = getSession();
+  const owner = session.status === 'account' ? session.profile.id : undefined;
+  if (owner && entry.mode === 'online') return;
+  if (readHistory().some((x) => x.id === entry.id)) return;
   const opening = detectOpeningLabel(entry.ucis, entry.initialFen);
   const full: HistoryEntry = {
     ...entry,
     playedAt: new Date().toISOString(),
     ...(opening ? { opening } : {}),
+    ...(owner ? { owner } : {}),
   };
-  const next = [full, ...list].slice(0, MAX_HISTORY);
-  try {
-    st.setItem(HISTORY_KEY, JSON.stringify(next));
-    notify();
-  } catch {
-    // переполнение localStorage — молча пропускаем
-  }
+  // Лимит — только для истории гостя: партии, которые ждут отправки, не вытесняются.
+  updateHistory((list) => {
+    let guest = 0;
+    return [full, ...list].filter((e) => e.owner !== undefined || ++guest <= MAX_HISTORY);
+  });
 }
 
+/** Стирает историю гостя. Партии аккаунтов, ждущие отправки, остаются. */
 export function clearHistory(): void {
-  const st = safeStorage();
-  if (!st) return;
-  st.removeItem(HISTORY_KEY);
-  notify();
+  updateHistory((list) => list.filter((e) => e.owner !== undefined));
 }

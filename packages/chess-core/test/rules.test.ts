@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { START_FEN, createGame, isValidFen, nextPly, type ChessGame } from '../src/index';
+import { START_FEN, countPlies, createGame, isValidFen, movesFromPgn, nextPly, type ChessGame } from '../src/index';
 
 interface Fixtures {
   positions: { name: string; fen: string; legalMoves: string[]; status: unknown }[];
@@ -102,5 +102,24 @@ describe('ChessGame', () => {
     expect(nextPly('rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8')).toBe(15);
     expect(isValidFen(START_FEN)).toBe(true);
     expect(isValidFen('nonsense')).toBe(false);
+  });
+});
+
+describe('movesFromPgn: партия из `Game.pgn` сервера', () => {
+  /** Как `ChessRules.movetext` на сервере. */
+  const movetext = (sans: string[]) => sans.map((s, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${s}` : s)).join(' ');
+
+  it.each(fx.games.map((g) => [g.name, g] as const))('%s', (_, g) => {
+    const text = movetext(g.san);
+    expect(movesFromPgn(text)).toEqual(g.moves);
+    expect(movesFromPgn(text, START_FEN, 2)).toEqual(g.moves.slice(0, 2));
+    expect(countPlies(text)).toBe(g.moves.length);
+  });
+
+  it('пустая партия и мусор', () => {
+    expect(movesFromPgn('')).toEqual([]);
+    expect(countPlies('')).toBe(0);
+    expect(movesFromPgn('1. e4 xx 2. Nf3')).toEqual(['e2e4']);
+    expect(movesFromPgn('1... e5', 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1')).toEqual(['e7e5']);
   });
 });
