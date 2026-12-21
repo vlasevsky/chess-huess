@@ -92,11 +92,15 @@ describe('экран разбора', () => {
     expect(useReviewStore.getState().ply).toBe(1);
   });
 
-  it('кнопка «Начать разбор» переводит из сводки в пошаговый разбор на ключевой момент', async () => {
+  it('кнопка «Начать разбор» переводит из сводки в пошаговый разбор сразу на 1-й ход, без «Ключевых моментов»', async () => {
     await openDone();
     fireEvent.click(screen.getByTestId('review-start'));
     expect(screen.getByRole('tab', { name: 'По ходам' })).toHaveAttribute('aria-selected', 'true');
-    expect(current()).toBeInTheDocument();
+    expect(useReviewStore.getState().ply).toBe(1);
+    expect(current()).toHaveTextContent('1.e4');
+    expect(screen.queryByTestId('key-moments-enter')).toBeNull();
+    expect(screen.queryByTestId('key-moments-bar')).toBeNull();
+    expect(screen.getByTestId('review-moves').querySelector('li.cur-row')).not.toBeNull();
   });
 
   it('зевок: клетка цветом оценки, бейдж и стрелка лучшего хода; лучший ход — без стрелки', async () => {

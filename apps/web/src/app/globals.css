@@ -1695,6 +1695,17 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-chip:hover { border-color: var(--color-gold-primary); background: var(--color-surface-wood-elev); }
 .rv-chip .rmark { width: 18px; height: 18px; font-size: 11px; }
 .rv-moves { flex: 1 1 0; min-height: 70px; max-height: none; overflow-y: auto; }
+.rv-moves li.cur-row {
+  position: sticky;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  background: var(--color-surface-wood);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+.rv-opening { line-height: 1.3; }
+.rv-cur-opening { font-size: 13px; color: var(--gold); line-height: 1.25; }
 .rv-mv {
   display: flex;
   align-items: center;
