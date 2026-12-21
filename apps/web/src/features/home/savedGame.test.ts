@@ -17,6 +17,6 @@ describe('readSavedGames (CHE-111)', () => {
     localStorage.setItem(AI_GAME_KEY, JSON.stringify({ v: 1, level: 3, me: 'w', moves: ['e2e4', 'e7e5'] }));
     const saved = readSavedGames();
     expect(saved).toHaveLength(1);
-    expect(saved[0]).toMatchObject({ mode: 'ai', href: '/ai', title: 'Против ИИ · Чародей', detail: '1 ход' });
+    expect(saved[0]).toMatchObject({ mode: 'ai', href: '/ai', title: 'Против ИИ · Хитрец', detail: '1 ход' });
   });
 });

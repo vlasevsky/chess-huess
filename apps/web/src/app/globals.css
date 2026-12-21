@@ -2257,15 +2257,15 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   transition: transform 260ms var(--ease-out);
 }
 .peek-top {
-  top: -30px;
-  right: 10%;
+  top: 18%;
+  left: -46px;
   width: 78px;
   height: 40px;
-  transform: translateY(8px);
+  transform: rotate(-90deg) translateY(8px);
   animation: peek-bob-top 5.5s ease-in-out infinite;
 }
 .peek-top.excited {
-  transform: translateY(-4px) scale(1.06);
+  transform: rotate(-90deg) translateY(-4px) scale(1.06);
   animation: none;
 }
 .peek-left {
@@ -2297,8 +2297,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   animation: mp-blink 5.8s ease-in-out infinite;
 }
 @keyframes peek-bob-top {
-  0%, 100% { transform: translateY(8px); }
-  50% { transform: translateY(3px); }
+  0%, 100% { transform: rotate(-90deg) translateY(8px); }
+  50% { transform: rotate(-90deg) translateY(2px); }
 }
 @keyframes peek-bob-left {
   0%, 100% { transform: translateX(5px); }
@@ -2310,7 +2310,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mp-body, .mp-eyes, .mp-sweat, .peek-monster, .peek-eyes, .bg-crawler { animation: none !important; }
+  .mp-body, .mp-eyes, .mp-sweat, .peek-monster, .peek-eyes { animation: none !important; }
 }
 
 /* ════════ Фиксы светлой темы: аватарки (.av.on), оверлей итога (.panel-over-layer), превращение (.promo) ════════ */
@@ -2371,76 +2371,6 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   50% { transform: scale(1.16); }
 }
 
-/* ════════ Ползающие и шагающие монстры на заднем фоне (реально двигают лапками/ножками) ════════ */
-.board-bg { overflow: hidden; }
-.bg-crawler {
-  position: absolute;
-  pointer-events: none;
-  opacity: 0.78;
-  filter: drop-shadow(0 6px 10px rgba(31, 38, 56, 0.12));
-  will-change: transform;
-}
-.bg-crawler-1 {
-  width: 108px;
-  height: 90px;
-  bottom: 5%;
-  left: -120px;
-  animation: crawl-lr 42s linear infinite;
-}
-.bg-crawler-2 {
-  width: 102px;
-  height: 90px;
-  top: 12%;
-  left: -120px;
-  animation: crawl-lr-top 54s linear infinite;
-  animation-delay: -18s;
-}
-.bg-crawler-3 {
-  width: 98px;
-  height: 94px;
-  bottom: 24%;
-  right: -120px;
-  animation: crawl-rl 46s linear infinite;
-  animation-delay: -26s;
-}
-.cr-leg-a { animation: cr-walk-a 650ms ease-in-out infinite; }
-.cr-leg-b { animation: cr-walk-b 650ms ease-in-out infinite; }
-.cr-tent-a { animation: cr-tent-wave-a 750ms ease-in-out infinite; }
-.cr-tent-b { animation: cr-tent-wave-b 750ms ease-in-out infinite; }
-.cr-step-l { animation: cr-step-a 600ms ease-in-out infinite; }
-.cr-step-r { animation: cr-step-b 600ms ease-in-out infinite; }
-.cr-arm { animation: cr-step-b 600ms ease-in-out infinite; }
-.cr-torso { animation: cr-bob 650ms ease-in-out infinite; }
-.cr-eyes { animation: mp-blink 5.2s ease-in-out infinite; }
-
-@keyframes cr-walk-a {
-  0%, 100% { transform: rotate(-18deg); }
-  50% { transform: rotate(22deg); }
-}
-@keyframes cr-walk-b {
-  0%, 100% { transform: rotate(22deg); }
-  50% { transform: rotate(-18deg); }
-}
-@keyframes cr-tent-wave-a {
-  0%, 100% { transform: rotate(-14deg); }
-  50% { transform: rotate(16deg); }
-}
-@keyframes cr-tent-wave-b {
-  0%, 100% { transform: rotate(16deg); }
-  50% { transform: rotate(-14deg); }
-}
-@keyframes cr-step-a {
-  0%, 100% { transform: rotate(-24deg); }
-  50% { transform: rotate(24deg); }
-}
-@keyframes cr-step-b {
-  0%, 100% { transform: rotate(24deg); }
-  50% { transform: rotate(-24deg); }
-}
-@keyframes cr-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
-}
 .review-brain-cost {
   display: inline-flex;
   align-items: center;
@@ -2448,25 +2378,6 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   font-weight: 800;
 }
 .review-brain-cost img { width: 18px; height: 18px; object-fit: contain; }
-@keyframes crawl-lr {
-  0% { transform: translate(0, 0) rotate(-2deg); }
-  25% { transform: translate(32vw, -10px) rotate(3deg); }
-  50% { transform: translate(64vw, 4px) rotate(-2deg); }
-  75% { transform: translate(96vw, -8px) rotate(3deg); }
-  100% { transform: translate(122vw, 0) rotate(-2deg); }
-}
-@keyframes crawl-lr-top {
-  0% { transform: translate(0, 0) rotate(2deg); }
-  30% { transform: translate(35vw, 12px) rotate(-3deg); }
-  65% { transform: translate(75vw, -6px) rotate(3deg); }
-  100% { transform: translate(122vw, 6px) rotate(2deg); }
-}
-@keyframes crawl-rl {
-  0% { transform: translate(0, 0) scaleX(-1) rotate(-2deg); }
-  33% { transform: translate(-38vw, -12px) scaleX(-1) rotate(3deg); }
-  66% { transform: translate(-76vw, 6px) scaleX(-1) rotate(-3deg); }
-  100% { transform: translate(-122vw, -4px) scaleX(-1) rotate(2deg); }
-}
 
 /* ════════ Валюта «Мозги» слева сверху и модалка магазина (3 пака) ════════ */
 .brain-pill {
