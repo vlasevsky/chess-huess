@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { moveList, NO_WEBGL, play, resign, square } from './board2d';
 
 /**
@@ -51,7 +51,7 @@ test('ИИ: мат в один ход из сохранённой партии',
 test('ИИ: партия белыми с ответами движка, перезагрузка и сдача', async ({ page }) => {
   await page.goto('/ai');
   const form = page.getByRole('form', { name: 'Против ИИ' });
-  await pickLevel(form, 'Ученик');
+  await form.locator('label.level-dot', { hasText: 'Ученик' }).click();
   await form.getByText('Белые', { exact: true }).click();
   await form.getByRole('button', { name: 'Начать партию' }).click();
 
@@ -86,7 +86,7 @@ test('ИИ: партия белыми с ответами движка, пере
 test('ИИ: за чёрных движок ходит первым, доска развёрнута', async ({ page }) => {
   await page.goto('/ai');
   const form = page.getByRole('form', { name: 'Против ИИ' });
-  await pickLevel(form, 'Ученик');
+  await form.locator('label.level-dot', { hasText: 'Ученик' }).click();
   await form.getByText('Чёрные', { exact: true }).click();
   await form.getByRole('button', { name: 'Начать партию' }).click();
 
@@ -135,17 +135,10 @@ async function withPremovesAndSlowEngine(page: Page) {
   }, ENGINE_DELAY_MS);
 }
 
-/** Уровень ИИ в карусели (CHE-86, #120): радио скрыты визуально, точки уровней подписаны именами. */
-async function pickLevel(form: Locator, name: string) {
-  const radio = form.getByRole('radio', { name, exact: true });
-  await radio.check({ force: true });
-  await expect(form.locator('.level-title')).toHaveText(name);
-}
-
 async function startArchmage(page: Page) {
   await page.goto('/ai');
   const form = page.getByRole('form', { name: 'Против ИИ' });
-  await pickLevel(form, 'Архимаг');
+  await form.locator('label.level-dot', { hasText: 'Архимаг' }).click();
   await form.getByText('Белые', { exact: true }).click();
   await form.getByRole('button', { name: 'Начать партию' }).click();
   await expect(page.getByTestId('plate-ai')).toContainText('Архимаг');

@@ -13,6 +13,7 @@ import { createOnlineGame } from '@/features/online/createGame';
 import { useHome, type HomeMode } from './homeStore';
 import { ColorPicker, LevelPicker, TimePicker } from './pickers';
 import { clearSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot, subscribeSavedGames } from './savedGame';
+import { getPuzzlesSnapshot, getServerPuzzlesSnapshot, subscribePuzzles } from '@/features/puzzles/puzzleStore';
 
 const MODES: { id: HomeMode; icon: React.ReactNode; title: string; desc: string }[] = [
   { id: 'ai', icon: <OrbIcon />, title: 'Против ИИ', desc: '5 уровней сложности' },
@@ -26,6 +27,8 @@ export function HomeScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const saved = useSyncExternalStore(subscribeSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot);
+  const puzzles = useSyncExternalStore(subscribePuzzles, getPuzzlesSnapshot, getServerPuzzlesSnapshot);
+  const unsolvedPuzzles = puzzles.filter((p) => !p.solved).length;
 
   useEffect(() => {
     void useHome.persist.rehydrate();
@@ -34,12 +37,24 @@ export function HomeScreen() {
     }
     const board = useBoardStore.getState();
     board.setOnSquare(null);
-    board.loadMoves([]);
   }, []);
 
+  useEffect(() => {
+    const board = useBoardStore.getState();
+    const active = saved[0];
+    if (active && active.moves.length > 0) {
+      board.loadMoves(active.moves);
+    } else {
+      board.loadMoves([]);
+    }
+  }, [saved]);
+
   const mode: HomeMode = home.mode === 'friend' ? 'friend' : 'ai';
-  const orientation =
-    (mode === 'ai' && home.aiColor === 'b') || (mode === 'friend' && home.friendColor === 'b') ? 'b' : 'w';
+  const orientation = saved[0]
+    ? saved[0].me
+    : (mode === 'ai' && home.aiColor === 'b') || (mode === 'friend' && home.friendColor === 'b')
+      ? 'b'
+      : 'w';
 
   const start = async () => {
     if (mode === 'ai') {
@@ -102,6 +117,19 @@ export function HomeScreen() {
                     </Link>
                   </div>
                 ))}
+              </div>
+            )}
+            {unsolvedPuzzles > 0 && (
+              <div className="offer puzzle-day" role="region" aria-label="Задача дня" data-testid="puzzle-day-card">
+                <p>Задача дня из вашей партии</p>
+                <div className="row" style={{ alignItems: 'center' }}>
+                  <span className="hint-text" style={{ flex: 1 }}>
+                    Нерешённых ошибок: {unsolvedPuzzles}
+                  </span>
+                  <Link className="btn gold" href="/puzzles">
+                    Решить
+                  </Link>
+                </div>
               </div>
             )}
             <div className="modes" role="radiogroup" aria-label="Режим">

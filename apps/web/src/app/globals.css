@@ -168,7 +168,7 @@ button { cursor: pointer; }
   position: absolute;
   display: grid;
   pointer-events: none;
-  font: 700 calc(var(--side) * 0.027) / 1 var(--font-ui);
+  font: 700 max(13px, calc(var(--side) * 0.027)) / 1 var(--font-ui);
   color: var(--coord);
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.7);
 }
@@ -1132,7 +1132,34 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 16px 14px 24px; border-bottom: 1px solid var(--gold-line-soft); }
 .x { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--fg-muted); transition: color var(--t-fast), background-color var(--t-fast); }
 .x:hover { color: var(--fg); border-color: var(--gold-line-soft); background: rgba(244, 232, 204, 0.06); }
-.modal-body { display: flex; flex-direction: column; gap: 20px; padding: 20px 24px 22px; overflow-y: auto; }
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 24px 22px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold-lo) transparent;
+}
+.modal-body::-webkit-scrollbar,
+.panel-body::-webkit-scrollbar,
+.rv-moves::-webkit-scrollbar,
+.rv-duel .cats::-webkit-scrollbar {
+  width: 6px;
+}
+.modal-body::-webkit-scrollbar-track,
+.panel-body::-webkit-scrollbar-track,
+.rv-moves::-webkit-scrollbar-track,
+.rv-duel .cats::-webkit-scrollbar-track {
+  background: transparent;
+}
+.modal-body::-webkit-scrollbar-thumb,
+.panel-body::-webkit-scrollbar-thumb,
+.rv-moves::-webkit-scrollbar-thumb,
+.rv-duel .cats::-webkit-scrollbar-thumb {
+  background: var(--gold-lo);
+  border-radius: 999px;
+}
 .avatars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .av {
   position: relative;
@@ -1453,7 +1480,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-duel [data-class='forced'] { color: var(--color-class-forced-text); }
 .rv-duel .cl { display: flex; align-items: center; gap: 7px; padding: 1px 0; font-size: 13.5px; color: var(--fg-muted); }
 .rv-duel .cat-zero > * { opacity: 0.42; }
-.rv-duel .cl .rmark { width: 18px; height: 18px; font-size: 10px; }
+.rv-duel .cl .rmark { width: 20px; height: 20px; font-size: 12px; }
 .skel { display: inline-block; height: 0.8em; width: 2.2em; border-radius: 6px; background: rgba(244, 232, 204, 0.1); vertical-align: middle; animation: rv-skel 1.4s ease-in-out infinite; }
 @keyframes rv-skel { 50% { opacity: 0.45; } }
 
@@ -1638,7 +1665,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   right: calc(100% + 10px);
   top: var(--frame-inset);
   bottom: var(--frame-inset);
-  width: 22px;
+  width: 30px;
   border-radius: 6px;
   overflow: hidden;
   background: var(--color-surface-input);
@@ -1669,7 +1696,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  font: 700 10px/1 var(--font-ui);
+  font: 700 12.5px/1 var(--font-ui);
   font-variant-numeric: var(--num);
   white-space: nowrap;
 }
@@ -1720,7 +1747,48 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 }
 .rv-mv:hover { background: var(--color-surface-wood-elev); }
 .rv-mv.cur { border-color: var(--color-gold-primary); background: color-mix(in srgb, var(--color-gold-primary) 16%, transparent); }
-.rv-mv .rmark { width: 16px; height: 16px; font-size: 10px; flex: none; }
+.rv-mv .rmark { width: 19px; height: 19px; font-size: 12px; flex: none; }
+
+/* Объяснение ошибки, кнопка «Показать продолжение», главная кнопка «Следующая ошибка» и кнопка звука в шапке. */
+.rv-cur-why { font-size: 13.5px; color: #f6b8ac; line-height: 1.25; }
+.rv-show-line {
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 13.5px;
+  color: var(--gold-hi);
+  border-color: color-mix(in srgb, var(--gold) 45%, transparent);
+}
+.rv-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--gold-line-soft);
+}
+.rv-preview-seq { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13.5px; color: var(--fg-faint); font-variant-numeric: var(--num); }
+.rv-preview-seq b { font-weight: 600; }
+.rv-preview-seq b.on { color: var(--gold-hi); font-weight: 700; }
+.rv-preview-btns { display: flex; gap: 4px; flex: none; }
+.rv-preview-btns .btn { min-height: 30px; padding: 4px 8px; font-size: 13px; }
+.rv-foot-primary { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: stretch; }
+.rv-foot-primary > .btn:last-child { min-width: 44px; padding: 0 12px; }
+.head-actions { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sound-btn {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--gold-line-soft);
+  background: var(--surface-sunk);
+  color: var(--fg-muted);
+  transition: color var(--t-fast), border-color var(--t-fast), background-color var(--t-fast);
+}
+.sound-btn:hover { color: var(--fg); border-color: var(--gold-line); background: var(--surface-3); }
+.sound-btn.muted { color: var(--fg-faint); opacity: 0.72; }
 
 /* ════════ Страница «О проекте» в стиле «Зала Мастера» (CHE-127) ════════ */
 .about-page {
@@ -1846,4 +1914,77 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 /* Чёрные взятые фигуры на тёмной плашке: тонкий светлый контур для читаемости. */
 .play-captured.b img {
   filter: drop-shadow(0 0 2px rgba(244, 232, 204, 0.8)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+}
+
+/* История партий (/history) и «Мои задачи» (/puzzles). */
+.hist-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.hist-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  border: 1px solid rgba(226, 191, 106, 0.16);
+  text-align: left;
+  transition: background-color var(--t-fast), border-color var(--t-fast);
+}
+.hist-item:hover { background: var(--surface-3); border-color: var(--gold-line); }
+.hist-res {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font: 700 12.5px/1 var(--font-ui);
+  white-space: nowrap;
+}
+.hist-res.win { background: rgba(111, 191, 115, 0.18); color: #9be09e; border: 1px solid rgba(111, 191, 115, 0.45); }
+.hist-res.loss { background: rgba(229, 96, 74, 0.18); color: #f6a090; border: 1px solid rgba(229, 96, 74, 0.45); }
+.hist-res.draw { background: rgba(226, 191, 106, 0.14); color: var(--gold-hi); border: 1px solid var(--gold-line); }
+.hist-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hist-main b { font-size: 15px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-main small { font-size: 13px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-go { font-size: 20px; color: var(--fg-faint); }
+
+.puzzle-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  border: 1px solid rgba(226, 191, 106, 0.22);
+}
+.puzzle-meta { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--fg-muted); }
+.puzzle-meta b { color: var(--gold-hi); }
+.puzzle-prev { margin: 0; font-size: 15px; color: var(--fg); line-height: 1.4; }
+.puzzle-feedback { margin: 0; padding: 8px 10px; border-radius: var(--radius-s); font-size: 14px; background: var(--surface-sunk); color: var(--fg-muted); }
+.puzzle-feedback.ok { background: rgba(111, 191, 115, 0.16); color: #a7e8aa; border: 1px solid rgba(111, 191, 115, 0.4); }
+.puzzle-feedback.err { background: rgba(229, 96, 74, 0.16); color: #f7a799; border: 1px solid rgba(229, 96, 74, 0.4); }
+
+/* Быстрые реакции в онлайне: панель чипов и всплывающее облачко у плашки игрока. */
+.react-bar { display: flex; flex-wrap: wrap; gap: 5px; }
+.react-chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--color-brass-border) 55%, transparent);
+  background: var(--surface-sunk);
+  color: var(--fg-muted);
+  font: 600 13px/1.1 var(--font-ui);
+  transition: color var(--t-fast), border-color var(--t-fast), background-color var(--t-fast);
+}
+.react-chip:hover:not(:disabled) { color: var(--gold-hi); border-color: var(--gold); background: var(--surface-3); }
+.react-chip:disabled { opacity: 0.45; cursor: default; }
+.react-bubble {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(246, 220, 148, 0.24), rgba(168, 128, 46, 0.28));
+  border: 1px solid var(--gold);
+  color: var(--gold-hi);
+  font: 700 13px/1.2 var(--font-ui);
+  white-space: nowrap;
+  animation: fade-in 160ms ease-out;
 }

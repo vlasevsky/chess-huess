@@ -54,10 +54,10 @@ export default function AboutPage() {
         </section>
 
         <section className="about-credit" aria-labelledby="about-art">
-          <h3 id="about-art">Фигуры и шрифты</h3>
+          <h3 id="about-art">Оформление и шрифты</h3>
           <p>
-            Фигуры — открытый набор cburnett (автор Colin M.L. Burnett). Шрифты Alegreya SC и Alegreya Sans — Juan Pablo
-            del Peral, Huerta Tipográfica, лицензия SIL Open Font License 1.1.
+            Фигуры, доска и оформление выполнены в авторском стиле «Зал Мастера». Шрифты Alegreya SC и Alegreya Sans —
+            Juan Pablo del Peral, Huerta Tipográfica, лицензия SIL Open Font License 1.1.
           </p>
         </section>
       </div>

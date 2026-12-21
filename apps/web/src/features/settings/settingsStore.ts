@@ -17,18 +17,22 @@ export interface GameSettings {
   showCoords?: boolean;
   /** Набор фигур: 'master-hall' (2.5D Зал Мастера) или 'cburnett' (классические) (CHE-115). */
   pieceSet?: PieceSetId;
+  /** Звуки ходов, взятий и шаха. По умолчанию вкл. */
+  sound?: boolean;
 }
 
 interface SettingsState extends GameSettings {
   notation: NotationStyle;
   showCoords: boolean;
   pieceSet: PieceSetId;
+  sound: boolean;
   setShowMoves: (on: boolean) => void;
   setAutoQueen: (on: boolean) => void;
   setPremoves: (on: boolean) => void;
   setNotation: (notation: NotationStyle) => void;
   setShowCoords: (on: boolean) => void;
   setPieceSet: (pieceSet: PieceSetId) => void;
+  setSound: (on: boolean) => void;
   setSettings: (s: GameSettings) => void;
 }
 
@@ -40,6 +44,7 @@ export const DEFAULT_SETTINGS: Required<GameSettings> = {
   notation: 'figurine',
   showCoords: true,
   pieceSet: 'master-hall',
+  sound: true,
 };
 
 export const useSettings = create<SettingsState>()(
@@ -52,7 +57,8 @@ export const useSettings = create<SettingsState>()(
       setNotation: (notation) => set({ notation }),
       setShowCoords: (showCoords) => set({ showCoords }),
       setPieceSet: (pieceSet) => set({ pieceSet }),
-      setSettings: ({ showMoves, autoQueen, premoves, notation, showCoords, pieceSet }) =>
+      setSound: (sound) => set({ sound }),
+      setSettings: ({ showMoves, autoQueen, premoves, notation, showCoords, pieceSet, sound }) =>
         set((s) => ({
           showMoves,
           autoQueen,
@@ -60,17 +66,21 @@ export const useSettings = create<SettingsState>()(
           notation: notation ?? s.notation,
           showCoords: showCoords ?? s.showCoords,
           pieceSet: pieceSet ?? s.pieceSet,
+          sound: sound ?? s.sound,
         })),
     }),
     {
       name: SETTINGS_KEY,
-      // v1: autoQueen, v2: premoves, v3: notation, v4: showCoords, v5: pieceSet, v6: autoQueen=false & premoves=true defaults.
-      version: 6,
+      // v1: autoQueen, v2: premoves, v3: notation, v4: showCoords, v5: pieceSet, v6: autoQueen=false & premoves=true, v7: sound=true.
+      version: 7,
       migrate: (saved, version) => {
         const merged = { ...DEFAULT_SETTINGS, ...(saved as Partial<GameSettings>) };
         if (version < 6) {
           merged.autoQueen = false;
           merged.premoves = true;
+        }
+        if (version < 7) {
+          merged.sound = true;
         }
         return merged;
       },
@@ -82,6 +92,7 @@ export const useSettings = create<SettingsState>()(
         notation: s.notation,
         showCoords: s.showCoords,
         pieceSet: s.pieceSet,
+        sound: s.sound,
       }),
     },
   ),
