@@ -36,7 +36,7 @@ const me: Profile = {
   username: 'guest_me',
   displayName: 'Игрок #101',
   avatar: 1,
-  isGuest: true,
+  isGuest: true, email: null, hasPassword: false, hasGoogle: false,
   avatarUrl: null,
   rating: 1200,
   createdAt: '',

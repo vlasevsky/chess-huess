@@ -9,6 +9,7 @@ describe('Политика и условия', () => {
     render(<PrivacyPage />);
     expect(screen.getByRole('heading', { level: 1, name: 'Политика конфиденциальности' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Вход через Google' })).toBeInTheDocument();
+    expect(screen.getByText(/Имя и фото не сохраняем/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /как их удалить/ })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: CONTACT_EMAIL })[0]).toHaveAttribute('href', `mailto:${CONTACT_EMAIL}`);
     expect(screen.getByRole('link', { name: 'условия использования' })).toHaveAttribute('href', '/terms');

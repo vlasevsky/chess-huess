@@ -2,9 +2,11 @@ package com.chesshuess.server.api;
 
 import com.chesshuess.server.api.dto.ErrorResponse;
 import com.chesshuess.server.service.ApiException;
+import com.chesshuess.server.service.TooManyRequestsException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -21,7 +23,11 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ErrorResponse> api(ApiException e) {
-        return ResponseEntity.status(e.status()).body(ErrorResponse.of(e.code(), e.getMessage()));
+        ResponseEntity.BodyBuilder res = ResponseEntity.status(e.status());
+        if (e instanceof TooManyRequestsException t) {
+            res.header(HttpHeaders.RETRY_AFTER, Long.toString(t.retryAfterSec()));
+        }
+        return res.body(ErrorResponse.of(e.code(), e.getMessage()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

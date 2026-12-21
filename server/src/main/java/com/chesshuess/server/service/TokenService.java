@@ -83,6 +83,12 @@ public class TokenService {
         return stored.getUserId();
     }
 
+    /** Выход: отзывает один refresh-токен. Неизвестный токен — не ошибка. */
+    @Transactional
+    public void revoke(String refreshToken) {
+        refreshTokens.findByTokenHash(hash(refreshToken)).ifPresent(refreshTokens::delete);
+    }
+
     @Transactional
     public void revokeAll(UUID userId) {
         refreshTokens.deleteAllByUserId(userId);

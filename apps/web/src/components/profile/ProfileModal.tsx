@@ -3,20 +3,27 @@
 import type { AvatarId } from '@chess/contract';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AVATARS, NAME_MAX, nameError, nameLength } from '@/features/profile/profile';
+import { AVATARS, cleanName, NAME_MAX, nameError, nameLength } from '@/features/profile/profile';
 import { useProfile } from '@/features/profile/profileStore';
 import { syncProfile } from '@/features/profile/sync';
 import { useSettings } from '@/features/settings/settingsStore';
-import { CheckIcon, CloseIcon } from '@/components/ui/icons';
+import { AccountSection } from '@/components/account/AccountSection';
+import { TextField } from '@/components/ui/TextField';
+import { AlertIcon, CheckIcon, CloseIcon } from '@/components/ui/icons';
+import { saveAccount } from '@/features/account/account';
+import { accountError } from '@/features/account/errors';
+import { useSession } from '@/features/account/useSession';
+import { usernameError, USERNAME_MAX } from '@/features/account/validate';
+import { errorCode } from '@/features/online/api';
 import { Avatar } from './Avatar';
 import { trapFocus } from '@/components/ui/focusTrap';
 
 /**
- * Модалка профиля и настроек (docs/design/profile.md): аватарка, ник, «доступные ходы», «автоферзь»,
+ * Модалка профиля и настроек (docs/design/profile.md): аватарка, ник, аккаунт, «доступные ходы», «автоферзь»,
  * «предходы» (CHE-62).
  * Правки живут в черновике и применяются только по «Сохранить»; Esc и клик мимо — отмена.
  */
-export function ProfileModal({ onClose }: { onClose: () => void }) {
+export function ProfileModal({ welcome = false, onClose }: { welcome?: boolean; onClose: () => void }) {
   const profile = useProfile.getState();
   const settings = useSettings.getState();
   const [name, setName] = useState(profile.displayName);
@@ -27,6 +34,13 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
   const [showCoords, setShowCoords] = useState(settings.showCoords);
   const premovesHintId = useId();
   const error = nameError(name);
+  const session = useSession();
+  const account = session.status === 'account' ? session.profile : null;
+  const [username, setUsername] = useState(account?.username ?? '');
+  const [takenName, setTakenName] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const loginError = !account ? null : username === takenName ? 'Это имя уже занято.' : usernameError(username);
   const titleId = useId();
   const nameId = useId();
   const hintId = useId();
@@ -39,9 +53,31 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
     return () => back?.focus?.();
   }, []);
 
-  const save = () => {
-    if (error) return;
-    useProfile.getState().setProfile({ displayName: name, avatar });
+  const save = async () => {
+    if (error || loginError || saving) return;
+    if (account) {
+      // У аккаунта источник истины — сервер: сначала он, потом закрываем.
+      setSaving(true);
+      setFailure(null);
+      const displayName = cleanName(name);
+      const nick = username.trim();
+      try {
+        await saveAccount({
+          ...(displayName !== account.displayName ? { displayName } : {}),
+          ...(avatar !== account.avatar ? { avatar } : {}),
+          ...(nick !== account.username ? { username: nick } : {}),
+        });
+      } catch (e) {
+        setSaving(false);
+        if (errorCode(e) === 'username_taken') setTakenName(username);
+        else setFailure(accountError(e));
+        return;
+      }
+    } else {
+      useProfile.getState().setProfile({ displayName: name, avatar });
+      // Ник и аватар уходят сопернику через сервер; без сервера остаются локально.
+      void syncProfile({ createGuest: false });
+    }
     useSettings.getState().setSettings({
       showMoves,
       autoQueen,
@@ -50,8 +86,6 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
       showCoords,
       pieceSet: 'master-hall',
     });
-    // Ник и аватар уходят сопернику через сервер; без сервера остаются локально.
-    void syncProfile({ createGuest: false });
     onClose();
   };
 
@@ -77,7 +111,7 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            save();
+            void save();
           }}
         >
           <header className="modal-head">
@@ -90,6 +124,11 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
           </header>
 
           <div className="modal-body">
+            {welcome && account && (
+              <p className="acc-welcome" role="status">
+                <CheckIcon size={18} /> Аккаунт создан. Проверьте ник и имя для друзей.
+              </p>
+            )}
             <fieldset className="group">
               <legend className="label">Аватарка</legend>
               <div className="avatars">
@@ -143,6 +182,22 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
                 </p>
               )}
             </div>
+
+            {account && (
+              <TextField
+                label="Имя для друзей"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={USERNAME_MAX}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                error={loginError}
+                hint="По нему вас найдут. Латинские буквы, цифры и _."
+              />
+            )}
+
+            <AccountSection onLogout={onClose} />
 
             <fieldset className="group">
               <legend className="label">Игра</legend>
@@ -209,13 +264,20 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
           </div>
 
           <footer className="modal-foot">
-            <span className="note">Хранится на этом устройстве.</span>
+            {failure ? (
+              <p className="err" role="alert">
+                <AlertIcon size={16} /> {failure}
+              </p>
+            ) : (
+              <span className="note">{account ? 'Настройки игры — на этом устройстве.' : 'Хранится на этом устройстве.'}</span>
+            )}
             <div className="row">
               <button type="button" className="btn" onClick={onClose}>
                 Отмена
               </button>
-              <button type="submit" className="btn primary" disabled={!!error}>
-                Сохранить
+              <button type="submit" className="btn primary" disabled={!!error || !!loginError || saving} aria-busy={saving}>
+                {saving && <span className="spin" aria-hidden />}
+                {saving ? 'Сохраняем…' : 'Сохранить'}
               </button>
             </div>
           </footer>

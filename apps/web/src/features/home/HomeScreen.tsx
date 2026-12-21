@@ -8,6 +8,8 @@ import { useBoardStore } from '@/components/board/game/boardStore';
 import { ConfirmDialog } from '@/components/game/GameActions';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AlertIcon, CloseIcon, LinkIcon, OrbIcon } from '@/components/ui/icons';
+import { useAccountDialog } from '@/features/account/accountDialog';
+import { useSession } from '@/features/account/useSession';
 import { useAiStore } from '@/features/ai/aiStore';
 import { presetById } from '@/features/local/clock';
 import { createOnlineGame } from '@/features/online/createGame';
@@ -24,6 +26,7 @@ const MODES: { id: HomeMode; icon: React.ReactNode; title: string; desc: string 
 export function HomeScreen() {
   const home = useHome();
   const router = useRouter();
+  const session = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
@@ -184,8 +187,16 @@ export function HomeScreen() {
                     ? 'Попробовать ещё раз'
                     : 'Создать ссылку'}
             </button>
+            {session.status !== 'account' && (
+              <p className="foot-note">
+                <button type="button" className="link-btn" onClick={() => useAccountDialog.getState().openAuth('login')}>
+                  {session.status === 'expired' ? 'Войти снова' : 'Войти в аккаунт'}
+                </button>
+              </p>
+            )}
             <p className="foot-note">
-              <Link href="/about">О проекте</Link> · <Link href="/privacy">Конфиденциальность</Link> ·{' '}
+              <Link href="/about">О проекте</Link>
+              <Link href="/privacy">Конфиденциальность</Link>
               <Link href="/terms">Условия</Link>
             </p>
           </PanelFoot>

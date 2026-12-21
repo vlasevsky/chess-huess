@@ -3,3 +3,7 @@ app:
     secret: test-secret-only-for-tests-0123456789abcdef
   cors:
     allowed-origins: http://localhost:3000,https://chess-huess-*-vlasevsky.vercel.app
+  client-ip-header: X-Real-IP
+  # Все тесты идут с одного адреса; сами лимиты проверяет AccountApiTest со своим X-Real-IP.
+  rate-limit:
+    guest-per-ip: { max: 100000, window: 1h }

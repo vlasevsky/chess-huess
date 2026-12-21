@@ -14,10 +14,14 @@ public record ProfileDto(
         @Schema(allowableValues = {"1", "2", "3"}) int avatar,
         String avatarUrl,
         int rating,
-        Instant createdAt) {
+        Instant createdAt,
+        String email,
+        boolean hasPassword,
+        boolean hasGoogle) {
 
     public static ProfileDto from(User u) {
         return new ProfileDto(u.getId(), u.getUsername(), u.isGuest(), u.getDisplayName(), u.getAvatar(),
-                u.getAvatarUrl(), u.getRating(), u.getCreatedAt());
+                u.getAvatarUrl(), u.getRating(), u.getCreatedAt(), u.getEmail(),
+                u.getPasswordHash() != null, u.getGoogleSub() != null);
     }
 }

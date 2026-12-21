@@ -2497,3 +2497,90 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   border-color: #232b3d;
   color: #1f2638;
 }
+
+/* ════════ Поля, ошибки и уведомления в светлой теме ════════ */
+.field { border: 1.5px solid #c5d6e4; box-shadow: none; }
+.field:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-glow); }
+.field.invalid { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-bg); }
+.err { color: var(--color-danger-text); font-weight: 600; }
+.notice svg { color: var(--color-danger-text); }
+.notice b { color: var(--fg); }
+.notice p { color: var(--fg); }
+
+/* ════════ Вход и аккаунт (CHE-145) ════════ */
+.auth-modal { width: min(440px, calc(100vw - 32px)); }
+.auth-modal:focus { outline: none; }
+.auth-title { display: flex; align-items: center; gap: 12px; }
+.auth-title .avatar { width: 44px; height: 44px; }
+.auth-foot { flex-direction: column; align-items: stretch; }
+.auth-switch { margin: 0; text-align: center; font-size: 15px; color: var(--fg-muted); }
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.link-btn:hover:not(:disabled) { color: var(--gold-lo); }
+.foot-note { display: flex; justify-content: center; gap: 18px; }
+.or { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 14px; color: var(--fg-muted); }
+.or::before, .or::after { content: ''; flex: 1; height: 1.5px; background: var(--gold-line-soft); }
+.field-act {
+  flex: none;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  font: 700 14px/1 var(--font-ui);
+  color: var(--fg-muted);
+  transition: color var(--t-fast), background-color var(--t-fast);
+}
+.field-act:hover { color: var(--fg); background: var(--surface-3); }
+
+/* Кнопку рисует Google в iframe; место под неё занято сразу. */
+.google-slot { position: relative; display: grid; place-items: center; min-height: 44px; }
+.google-btn { width: 100%; display: flex; justify-content: center; color-scheme: light; }
+.google-wait { position: absolute; font-size: 14px; color: var(--fg-muted); }
+
+.acc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  border: 1.5px solid #d2e0ec;
+}
+.acc-card b { font-size: 16px; }
+.acc-card p { margin: 2px 0 0; font-size: 14px; color: var(--fg-muted); text-wrap: pretty; }
+.acc-card .err { margin: 0; color: var(--color-danger-text); }
+.btn.acc-main:not(.primary):not(.danger):not(.ghost) { border: 2px solid var(--gold); background: var(--surface-3); }
+h3.label { margin-top: 0; }
+.acc-facts { display: grid; gap: 8px; margin: 0; }
+.acc-facts > div { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: baseline; }
+.acc-facts dt { font-size: 14px; color: var(--fg-muted); }
+.acc-facts dd { display: flex; flex-wrap: wrap; gap: 6px 14px; min-width: 0; margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.acc-way { display: inline-flex; align-items: center; gap: 5px; }
+.acc-way svg { color: var(--ok); }
+.acc-google { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1.5px solid var(--gold-line-soft); }
+.acc-row { padding-top: 12px; border-top: 1.5px solid var(--gold-line-soft); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.acc-welcome {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-m);
+  font-weight: 700;
+  background: #e6faec;
+  border: 1.5px solid #7cd89b;
+  color: #1e7d41;
+}
+.guest.alert { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-bg); }
