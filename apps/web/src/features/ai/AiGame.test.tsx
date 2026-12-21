@@ -53,6 +53,7 @@ describe('AiGame', () => {
   });
 
   it('ход игрока → ИИ думает → отвечает ходом движка нужного уровня', async () => {
+    useSettings.getState().setPremoves(false);
     bestMove.mockResolvedValue('e7e5');
     render(<AiGame />);
     fireEvent.click(screen.getByRole('radio', { name: 'Мастер' }));
@@ -71,7 +72,8 @@ describe('AiGame', () => {
     expect(screen.getByText('Ваш ход')).toBeInTheDocument();
   });
 
-  it('предходы выкл. (по умолчанию): во время хода ИИ доска не принимает клики', () => {
+  it('предходы выкл.: во время хода ИИ доска не принимает клики', () => {
+    useSettings.getState().setPremoves(false);
     bestMove.mockResolvedValue('e7e5');
     render(<AiGame />);
     click('Начать партию');

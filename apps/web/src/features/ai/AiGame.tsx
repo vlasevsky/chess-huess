@@ -487,7 +487,7 @@ function AiPanel() {
               onClick={() => store.takeback()}
             >
               <BackIcon />
-              Отменить ход
+              Отменить
             </button>
             <button
               type="button"

@@ -226,8 +226,21 @@ function Marks() {
             style={{ '--rate': `var(--rate-${m.rate})`, transform: `translate(${col * 100}%, ${row * 100}%)` } as CSSProperties}
           >
             <span className={`cb-mark-flash${m.rate === 'brilliant' ? ' bright' : ''}`} aria-hidden />
-            <div className={`rate-badge ${m.rate}`} role="status" title={`${m.mark} ${m.label}`}>
-              <b aria-hidden>{m.mark}</b>
+            <div
+              className={`rate-badge ${m.rate}${m.cls ? ' rate-badge-img' : ''}`}
+              role="status"
+              title={`${m.mark} ${m.label}`}
+            >
+              {m.cls ? (
+                <>
+                  <img src={`/assets/badges/${m.cls}.png`} alt="" draggable={false} />
+                  <b className="visually-hidden" aria-hidden>
+                    {m.mark}
+                  </b>
+                </>
+              ) : (
+                <b aria-hidden>{m.mark}</b>
+              )}
               <span className="visually-hidden">{m.label}</span>
             </div>
           </div>

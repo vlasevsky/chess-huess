@@ -64,8 +64,24 @@ export function getServerSavedGamesSnapshot(): readonly SavedGameSummary[] {
   return EMPTY_SAVED;
 }
 
+const listeners = new Set<() => void>();
+
+/** Сбросить незаконченную партию (крестик на карточке «Продолжить партию»). */
+export function clearSavedGames(): void {
+  const st = safeStorage();
+  if (!st) return;
+  st.removeItem(AI_GAME_KEY);
+  cachedKey = '';
+  cachedList = EMPTY_SAVED;
+  for (const fn of listeners) fn();
+}
+
 export function subscribeSavedGames(onStoreChange: () => void): () => void {
-  if (typeof window === 'undefined') return () => {};
+  listeners.add(onStoreChange);
+  if (typeof window === 'undefined') return () => void listeners.delete(onStoreChange);
   window.addEventListener('storage', onStoreChange);
-  return () => window.removeEventListener('storage', onStoreChange);
+  return () => {
+    listeners.delete(onStoreChange);
+    window.removeEventListener('storage', onStoreChange);
+  };
 }
