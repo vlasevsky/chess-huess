@@ -29,4 +29,5 @@ export function boardSquares(orientation: PieceColor): string[] {
   return ranks.flatMap((r) => files.map((f) => `${f}${r}`));
 }
 
-export const isLightSquare = (square: string) => (FILES.indexOf(square[0]!) + Number(square[1])) % 2 === 1;
+/** Светлая ли клетка: a1 тёмная, h1 светлая (белый ферзь d1 — на светлой, чёрный d8 — на тёмной). */
+export const isLightSquare = (square: string) => (FILES.indexOf(square[0]!) + Number(square[1])) % 2 === 0;
