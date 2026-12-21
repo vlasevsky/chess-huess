@@ -67,6 +67,7 @@ function game(over: Partial<Game> = {}): Game {
     rematchGameId: null,
     createdAt: '',
     updatedAt: '',
+    finishedAt: null,
     ...over,
   };
 }

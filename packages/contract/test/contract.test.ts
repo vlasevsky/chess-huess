@@ -27,7 +27,9 @@ import {
   GAME_RESULTS,
   GAME_STATUSES,
   MOVE_CLASSES,
+  PLAYER_OUTCOMES,
   REMATCH_ACTIONS,
+  SAVED_GAME_MAX_PLIES,
   gameTopic,
   invitePath,
   type Analysis,
@@ -37,8 +39,10 @@ import {
   type GameEvent,
   type OpeningInfo,
   type PlayerInfo,
+  type PlayerStats,
   type PresenceStatus,
   type Profile,
+  type SaveGameRequest,
   type GameEventType,
 } from '../src/index.js';
 
@@ -60,6 +64,7 @@ describe('перечисления совпадают с docs/contract.md', () =
     ['EndReason', END_REASONS],
     ['MoveClass', MOVE_CLASSES],
     ['PresenceStatus', PRESENCE_STATUSES],
+    ['PlayerOutcome', PLAYER_OUTCOMES],
   ] as const)('%s', (name, values) => {
     expect([...values]).toEqual(unionFromDoc(name));
   });
@@ -156,6 +161,7 @@ describe('перечисления совпадают с docs/contract.md', () =
       'PUT /games/{id}',
       'GET /games/{id}',
       'GET /me/games',
+      'GET /me/stats',
       'PUT /games/{id}/analysis',
       'GET /games/{id}/analysis',
     ];
@@ -239,6 +245,18 @@ describe('типы', () => {
     expectTypeOf<ApiEndpoints['POST /games/{id}/rematch']['errors']>().toEqualTypeOf<
       'no_offer' | 'game_not_finished' | 'rematch_declined' | 'forbidden'
     >();
+  });
+
+  it('история: сохранение партии с ИИ, фильтры и статистика', () => {
+    expectTypeOf<Game['finishedAt']>().toEqualTypeOf<string | null>();
+    expectTypeOf<SaveGameRequest['moves']>().toEqualTypeOf<string[]>();
+    expectTypeOf<PlayerStats['online']>().toEqualTypeOf<PlayerStats['vsAi']>();
+    for (const f of [
+      'finishedAt: ISODate | null',
+      `1–${SAVED_GAME_MAX_PLIES} полуходов`,
+      'interface PlayerStats { online: ScoreLine; vsAi: ScoreLine }',
+    ])
+      expect(doc).toContain(f);
   });
 
   it('gameTopic', () => {

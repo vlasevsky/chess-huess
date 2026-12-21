@@ -1,4 +1,4 @@
-# Контракт (черновик v0.8)
+# Контракт (черновик v0.9)
 
 Общий для всех ролей. Изменения — отдельным PR `contract: ...`. Типы дублируются в `packages/contract/src/index.ts` (TS) и в DTO сервера `server/` (Java).
 
@@ -71,6 +71,7 @@ interface Game {
   clockRunningSince: ISODate | null;      // серверное время, когда пошли текущие часы; null, пока часы стоят
   createdAt: ISODate;
   updatedAt: ISODate;
+  finishedAt: ISODate | null; // когда партия закончилась; null, пока не `finished`
 }
 
 interface PlayerInfo {
@@ -122,7 +123,7 @@ type MoveClass =
   | 'inaccuracy' | 'mistake' | 'miss' | 'blunder' | 'forced';
 ```
 
-Таблицы: `users`, `games`, `moves`, `analyses`. Доступ: партию читают только её участники; ходы онлайн-партии пишет только сервер после проверки. Для `vs_ai` и `local` клиент сохраняет партию целиком (`PUT /games/:id`).
+Таблицы: `users`, `games`, `moves`, `analyses`. Доступ: партию читают только её участники; ходы онлайн-партии пишет только сервер после проверки. Законченную партию с ИИ клиент сохраняет целиком (`PUT /games/{id}`, §3 «История и статистика»); партии `local` живут только в браузере.
 
 ## 3. REST API (Spring Boot)
 
@@ -147,9 +148,10 @@ type MoveClass =
 | `POST /games/{id}/resign` | — | `Game` | `game_over` |
 | `POST /games/{id}/draw` | `{ action: 'offer' \| 'accept' \| 'decline' }` | `Game` | `no_offer`, `game_over` |
 | `POST /games/{id}/rematch` | `{ action: 'offer' \| 'accept' \| 'decline' \| 'cancel' }` | `Game` | `no_offer`, `game_not_finished`, `rematch_declined`, `forbidden` |
-| `PUT  /games/{id}` | `{ pgn, result, endReason }` (только `vs_ai`/`local`) | `Game` | `forbidden`, `invalid_pgn` |
+| `PUT  /games/{id}` | `SaveGameRequest` (законченная партия с ИИ) | `Game` | `invalid_params`, `illegal_move`, `forbidden` |
 | `GET  /games/{id}` | — | `{ game: Game, moves: Move[] }` | `not_found` |
-| `GET  /me/games?limit&cursor` | — | `{ items: Game[], nextCursor: string \| null }` | |
+| `GET  /me/games?mode&result&opponent&limit&cursor` | — | `{ items: Game[], nextCursor: string \| null }` | `invalid_params` |
+| `GET  /me/stats` | — | `PlayerStats` | |
 | `PUT  /games/{id}/analysis` | `Analysis` | `Analysis` | `not_found` |
 | `GET  /games/{id}/analysis` | — | `Analysis` | `not_found` |
 
@@ -165,6 +167,18 @@ interface InvitePreview {
   creatorColor: Color;
   timeControl: TimeControl | null;
 }
+interface SaveGameRequest {
+  aiLevel: AiLevel;
+  color: Color;                    // чьими фигурами играл игрок
+  timeControl: TimeControl | null; // пресет §1 или null
+  moves: UCI[];                    // вся партия от стартовой позиции, 1–1000 полуходов
+  result: GameResult;              // кроме '*'
+  endReason: EndReason;
+  finishedAt: ISODate;             // когда партия закончилась на устройстве
+}
+type PlayerOutcome = 'win' | 'loss' | 'draw'; // итог глазами игрока
+interface ScoreLine { wins: number; draws: number; losses: number }
+interface PlayerStats { online: ScoreLine; vsAi: ScoreLine }
 ```
 
 Серверное время: каждый ответ REST (и успешный, и с ошибкой) несёт заголовок `X-Server-Now: ISODate` (миллисекунды, UTC; сервер отдаёт его в `Access-Control-Expose-Headers`). По нему и по `serverNow` в событиях WebSocket клиент считает сдвиг своих часов от сервера (§4, «Часы»).
@@ -183,9 +197,17 @@ interface InvitePreview {
   - Согласие (`accept` или встречное `offer`) создаёт новую партию: `online`, сразу `active`, тот же `timeControl` (включая `null`), цвета поменяны, `inviteCode: null`, стартовая позиция, `clock = { w: initial, b: initial }` или `null`, `clockRunningSince: null`. «30 с на первый ход» белых считается от её `createdAt`. В старой партии `rematchGameId` = id новой, `rematchOfferBy: null`. Ответ — старая партия.
   - После создания реванша `offer`/`accept` любого участника возвращают старую партию без изменений (с тем же `rematchGameId`), `decline`/`cancel` → `no_offer`. Цепочки реваншей не ограничены, счёта серии в v1.0 нет.
   - Срока у предложения нет: сервер не снимает его, даже если соперник ушёл. Если согласие пришло, когда предложивший ушёл, партия всё равно создаётся; он попадёт в неё по `rematchGameId` (`GET` старой партии), иначе её отменит «30 с на первый ход» — без поражения.
-  - Для `vs_ai`/`local` поля реванша всегда `null`/`false`, эндпоинт → `forbidden`. Реванш там — обычный `POST /games` на клиенте: против ИИ тот же `aiLevel`, цвет игрока меняется на противоположный фактическому; на одном экране тот же `timeControl`, цвета не меняются.
+  - Для `vs_ai`/`local` поля реванша всегда `null`/`false`, эндпоинт → `forbidden`. Реванш там — новая партия на клиенте: против ИИ тот же `aiLevel`, цвет игрока меняется на противоположный фактическому; на одном экране тот же `timeControl`, цвета не меняются.
 - **Только online:** ходы, сдача, ничья и реванш через сервер есть только у `online`; для `vs_ai`/`local` → `forbidden`. Вошедший пользователь, который не играет в партии, получает `not_found`.
-- **Часы:** `timeControl` — один из пресетов §1 или `null`. Для `vs_ai` часов в v1.0 нет: `timeControl` с `mode: 'vs_ai'` → `invalid_params`. Для `local` (Pass & Play) `timeControl` сохраняется в партии, а часы целиком на клиенте (`chess-core`/стор): сервер в них не участвует, `clock` и `clockRunningSince` у такой партии `null`. Правила онлайн-часов — §4, «Часы».
+- **Часы:** `timeControl` — один из пресетов §1 или `null`. У `vs_ai` и `local` (Pass & Play) `timeControl` сохраняется в партии, а часы целиком на клиенте (`chess-core`/стор): сервер в них не участвует, `clock` и `clockRunningSince` у такой партии `null`. Правила онлайн-часов — §4, «Часы».
+
+История и статистика:
+- **Сохранение партии с ИИ:** `id` придумывает клиент (UUID). Партия идёт целиком на устройстве, на сервер уходит один раз, уже законченной; `POST /games` для неё не нужен. Ответ — `Game` со `status: 'finished'`, `createdAt` = `finishedAt`; время из будущего сервер заменяет на своё.
+- **Повтор безопасен:** если партия с этим `id` уже сохранена этим же игроком, сервер отвечает ею и ничего не меняет, даже если тело другое. `id` занят чем-то ещё (чужая партия, онлайн-партия) → `forbidden`.
+- **Проверка:** сервер проигрывает ходы от стартовой позиции. Нелегальный ход или ход после конца партии → `illegal_move`. Если партия закончилась по правилам, `result` и `endReason` обязаны совпасть с позицией. Иначе причина — только `resign` (сдаётся игрок, ИИ не сдаётся), `timeout` (проиграла сторона, чей ход, или ничья) или `agreement` (ничья). Остальное → `invalid_params`.
+- **Только аккаунт:** гость → `forbidden`. Его партии с ИИ остаются в браузере и переезжают в аккаунт после регистрации или входа.
+- **`GET /me/games`:** только `finished`, новые сверху (`finishedAt`). Фильтры: `mode` — `online` или `vs_ai`; `result` — `win`, `loss`, `draw` глазами игрока; `opponent` — `id` соперника. `limit` 1–50, по умолчанию 20. `cursor` — непрозрачная строка из `nextCursor`; `null` — страниц больше нет. Неверное значение → `invalid_params`. Доступно и гостю: он видит свои онлайн-партии.
+- **`GET /me/stats`:** победы, ничьи и поражения отдельно онлайн и против ИИ. Итог партии с ИИ сервер принимает со слов клиента, поэтому в онлайн-счёт и рейтинг он не попадает никогда. Отменённые партии (`aborted`) не считаются.
 
 Детали аутентификации:
 - **Гость → аккаунт:** `POST /auth/register` с заголовком `Authorization: Bearer <accessToken гостя>` превращает гостя в обычный аккаунт: тот же `profile.id`, партии сохраняются, старые refresh-токены гостя отзываются. Без заголовка создаётся новый аккаунт.
