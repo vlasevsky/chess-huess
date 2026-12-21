@@ -35,7 +35,7 @@ interface SettingsState extends GameSettings {
 export const SETTINGS_KEY = 'chess.settings';
 export const DEFAULT_SETTINGS: Required<GameSettings> = {
   showMoves: true,
-  autoQueen: true,
+  autoQueen: false,
   premoves: true,
   notation: 'figurine',
   showCoords: true,
@@ -64,9 +64,16 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: SETTINGS_KEY,
-      // v1: autoQueen, v2: premoves, v3: notation, v4: showCoords, v5: pieceSet.
-      version: 5,
-      migrate: (saved) => ({ ...DEFAULT_SETTINGS, ...(saved as Partial<GameSettings>) }),
+      // v1: autoQueen, v2: premoves, v3: notation, v4: showCoords, v5: pieceSet, v6: autoQueen=false & premoves=true defaults.
+      version: 6,
+      migrate: (saved, version) => {
+        const merged = { ...DEFAULT_SETTINGS, ...(saved as Partial<GameSettings>) };
+        if (version < 6) {
+          merged.autoQueen = false;
+          merged.premoves = true;
+        }
+        return merged;
+      },
       storage: createJSONStorage(() => localStorage),
       partialize: (s): Required<GameSettings> => ({
         showMoves: s.showMoves,

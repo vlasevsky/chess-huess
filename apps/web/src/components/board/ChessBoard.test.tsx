@@ -52,8 +52,8 @@ describe('ChessBoard', () => {
     expect(useBoardStore.getState().premove).toBeNull();
     expect(useBoardStore.getState().input.selected).toBeNull();
     expect(container.querySelector('.premove')).toBeNull();
-    // Без предхода ПКМ — обычное меню.
-    expect(fireEvent.contextMenu(screen.getByRole('button', { name: 'c3' }))).toBe(true);
+    // ПКМ на доске подавляет контекстное меню браузера (используется для стрелок и отмены предхода).
+    expect(fireEvent.contextMenu(screen.getByRole('button', { name: 'c3' }))).toBe(false);
 
     act(() => useBoardStore.getState().setPremove(['e4', 'e5']));
     fireEvent.keyDown(window, { key: 'Escape' });

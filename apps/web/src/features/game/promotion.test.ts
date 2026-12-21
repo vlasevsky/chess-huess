@@ -43,13 +43,13 @@ describe('превращение пешки', () => {
 });
 
 describe('настройки', () => {
-  it('все ползунки по умолчанию включены и сохраняются в localStorage', () => {
-    expect(DEFAULT_SETTINGS.autoQueen).toBe(true);
+  it('автоферзь выключен, предходы включены по умолчанию и сохраняются в localStorage', () => {
+    expect(DEFAULT_SETTINGS.autoQueen).toBe(false);
     expect(DEFAULT_SETTINGS.premoves).toBe(true);
-    useSettings.getState().setAutoQueen(false);
+    useSettings.getState().setAutoQueen(true);
     expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).state).toEqual({
       showMoves: true,
-      autoQueen: false,
+      autoQueen: true,
       premoves: true,
       notation: 'figurine',
       showCoords: true,

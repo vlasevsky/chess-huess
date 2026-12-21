@@ -27,7 +27,7 @@ beforeEach(() => {
   bestMove.mockReset();
   evaluate.mockReset();
   useAiStore.getState().toSetup();
-  useAiStore.getState().setLevel(2);
+  useAiStore.getState().setLevel(1);
   useAiStore.getState().setColorChoice('w');
 });
 afterEach(() => vi.useRealTimers());
@@ -47,7 +47,7 @@ describe('AiGame', () => {
       'Мастер',
       'Архимаг',
     ]);
-    expect(screen.getByRole('radio', { name: 'Подмастерье' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Ученик' })).toBeChecked();
     const color = screen.getByRole('group', { name: 'Цвет' });
     expect([...color.querySelectorAll('label')].map((l) => l.textContent)).toEqual(['Белые', 'Случайно', 'Чёрные']);
   });
