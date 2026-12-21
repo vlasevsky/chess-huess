@@ -153,8 +153,18 @@ public class Game {
      * 30 с на первый ход белых от createdAt. {@code createdBy} — кто предложил реванш.
      */
     public static Game rematchOf(Game old, UUID createdBy, Instant now) {
-        Game g = create(createdBy, "online", old.blackId, old.whiteId, null, now);
-        g.setTimeControl(old.timeInitialSec, old.timeIncrementSec);
+        return started(UUID.randomUUID(), createdBy, old.blackId, old.whiteId, old.timeInitialSec, old.timeIncrementSec, now);
+    }
+
+    /**
+     * Онлайн-партия, где оба игрока уже известны (реванш, принятый вызов): сразу active, без кода
+     * приглашения, часы полные и стоят, 30 с на первый ход белых от createdAt.
+     */
+    public static Game started(UUID id, UUID createdBy, UUID whiteId, UUID blackId, Integer initialSec,
+                               Integer incrementSec, Instant now) {
+        Game g = create(createdBy, "online", whiteId, blackId, null, now);
+        g.id = id;
+        g.setTimeControl(initialSec, incrementSec);
         g.status = "active";
         if (g.isTimed()) {
             g.clockWMs = g.timeInitialSec * 1000L;

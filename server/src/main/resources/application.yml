@@ -40,6 +40,9 @@ app:
     login-per-ip: { max: 50, window: 15m }
     register-per-ip: { max: 20, window: 1h }
     guest-per-ip: { max: 120, window: 1h }
+    friend-request-per-player: { max: 30, window: 1h }
+    challenge-per-player: { max: 30, window: 10m }
+    player-search-per-player: { max: 60, window: 1m }
 
 management:
   endpoints:

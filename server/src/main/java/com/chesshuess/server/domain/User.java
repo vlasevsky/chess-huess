@@ -44,6 +44,14 @@ public class User {
     @Column(nullable = false)
     private int rating;
 
+    /** Кто видит историю и счёт: {@code all}, {@code friends}, {@code nobody} (contract §3 PrivacySettings). */
+    @Column(name = "history_visibility", nullable = false)
+    private String historyVisibility = "friends";
+
+    /** Кто может прислать заявку в друзья: {@code all}, {@code nobody}. */
+    @Column(name = "friend_requests", nullable = false)
+    private String friendRequests = "all";
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -127,6 +135,8 @@ public class User {
     public int getAvatar() { return avatar; }
     public String getAvatarUrl() { return avatarUrl; }
     public int getRating() { return rating; }
+    public String getHistoryVisibility() { return historyVisibility; }
+    public boolean acceptsFriendRequests() { return "all".equals(friendRequests); }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }
