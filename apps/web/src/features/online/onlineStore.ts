@@ -1,5 +1,15 @@
 import { createGame, type ChessGame } from '@chess/chess-core';
-import type { Color, Game, GameEvent, InvitePreview, Move, PresenceStatus, Profile, RematchAction } from '@chess/contract';
+import type {
+  Color,
+  Game,
+  GameEvent,
+  InvitePreview,
+  Move,
+  PresenceStatus,
+  Profile,
+  RematchAction,
+  TakebackAction,
+} from '@chess/contract';
 import { create } from 'zustand';
 import { syncProfile } from '@/features/profile/sync';
 import { api, ApiRequestError } from './api';
@@ -41,6 +51,10 @@ export interface OnlineState {
   sending: boolean;
   /** Запрос реванша летит на сервер: кнопки реванша неактивны. */
   rematchBusy: boolean;
+  /** Запрос отмены хода летит на сервер (CHE-107). */
+  takebackBusy: boolean;
+  /** Когда пришёл запрос отмены хода (для 15-секундной полоски таймера, CHE-107). */
+  takebackOfferAt: number | null;
   /**
    * Кто отказался от реванша (событие `rematch_declined`). После обновления вкладки `GET`
    * говорит только `rematchDeclined: true` — тогда `null`.
@@ -53,6 +67,7 @@ export interface OnlineState {
   move: (uci: string) => Promise<void>;
   resign: () => Promise<void>;
   draw: (action: 'offer' | 'accept' | 'decline') => Promise<void>;
+  takeback: (action: TakebackAction) => Promise<void>;
   /** Реванш в законченной партии (контракт §3): ответ — старая партия, новая — в `rematchGameId`. */
   rematch: (action: RematchAction) => Promise<void>;
   resync: () => Promise<void>;
@@ -77,6 +92,8 @@ const initial = {
   busy: false,
   sending: false,
   rematchBusy: false,
+  takebackBusy: false,
+  takebackOfferAt: null as number | null,
   rematchDeclinedBy: null as Color | null,
 };
 
@@ -172,7 +189,12 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     if (!local) return;
     // Оптимистично: ход виден сразу, сервер подтверждает или откатываем через resync.
     const optimistic: Move = { ...local, gameId };
-    set({ moves: [...moves, optimistic], game: { ...game, currentFen: local.fenAfter, drawOfferBy: null }, sending: true });
+    set({
+      moves: [...moves, optimistic],
+      game: { ...game, currentFen: local.fenAfter, drawOfferBy: null, takebackOfferBy: null },
+      takebackOfferAt: null,
+      sending: true,
+    });
     try {
       const res = await api.move(gameId, uci, local.ply);
       const cur = get().moves;
@@ -206,6 +228,30 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
       const game = await api.draw(gameId, action);
       set({ game, phase: phaseOf(game) });
     } catch {
+      await get().resync();
+    }
+  },
+
+  takeback: async (action) => {
+    const { gameId, takebackBusy } = get();
+    if (!gameId || takebackBusy) return;
+    bumpVersion();
+    set({ takebackBusy: true });
+    try {
+      const { game, moves } = await api.takeback(gameId, action);
+      if (get().gameId !== gameId) return;
+      bumpVersion();
+      const accepted = action === 'accept' || (action === 'offer' && !game.takebackOfferBy);
+      set({
+        game,
+        moves,
+        phase: phaseOf(game),
+        takebackBusy: false,
+        takebackOfferAt: game.takebackOfferBy ? Date.now() : null,
+        ...(accepted ? { synced: get().synced + 1 } : {}),
+      });
+    } catch {
+      set({ takebackBusy: false });
       await get().resync();
     }
   },
@@ -258,13 +304,13 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
           void get().resync();
           return;
         }
-        const next = { ...game, ...e.game, drawOfferBy: null };
-        set({ moves: [...moves, e.move], game: next, phase: phaseOf(next) });
+        const next = { ...game, ...e.game, drawOfferBy: null, takebackOfferBy: null };
+        set({ moves: [...moves, e.move], game: next, phase: phaseOf(next), takebackOfferAt: null });
         return;
       }
       case 'joined':
       case 'game_over':
-        set({ game: e.game, phase: phaseOf(e.game) });
+        set({ game: e.game, phase: phaseOf(e.game), takebackOfferAt: null });
         if (e.type === 'game_over') void get().resync();
         return;
       case 'draw_offer':
@@ -272,6 +318,22 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
         return;
       case 'draw_declined':
         set({ game: { ...game, drawOfferBy: null } });
+        return;
+      case 'takeback_offer':
+        set({ game: { ...game, takebackOfferBy: e.by }, takebackOfferAt: Date.now() });
+        return;
+      case 'takeback_cancelled':
+      case 'takeback_declined':
+        set({ game: { ...game, takebackOfferBy: null }, takebackOfferAt: null });
+        return;
+      case 'takeback':
+        set({
+          game: e.game,
+          moves: e.moves,
+          phase: phaseOf(e.game),
+          synced: get().synced + 1,
+          takebackOfferAt: null,
+        });
         return;
       case 'presence': {
         const me = myColor(game, get().me);

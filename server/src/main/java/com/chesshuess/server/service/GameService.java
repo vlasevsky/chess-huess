@@ -257,6 +257,74 @@ public class GameService {
     }
 
     /**
+     * Отмена хода в активной онлайн-партии (CHE-105): запрос, отзыв, отказ или согласие.
+     * При согласии откатывает 1 полуход (если только что сходил просивший) или 2 полухода
+     * (если соперник уже ответил), пересчитывает FEN/PGN и рассылает событие takeback.
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public GameResponses.WithMoves takeback(UUID gameId, UUID userId, String action) {
+        Game g = lockOnlinePlayer(gameId, userId);
+        Instant now = ServerTime.now(clock);
+        if (settle(g, now) || !"active".equals(g.getStatus())) {
+            throw gameOver();
+        }
+        String me = g.colorOf(userId);
+        String pending = g.getTakebackOfferBy();
+        List<GameMove> history = moves.findByGameIdOrderByPlyAsc(gameId);
+        switch (action) {
+            case "offer" -> {
+                int minPlies = "w".equals(me) ? 1 : 2;
+                if (history.size() < minPlies) {
+                    throw invalid("No moves to take back");
+                }
+                if (pending == null) {
+                    g.setTakebackOfferBy(me, now);
+                    events.publish(gameId, new GameEventDto.TakebackOffer(me));
+                } else if (!pending.equals(me)) {
+                    return performTakeback(g, history, pending, now);
+                }
+            }
+            case "accept" -> {
+                if (pending == null || pending.equals(me)) {
+                    throw noTakebackOffer();
+                }
+                return performTakeback(g, history, pending, now);
+            }
+            case "decline" -> {
+                if (pending == null || pending.equals(me)) {
+                    throw noTakebackOffer();
+                }
+                g.setTakebackOfferBy(null, now);
+                events.publish(gameId, new GameEventDto.TakebackDeclined(me));
+            }
+            case "cancel" -> {
+                if (!me.equals(pending)) {
+                    throw noTakebackOffer();
+                }
+                g.setTakebackOfferBy(null, now);
+                events.publish(gameId, new GameEventDto.TakebackCancelled(me));
+            }
+            default -> throw invalid("unknown action");
+        }
+        List<MoveDto> list = history.stream().map(MoveDto::from).toList();
+        return new GameResponses.WithMoves(dto(g), list);
+    }
+
+    private GameResponses.WithMoves performTakeback(Game g, List<GameMove> history, String requester, Instant now) {
+        int pliesToUndo = g.sideToMove().equals(requester) ? 2 : 1;
+        int keep = Math.max(0, history.size() - pliesToUndo);
+        moves.deleteByGameIdAndPlyGreaterThan(g.getId(), keep);
+        List<GameMove> remaining = history.subList(0, keep);
+        ChessRules rules = ChessRules.replay(g.getInitialFen(), remaining.stream().map(GameMove::getUci).toList());
+        String pgn = ChessRules.movetext(g.getInitialFen(), remaining.stream().map(GameMove::getSan).toList());
+        g.applyTakeback(keep, rules.fen(), pgn, now);
+        GameDto out = dto(g);
+        List<MoveDto> list = remaining.stream().map(MoveDto::from).toList();
+        events.publish(g.getId(), new GameEventDto.Takeback(requester, out, list));
+        return new GameResponses.WithMoves(out, list);
+    }
+
+    /**
      * Реванш законченной онлайн-партии (contract §3 «Реванш», §4). Под блокировкой строки старой
      * партии, поэтому два встречных offer/accept создают ровно одну новую партию. События уходят
      * в топик старой партии.
@@ -406,5 +474,9 @@ public class GameService {
 
     private static ApiException noOffer() {
         return new ApiException(HttpStatus.CONFLICT, "no_offer", "No pending draw offer from the opponent");
+    }
+
+    private static ApiException noTakebackOffer() {
+        return new ApiException(HttpStatus.CONFLICT, "no_offer", "No pending takeback offer to answer or cancel");
     }
 }

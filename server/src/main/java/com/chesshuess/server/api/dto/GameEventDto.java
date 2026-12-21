@@ -1,6 +1,7 @@
 package com.chesshuess.server.api.dto;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -41,6 +42,30 @@ public sealed interface GameEventDto {
     record DrawDeclined(String type, String by) implements GameEventDto {
         public DrawDeclined(String by) {
             this("draw_declined", by);
+        }
+    }
+
+    record TakebackOffer(String type, String by) implements GameEventDto {
+        public TakebackOffer(String by) {
+            this("takeback_offer", by);
+        }
+    }
+
+    record TakebackCancelled(String type, String by) implements GameEventDto {
+        public TakebackCancelled(String by) {
+            this("takeback_cancelled", by);
+        }
+    }
+
+    record TakebackDeclined(String type, String by) implements GameEventDto {
+        public TakebackDeclined(String by) {
+            this("takeback_declined", by);
+        }
+    }
+
+    record Takeback(String type, String by, GameDto game, List<MoveDto> moves) implements GameEventDto {
+        public Takeback(String by, GameDto game, List<MoveDto> moves) {
+            this("takeback", by, game, moves);
         }
     }
 

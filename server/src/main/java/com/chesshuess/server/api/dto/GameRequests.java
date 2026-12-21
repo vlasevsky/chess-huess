@@ -29,6 +29,9 @@ public final class GameRequests {
     public record Draw(@NotNull @Pattern(regexp = "offer|accept|decline") String action) {
     }
 
+    public record Takeback(@NotNull @Pattern(regexp = "offer|accept|decline|cancel") String action) {
+    }
+
     public record Rematch(@NotNull @Pattern(regexp = "offer|accept|decline|cancel") String action) {
     }
 }

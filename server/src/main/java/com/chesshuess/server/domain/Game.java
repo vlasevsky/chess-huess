@@ -76,6 +76,10 @@ public class Game {
     @Column(name = "draw_offer_by")
     private String drawOfferBy;
 
+    /** online, active: кто запросил отмену хода и ждёт ответа (CHE-105). */
+    @Column(name = "takeback_offer_by")
+    private String takebackOfferBy;
+
     /** online, finished: кто предложил реванш и ждёт ответа. */
     @Column(name = "rematch_offer_by")
     private String rematchOfferBy;
@@ -259,6 +263,7 @@ public class Game {
         this.currentFen = fenAfter;
         this.pgn = pgn;
         this.drawOfferBy = null;
+        this.takebackOfferBy = null;
         this.updatedAt = now;
         if (ply == 1) {
             // Часы белых не пошли до хода чёрных; у чёрных 30 с на первый ход.
@@ -299,6 +304,7 @@ public class Game {
         this.result = result;
         this.endReason = endReason;
         this.drawOfferBy = null;
+        this.takebackOfferBy = null;
         this.updatedAt = now;
     }
 
@@ -311,6 +317,34 @@ public class Game {
     public void setDrawOfferBy(String color, Instant now) {
         this.drawOfferBy = color;
         this.updatedAt = now;
+    }
+
+    public void setTakebackOfferBy(String color, Instant now) {
+        this.takebackOfferBy = color;
+        this.updatedAt = now;
+    }
+
+    /** Принять отмену хода: откатить позицию и переключить часы на сторону, чей теперь ход. */
+    public void applyTakeback(int remainingPlies, String fenAfter, String pgn, Instant now) {
+        if (isTimed() && clockRunningSince != null && clockOf(sideToMove()) != null) {
+            String activeSide = sideToMove();
+            setClock(activeSide, Math.max(0, clockOf(activeSide) - Duration.between(clockRunningSince, now).toMillis()));
+        }
+        this.currentFen = fenAfter;
+        this.pgn = pgn;
+        this.drawOfferBy = null;
+        this.takebackOfferBy = null;
+        this.updatedAt = now;
+        if (remainingPlies <= 1) {
+            clockRunningSince = null;
+            deadlineAt = now.plus(FIRST_MOVE_TIMEOUT);
+        } else if (isTimed()) {
+            clockRunningSince = now;
+            deadlineAt = now.plusMillis(clockOf(sideToMove()));
+        } else {
+            clockRunningSince = null;
+            deadlineAt = null;
+        }
     }
 
     public void setRematchOfferBy(String color, Instant now) {
@@ -353,6 +387,7 @@ public class Game {
     public String getEndReason() { return endReason; }
     public String getInviteCode() { return inviteCode; }
     public String getDrawOfferBy() { return drawOfferBy; }
+    public String getTakebackOfferBy() { return takebackOfferBy; }
     public String getRematchOfferBy() { return rematchOfferBy; }
     public boolean isRematchDeclined() { return rematchDeclined; }
     public UUID getRematchGameId() { return rematchGameId; }

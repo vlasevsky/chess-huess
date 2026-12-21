@@ -1,6 +1,6 @@
 'use client';
 
-import { invitePath, type Color, type PlayerInfo, type PresenceStatus } from '@chess/contract';
+import { invitePath, TAKEBACK_TIMEOUT_MS, type Color, type PlayerInfo, type PresenceStatus } from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
@@ -525,17 +525,73 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
   );
 }
 
+function TakebackOfferNotice({
+  oppName,
+  startedAt,
+  busy,
+  onAccept,
+  onDecline,
+}: {
+  oppName: string;
+  startedAt: number | null;
+  busy: boolean;
+  onAccept: () => void;
+  onDecline: () => void;
+}) {
+  const [leftMs, setLeftMs] = useState(TAKEBACK_TIMEOUT_MS);
+  const declinedRef = useRef(false);
+  useEffect(() => {
+    declinedRef.current = false;
+    const origin = startedAt ?? Date.now();
+    const tick = () => {
+      const left = Math.max(0, TAKEBACK_TIMEOUT_MS - (Date.now() - origin));
+      setLeftMs(left);
+      if (left === 0 && !declinedRef.current) {
+        declinedRef.current = true;
+        onDecline();
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 100);
+    return () => window.clearInterval(id);
+  }, [startedAt, onDecline]);
+  const pct = Math.max(0, Math.min(100, (leftMs / TAKEBACK_TIMEOUT_MS) * 100));
+  return (
+    <div className="offer takeback-offer" role="region" aria-label="Запрос отмены хода" data-testid="takeback-offer">
+      <p>{oppName} просит отменить ход</p>
+      <div className="takeback-timer" aria-hidden>
+        <i style={{ width: `${pct}%` }} />
+      </div>
+      <div className="row">
+        <button type="button" className="btn gold" disabled={busy} onClick={onAccept}>
+          Принять
+        </button>
+        <button type="button" className="btn" disabled={busy} onClick={onDecline}>
+          Отклонить
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }) {
   const game = useOnlineStore((s) => s.game)!;
   const moves = useOnlineStore((s) => s.moves);
   const phase = useOnlineStore((s) => s.phase);
+  const takebackBusy = useOnlineStore((s) => s.takebackBusy);
+  const takebackOfferAt = useOnlineStore((s) => s.takebackOfferAt);
   const checked = useCheckedSide();
   const me = color ?? 'w';
   const opp: Color = me === 'w' ? 'b' : 'w';
+  const oppName = (opp === 'w' ? game.white : game.black)?.displayName || 'Соперник';
   const turn: Color = moves.length % 2 === 0 ? 'w' : 'b';
   const store = useOnlineStore.getState();
   const offerByOpp = game.drawOfferBy === opp;
   const offerByMe = game.drawOfferBy === me;
+  const takebackByOpp = game.takebackOfferBy === opp;
+  const takebackByMe = game.takebackOfferBy === me;
+  const canTakeback =
+    color !== null && moves.length >= (color === 'w' ? 1 : 2) && !takebackByMe && !takebackByOpp && !takebackBusy;
   const over = phase === 'over';
   const aborted = over && game.status === 'aborted';
   const resultClosed = useResultView((s) => s.closed) && over;
@@ -554,6 +610,25 @@ function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }
         {offerByOpp && !over && (
           <DrawOfferNotice onAccept={() => void store.draw('accept')} onDecline={() => void store.draw('decline')} />
         )}
+        {takebackByOpp && !over && (
+          <TakebackOfferNotice
+            oppName={oppName}
+            startedAt={takebackOfferAt}
+            busy={takebackBusy}
+            onAccept={() => void store.takeback('accept')}
+            onDecline={() => void store.takeback('decline')}
+          />
+        )}
+        {takebackByMe && !over && (
+          <div className="offer" role="status" data-testid="takeback-wait">
+            <p>Запрошена отмена хода — ждём ответа…</p>
+            <div className="row">
+              <button type="button" className="btn" disabled={takebackBusy} onClick={() => void store.takeback('cancel')}>
+                Отменить запрос
+              </button>
+            </div>
+          </div>
+        )}
         <MoveList
           sans={moves.map((m) => m.san)}
           activePly={useHistoryView((s) => s.viewPly)}
@@ -563,7 +638,15 @@ function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }
       </PanelBody>
       <PanelFoot>
         {!over && color ? (
-          <div className={`actions${moves.length >= 2 ? '' : ' two'}`}>
+          <div className="actions">
+            <button
+              type="button"
+              className="btn"
+              disabled={!canTakeback}
+              onClick={() => void store.takeback('offer')}
+            >
+              Отменить
+            </button>
             {/* До первых ходов обеих сторон ничья не нужна, а её предложение сдвинуло бы `updatedAt` — срок белых. */}
             {moves.length >= 2 && (
               <OfferDrawButton offer={offerByMe ? 'mine' : offerByOpp ? 'theirs' : null} onOffer={() => void store.draw('offer')} />
