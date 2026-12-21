@@ -139,9 +139,12 @@ describe('перечисления совпадают с docs/contract.md', () =
       'POST /auth/guest',
       'POST /auth/register',
       'POST /auth/login',
+      'POST /auth/google',
       'POST /auth/refresh',
+      'POST /auth/logout',
       'GET /me',
       'PATCH /me',
+      'POST /me/google',
       'POST /games',
       'GET /games/{id}/invite',
       'POST /games/{id}/join',
@@ -207,6 +210,14 @@ describe('типы', () => {
     expectTypeOf<PlayerInfo['avatar']>().toEqualTypeOf<1 | 2 | 3>();
     expectTypeOf<Profile['displayName']>().toEqualTypeOf<string>();
     for (const f of ['clock: {', 'clockRunningSince: ISODate | null', 'displayName: string', 'avatar: AvatarId'])
+      expect(doc).toContain(f);
+  });
+
+  it('аккаунт: способы входа видны только в Profile, не в PlayerInfo', () => {
+    expectTypeOf<Profile['email']>().toEqualTypeOf<string | null>();
+    expectTypeOf<Profile['hasGoogle']>().toEqualTypeOf<boolean>();
+    expectTypeOf<PlayerInfo>().not.toHaveProperty('email');
+    for (const f of ['email: string | null', 'hasPassword: boolean', 'hasGoogle: boolean', 'created: boolean'])
       expect(doc).toContain(f);
   });
 

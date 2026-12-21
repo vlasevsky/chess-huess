@@ -1,12 +1,12 @@
 /**
- * Общие типы проекта. Источник истины — docs/contract.md (v0.7), §1–4.
+ * Общие типы проекта. Источник истины — docs/contract.md (v0.8), §1–4.
  * Любое изменение — отдельным PR с префиксом `contract:` (см. AGENTS.md).
  *
  * Перечисления заданы как `as const`-массивы: из них выводятся типы,
  * а сами массивы пригодны для рантайм-проверок (валидация ответов API, UI-списки).
  */
 
-export const CONTRACT_VERSION = '0.7' as const;
+export const CONTRACT_VERSION = '0.8' as const;
 
 // ───────────────────────── §1. Базовые типы ─────────────────────────
 
@@ -107,6 +107,12 @@ export interface Profile {
   /** По умолчанию 1200. */
   rating: number;
   createdAt: ISODate;
+  /** null у гостя. Видит только сам игрок: в `PlayerInfo` почты нет. */
+  email: string | null;
+  /** Можно войти по почте и паролю. */
+  hasPassword: boolean;
+  /** Привязан вход через Google. */
+  hasGoogle: boolean;
 }
 
 /** Краткие данные игрока для плашек и приглашения. */
@@ -238,6 +244,11 @@ export interface AuthTokens {
   profile: Profile;
 }
 
+/** Ответ `POST /auth/google`. `created` — аккаунт создан сейчас (новый или из гостя), а не вход в существующий. */
+export interface GoogleAuthResult extends AuthTokens {
+  created: boolean;
+}
+
 export const API_ERROR_CODES = [
   'email_taken',
   'username_taken',
@@ -259,6 +270,16 @@ export const API_ERROR_CODES = [
   'invalid_pgn',
   /** HTTP 401: нет токена, он просрочен или неверен. Клиент делает refresh и повторяет запрос. */
   'unauthorized',
+  /** ID-токен Google не прошёл проверку. */
+  'invalid_google_token',
+  /** Этот Google привязан к другому игроку. */
+  'google_taken',
+  /** К аккаунту уже привязан другой Google. */
+  'google_already_linked',
+  /** HTTP 503: вход через Google не настроен на сервере или ключи Google недоступны. */
+  'google_unavailable',
+  /** HTTP 429 с заголовком `Retry-After` (секунды). */
+  'too_many_requests',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -324,10 +345,19 @@ export interface LoginRequest {
 export interface RefreshRequest {
   refreshToken: string;
 }
-/** Меняет только переданные поля. */
+/** Отзывает refresh-токен этого устройства. */
+export interface LogoutRequest {
+  refreshToken: string;
+}
+/** ID-токен Google Identity Services: вход (`POST /auth/google`) и привязка (`POST /me/google`). */
+export interface GoogleTokenRequest {
+  idToken: string;
+}
+/** Меняет только переданные поля. `username` — только для аккаунта (гость → `forbidden`). */
 export interface UpdateProfileRequest {
   displayName?: string;
   avatar?: AvatarId;
+  username?: string;
 }
 /** `timeControl` — пресет из `TIME_CONTROL_PRESETS`; с `mode: 'vs_ai'` → `invalid_params`. */
 export interface CreateGameRequest {
@@ -398,12 +428,27 @@ export interface Page<T> {
  * `errors` — коды ошибок из таблицы контракта.
  */
 export interface ApiEndpoints {
-  'POST /auth/guest': { req: void; res: AuthTokens; errors: never };
-  'POST /auth/register': { req: RegisterRequest; res: AuthTokens; errors: 'email_taken' | 'username_taken' | 'invalid_params' };
-  'POST /auth/login': { req: LoginRequest; res: AuthTokens; errors: 'invalid_credentials' };
+  'POST /auth/guest': { req: void; res: AuthTokens; errors: 'too_many_requests' };
+  'POST /auth/register': {
+    req: RegisterRequest;
+    res: AuthTokens;
+    errors: 'email_taken' | 'username_taken' | 'invalid_params' | 'too_many_requests';
+  };
+  'POST /auth/login': { req: LoginRequest; res: AuthTokens; errors: 'invalid_credentials' | 'too_many_requests' };
+  'POST /auth/google': {
+    req: GoogleTokenRequest;
+    res: GoogleAuthResult;
+    errors: 'invalid_google_token' | 'email_taken' | 'google_unavailable' | 'too_many_requests';
+  };
   'POST /auth/refresh': { req: RefreshRequest; res: AuthTokens; errors: 'invalid_token' };
+  'POST /auth/logout': { req: LogoutRequest; res: void; errors: never };
   'GET /me': { req: void; res: Profile; errors: never };
-  'PATCH /me': { req: UpdateProfileRequest; res: Profile; errors: 'invalid_params' };
+  'PATCH /me': { req: UpdateProfileRequest; res: Profile; errors: 'invalid_params' | 'username_taken' | 'forbidden' };
+  'POST /me/google': {
+    req: GoogleTokenRequest;
+    res: Profile;
+    errors: 'invalid_google_token' | 'google_taken' | 'google_already_linked' | 'google_unavailable' | 'forbidden';
+  };
   'POST /games': { req: CreateGameRequest; res: Game; errors: 'invalid_params' };
   'GET /games/{id}/invite': { req: { code: string }; res: InvitePreview; errors: 'not_found' };
   'POST /games/{id}/join': { req: JoinGameRequest; res: Game; errors: 'not_found' | 'already_full' };
