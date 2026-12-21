@@ -47,6 +47,7 @@ describe('модалка профиля', () => {
       autoQueen: true,
       premoves: true,
       notation: 'figurine',
+      showCoords: true,
     });
     expect(syncProfile).toHaveBeenCalledWith({ createGuest: false });
     expect(screen.getByRole('button', { name: 'Профиль: Ночная Сова' })).toBeInTheDocument();

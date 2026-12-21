@@ -25,6 +25,7 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
   const [autoQueen, setAutoQueen] = useState(settings.autoQueen);
   const [premoves, setPremoves] = useState(settings.premoves);
   const [ruNotation, setRuNotation] = useState(settings.notation === 'ru');
+  const [showCoords, setShowCoords] = useState(settings.showCoords);
   const premovesHintId = useId();
   const error = nameError(name);
   const titleId = useId();
@@ -47,6 +48,7 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
       autoQueen,
       premoves,
       notation: ruNotation ? 'ru' : 'figurine',
+      showCoords,
     });
     // Ник и аватар уходят сопернику через сервер; без сервера остаются локально.
     void syncProfile({ createGuest: false });
@@ -200,6 +202,20 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
                     aria-label="Буквы: Кf3"
                     checked={ruNotation}
                     onChange={(e) => setRuNotation(e.target.checked)}
+                  />
+                </label>
+                <label className="toggle">
+                  <span>
+                    <b>Координаты на доске</b>
+                    <small>Подписи полей a–h и 1–8 в углах крайних клеток.</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="switch"
+                    aria-label="Координаты на доске"
+                    checked={showCoords}
+                    onChange={(e) => setShowCoords(e.target.checked)}
                   />
                 </label>
               </div>

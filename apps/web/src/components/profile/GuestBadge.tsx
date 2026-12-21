@@ -30,8 +30,8 @@ export function GuestBadge() {
         aria-label={client ? `Профиль: ${name}` : 'Профиль'}
         onClick={() => setOpen(true)}
       >
-        <Avatar id={client ? avatar : null} size={34} />
-        <span className="guest-name">{client ? name : ' '}</span>
+        <Avatar id={client ? avatar : 1} size={34} />
+        <span className="guest-name">{client ? name : 'Профиль'}</span>
         <ChevronIcon />
       </button>
       {open && <ProfileModal onClose={() => setOpen(false)} />}

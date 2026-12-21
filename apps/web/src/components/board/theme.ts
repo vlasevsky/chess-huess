@@ -43,14 +43,13 @@ const HALL = '/assets/theme/master-hall';
 
 export const MASTER_HALL_BACKGROUND: BackgroundLayer = {
   id: 'master-hall',
-  css: `radial-gradient(ellipse 75% 70% at 38% 50%, rgba(18, 12, 8, 0) 0%, rgba(18, 12, 8, 0.35) 62%, rgba(10, 6, 4, 0.82) 100%), url('${HALL}/bg-table.webp') center / cover no-repeat`,
-  filter: 'brightness(0.86) saturate(0.95)',
+  css: `radial-gradient(ellipse 75% 70% at 38% 50%, rgba(44, 31, 21, 0.42) 0%, rgba(18, 12, 8, 0.9) 64%, rgba(10, 6, 4, 0.98) 100%), url('${HALL}/tile-dark.webp') center / 420px`,
 };
 
 export const MASTER_HALL_BOARD: BoardLayer = {
   id: 'master-hall',
-  frame: `${HALL}/board-frame.webp`,
-  inset: 11.8,
+  frame: null,
+  inset: 2.2,
   light: `${HALL}/tile-light.webp`,
   dark: `${HALL}/tile-dark.webp`,
   coords: '#f3e2b4',

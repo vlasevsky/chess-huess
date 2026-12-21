@@ -42,6 +42,8 @@ export interface ReviewState {
   shareOpen: boolean;
   /** Режим пошагового прохода по ключевым моментам (CHE-134). */
   keyMode: boolean;
+  /** Активная вкладка панели разбора: сначала сводка, затем пошаговый разбор по ходам. */
+  tab: 'summary' | 'moves';
 
   /** Партия закончилась: запомнить и сразу начать разбор в фоне. Та же партия — ничего. */
   prepare: (game: ReviewGame) => void;
@@ -52,6 +54,7 @@ export interface ReviewState {
   reset: () => void;
   go: (where: NavTarget) => void;
   setPly: (ply: number) => void;
+  setTab: (tab: 'summary' | 'moves') => void;
   setShareOpen: (open: boolean) => void;
   enterKeyMoments: () => void;
   stepKeyMoment: (delta: -1 | 1) => void;
@@ -71,6 +74,7 @@ const empty = {
   ply: 0,
   shareOpen: false,
   keyMode: false,
+  tab: 'summary' as 'summary' | 'moves',
 };
 
 let running: AbortController | null = null;
@@ -124,7 +128,7 @@ export const useReviewStore = create<ReviewState>((set, get) => {
     },
     openReview: () => {
       const { game } = get();
-      if (game) set({ open: true, ply: game.plies.length, shareOpen: false });
+      if (game) set({ open: true, ply: game.plies.length, shareOpen: false, tab: 'summary' });
     },
     reset: () => {
       running?.abort();
@@ -136,20 +140,24 @@ export const useReviewStore = create<ReviewState>((set, get) => {
       if (!game) return;
       const next = navigate(ply, game.plies.length, where);
       const stillKey = get().keyMode && moments.some((m) => m.ply === next);
-      set({ ply: next, keyMode: stillKey });
+      set({ ply: next, keyMode: stillKey, tab: 'moves' });
     },
     setPly: (ply) => {
       const { game, moments } = get();
       if (!game) return;
       const clamped = Math.max(0, Math.min(game.plies.length, ply));
       const stillKey = get().keyMode && moments.some((m) => m.ply === clamped);
-      set({ ply: clamped, keyMode: stillKey });
+      set({ ply: clamped, keyMode: stillKey, tab: 'moves' });
     },
+    setTab: (tab) => set({ tab }),
     setShareOpen: (shareOpen) => set({ shareOpen }),
     enterKeyMoments: () => {
       const { moments } = get();
-      if (moments.length === 0) return;
-      set({ keyMode: true, ply: moments[0]!.ply });
+      if (moments.length === 0) {
+        set({ tab: 'moves', keyMode: false });
+        return;
+      }
+      set({ keyMode: true, ply: moments[0]!.ply, tab: 'moves' });
     },
     stepKeyMoment: (delta) => {
       const { moments, ply } = get();

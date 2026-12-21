@@ -253,9 +253,8 @@ export function ResultCard({
         <CloseIcon size={24} />
       </button>
       {ribbon ? (
-        <div className="ribbon">
-          <img src="/assets/theme/master-hall/banner.webp" alt="" />
-          <h2 className={title.length > 9 ? 'long' : undefined}>{title}</h2>
+        <div className="result-head win">
+          <h2>{title}</h2>
         </div>
       ) : (
         <h2 className="result-title">{title}</h2>

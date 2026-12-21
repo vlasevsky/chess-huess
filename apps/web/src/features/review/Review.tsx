@@ -8,7 +8,7 @@ import { useBoardStore } from '@/components/board/game/boardStore';
 import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AlertIcon, FirstIcon, LastIcon, NextIcon, PrevIcon, RetryIcon, ShareIcon } from '@/components/ui/icons';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
-import { analysisAt, plyVerdict, reviewHeadline, verdictNote, type PlyVerdict, type ReviewPly } from './model';
+import { analysisAt, CLASS_TOOLTIP, plyVerdict, reviewHeadline, verdictNote, type PlyVerdict, type ReviewPly } from './model';
 import { EvalBar } from './EvalBar';
 import { BestArrow, EvalGraph, formatAccuracy, RateMark, ReviewAvatar, SIDE_NAME, titleOf, useGraphDots, type ReviewPlayer } from './parts';
 import { useReviewKeys } from './hooks';
@@ -66,26 +66,68 @@ export function ReviewBoardLayer() {
   );
 }
 
-const CATS: { rate: MoveRate; label: string }[] = [
-  { rate: 'brilliant', label: 'Блестящие' },
-  { rate: 'great', label: 'Отличные' },
-  { rate: 'mistake', label: 'Ошибки' },
-  { rate: 'blunder', label: 'Зевки' },
+/** Сводка всех 11 классов ходов в разборе (CHE-97): белые слева, чёрные справа. */
+const CATS: { cls: MoveClass; label: string }[] = [
+  { cls: 'brilliant', label: 'Блестящие' },
+  { cls: 'great', label: 'Великолепные' },
+  { cls: 'best', label: 'Лучшие' },
+  { cls: 'excellent', label: 'Отличные' },
+  { cls: 'good', label: 'Хорошие' },
+  { cls: 'book', label: 'Книжные' },
+  { cls: 'inaccuracy', label: 'Неточности' },
+  { cls: 'miss', label: 'Промахи' },
+  { cls: 'mistake', label: 'Ошибки' },
+  { cls: 'blunder', label: 'Зевки' },
+  { cls: 'forced', label: 'Вынужденные' },
 ];
 
-const MARKS: Record<MoveRate, string> = { brilliant: '!!', great: '!', good: '✓', mistake: '?', blunder: '??' };
+/** Карточка главного упущенного хода (вкладка «Сводка»): клик открывает ход в пошаговом разборе. */
+function MissedMoveCard({ me }: { me: Color | null }) {
+  const summary = useReviewStore((s) => s.summary);
+  const notation = useSettings((s) => s.notation);
+  if (!summary) return null;
+  const side: Color = me && summary[me].mainMiss ? me : summary.w.mainMiss ? 'w' : 'b';
+  const miss = summary[side].mainMiss;
+  if (!miss) return null;
+  const moveNo = `${Math.ceil(miss.ply / 2)}${side === 'w' ? '.' : '…'}`;
+  return (
+    <button
+      type="button"
+      className="rv-miss-card"
+      data-testid="review-miss-card"
+      onClick={() => useReviewStore.getState().setPly(miss.ply)}
+    >
+      <div className="rv-miss-head">
+        <span className="rv-miss-tag">Главный упущенный момент</span>
+      </div>
+      <div className="rv-miss-row">
+        <span className="rv-miss-side" aria-hidden>
+          {side === 'w' ? '♔' : '♚'}
+        </span>
+        <div className="rv-miss-text">
+          <b>
+            Ход {moveNo} {formatSan(miss.san, notation)}
+          </b>
+          <small>Нажмите, чтобы разобрать позицию и найти лучший ход</small>
+        </div>
+        <span className="rv-miss-arrow" aria-hidden>
+          ›
+        </span>
+      </div>
+    </button>
+  );
+}
 
-/** Сравнение игроков: точность, титул, сводка категорий. Белые слева, чёрные справа. */
+/** Сравнение игроков: контрастные плашки точности, титул, 11 классов ходов. Белые слева, чёрные справа. */
 function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
   const status = useReviewStore((s) => s.status);
   const summary = useReviewStore((s) => s.summary);
   const col = (c: Color) => {
     const s = summary?.[c];
-    const miss = s?.mainMiss ?? null;
     return (
       <div className={`rv-pl ${c}`} data-testid={`review-${c}`}>
         <div className="who">
-          <ReviewAvatar avatar={players[c].avatar} size={32} />
+          <ReviewAvatar avatar={players[c].avatar} size={28} />
           <div>
             <span>{players[c].name}</span>
             {players[c].status && (
@@ -95,7 +137,7 @@ function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
             )}
           </div>
         </div>
-        <div className="acc">
+        <div className={`rv-acc-pill ${c}`} aria-label={`Точность · ${SIDE_NAME[c]}`}>
           {s ? (
             <>
               {formatAccuracy(s.accuracy)}
@@ -107,19 +149,7 @@ function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
             <span className="skel" aria-label="считаем" />
           )}
         </div>
-        <div className="acc-lbl">точность · {SIDE_NAME[c]}</div>
         {s && <div className="title-chip">«{titleOf(s.title)}»</div>}
-        {miss && (
-          <button
-            type="button"
-            className="btn ghost"
-            data-testid={`review-miss-${c}`}
-            onClick={() => useReviewStore.getState().setPly(miss.ply)}
-          >
-            Промах: {Math.ceil(miss.ply / 2)}
-            {c === 'w' ? '.' : '…'} {miss.san}
-          </button>
-        )}
       </div>
     );
   };
@@ -129,16 +159,26 @@ function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
       {col('b')}
       {summary && (
         <div className="cats" aria-label="Ходы по категориям: белые — слева, чёрные — справа">
-          {CATS.map(({ rate, label }) => (
-            <div key={rate} data-testid={`cat-${rate}`}>
-              <span className={`cw${summary.w.counts[rate] ? '' : ' zero'}`}>{summary.w.counts[rate]}</span>
-              <span className="cl">
-                <RateMark rate={rate} mark={MARKS[rate]} />
-                {label}
-              </span>
-              <span className={`cb${summary.b.counts[rate] ? '' : ' zero'}`}>{summary.b.counts[rate]}</span>
-            </div>
-          ))}
+          {CATS.map(({ cls, label }) => {
+            const wCount = summary.w.classCounts[cls];
+            const bCount = summary.b.classCounts[cls];
+            const badge = MOVE_BADGE[cls];
+            const rowZero = wCount === 0 && bCount === 0;
+            return (
+              <div key={cls} data-testid={`cat-${cls}`} className={rowZero ? 'cat-zero' : undefined} title={CLASS_TOOLTIP[cls]}>
+                <span className={`cw${wCount ? '' : ' zero'}`} data-class={wCount ? cls : undefined}>
+                  {wCount}
+                </span>
+                <span className="cl">
+                  <RateMark rate={badge.rate} mark={badge.mark} />
+                  {label}
+                </span>
+                <span className={`cb${bCount ? '' : ' zero'}`} data-class={bCount ? cls : undefined}>
+                  {bCount}
+                </span>
+              </div>
+            );
+          })}
         </div>
       )}
     </section>
@@ -475,6 +515,7 @@ export function ReviewPanel({
   const status = useReviewStore((s) => s.status);
   const opening = useReviewStore((s) => s.analysis?.opening);
   const shareOpen = useReviewStore((s) => s.shareOpen);
+  const tab = useReviewStore((s) => s.tab);
   const headline = useHeadline(me);
   const shareRef = useRef<HTMLButtonElement>(null);
   return (
@@ -494,20 +535,59 @@ export function ReviewPanel({
             </p>
           )}
         </div>
-        <Duel players={players} />
-        <AnalysisBlock />
-        <ReviewChips />
-        <ReviewMoveList />
-        <KeyMomentsBar />
-        <CurrentMove />
-        <NavRow />
+        <div className="rv-tabs" role="tablist" aria-label="Режим разбора">
+          <button
+            type="button"
+            role="tab"
+            className={`rv-tab${tab === 'summary' ? ' on' : ''}`}
+            aria-selected={tab === 'summary'}
+            onClick={() => useReviewStore.getState().setTab('summary')}
+          >
+            Сводка
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className={`rv-tab${tab === 'moves' ? ' on' : ''}`}
+            aria-selected={tab === 'moves'}
+            onClick={() => useReviewStore.getState().setTab('moves')}
+          >
+            По ходам
+          </button>
+        </div>
+        {tab === 'summary' ? (
+          <>
+            <AnalysisBlock />
+            <MissedMoveCard me={me} />
+            <Duel players={players} />
+          </>
+        ) : (
+          <>
+            <AnalysisBlock />
+            <ReviewChips />
+            <ReviewMoveList />
+            <KeyMomentsBar />
+            <CurrentMove />
+            <NavRow />
+          </>
+        )}
       </PanelBody>
       <PanelFoot>
         <div className="rv-foot">
+          {tab === 'summary' ? (
+            <button
+              type="button"
+              className="btn primary block"
+              data-testid="review-start"
+              onClick={() => useReviewStore.getState().enterKeyMoments()}
+            >
+              Начать разбор
+            </button>
+          ) : null}
           <button
             ref={shareRef}
             type="button"
-            className="btn primary block"
+            className={`btn${tab === 'moves' ? ' primary' : ''} block`}
             disabled={status !== 'done'}
             onClick={() => useReviewStore.getState().setShareOpen(true)}
           >

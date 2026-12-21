@@ -51,6 +51,7 @@ describe('настройки', () => {
       autoQueen: true,
       premoves: false,
       notation: 'figurine',
+      showCoords: true,
     });
   });
 });

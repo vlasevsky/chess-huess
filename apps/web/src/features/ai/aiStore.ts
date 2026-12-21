@@ -1,7 +1,8 @@
 import { createGame, type ChessGame } from '@chess/chess-core';
-import { AI_LEVELS, type AiLevel, type Color, type EndReason, type GameResult } from '@chess/contract';
+import { AI_LEVEL_NAMES, AI_LEVELS, type AiLevel, type Color, type EndReason, type GameResult } from '@chess/contract';
 import { create } from 'zustand';
 import { newGameId } from '@/features/game/gameId';
+import { saveLastGame } from '@/features/home/lastGame';
 import {
   afterMove,
   flagged,
@@ -12,6 +13,7 @@ import {
   type Clock,
   type PresetId,
 } from '@/features/local/clock';
+import { aiResultText } from './texts';
 
 /** setup — выбор уровня и цвета; playing — партия; over — итог поверх доски. */
 export type AiPhase = 'setup' | 'playing' | 'over';
@@ -164,7 +166,7 @@ function clearSaved() {
 
 export const useAiStore = create<AiState>((set, get) => {
   const finish = (result: GameResult, endReason: EndReason, now = Date.now()) => {
-    const { clock, moves } = get();
+    const { level, me, clock, moves } = get();
     set({
       phase: 'over',
       result,
@@ -174,6 +176,18 @@ export const useAiStore = create<AiState>((set, get) => {
       clock: clock ? stopClock(clock, turnOf(moves), now) : null,
     });
     clearSaved();
+    if (moves.length > 0) {
+      const t = aiResultText(result, endReason, me);
+      const n = Math.ceil(moves.length / 2);
+      saveLastGame({
+        mode: 'ai',
+        href: '/ai',
+        title: `Против ИИ · ${AI_LEVEL_NAMES[level]}`,
+        result,
+        resultLabel: [t.title, t.detail].filter(Boolean).join(' · '),
+        movesMeta: `${n} ход.`,
+      });
+    }
   };
 
   const checkFlag = (now: number): boolean => {

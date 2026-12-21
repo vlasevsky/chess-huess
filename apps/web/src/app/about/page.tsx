@@ -5,7 +5,7 @@ import { SITE_NAME, SITE_SLOGAN } from '@/features/about/brand';
 import { ENGINE_LICENSE, STOCKFISH_JS_VERSION, STOCKFISH_VERSION } from '@/features/about/engineLicense';
 
 export const metadata: Metadata = {
-  title: `О проекте — ${SITE_NAME}`,
+  title: 'О проекте',
   description: SITE_SLOGAN,
 };
 

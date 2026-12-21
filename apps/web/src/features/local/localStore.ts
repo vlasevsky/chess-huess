@@ -2,6 +2,8 @@ import { createGame, type ChessGame } from '@chess/chess-core';
 import { AVATAR_IDS, type AvatarId, type Color, type EndReason, type GameResult } from '@chess/contract';
 import { create } from 'zustand';
 import { newGameId } from '@/features/game/gameId';
+import { saveLastGame } from '@/features/home/lastGame';
+import { localResultText } from './texts';
 import {
   afterMove,
   DEFAULT_PRESET,
@@ -135,6 +137,17 @@ export const useLocalStore = create<LocalState>((set, get) => {
       ...extra,
     });
     clearSaved();
+    if (moves.length > 0) {
+      const n = Math.ceil(moves.length / 2);
+      saveLastGame({
+        mode: 'local',
+        href: '/local',
+        title: 'На одном экране',
+        result,
+        resultLabel: localResultText(result, endReason, extra.flaggedSide ?? null),
+        movesMeta: `${n} ход.`,
+      });
+    }
   };
 
   /** Флаг стороны, чей ход: победа соперника или ничья, если соперник не может поставить мат. */
