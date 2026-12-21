@@ -2584,3 +2584,45 @@ h3.label { margin-top: 0; }
   color: #1e7d41;
 }
 .guest.alert { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-bg); }
+
+/* ════════ История и статистика (CHE-149) ════════ */
+.player-card { display: flex; align-items: center; gap: 14px; }
+.player-card .avatar { flex: none; width: 60px; height: 60px; }
+.player-who { flex: 1; min-width: 0; }
+.player-who h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-who p { display: flex; justify-content: space-between; gap: 12px; margin: 2px 0 0; font-size: 14px; color: var(--fg-muted); }
+.player-who p span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.score {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  padding: 8px 14px 6px;
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  border: 1.5px solid #d2e0ec;
+  font-variant-numeric: var(--num);
+}
+.score thead th { padding: 2px 0; font-size: 13px; font-weight: 600; color: var(--fg-muted); }
+.score tbody th { width: 34%; padding: 6px 0; text-align: left; font-size: 15px; font-weight: 700; }
+.score tbody td { text-align: center; font: 700 20px/1.2 var(--font-display); }
+.score tbody tr + tr > * { border-top: 1.5px solid var(--gold-line-soft); }
+.score .win { color: #1e7d41; }
+.score .draw { color: #8c6200; }
+.score .loss { color: #c22e2e; }
+
+.chips.hist-results { display: grid; grid-template-columns: 1.25fr 1fr 0.85fr 1.25fr; }
+.hist-results .chip { font-size: 14px; }
+.hist-list .hist-item { grid-template-columns: 86px 1fr auto; }
+.hist-list .hist-res { justify-self: start; }
+.hist-item:disabled { cursor: default; }
+.score .skel, .hist-skel .skel { background: #dbe7f0; }
+.hist-item:disabled:hover { background: var(--surface-2); }
+.hist-skel .skel { width: 74px; height: 20px; }
+.hist-skel .hist-main { gap: 8px; }
+.hist-skel .hist-main .skel { width: 45%; height: 13px; }
+.hist-skel .hist-main .skel + .skel { width: 80%; }
+.hist-transfer { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; color: var(--fg-muted); }
+.hist-transfer > * { flex: none; }
+.hist-more { display: flex; justify-content: center; padding: 6px 0; font-size: 14px; color: var(--fg-muted); }
+.hist-more > span { display: inline-flex; align-items: center; gap: 10px; }

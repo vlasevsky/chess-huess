@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   // Правила агентов живут в корневом AGENTS.md, не даём next dev генерировать свои.
   agentRules: false,
   experimental: { agentUpgrade: false },
+  async redirects() {
+    return [{ source: '/history', destination: '/profile', permanent: false }];
+  },
   async headers() {
     return [
       {

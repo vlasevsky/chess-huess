@@ -5,6 +5,7 @@ import { AccountDialogs } from '@/components/account/AccountDialogs';
 import { watchProfile } from '@/features/account/account';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
+import { watchTransfer } from '@/features/history/transfer';
 import { useProfile } from '@/features/profile/profileStore';
 import { syncProfile } from '@/features/profile/sync';
 import { Avatar } from './Avatar';
@@ -27,6 +28,8 @@ export function GuestBadge() {
   const expired = status === 'expired';
   const accountId = status === 'account' ? profile.id : null;
   useEffect(watchProfile, []);
+  // Партии с ИИ из браузера уходят в аккаунт с любого экрана.
+  useEffect(watchTransfer, []);
   // Аккаунт: ник и аватар могли поменять на другом устройстве.
   useEffect(() => {
     if (accountId) void syncProfile({ createGuest: false });

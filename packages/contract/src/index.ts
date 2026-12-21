@@ -1,12 +1,12 @@
 /**
- * Общие типы проекта. Источник истины — docs/contract.md (v0.8), §1–4.
+ * Общие типы проекта. Источник истины — docs/contract.md (v0.9), §1–4.
  * Любое изменение — отдельным PR с префиксом `contract:` (см. AGENTS.md).
  *
  * Перечисления заданы как `as const`-массивы: из них выводятся типы,
  * а сами массивы пригодны для рантайм-проверок (валидация ответов API, UI-списки).
  */
 
-export const CONTRACT_VERSION = '0.8' as const;
+export const CONTRACT_VERSION = '0.9' as const;
 
 // ───────────────────────── §1. Базовые типы ─────────────────────────
 
@@ -168,6 +168,8 @@ export interface Game {
   clockRunningSince: ISODate | null;
   createdAt: ISODate;
   updatedAt: ISODate;
+  /** Когда партия закончилась; null, пока не `finished`. */
+  finishedAt: ISODate | null;
 }
 
 export interface Move {
@@ -267,7 +269,6 @@ export const API_ERROR_CODES = [
   'game_not_finished',
   /** Реванш: соперник уже отказал в этой партии. */
   'rematch_declined',
-  'invalid_pgn',
   /** HTTP 401: нет токена, он просрочен или неверен. Клиент делает refresh и повторяет запрос. */
   'unauthorized',
   /** ID-токен Google не прошёл проверку. */
@@ -359,7 +360,7 @@ export interface UpdateProfileRequest {
   avatar?: AvatarId;
   username?: string;
 }
-/** `timeControl` — пресет из `TIME_CONTROL_PRESETS`; с `mode: 'vs_ai'` → `invalid_params`. */
+/** `timeControl` — пресет из `TIME_CONTROL_PRESETS`. */
 export interface CreateGameRequest {
   mode: GameMode;
   aiLevel?: AiLevel;
@@ -396,13 +397,34 @@ export type RematchAction = (typeof REMATCH_ACTIONS)[number];
 export interface RematchRequest {
   action: RematchAction;
 }
-/** Только для `vs_ai` / `local`. */
+/**
+ * Законченная партия с ИИ целиком. `id` в пути придумывает клиент; повтор с тем же `id` ничего не меняет.
+ * Только для аккаунта: гость → `forbidden`.
+ */
 export interface SaveGameRequest {
-  pgn: string;
+  aiLevel: AiLevel;
+  /** Чьими фигурами играл игрок. */
+  color: Color;
+  timeControl: TimeControl | null;
+  /** Вся партия от стартовой позиции, 1…`SAVED_GAME_MAX_PLIES` полуходов. */
+  moves: UCI[];
+  /** Кроме `'*'`. */
   result: GameResult;
-  endReason: EndReason | null;
+  endReason: EndReason;
+  finishedAt: ISODate;
 }
+export const SAVED_GAME_MAX_PLIES = 1000;
+
+/** Итог партии глазами игрока. */
+export const PLAYER_OUTCOMES = ['win', 'loss', 'draw'] as const;
+export type PlayerOutcome = (typeof PLAYER_OUTCOMES)[number];
+
+/** Законченные партии, новые сверху. `limit` — 1–50, по умолчанию 20. */
 export interface ListGamesQuery {
+  mode?: Exclude<GameMode, 'local'>;
+  result?: PlayerOutcome;
+  /** `id` соперника. */
+  opponent?: UUID;
   limit?: number;
   cursor?: string;
 }
@@ -416,6 +438,16 @@ export interface MakeMoveResponse {
 export interface GameWithMoves {
   game: Game;
   moves: Move[];
+}
+export interface ScoreLine {
+  wins: number;
+  draws: number;
+  losses: number;
+}
+/** Счёт онлайн и против ИИ раздельно: итог партии с ИИ сервер принимает со слов клиента. */
+export interface PlayerStats {
+  online: ScoreLine;
+  vsAi: ScoreLine;
 }
 export interface Page<T> {
   items: T[];
@@ -466,9 +498,10 @@ export interface ApiEndpoints {
     res: Game;
     errors: 'no_offer' | 'game_not_finished' | 'rematch_declined' | 'forbidden';
   };
-  'PUT /games/{id}': { req: SaveGameRequest; res: Game; errors: 'forbidden' | 'invalid_pgn' };
+  'PUT /games/{id}': { req: SaveGameRequest; res: Game; errors: 'invalid_params' | 'illegal_move' | 'forbidden' };
   'GET /games/{id}': { req: void; res: GameWithMoves; errors: 'not_found' };
-  'GET /me/games': { req: ListGamesQuery; res: Page<Game>; errors: never };
+  'GET /me/games': { req: ListGamesQuery; res: Page<Game>; errors: 'invalid_params' };
+  'GET /me/stats': { req: void; res: PlayerStats; errors: never };
   /** Оба зарезервированы на v1.0.5+: в v1.0 сервер их не реализует (разбор считается у каждого клиента). */
   'PUT /games/{id}/analysis': { req: Analysis; res: Analysis; errors: 'not_found' };
   'GET /games/{id}/analysis': { req: void; res: Analysis; errors: 'not_found' };

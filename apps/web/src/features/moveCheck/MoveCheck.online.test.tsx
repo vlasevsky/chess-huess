@@ -28,7 +28,7 @@ const game: Game = {
   aiLevel: null, timeControl: null, clock: null, clockRunningSince: null,
   initialFen: START, currentFen: AFTER_E4, pgn: '', result: '*', endReason: null,
   inviteCode: null, drawOfferBy: null, rematchOfferBy: null, rematchDeclined: false, rematchGameId: null,
-  createdAt: '', updatedAt: new Date().toISOString(),
+  createdAt: '', updatedAt: new Date().toISOString(), finishedAt: null,
 };
 const moves: Move[] = [{ gameId: 'g1', ply: 1, uci: 'e2e4', san: 'e4', fenAfter: AFTER_E4, clockMs: null, createdAt: new Date().toISOString() }];
 

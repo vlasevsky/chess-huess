@@ -31,7 +31,8 @@ public record GameDto(
         ClockDto clock,
         Instant clockRunningSince,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        Instant finishedAt) {
 
     /** {@code players} — пользователи партии по id (может не содержать null-игроков). */
     public static GameDto from(Game g, Map<UUID, User> players) {
@@ -46,6 +47,6 @@ public record GameDto(
                 g.getInviteCode(), g.getDrawOfferBy(), g.getTakebackOfferBy(),
                 g.getRematchOfferBy(), g.isRematchDeclined(), g.getRematchGameId(),
                 g.getClockWMs() == null ? null : new ClockDto(g.getClockWMs(), g.getClockBMs()),
-                g.getClockRunningSince(), g.getCreatedAt(), g.getUpdatedAt());
+                g.getClockRunningSince(), g.getCreatedAt(), g.getUpdatedAt(), g.getFinishedAt());
     }
 }

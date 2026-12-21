@@ -63,6 +63,29 @@ export function isValidFen(fen: FEN): boolean {
   }
 }
 
+/**
+ * Ходы партии из текста PGN сервера (`Game.pgn`: «1. e4 e5 2. Nf3», без заголовков и комментариев).
+ * Обрывается на первом ходе, которого не понял. `limit` — сколько полуходов нужно.
+ */
+export function movesFromPgn(movetext: string, fen: FEN = START_FEN, limit = Infinity): UCI[] {
+  const chess = new Chess(fen);
+  const ucis: UCI[] = [];
+  for (const san of sansOf(movetext)) {
+    if (ucis.length >= limit) break;
+    try {
+      ucis.push(toUci(chess.move(san)));
+    } catch {
+      break;
+    }
+  }
+  return ucis;
+}
+
+/** Сколько полуходов в тексте PGN; ходы не проверяет. */
+export const countPlies = (movetext: string): number => sansOf(movetext).length;
+
+const sansOf = (movetext: string): string[] => movetext.split(/\s+/).filter((t) => t && !/^\d+\.+$/.test(t));
+
 export function createGame(fen?: FEN): ChessGame {
   const chess = new Chess(fen ?? START_FEN);
 

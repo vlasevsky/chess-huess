@@ -44,7 +44,7 @@ public class GameService {
     private static final String CODE_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
     private static final int CODE_LENGTH = 8;
     /** contract §1: 1+1, 3+2, 5+0, 10+0. */
-    private static final Set<TimeControlDto> PRESETS = Set.of(
+    static final Set<TimeControlDto> PRESETS = Set.of(
             new TimeControlDto(60, 1), new TimeControlDto(180, 2),
             new TimeControlDto(300, 0), new TimeControlDto(600, 0));
 
@@ -86,9 +86,6 @@ public class GameService {
             case "vs_ai" -> {
                 if (req.aiLevel() == null) {
                     throw invalid("vs_ai requires aiLevel");
-                }
-                if (tc != null) {
-                    throw invalid("vs_ai: no clock in v1.0, timeControl must be null");
                 }
                 boolean white = "w".equals(color);
                 g = Game.create(userId, "vs_ai", white ? userId : null, white ? null : userId,
