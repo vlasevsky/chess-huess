@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageDeliveryException;
@@ -51,7 +52,7 @@ public class StompAuthInterceptor implements ExecutorChannelInterceptor {
     private final ConcurrentHashMap<String, Long> lastReactionAt = new ConcurrentHashMap<>();
 
     public StompAuthInterceptor(JwtDecoder jwt, GameRepository games, PresenceTracker presence,
-                                GameEvents events, ObjectMapper json) {
+                                @Lazy GameEvents events, ObjectMapper json) {
         this.jwt = jwt;
         this.games = games;
         this.presence = presence;
