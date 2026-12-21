@@ -1,6 +1,15 @@
 'use client';
 
-import { invitePath, TAKEBACK_TIMEOUT_MS, type Color, type PlayerInfo, type PresenceStatus } from '@chess/contract';
+import {
+  invitePath,
+  REACTION_IDS,
+  REACTION_LABELS,
+  TAKEBACK_TIMEOUT_MS,
+  type Color,
+  type PlayerInfo,
+  type PresenceStatus,
+  type ReactionId,
+} from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
@@ -49,6 +58,7 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
   }, [gameId, code]);
 
   // Сокет — только участнику.
+  const reactRef = useRef<((code: ReactionId) => void) | null>(null);
   useEffect(() => {
     if (!participant) return;
     const s = useOnlineStore.getState();
@@ -62,8 +72,10 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
         void s.resync();
       },
     });
+    reactRef.current = (code) => socket.react?.(code);
     activity = trackActivity(socket.activity);
     return () => {
+      reactRef.current = null;
       activity.stop();
       socket.close();
     };
@@ -79,7 +91,7 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
   const orientation: Color = color ?? inviteColor ?? 'w';
   const inGame = (phase === 'playing' || phase === 'over') && game;
 
-  if (inGame) return <GameScreen color={color} orientation={orientation} />;
+  if (inGame) return <GameScreen color={color} orientation={orientation} onReact={(c) => reactRef.current?.(c)} />;
   if (phase === 'waiting') return <WaitingScreen orientation={orientation} />;
 
   let view: { top?: ReactNode; bottom?: ReactNode; panel: ReactNode; label: string };
@@ -449,7 +461,7 @@ function WaitingPanel() {
 }
 
 /** Match онлайн: плашки с часами, баннер связи / первого хода, панель партии, итог поверх доски. */
-function GameScreen({ color, orientation }: { color: Color | null; orientation: Color }) {
+function GameScreen({ color, orientation, onReact }: { color: Color | null; orientation: Color; onReact: (code: ReactionId) => void }) {
   const game = useOnlineStore((s) => s.game)!;
   const moves = useOnlineStore((s) => s.moves);
   const presence = useOnlineStore((s) => s.presence);
@@ -520,7 +532,7 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
         reviewOpen ? (
           <OnlineReviewPanel color={color} />
         ) : (
-          <GamePanel color={color} lowTime={!over && myMs !== null && myMs < LOW_TIME_MS && turn === me} />
+          <GamePanel color={color} lowTime={!over && myMs !== null && myMs < LOW_TIME_MS && turn === me} onReact={onReact} />
         )
       }
     />
@@ -576,7 +588,41 @@ function TakebackOfferNotice({
   );
 }
 
-function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }) {
+function ReactionBar({ onReact }: { onReact: (code: ReactionId) => void }) {
+  const [cooling, setCooling] = useState(false);
+  const send = (code: ReactionId) => {
+    if (cooling) return;
+    onReact(code);
+    setCooling(true);
+    window.setTimeout(() => setCooling(false), 3000);
+  };
+  return (
+    <div className="react-bar" role="group" aria-label="Быстрые реакции" data-testid="reaction-bar">
+      {REACTION_IDS.map((id) => (
+        <button key={id} type="button" className="react-chip" disabled={cooling} onClick={() => send(id)}>
+          {REACTION_LABELS[id]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ReactionBubble({ color }: { color: Color }) {
+  const reaction = useOnlineStore((s) => s.reactions[color]);
+  useEffect(() => {
+    if (!reaction) return;
+    const id = window.setTimeout(() => useOnlineStore.getState().clearReaction(color, reaction.at), 3500);
+    return () => window.clearTimeout(id);
+  }, [color, reaction]);
+  if (!reaction) return null;
+  return (
+    <span className="react-bubble" role="status" data-testid={`reaction-bubble-${color}`}>
+      {REACTION_LABELS[reaction.code]}
+    </span>
+  );
+}
+
+function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: boolean; onReact: (code: ReactionId) => void }) {
   const game = useOnlineStore((s) => s.game)!;
   const moves = useOnlineStore((s) => s.moves);
   const phase = useOnlineStore((s) => s.phase);
@@ -657,6 +703,7 @@ function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }
           activePly={useHistoryView((s) => s.viewPly)}
           onSelectPly={over ? undefined : (p) => useHistoryView.getState().view(p, moves.length)}
         />
+        {!over && color && <ReactionBar onReact={onReact} />}
         {!over && color && <MoveCheckSlot side={color} moves={moves} initialFen={game.initialFen} />}
       </PanelBody>
       <PanelFoot>
@@ -794,6 +841,7 @@ export function Plate({
         pos={pos}
       >
         {!you && presence !== 'online' && <span className="muted play-presence">{PRESENCE_TEXT[presence]}</span>}
+        <ReactionBubble color={color} />
       </PlayerPlate>
       {ms !== null && <Clock ms={ms} running={running} active={active} label={you ? 'Ваши часы' : 'Часы соперника'} />}
     </>

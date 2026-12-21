@@ -107,4 +107,11 @@ public sealed interface GameEventDto {
             this("rematch", gameId);
         }
     }
+
+    /** Быстрая фраза-реакция игрока в онлайне. */
+    record Reaction(String type, String by, String code) implements GameEventDto {
+        public Reaction(String by, String code) {
+            this("reaction", by, code);
+        }
+    }
 }

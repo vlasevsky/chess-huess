@@ -1,13 +1,17 @@
 package com.chesshuess.server.ws;
 
+import com.chesshuess.server.api.dto.GameEventDto;
 import com.chesshuess.server.domain.Game;
 import com.chesshuess.server.repository.GameRepository;
+import com.chesshuess.server.service.GameEvents;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.security.Principal;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.messaging.Message;
@@ -35,17 +39,23 @@ public class StompAuthInterceptor implements ExecutorChannelInterceptor {
 
     private static final Pattern GAME_TOPIC = Pattern.compile("^/topic/games/([0-9a-fA-F-]{36})$");
     private static final Pattern ACTIVITY = Pattern.compile("^/app/games/([0-9a-fA-F-]{36})/activity$");
+    private static final Pattern REACTION = Pattern.compile("^/app/games/([0-9a-fA-F-]{36})/reaction$");
+    private static final Set<String> REACTION_CODES = Set.of("gl", "nice", "sorry", "noob", "gg");
+    private static final long REACTION_COOLDOWN_MS = 2500L;
 
     private final JwtDecoder jwt;
     private final GameRepository games;
     private final PresenceTracker presence;
+    private final GameEvents events;
     private final ObjectMapper json;
+    private final ConcurrentHashMap<String, Long> lastReactionAt = new ConcurrentHashMap<>();
 
     public StompAuthInterceptor(JwtDecoder jwt, GameRepository games, PresenceTracker presence,
-                                ObjectMapper json) {
+                                GameEvents events, ObjectMapper json) {
         this.jwt = jwt;
         this.games = games;
         this.presence = presence;
+        this.events = events;
         this.json = json;
     }
 
@@ -74,6 +84,7 @@ public class StompAuthInterceptor implements ExecutorChannelInterceptor {
             }
             case SEND -> {
                 activity(acc, message.getPayload());
+                reaction(acc, message.getPayload());
                 return null; // ни один SEND не уходит брокеру
             }
             default -> {
@@ -131,6 +142,46 @@ public class StompAuthInterceptor implements ExecutorChannelInterceptor {
             }
         } catch (IOException | IllegalArgumentException e) {
             // неверное тело или id — игнорируем (contract §4)
+        }
+    }
+
+    /** {@code SEND /app/games/{id}/reaction} с телом {@code { code: "gl" | ... }} — рассылаем участникам. */
+    private void reaction(StompHeaderAccessor acc, Object payload) {
+        Matcher m = acc.getDestination() == null ? null : REACTION.matcher(acc.getDestination());
+        if (m == null || !m.matches() || !(payload instanceof byte[] body)) {
+            return;
+        }
+        if (!(acc.getUser() instanceof UserPrincipal p)) {
+            return;
+        }
+        try {
+            JsonNode codeNode = json.readTree(body).get("code");
+            if (codeNode == null || !codeNode.isTextual()) {
+                return;
+            }
+            String code = codeNode.asText();
+            if (!REACTION_CODES.contains(code)) {
+                return;
+            }
+            UUID gameId = UUID.fromString(m.group(1));
+            Optional<Game> opt = games.findById(gameId);
+            if (opt.isEmpty()) {
+                return;
+            }
+            String color = opt.get().colorOf(p.id());
+            if (color == null) {
+                return;
+            }
+            long now = System.currentTimeMillis();
+            String key = gameId + ":" + p.id();
+            Long prev = lastReactionAt.get(key);
+            if (prev != null && now - prev < REACTION_COOLDOWN_MS) {
+                return;
+            }
+            lastReactionAt.put(key, now);
+            events.publish(gameId, new GameEventDto.Reaction(color, code));
+        } catch (IOException | IllegalArgumentException e) {
+            // неверное тело или id — игнорируем
         }
     }
 
