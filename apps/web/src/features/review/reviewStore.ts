@@ -11,6 +11,7 @@ import {
 import type { Analysis, Color } from '@chess/contract';
 import { create } from 'zustand';
 import { navigate, type NavTarget, type ReviewGame } from './model';
+import { savePuzzlesFromAnalysis } from '@/features/puzzles/puzzleStore';
 
 /** idle — нечего разбирать; loading — движок считает; done — готово; error — движок упал. */
 export type ReviewStatus = 'idle' | 'loading' | 'done' | 'error';
@@ -113,6 +114,7 @@ export const useReviewStore = create<ReviewState>((set, get) => {
           curve: evalCurve(analysis),
           moments: keyMoments(analysis),
         });
+        savePuzzlesFromAnalysis(game, analysis);
       })
       .catch((e: unknown) => {
         if (ac.signal.aborted) return;

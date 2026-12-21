@@ -35,6 +35,8 @@ import { aiEngine, disposeAiEngine } from './engine';
 import { aiResultText } from './texts';
 import { MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
 import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
+import { recordHistoryGame } from '@/features/history/historyStore';
+import { START_FEN } from '@chess/chess-core';
 
 /**
  * Диапазон естественной паузы «ИИ думает…» (CHE-131): младшие уровни отвечают за ~50 мс,
@@ -568,12 +570,37 @@ function AiReviewPanel() {
   );
 }
 
-/** Game Review (CHE-45): разбор считается в фоне сразу после конца партии. */
+/** Game Review (CHE-45): разбор считается в фоне сразу после конца партии + запись в историю. */
 function useAiReview() {
   const phase = useAiStore((s) => s.phase);
+  const gameId = useAiStore((s) => s.gameId);
   const moves = useAiStore((s) => s.moves);
   const result = useAiStore((s) => s.result);
   const endReason = useAiStore((s) => s.endReason);
+  const me = useAiStore((s) => s.me);
+  const level = useAiStore((s) => s.level);
+  const preset = useAiStore((s) => s.preset);
+  const myName = useProfile((s) => s.displayName);
+  const myAvatar = useProfile((s) => s.avatar);
   useReviewGame(phase === 'over', moves.map((m) => m.uci), result, endReason);
   useReviewScene();
+
+  useEffect(() => {
+    if (phase !== 'over' || !gameId || moves.length < 3 || result === '*') return;
+    const mine = { name: myName, avatar: myAvatar };
+    const ai = { name: AI_LEVEL_NAMES[level], avatar: { aiLevel: level } as const };
+    const controlLabel = preset === 'none' ? 'без часов' : (presetById(preset)?.label ?? 'без часов');
+    recordHistoryGame({
+      id: `ai-${gameId}`,
+      mode: 'ai',
+      me,
+      white: me === 'w' ? mine : ai,
+      black: me === 'w' ? ai : mine,
+      result,
+      endReason,
+      ucis: moves.map((m) => m.uci),
+      initialFen: START_FEN,
+      meta: movesMeta(moves.length, controlLabel),
+    });
+  }, [phase, gameId, moves, result, endReason, me, level, preset, myName, myAvatar]);
 }

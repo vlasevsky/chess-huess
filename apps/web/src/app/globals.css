@@ -1915,3 +1915,49 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .play-captured.b img {
   filter: drop-shadow(0 0 2px rgba(244, 232, 204, 0.8)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
 }
+
+/* История партий (/history) и «Мои задачи» (/puzzles). */
+.hist-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.hist-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  border: 1px solid rgba(226, 191, 106, 0.16);
+  text-align: left;
+  transition: background-color var(--t-fast), border-color var(--t-fast);
+}
+.hist-item:hover { background: var(--surface-3); border-color: var(--gold-line); }
+.hist-res {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font: 700 12.5px/1 var(--font-ui);
+  white-space: nowrap;
+}
+.hist-res.win { background: rgba(111, 191, 115, 0.18); color: #9be09e; border: 1px solid rgba(111, 191, 115, 0.45); }
+.hist-res.loss { background: rgba(229, 96, 74, 0.18); color: #f6a090; border: 1px solid rgba(229, 96, 74, 0.45); }
+.hist-res.draw { background: rgba(226, 191, 106, 0.14); color: var(--gold-hi); border: 1px solid var(--gold-line); }
+.hist-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hist-main b { font-size: 15px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-main small { font-size: 13px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-go { font-size: 20px; color: var(--fg-faint); }
+
+.puzzle-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  border: 1px solid rgba(226, 191, 106, 0.22);
+}
+.puzzle-meta { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--fg-muted); }
+.puzzle-meta b { color: var(--gold-hi); }
+.puzzle-prev { margin: 0; font-size: 15px; color: var(--fg); line-height: 1.4; }
+.puzzle-feedback { margin: 0; padding: 8px 10px; border-radius: var(--radius-s); font-size: 14px; background: var(--surface-sunk); color: var(--fg-muted); }
+.puzzle-feedback.ok { background: rgba(111, 191, 115, 0.16); color: #a7e8aa; border: 1px solid rgba(111, 191, 115, 0.4); }
+.puzzle-feedback.err { background: rgba(229, 96, 74, 0.16); color: #f7a799; border: 1px solid rgba(229, 96, 74, 0.4); }

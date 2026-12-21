@@ -71,6 +71,12 @@ export function PanelHead() {
         Chess-Huess
       </Link>
       <div className="head-actions">
+        <Link className="sound-btn" href="/history" aria-label="История партий" title="История партий">
+          <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <circle cx="12" cy="12" r="9" />
+            <polyline points="12 7 12 12 15.5 14" />
+          </svg>
+        </Link>
         <button
           type="button"
           className={`sound-btn${sound ? '' : ' muted'}`}
