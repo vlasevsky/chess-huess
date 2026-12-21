@@ -1,7 +1,7 @@
 'use client';
 
 import type { EndReason, FEN, GameResult, UCI } from '@chess/contract';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { buildReviewGame, canReview, navKey, type ReviewGame } from './model';
 import { useReviewStore } from './reviewStore';
@@ -54,13 +54,28 @@ export function useReviewScene() {
   const previewLine = useReviewStore((s) => s.previewLine);
   const sceneGen = useBoardStore((s) => s.generation);
   const scenePly = useBoardStore((s) => s.ply);
+  const loadedPreviewKey = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!open || !game) return;
+    if (!open || !game) {
+      loadedPreviewKey.current = null;
+      return;
+    }
     const scene = useBoardStore.getState();
     if (previewLine) {
+      const targetPly = previewLine.basePly + previewLine.step;
+      const key = `${game.key}:${previewLine.basePly}:${previewLine.step}:${previewLine.moves.map((m) => m.uci).join(',')}`;
+      // Не перезагружаем ту же позицию превью повторно — иначе инкремент generation вызовет бесконечный цикл (React #185).
+      if (loadedPreviewKey.current === key && scene.ply === targetPly) return;
+      loadedPreviewKey.current = key;
       const base = game.plies.slice(0, previewLine.basePly).map((p) => [p.uci, p.san] as const);
       const extra = previewLine.moves.slice(0, previewLine.step).map((m) => [m.uci, m.san] as const);
       scene.loadMoves([...base, ...extra]);
+      return;
+    }
+    if (loadedPreviewKey.current !== null) {
+      loadedPreviewKey.current = null;
+      scene.loadMoves(game.plies.slice(0, ply).map((p) => [p.uci, p.san] as const));
       return;
     }
     if (scene.ply === ply) return;

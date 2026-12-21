@@ -48,6 +48,8 @@ button { cursor: pointer; }
   padding: var(--pad);
 }
 .stage { position: relative; min-width: 0; min-height: 0; container-type: size; display: grid; place-items: center; }
+/* Резервируем место слева под шкалу оценки разбора (30px + 10px зазор): 100cqw внутри .stage автоматически уменьшается, шкала не уезжает за край даже на 1000–1200 px. */
+.stage:has(.rv-evalbar) { padding-left: 44px; }
 /* Сторона рамки доски: всё, что осталось по высоте после двух плашек, но не шире сцены. */
 .board-col {
   --board: min(calc(100cqh - 2 * (var(--plate-h) + var(--plate-gap))), 100cqw);
@@ -55,11 +57,6 @@ button { cursor: pointer; }
   display: grid;
   grid-template-rows: var(--plate-h) var(--board) var(--plate-h);
   row-gap: var(--plate-gap);
-}
-/* Резервируем место слева под шкалу оценки разбора, чтобы не уезжала за край на ~1200 px. */
-.board-col:has(.rv-evalbar) {
-  --board: min(calc(100cqh - 2 * (var(--plate-h) + var(--plate-gap))), calc(100cqw - 42px));
-  margin-left: 42px;
 }
 .plate-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding-inline: 1.5%; }
 .board-box { position: relative; width: var(--board); height: var(--board); }
