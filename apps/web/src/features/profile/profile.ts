@@ -9,11 +9,11 @@ export interface GuestProfile {
 export const NAME_MAX = 16;
 export const DEFAULT_AVATAR: AvatarId = 1;
 
-/** Пресеты аватаров (Art §4, тема «Зал Мастера»). Картинки — `components/profile/Avatar.tsx`. */
+/** Пресеты аватаров-монстриков. Картинки — `components/profile/Avatar.tsx`. */
 export const AVATARS: readonly { id: AvatarId; name: string }[] = [
-  { id: 1, name: 'Рыцарь' },
-  { id: 2, name: 'Маг' },
-  { id: 3, name: 'Плут' },
+  { id: 1, name: 'Искрик' },
+  { id: 2, name: 'Шустрик' },
+  { id: 3, name: 'Умник' },
 ];
 
 /** «Игрок #NNN», NNN — 100–999, как у сервера при `POST /auth/guest`. */

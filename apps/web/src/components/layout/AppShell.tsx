@@ -6,6 +6,7 @@ import { BoardBackground } from '@/components/board/BoardBackground';
 import { PanelPeekingMonster } from '@/components/board/PeekingMonsters';
 import { GuestBadge } from '@/components/profile/GuestBadge';
 import { useSettings } from '@/features/settings/settingsStore';
+import { BrainCounter } from '@/features/shop/BrainShopModal';
 
 /**
  * Общая раскладка Home, Lobby и Match (docs/design/home.md): фон-стол, слева колонка доски
@@ -38,6 +39,7 @@ export function AppShell({
   return (
     <main className="app">
       <BoardBackground />
+      <BrainCounter />
       <section className="stage" aria-label="Доска">
         <div className="board-col">
           <div className="plate-row top">{top}</div>
