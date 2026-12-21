@@ -1,20 +1,20 @@
 import { AI_LEVEL_NAMES, type AiLevel, type AvatarId } from '@chess/contract';
 import { AVATARS } from '@/features/profile/profile';
 
-/** Портреты темы «Зал Мастера» (CHE-136: 1 — рыцарь, 2 — маг, 3 — плут), в круглой золотой рамке. */
+/** Портреты-монстрики аватаров (1..3). */
 export const AVATAR_SRC: Record<AvatarId, string> = {
-  1: '/assets/theme/master-hall/avatar-knight.png',
-  2: '/assets/theme/master-hall/avatar-mage.png',
-  3: '/assets/theme/master-hall/avatar-rogue.png',
+  1: '/assets/theme/monsters/avatar-1.svg',
+  2: '/assets/theme/monsters/avatar-2.svg',
+  3: '/assets/theme/monsters/avatar-3.svg',
 };
 
-/** 5 портретов уровней ИИ «Зала Мастера» (CHE-86, CHE-88, CHE-136). */
+/** 5 портретов-монстриков уровней ИИ (1 — Ученик в каске … 5 — Архимаг). */
 export const AI_AVATAR_SRC: Record<AiLevel, string> = {
-  1: '/assets/theme/master-hall/ai-1.png',
-  2: '/assets/theme/master-hall/ai-2.png',
-  3: '/assets/theme/master-hall/ai-3.png',
-  4: '/assets/theme/master-hall/ai-4.png',
-  5: '/assets/theme/master-hall/ai-5.png',
+  1: '/assets/theme/monsters/ai-1.svg',
+  2: '/assets/theme/monsters/ai-2.svg',
+  3: '/assets/theme/monsters/ai-3.svg',
+  4: '/assets/theme/monsters/ai-4.svg',
+  5: '/assets/theme/monsters/ai-5.svg',
 };
 
 /** Портрет аватара гостя. `id` вне 1..3 — нейтральный пустой круг. */

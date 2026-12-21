@@ -39,20 +39,18 @@ export interface BoardTheme {
   pieces: PieceSet;
 }
 
-const HALL = '/assets/theme/master-hall';
-
 export const MASTER_HALL_BACKGROUND: BackgroundLayer = {
   id: 'master-hall',
-  css: `radial-gradient(ellipse 75% 70% at 38% 50%, rgba(30, 22, 17, 0.32) 0%, rgba(18, 12, 8, 0.86) 66%, rgba(10, 6, 4, 0.96) 100%), url('${HALL}/bg-wood.png') center / 380px`,
+  css: `radial-gradient(circle at 18% 22%, rgba(72, 203, 226, 0.14) 0%, transparent 42%), radial-gradient(circle at 82% 78%, rgba(123, 82, 220, 0.1) 0%, transparent 44%), linear-gradient(160deg, #F5FAFD 0%, #EAF4FA 55%, #EFF7FC 100%)`,
 };
 
 export const MASTER_HALL_BOARD: BoardLayer = {
   id: 'master-hall',
   frame: null,
   inset: 2.2,
-  light: `${HALL}/tile-light.png`,
-  dark: `${HALL}/tile-dark.png`,
-  coords: '#f3e2b4',
+  light: '',
+  dark: '',
+  coords: '#232B3D',
 };
 
 /** Кастомный векторный сет фигур «Зал Мастера» (CHE-115): слоновая кость и обсидиан с чётким контуром. */

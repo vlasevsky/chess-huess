@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BoardBackground } from '@/components/board/BoardBackground';
+import { PanelPeekingMonster } from '@/components/board/PeekingMonsters';
 import { GuestBadge } from '@/components/profile/GuestBadge';
 import { useSettings } from '@/features/settings/settingsStore';
 
@@ -53,6 +54,7 @@ export function AppShell({
         </div>
       </section>
       <aside className="panel" aria-label={panelLabel}>
+        <PanelPeekingMonster />
         <PanelHead />
         {panel}
         {overlay && <div className="panel-over-layer">{overlay}</div>}

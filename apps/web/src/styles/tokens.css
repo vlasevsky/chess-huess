@@ -1,145 +1,143 @@
 /*
- * Дизайн-токены темы «Зал Мастера» (v1.0). Владелец — UX/UI (CHE-36).
- * Источник: docs/art-direction.md, docs/design/theme-master-hall.md, docs/design/{home,lobby,match,profile,review}.md.
- * Прототипы docs/design/prototype/*.html подключают этот файл напрямую; приложение подключает его в globals.css.
+ * Дизайн-токены светлой мультяшно-фабричной темы Chess-Huess.
+ * Светлый ледяной фон, белые карточки с тёмной комикс-обводкой, бирюзовая доска и жёлтая primary-кнопка.
  */
 :root {
-  /* ── Шрифты ── Alegreya SC — заголовки и имена, Alegreya Sans — интерфейс (оба SIL OFL, есть кириллица). */
-  --font-display: 'Alegreya SC', Georgia, serif;
-  --font-ui: 'Alegreya Sans', system-ui, sans-serif;
-  --num: lining-nums tabular-nums; /* font-variant-numeric для часов, счётчиков, номеров ходов */
+  /* ── Шрифты ── Rubik — заголовки, Nunito — интерфейс (оба с кириллицей). */
+  --font-display: 'Rubik', system-ui, sans-serif;
+  --font-ui: 'Nunito', system-ui, sans-serif;
+  --num: lining-nums tabular-nums;
 
-  /* ── Поверхности (от тёмного к светлому) ── */
-  --bg: #120c08;            /* под фоном-картинкой и за краем экрана */
-  --vignette: radial-gradient(ellipse 75% 70% at 38% 50%, rgba(18, 12, 8, 0) 0%, rgba(18, 12, 8, 0.35) 62%, rgba(10, 6, 4, 0.82) 100%);
-  --surface: rgba(24, 16, 11, 0.9);       /* правая панель */
-  --surface-2: rgba(44, 31, 21, 0.86);    /* карточки и поля внутри панели */
-  --surface-3: rgba(66, 47, 31, 0.9);     /* наведение */
-  --surface-sunk: rgba(10, 7, 5, 0.55);   /* утопленные поля: ввод, список ходов */
-  --scrim: rgba(10, 6, 4, 0.62);          /* затемнение под модалкой и итогом партии */
+  /* ── Поверхности (светлая тема) ── */
+  --bg: #eef6fb;
+  --vignette: radial-gradient(ellipse 80% 75% at 50% 50%, rgba(255, 255, 255, 0) 0%, rgba(196, 224, 240, 0.25) 100%);
+  --surface: #ffffff;
+  --surface-2: #f6fafd;
+  --surface-3: #e8f5fb;
+  --surface-sunk: #edf4f9;
+  --scrim: rgba(24, 34, 52, 0.45);
 
   /* ── Текст ── */
-  --fg: #f4e8cc;            /* основной, пергамент: 15:1 на --surface */
-  --fg-muted: #d2bfa0;      /* вторичный: ≥ 9.5:1 */
-  --fg-faint: #b8a586;      /* подписи, плейсхолдер (CHE-91): ≥ 5.8:1 (WCAG AA) на --surface-2 и --surface-3 */
-  --fg-on-gold: #2a1a08;    /* текст на золотой кнопке */
+  --fg: #1f2638;
+  --fg-muted: #506078;
+  --fg-faint: #677790;
+  --fg-on-gold: #1f2638;
 
-  /* ── Золото (акцент, выделение, победа) ── */
-  --gold: #e2bf6a;
-  --gold-hi: #f6dc94;
-  --gold-lo: #a8802e;
-  --gold-line: rgba(226, 191, 106, 0.42);   /* рамки */
-  --gold-line-soft: rgba(226, 191, 106, 0.18);
-  --gold-glow: rgba(246, 210, 120, 0.35);
+  /* ── Акценты (бирюза для выбора + жёлтый для главной кнопки) ── */
+  --gold: #26b5ce;
+  --gold-hi: #38c9e0;
+  --gold-lo: #1b8da3;
+  --gold-line: rgba(38, 181, 206, 0.55);
+  --gold-line-soft: rgba(35, 43, 61, 0.14);
+  --gold-glow: rgba(56, 201, 224, 0.35);
 
   /* ── Сигналы ── */
-  --ok: #8fcf7a;            /* в сети, успешно */
-  --danger: #e5604a;        /* сдаться, ошибка ввода */
-  --danger-bg: rgba(120, 36, 24, 0.55);
-  --clock-low-bg: #7a2418;  /* часы < 30 с */
-  --clock-low-fg: #ffe2d8;
+  --ok: #3db86a;
+  --danger: #e24c4b;
+  --danger-bg: rgba(226, 76, 75, 0.14);
+  --clock-low-bg: #ffe2e2;
+  --clock-low-fg: #b92222;
 
-  /* ── Доска: подсветки поверх текстуры клеток ── */
-  --sq-last: rgba(236, 196, 84, 0.42);      /* последний ход: тёплый жёлтый */
-  --sq-selected: rgba(255, 214, 102, 0.62); /* выбранная фигура: ярче и с внутренним свечением */
-  --sq-hint: rgba(246, 224, 168, 0.9);      /* CHE-89: светлая руна/точка хода с тёмной обводкой (контраст ≥ 3:1 на обоих цветах) */
-  --sq-check: rgba(226, 52, 36, 0.85);      /* шах: радиальное свечение под королём */
-  --sq-premove: rgba(232, 96, 32, 0.5);      /* предход (CHE-62): янтарный, отличим от выбора и последнего хода */
-  --sq-premove-hint: rgba(214, 84, 20, 0.75); /* цели под предход: точка и кольцо взятия */
-  --coord: #f3e2b4;                         /* координаты на рамке */
+  /* ── Доска: подсветки поверх бирюзово-белых клеток ── */
+  --sq-last: rgba(255, 214, 72, 0.52);
+  --sq-selected: rgba(255, 206, 48, 0.72);
+  --sq-hint: rgba(35, 43, 61, 0.32);
+  --sq-check: rgba(236, 64, 56, 0.85);
+  --sq-premove: rgba(255, 138, 56, 0.52);
+  --sq-premove-hint: rgba(235, 108, 28, 0.72);
+  --coord: #232b3d;
 
-  /* ── Утверждённая палитра «Зала Мастера» (CHE-84, 20.12.2026) ── */
-  /* Дерево и поверхности */
-  --color-bg-table: #1E1611;
-  --color-surface-wood: #2B2018;
-  --color-surface-wood-elev: #382A20;
-  --color-surface-input: #17110D;
+  /* ── Семантические токены ── */
+  --color-bg-table: #eef6fb;
+  --color-surface-wood: #ffffff;
+  --color-surface-wood-elev: #eef7fc;
+  --color-surface-input: #edf4f9;
 
   /* Доска */
-  --color-board-light: #DFD2B8;
-  --color-board-dark: #63615C;
-  --color-board-border: #C4B395;
-  --color-coord-on-light: #4A433B;
-  --color-coord-on-dark: #E8DEC8;
+  --color-board-light: #ffffff;
+  --color-board-dark: #38c9e0;
+  --color-board-border: #232b3d;
+  --color-coord-on-light: #232b3d;
+  --color-coord-on-dark: #ffffff;
 
-  /* Золото, латунь, текст */
-  --color-gold-primary: #D9A74A;
-  --color-gold-hover: #E8BC66;
-  --color-brass-border: #8C6D3F;
-  --color-text-primary: #F3EAD8;
-  --color-text-secondary: #C2B39B; /* CHE-91: ≥ 6.2:1 (WCAG AA) на --color-surface-wood */
+  /* Акцент, рамки, текст */
+  --color-gold-primary: #26b5ce;
+  --color-gold-hover: #38c9e0;
+  --color-brass-border: #c5d6e4;
+  --color-text-primary: #1f2638;
+  --color-text-secondary: #506078;
 
   /* Статусы */
-  --color-danger: #D14338;
-  --color-danger-hover: #E3564B;
-  --color-danger-text: #DA6960;
-  --color-move-last: rgba(217, 167, 74, 0.34);
-  --color-arrow-best: rgba(76, 175, 114, 0.72);
+  --color-danger: #e24c4b;
+  --color-danger-hover: #f05a59;
+  --color-danger-text: #c93232;
+  --color-move-last: rgba(255, 214, 72, 0.48);
+  --color-arrow-best: rgba(46, 174, 102, 0.85);
 
   /* 11 классов ходов: заливка бейджей */
-  --color-class-brilliant: #1BA9B8;
-  --color-class-great: #2C5FC4;
-  --color-class-best: #2E9E6E;
-  --color-class-excellent: #4AB064;
-  --color-class-good: #6C9A3C;
-  --color-class-book: #A86424;
-  --color-class-inaccuracy: #D4901E;
-  --color-class-miss: #E05A47;
-  --color-class-mistake: #E67625;
-  --color-class-blunder: #B82929;
-  --color-class-forced: #5C6B7A;
+  --color-class-brilliant: #149dad;
+  --color-class-great: #295ec4;
+  --color-class-best: #239664;
+  --color-class-excellent: #3aa356;
+  --color-class-good: #5e8f2e;
+  --color-class-book: #a05c1c;
+  --color-class-inaccuracy: #c48010;
+  --color-class-miss: #d94a38;
+  --color-class-mistake: #d96618;
+  --color-class-blunder: #c22727;
+  --color-class-forced: #506072;
 
-  /* Тот же класс как цвет текста на дереве (≥ 4.5:1) */
-  --color-class-great-text: #678CD5;
-  --color-class-book-text: #B8804B;
-  --color-class-miss-text: #E26452;
-  --color-class-blunder-text: #D07272;
-  --color-class-forced-text: #808C97;
+  /* Тот же класс как цвет текста на светлом фоне (≥ 4.5:1) */
+  --color-class-great-text: #2254b8;
+  --color-class-book-text: #8c4d14;
+  --color-class-miss-text: #c43626;
+  --color-class-blunder-text: #b82222;
+  --color-class-forced-text: #465668;
 
-  /* ── Оценки хода (Art §5, переходные --rate-* до CHE-97): «Проверка хода» и Game Review ── */
-  --rate-brilliant: #2fe0d8; /* !!  бирюза + сияние */
-  --rate-great: #3d7bff;     /* !   насыщенный синий */
-  --rate-good: #8fbf6a;      /* ✓   спокойный зелёный */
-  --rate-mistake: #f2a531;   /* ?   янтарный */
-  --rate-blunder: #ec4030;   /* ??  красный */
-  --rate-on-light: #16110b;  /* значок на светлых оценках (!!, ✓, ?): 9:1 и выше */
-  --rate-on-dark: #ffffff;   /* значок на тёмных оценках (!, ??) */
+  /* ── Оценки хода (проверяются rateContrast.test.ts) ── */
+  --rate-brilliant: #2fe0d8;
+  --rate-great: #3d7bff;
+  --rate-good: #8fbf6a;
+  --rate-mistake: #f2a531;
+  --rate-blunder: #ec4030;
+  --rate-on-light: #16110b;
+  --rate-on-dark: #ffffff;
 
-  /* ── Game Review (CHE-42) ── */
-  --arrow-best: rgba(124, 206, 108, 0.88);  /* стрелка лучшего хода: зелёная, не спорит с жёлтым «последним ходом» */
-  --eval-w: #eadcb8;                        /* график перелома: перевес белых (заливка снизу) */
-  --eval-b: #1e1611;                        /* график: перевес чёрных (фон) */
+  /* ── Game Review ── */
+  --arrow-best: rgba(44, 176, 102, 0.88);
+  --eval-w: #ffffff;
+  --eval-b: #5c3dc4;
 
   /* ── Форма ── */
-  --radius-s: 8px;
-  --radius-m: 12px;
-  --radius-l: 16px;
-  --shadow-panel: 0 24px 60px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
-  --shadow-btn: 0 4px 12px rgba(0, 0, 0, 0.35);
-  --shadow-board: 0 30px 70px rgba(0, 0, 0, 0.6);
+  --radius-s: 10px;
+  --radius-m: 14px;
+  --radius-l: 20px;
+  --shadow-panel: 0 14px 36px rgba(31, 38, 56, 0.12), 0 2px 6px rgba(31, 38, 56, 0.06);
+  --shadow-btn: 0 3px 0 rgba(35, 43, 61, 0.16);
+  --shadow-board: 0 18px 42px rgba(31, 38, 56, 0.16);
 
   /* ── Раскладка (десктоп) ── */
-  --pad: 18px;                                  /* поля экрана */
-  --panel-w: clamp(360px, 27vw, 400px);         /* правая панель */
-  --plate-h: clamp(54px, 7vh, 62px);            /* плашка игрока */
-  --plate-gap: 8px;                             /* плашка ↔ доска */
-  --banner-h: 52px;                             /* строка баннера онлайна на узком экране (CHE-60) */
-  --frame-inset: 2.2%;                          /* тонкая каменная/латунная рамка доски (CHE-116/121) */
+  --pad: 18px;
+  --panel-w: clamp(360px, 27vw, 400px);
+  --plate-h: clamp(54px, 7vh, 62px);
+  --plate-gap: 8px;
+  --banner-h: 52px;
+  --frame-inset: 2.2%;
 
-  /* ── Движение и VFX доски (CHE-66) ── */
+  /* ── Движение и VFX доски ── */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --t-fast: 140ms;
   --t-base: 220ms;
-  --t-vfx: 360ms;           /* VFX 0.2–0.45 с, прерываемые */
-  --vfx-dust: rgba(240, 222, 180, 0.55);
-  --vfx-dust-soft: rgba(240, 222, 180, 0.18);
-  --vfx-pop-core: rgba(255, 244, 214, 0.7);
-  --vfx-pop-glow: rgba(246, 210, 120, 0.4);
-  --vfx-spark-core: rgba(255, 250, 230, 1);
-  --vfx-spark-mid: rgba(246, 220, 148, 0.9);
-  --vfx-check-ring: rgba(255, 96, 72, 0.95);
-  --vfx-check-glow: rgba(236, 64, 48, 0.8);
+  --t-vfx: 360ms;
+  --vfx-dust: rgba(56, 201, 224, 0.45);
+  --vfx-dust-soft: rgba(56, 201, 224, 0.15);
+  --vfx-pop-core: rgba(255, 224, 75, 0.8);
+  --vfx-pop-glow: rgba(56, 201, 224, 0.4);
+  --vfx-spark-core: rgba(255, 255, 255, 1);
+  --vfx-spark-mid: rgba(255, 214, 72, 0.9);
+  --vfx-check-ring: rgba(236, 64, 56, 0.95);
+  --vfx-check-glow: rgba(236, 64, 56, 0.7);
   --vfx-mate-core: rgba(255, 244, 220, 0.95);
-  --vfx-mate-mid: rgba(255, 120, 80, 0.7);
+  --vfx-mate-mid: rgba(255, 100, 80, 0.7);
   --vfx-mate-outer: rgba(226, 52, 36, 0.35);
 }

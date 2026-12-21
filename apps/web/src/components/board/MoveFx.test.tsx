@@ -75,7 +75,7 @@ describe('VFX хода (CHE-39)', () => {
     play('e4d5', 'exd5');
     const targets = animate.mock.contexts as Element[];
     expect(targets).toHaveLength(2);
-    expect(targets[0]).toBe(container.querySelector('[data-piece="wp"].mover img'));
+    expect(targets[0]).toBe(container.querySelector('[data-piece="wp"].mover img, [data-piece="wp"].mover svg'));
     expect(targets[1]).toBe(container.querySelector('[data-square="d5"]'));
     play('d8d5', 'Qxd5');
     expect(cancel).toHaveBeenCalledTimes(2);

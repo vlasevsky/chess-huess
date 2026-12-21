@@ -10,6 +10,8 @@ import { boardSquares, isLightSquare, squareToView, viewToSquare } from './game/
 import { cancelDrag, movePointer, pressSquare, releasePointer, useDragStore } from './game/dragStore';
 import { arrivalMs, CAPTURE_FADE_MS, captureDelayMs } from './game/motion';
 import { MoveFx, useMoveFx } from './MoveFx';
+import { MonsterPiece, type PieceAnimState } from './MonsterPiece';
+import { BoardPeekingMonsters } from './PeekingMonsters';
 import { useBoardTheme, type BoardLayer, type PieceSet } from './theme';
 
 export { boardSquares };
@@ -167,6 +169,7 @@ export function ChessBoard() {
       data-orientation={orientation}
       onContextMenu={onContextMenu}
     >
+      <BoardPeekingMonsters />
       <Squares layer={theme.board} gridRef={gridRef} onPointerDown={onPointerDown} circles={activeCircles} />
       {theme.board.frame && <img className="cb-frame" src={theme.board.frame} alt="" draggable={false} />}
       {theme.board.frame && <Coords orientation={orientation} />}
@@ -231,8 +234,8 @@ function Squares({
   const showCoords = useSettings((s) => s.showCoords ?? true);
 
   const bySquare = new Map(pieces.map((p) => [p.square, p]));
-  const light = { backgroundImage: `url('${layer.light}')` };
-  const dark = { backgroundImage: `url('${layer.dark}')` };
+  const light = layer.light ? { backgroundImage: `url('${layer.light}')` } : {};
+  const dark = layer.dark ? { backgroundImage: `url('${layer.dark}')` } : {};
 
   return (
     <div className="cb-grid" role="group" aria-label="Шахматная доска" ref={gridRef} onPointerDown={onPointerDown}>
@@ -364,6 +367,7 @@ function Pieces({ set }: { set: PieceSet }) {
   const ply = useBoardStore((s) => s.ply);
   const held = useBoardStore((s) => s.held);
   const promotionOpen = useBoardStore((s) => s.promotion !== null);
+  const animated = set.id === 'master-hall';
 
   // Ход так и не пришёл (сервер отказал, позиция сменилась) — фигура возвращается на клетку.
   useEffect(() => {
@@ -377,13 +381,13 @@ function Pieces({ set }: { set: PieceSet }) {
   return (
     <div className="cb-pieces" aria-hidden>
       {pieces.map((p) => (
-        <Piece key={p.id} piece={p} src={set.src(p.color, p.kind)} duration={duration} mover={p.square === lastMove?.[1]} />
+        <Piece key={p.id} piece={p} src={animated ? null : set.src(p.color, p.kind)} duration={duration} mover={p.square === lastMove?.[1]} />
       ))}
       {captured && lastMove && (
         <Vanishing
           key={`${captured.id}-${ply}`}
           piece={captured}
-          src={set.src(captured.color, captured.kind)}
+          src={animated ? null : set.src(captured.color, captured.kind)}
           delay={captureDelayMs(lastMove[0], lastMove[1], dropped)}
         />
       )}
@@ -401,7 +405,7 @@ const Piece = memo(function Piece({
   mover,
 }: {
   piece: BoardPiece;
-  src: string;
+  src: string | null;
   duration: number;
   /** Фигура последнего хода летит поверх остальных. */
   mover: boolean;
@@ -410,7 +414,8 @@ const Piece = memo(function Piece({
   const selected = useBoardStore((s) => s.input.selected === piece.square);
   const held = useBoardStore((s) => (s.held?.square === piece.square ? s.held.point : null));
   const drag = useDragStore((s) => (s.dragging === piece.square ? s.point : null));
-  // Мат: «корона гаснет» — король тускнеет и кренится после вспышки (CHE-39).
+  const inCheck = useBoardStore((s) => !s.mated && piece.kind === 'k' && s.checked === piece.color);
+  // Мат: король тускнеет, кренится и показывает глаза X_X.
   const fallen = useBoardStore((s) => s.mated && piece.kind === 'k' && s.checked === piece.color);
   const { col, row } = squareToView(piece.square, orientation);
   const free = drag ?? held;
@@ -422,15 +427,16 @@ const Piece = memo(function Piece({
   const cls = ['cb-piece', selected ? 'lifted' : '', mover ? 'mover' : '', drag ? 'dragging' : '', fallen ? 'fallen' : '']
     .filter(Boolean)
     .join(' ');
+  const animState: PieceAnimState = fallen ? 'mate' : inCheck ? 'check' : selected || !!drag ? 'selected' : 'idle';
   return (
     <div className={cls} style={style} data-piece={`${piece.color}${piece.kind}`}>
-      <img src={src} alt="" draggable={false} />
+      {src ? <img src={src} alt="" draggable={false} /> : <MonsterPiece color={piece.color} kind={piece.kind} pieceId={piece.id} state={animState} />}
     </div>
   );
 });
 
-/** Взятая фигура тает на своей клетке к прилёту атакующего. */
-function Vanishing({ piece, src, delay }: { piece: BoardPiece; src: string; delay: number }) {
+/** Взятая фигура тает на своей клетке с испуганной мордочкой к прилёту атакующего. */
+function Vanishing({ piece, src, delay }: { piece: BoardPiece; src: string | null; delay: number }) {
   const orientation = useBoardStore((s) => s.orientation);
   const { col, row } = squareToView(piece.square, orientation);
   return (
@@ -445,7 +451,7 @@ function Vanishing({ piece, src, delay }: { piece: BoardPiece; src: string; dela
         } as CSSProperties
       }
     >
-      <img src={src} alt="" draggable={false} />
+      {src ? <img src={src} alt="" draggable={false} /> : <MonsterPiece color={piece.color} kind={piece.kind} pieceId={piece.id} state="vanishing" />}
     </div>
   );
 }
