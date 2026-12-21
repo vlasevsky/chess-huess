@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useBoardStore } from '@/components/board/game/boardStore';
+import { ConfirmDialog } from '@/components/game/GameActions';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AlertIcon, CloseIcon, LinkIcon, OrbIcon } from '@/components/ui/icons';
 import { useAiStore } from '@/features/ai/aiStore';
@@ -25,6 +26,7 @@ export function HomeScreen() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmOverwrite, setConfirmOverwrite] = useState(false);
   const saved = useSyncExternalStore(subscribeSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot);
 
   useEffect(() => {
@@ -53,13 +55,21 @@ export function HomeScreen() {
       ? 'b'
       : 'w';
 
+  const startAiNow = () => {
+    const ai = useAiStore.getState();
+    ai.setLevel(home.level);
+    ai.setColorChoice(home.aiColor);
+    ai.start();
+    router.push('/ai');
+  };
+
   const start = async () => {
     if (mode === 'ai') {
-      const ai = useAiStore.getState();
-      ai.setLevel(home.level);
-      ai.setColorChoice(home.aiColor);
-      ai.start();
-      router.push('/ai');
+      if (saved.length > 0) {
+        setConfirmOverwrite(true);
+        return;
+      }
+      startAiNow();
     } else {
       setBusy(true);
       setError(null);
@@ -178,6 +188,19 @@ export function HomeScreen() {
               <Link href="/about">О проекте</Link>
             </p>
           </PanelFoot>
+          {confirmOverwrite && saved[0] && (
+            <ConfirmDialog
+              title="Начать новую партию?"
+              detail={`Незаконченная партия (${saved[0].detail}) будет потеряна.`}
+              yesLabel="Да"
+              noLabel="Нет"
+              onYes={() => {
+                setConfirmOverwrite(false);
+                startAiNow();
+              }}
+              onNo={() => setConfirmOverwrite(false)}
+            />
+          )}
         </>
       }
     />

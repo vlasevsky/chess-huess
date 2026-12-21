@@ -142,20 +142,14 @@ export function HistoryScreen() {
       panel={
         <>
           <PanelBody>
-            <Link className="back" href="/">
-              <BackIcon />
-              Новая партия
-            </Link>
             <div>
               <h1 className="h2">История партий</h1>
               <p className="lede">Нажмите на любую партию, чтобы сразу открыть её разбор.</p>
             </div>
             {entries.length === 0 ? (
-              <div className="notice" role="status">
-                <div>
-                  <b>Сыгранных партий пока нет</b>
-                  <p>Завершённые партии против ИИ и с друзьями автоматически сохраняются здесь.</p>
-                </div>
+              <div className="empty-card" role="status">
+                <b>Сыгранных партий пока нет</b>
+                <p>Завершённые партии против ИИ и с друзьями автоматически сохраняются здесь.</p>
               </div>
             ) : (
               <ul className="hist-list" data-testid="history-list">

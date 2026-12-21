@@ -56,6 +56,11 @@ button { cursor: pointer; }
   grid-template-rows: var(--plate-h) var(--board) var(--plate-h);
   row-gap: var(--plate-gap);
 }
+/* Резервируем место слева под шкалу оценки разбора, чтобы не уезжала за край на ~1200 px. */
+.board-col:has(.rv-evalbar) {
+  --board: min(calc(100cqh - 2 * (var(--plate-h) + var(--plate-gap))), calc(100cqw - 42px));
+  margin-left: 42px;
+}
 .plate-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding-inline: 1.5%; }
 .board-box { position: relative; width: var(--board); height: var(--board); }
 .board-dim { position: absolute; inset: var(--frame-inset); z-index: 4; background: rgba(10, 6, 4, 0.5); pointer-events: none; animation: fade-in var(--t-base) ease-out; }
@@ -1945,6 +1950,31 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .hist-main b { font-size: 15px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hist-main small { font-size: 13px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hist-go { font-size: 20px; color: var(--fg-faint); }
+
+.guest-icon { padding: 2px; border-radius: 999px; }
+.guest-icon .avatar { width: 34px; height: 34px; }
+
+/* Нейтральная карточка пустого состояния (например, пустая история партий). */
+.empty-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  border: 1px solid rgba(226, 191, 106, 0.2);
+}
+.empty-card b { font-size: 15.5px; color: var(--fg); }
+.empty-card p { margin: 0; font-size: 14px; color: var(--fg-muted); line-height: 1.4; }
+
+/* Компактный подвал и сводка в разборе, чтобы все строки таблицы классов влезали без скролла. */
+.panel-foot:has(> .rv-foot) { padding: 10px 16px 12px; gap: 6px; }
+.panel-foot:has(> .rv-foot) .rv-foot { gap: 6px; }
+.panel-foot:has(> .rv-foot) .btn { min-height: 36px; padding: 6px 12px; font-size: 14.5px; }
+.panel-foot:has(> .rv-foot) .btn.primary { min-height: 40px; font-size: 16.5px; }
+.panel-body:has(> .rv-tabs) .rv-graph:not(.sc-graph) { height: 50px; }
+.panel-body:has(> .rv-tabs) .rv-duel { padding: 6px 10px 5px; }
+.panel-body:has(> .rv-tabs) .rv-acc-pill { padding: 4px 10px; font-size: 18px; }
 
 /* Быстрые реакции в онлайне: панель чипов и всплывающее облачко у плашки игрока. */
 .react-bar { display: flex; flex-wrap: wrap; gap: 5px; }
