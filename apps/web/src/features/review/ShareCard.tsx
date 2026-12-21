@@ -20,13 +20,16 @@ export const ShareCard = forwardRef<HTMLDivElement, { players: Record<Color, Rev
   ref,
 ) {
   const game = useReviewStore((s) => s.game);
+  const opening = useReviewStore((s) => s.analysis?.opening);
   const summary = useReviewStore((s) => s.summary);
   const curve = useReviewStore((s) => s.curve);
   const dots = useGraphDots();
   const notation = useSettings((s) => s.notation);
   if (!game || !summary) return null;
   const winner: Color | null = game.result === '1-0' ? 'w' : game.result === '0-1' ? 'b' : null;
-  const line = [neutralReason(game.result, game.endReason), meta, cardDate(date)].filter(Boolean).join(' · ');
+  const line = [neutralReason(game.result, game.endReason), opening ? `${opening.eco} ${opening.name}` : null, meta, cardDate(date)]
+    .filter(Boolean)
+    .join(' · ');
 
   const player = (c: Color) => {
     const s = summary[c];
