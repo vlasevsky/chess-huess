@@ -35,7 +35,7 @@ describe('модалка профиля', () => {
     fireEvent.click(screen.getByLabelText('Показывать доступные ходы'));
     fireEvent.click(screen.getByLabelText('Сразу превращать пешку в ферзя'));
     const premoves = screen.getByRole('switch', { name: 'Предходы' });
-    expect(premoves).not.toBeChecked();
+    expect(premoves).toBeChecked();
     expect(premoves).toHaveAccessibleDescription('Запланировать свой ход, пока думает соперник.');
     fireEvent.click(premoves);
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
@@ -44,8 +44,8 @@ describe('модалка профиля', () => {
     expect(useProfile.getState()).toMatchObject({ displayName: 'Ночная Сова', avatar: 2 });
     expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).state).toEqual({
       showMoves: false,
-      autoQueen: true,
-      premoves: true,
+      autoQueen: false,
+      premoves: false,
       notation: 'figurine',
       showCoords: true,
       pieceSet: 'master-hall',
@@ -64,7 +64,7 @@ describe('модалка профиля', () => {
     fireEvent.click(screen.getByLabelText('Сразу превращать пешку в ферзя'));
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(useSettings.getState().autoQueen).toBe(false);
+    expect(useSettings.getState().autoQueen).toBe(true);
     expect(syncProfile).not.toHaveBeenCalled();
   });
 

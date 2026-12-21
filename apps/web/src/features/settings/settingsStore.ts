@@ -35,8 +35,8 @@ interface SettingsState extends GameSettings {
 export const SETTINGS_KEY = 'chess.settings';
 export const DEFAULT_SETTINGS: Required<GameSettings> = {
   showMoves: true,
-  autoQueen: false,
-  premoves: false,
+  autoQueen: true,
+  premoves: true,
   notation: 'figurine',
   showCoords: true,
   pieceSet: 'master-hall',

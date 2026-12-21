@@ -162,9 +162,16 @@ export function MoveList({
     const content = (
       <>
         <span>{text}</span>
-        {badge && (
-          <span className="rmark move-badge" data-rate={badge.rate} title={badge.label} data-testid={`move-badge-${ply}`}>
-            {badge.mark}
+        {badge && checked && (
+          <span
+            className="rmark rmark-img move-badge"
+            data-rate={badge.rate}
+            data-class={checked.cls}
+            title={badge.label}
+            data-testid={`move-badge-${ply}`}
+          >
+            <img src={`/assets/badges/${checked.cls}.png`} alt="" draggable={false} />
+            <span className="visually-hidden">{badge.mark}</span>
           </span>
         )}
       </>

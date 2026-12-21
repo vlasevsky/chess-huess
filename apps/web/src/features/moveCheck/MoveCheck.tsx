@@ -62,7 +62,14 @@ export function useMoveCheckGame(
       for (const [color, r] of [['w', w], ['b', b]] as const) {
         if (!sides.includes(color) || !r || !badgeVisible(r.ply, moves.length) || colorOfPly(r.ply, initialFen) !== color) continue;
         const badge = MOVE_BADGE[r.cls];
-        marks.push({ key: `${gameId}-${r.ply}`, square: moves[r.ply]!.uci.slice(2, 4), mark: badge.mark, label: badge.label, rate: badge.rate });
+        marks.push({
+          key: `${gameId}-${r.ply}`,
+          square: moves[r.ply]!.uci.slice(2, 4),
+          mark: badge.mark,
+          label: badge.label,
+          rate: badge.rate,
+          cls: r.cls,
+        });
       }
     }
     useBoardStore.getState().setMarks(marks);

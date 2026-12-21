@@ -6,13 +6,13 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
-import { AlertIcon, LinkIcon, OrbIcon } from '@/components/ui/icons';
+import { AlertIcon, CloseIcon, LinkIcon, OrbIcon } from '@/components/ui/icons';
 import { useAiStore } from '@/features/ai/aiStore';
 import { presetById } from '@/features/local/clock';
 import { createOnlineGame } from '@/features/online/createGame';
 import { useHome, type HomeMode } from './homeStore';
 import { ColorPicker, LevelPicker, TimePicker } from './pickers';
-import { getSavedGamesSnapshot, getServerSavedGamesSnapshot, subscribeSavedGames } from './savedGame';
+import { clearSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot, subscribeSavedGames } from './savedGame';
 
 const MODES: { id: HomeMode; icon: React.ReactNode; title: string; desc: string }[] = [
   { id: 'ai', icon: <OrbIcon />, title: 'Против ИИ', desc: '5 уровней сложности' },
@@ -78,7 +78,19 @@ export function HomeScreen() {
               <p className="lede">Выберите, с кем играть.</p>
             </div>
             {saved.length > 0 && (
-              <div className="offer" role="region" aria-label="Незаконченная партия" data-testid="resume-card">
+              <div className="offer resume-card" role="region" aria-label="Незаконченная партия" data-testid="resume-card">
+                <button
+                  type="button"
+                  className="resume-x"
+                  aria-label="Сбросить незаконченную партию"
+                  title="Сбросить незаконченную партию"
+                  onClick={() => {
+                    useAiStore.getState().toSetup();
+                    clearSavedGames();
+                  }}
+                >
+                  <CloseIcon size={15} />
+                </button>
                 <p>Продолжить партию</p>
                 {saved.map((g) => (
                   <div key={g.mode} className="row" style={{ alignItems: 'center' }}>

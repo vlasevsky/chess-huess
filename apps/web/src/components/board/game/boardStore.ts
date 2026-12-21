@@ -1,4 +1,5 @@
 import type { Promotion } from '@chess/chess-core';
+import type { MoveClass } from '@chess/contract';
 import { create } from 'zustand';
 import { applyUci, initialPieces, type BoardPiece, type PieceColor } from './boardState';
 import { emitBoardMove } from './boardEvents';
@@ -28,6 +29,8 @@ export interface BoardMark {
   mark: string;
   label: string;
   rate: string;
+  /** Класс хода из 11 классов для графического бейджа темы «Зал Мастера». */
+  cls?: MoveClass;
 }
 
 /** Ход пешки на последнюю горизонталь ждёт выбора фигуры. */
