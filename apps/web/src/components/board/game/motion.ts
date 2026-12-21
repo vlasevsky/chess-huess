@@ -19,11 +19,12 @@ export function moveDurationMs(from: string, to: string): number {
 /** Посадка брошенной мышью фигуры на клетку: от точки отпускания до центра клетки. */
 export const DROP_SETTLE_MS = 110;
 
-/** Взятая фигура тает к моменту, когда атакующий долетает до клетки. */
+/** Взятая фигура полностью исчезает не позже момента приземления бьющей (CHE-83). */
+export const CAPTURE_FADE_MS = 80;
+
 export function captureDelayMs(from: string, to: string, dropped: boolean): number {
-  return dropped ? 0 : Math.round(moveDurationMs(from, to) * 0.55);
+  return dropped ? 0 : Math.max(0, moveDurationMs(from, to) - CAPTURE_FADE_MS);
 }
-export const CAPTURE_FADE_MS = 180;
 
 /** Когда фигура последнего хода встаёт на клетку: брошенная мышью — после посадки, иначе после перелёта. */
 export function arrivalMs(from: string, to: string, dropped: boolean): number {

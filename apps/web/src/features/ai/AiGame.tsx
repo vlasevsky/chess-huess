@@ -1,8 +1,8 @@
 'use client';
 
-import { AI_LEVEL_NAMES, type Color } from '@chess/contract';
+import { AI_LEVEL_NAMES, type Color, type Eval } from '@chess/contract';
 import Link from 'next/link';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene } from '@/features/review/hooks';
 import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
@@ -12,6 +12,7 @@ import { useProfile } from '@/features/profile/profileStore';
 import { useMaterial } from '@/components/game/Material';
 import { ResignButton } from '@/components/game/GameActions';
 import {
+  Clock,
   FlipBoardButton,
   MatchStatus,
   MoveList,
@@ -23,7 +24,8 @@ import {
 } from '@/components/game/Match';
 import { useResultShown, useResultView } from '@/components/game/resultView';
 import { BackIcon } from '@/components/ui/icons';
-import { ColorPicker, LevelPicker } from '@/features/home/pickers';
+import { ColorPicker, LevelPicker, TimePicker } from '@/features/home/pickers';
+import { presetById, remaining } from '@/features/local/clock';
 import { choosePromotion } from '@/features/game/promotion';
 import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
 import { useSettings } from '@/features/settings/settingsStore';
@@ -32,6 +34,7 @@ import { isAiTurn, rulesOf, turnOf, useAiStore } from './aiStore';
 import { aiEngine, disposeAiEngine } from './engine';
 import { aiResultText } from './texts';
 import { MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
+import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
 
 /**
  * Диапазон естественной паузы «ИИ думает…» (CHE-131): младшие уровни отвечают за ~50 мс,
@@ -40,6 +43,14 @@ import { MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck'
  */
 export const MIN_THINK_MS = 400;
 export const MAX_THINK_MS = 1200;
+/** Минимум 20 полных ходов (40 полуходов) и |оценка| ≤ 0.5 пешки для согласия ИИ на ничью (CHE-112). */
+export const AI_DRAW_MIN_PLIES = 40;
+export const AI_DRAW_MAX_CP = 50;
+
+export function shouldAiAcceptDraw(plies: number, ev: Eval | null | undefined): boolean {
+  if (plies < AI_DRAW_MIN_PLIES || !ev || ev.type !== 'cp') return false;
+  return Math.abs(ev.value) <= AI_DRAW_MAX_CP;
+}
 
 export function aiThinkDelayMs(
   legalMovesCount: number,
@@ -77,6 +88,9 @@ export function AiGame() {
   useSceneSync();
   useAiTurn();
   useAiMoveCheck();
+  const movesLen = useAiStore((s) => s.moves.length);
+  const viewPly = useHistoryView((s) => s.viewPly);
+  useHistoryControls(movesLen, phase === 'playing' && !reviewOpen);
   const resultShown = useResultShown(phase === 'over');
 
   const setup = phase === 'setup';
@@ -95,7 +109,8 @@ export function AiGame() {
       }
       top={!setup && <AiPlate />}
       bottom={!setup && <MyPlate />}
-      dim={overShown}
+      banner={!setup && !reviewOpen && viewPly !== null ? <HistoryBanner /> : undefined}
+      dim={overShown || (!setup && !reviewOpen && viewPly !== null)}
       overlay={overShown && <AiResult />}
       panelLabel={setup ? 'Против ИИ' : reviewOpen ? 'Разбор партии' : 'Партия'}
       panel={setup ? loaded && <SetupPanel /> : reviewOpen ? <AiReviewPanel /> : <AiPanel />}
@@ -108,21 +123,26 @@ function useSceneSync() {
   const moves = useAiStore((s) => s.moves);
   const phase = useAiStore((s) => s.phase);
   const thinking = useAiStore((s) => s.thinking);
+  const viewPly = useHistoryView((s) => s.viewPly);
 
   const premoves = useSettings((s) => s.premoves);
 
   useEffect(() => {
     const scene = useBoardStore.getState();
     const target = moves.map((m) => [m.uci, m.san] as const);
+    if (viewPly !== null) {
+      scene.loadMoves(target.slice(0, viewPly), { keepPremove: true });
+      return;
+    }
     if (target.length === scene.ply + 1) scene.playMove(target.at(-1)!);
-    else if (target.length !== scene.ply) scene.loadMoves(target);
+    else if (target.length !== scene.ply) scene.loadMoves(target, { keepPremove: true });
     // ИИ сходил — запланированный предход играется сразу, если ещё легален (CHE-62).
     const s = useAiStore.getState();
     if (s.phase === 'playing' && turnOf(moves) === s.me) {
       const uci = takePremove(rulesOf(moves));
       if (uci) s.move(uci);
     }
-  }, [moves]);
+  }, [moves, viewPly]);
 
   useEffect(() => {
     const scene = useBoardStore.getState();
@@ -137,15 +157,15 @@ function useSceneSync() {
 
   useEffect(() => {
     const scene = useBoardStore.getState();
-    // С предходами доска принимает клики и во время хода ИИ.
-    const active = phase === 'playing' && (!thinking || premoves);
+    // С предходами доска принимает клики и во время хода ИИ; при просмотре истории — ходы закрыты (CHE-109).
+    const active = phase === 'playing' && viewPly === null && (!thinking || premoves);
     scene.setOnSquare(active ? onSquare : null);
     if (!premoves || phase !== 'playing') clearPremove();
     if (phase !== 'playing') {
       scene.setInput(EMPTY_INPUT);
       if (scene.promotion) scene.answerPromotion(null);
     }
-  }, [phase, thinking, premoves]);
+  }, [phase, thinking, premoves, viewPly]);
 }
 
 /** «Проверка хода» (CHE-44): счётчик по id партии и бейдж над клеткой. */
@@ -173,7 +193,12 @@ function useAiTurn() {
     const ac = new AbortController();
     const rules = rulesOf(store.moves);
     const fen = rules.fen();
-    const thinkMs = aiThinkDelayMs(rules.legalMoves().length, { reducedMotion: prefersReducedMotion() });
+    let thinkMs = aiThinkDelayMs(rules.legalMoves().length, { reducedMotion: prefersReducedMotion() });
+    if (store.clock) {
+      const aiColor: Color = store.me === 'w' ? 'b' : 'w';
+      const aiMs = remaining(store.clock, aiColor, aiColor, Date.now());
+      thinkMs = Math.min(thinkMs, Math.max(150, Math.floor(aiMs / 30)));
+    }
     store.setThinking(true);
     Promise.all([aiEngine().bestMove(fen, level, ac.signal), delay(thinkMs, ac.signal)])
       .then(([uci]) => {
@@ -232,6 +257,7 @@ async function promote(from: string, to: string, color: Color, ply: number) {
 function SetupPanel() {
   const level = useAiStore((s) => s.level);
   const colorChoice = useAiStore((s) => s.colorChoice);
+  const preset = useAiStore((s) => s.preset);
   const store = useAiStore.getState();
   return (
     <div className="panel-form" role="form" aria-label="Против ИИ">
@@ -242,10 +268,11 @@ function SetupPanel() {
         </Link>
         <div>
           <h1 className="h2">Против ИИ</h1>
-          <p className="lede">Компьютер играет прямо в браузере, без сети. Часов нет — думайте сколько нужно.</p>
+          <p className="lede">Компьютер играет прямо в браузере, без сети. Выберите сложность, цвет и контроль времени.</p>
         </div>
         <LevelPicker level={level} onChange={(l) => store.setLevel(l)} />
         <ColorPicker value={colorChoice} onChange={(c) => store.setColorChoice(c)} />
+        <TimePicker value={preset} onChange={(p) => store.setPreset(p)} />
       </PanelBody>
       <PanelFoot>
         <button type="button" className="btn primary block" onClick={() => store.start()}>
@@ -254,6 +281,26 @@ function SetupPanel() {
       </PanelFoot>
     </div>
   );
+}
+
+function useAiTicker(running: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) return;
+    let saved = Date.now();
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      const s = useAiStore.getState();
+      s.tick(t);
+      if (t - saved >= 1000) {
+        s.save(t);
+        saved = t;
+      }
+      setNow(t);
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [running]);
+  return now;
 }
 
 function usePosition() {
@@ -268,20 +315,31 @@ function AiPlate() {
   const me = useAiStore((s) => s.me);
   const level = useAiStore((s) => s.level);
   const thinking = useAiStore((s) => s.thinking);
+  const clock = useAiStore((s) => s.clock);
+  const reviewOpen = useReviewOpen();
   const material = usePosition();
   const ai: Color = me === 'w' ? 'b' : 'w';
+  const turn = turnOf(moves);
+  const active = phase === 'playing' && turn === ai;
+  const now = useAiTicker(phase === 'playing' && clock?.runningSince != null);
+  const ms = clock && !reviewOpen ? remaining(clock, ai, turn, now) : null;
   return (
-    <PlayerPlate
-      avatar="ai"
-      name={AI_LEVEL_NAMES[level]}
-      tag={`ИИ · уровень ${level}`}
-      active={phase === 'playing' && turnOf(moves) === ai}
-      color={ai}
-      material={material}
-      thinking={thinking}
-      testId="plate-ai"
-      pos="top"
-    />
+    <>
+      <PlayerPlate
+        avatar="ai"
+        name={AI_LEVEL_NAMES[level]}
+        tag={`ИИ · уровень ${level}`}
+        active={active}
+        color={ai}
+        material={material}
+        thinking={thinking}
+        testId="plate-ai"
+        pos="top"
+      />
+      {ms !== null && (
+        <Clock ms={ms} running={active && clock?.runningSince != null} active={active} label="Часы: ИИ" />
+      )}
+    </>
   );
 }
 
@@ -291,18 +349,29 @@ function MyPlate() {
   const moves = useAiStore((s) => s.moves);
   const phase = useAiStore((s) => s.phase);
   const me = useAiStore((s) => s.me);
+  const clock = useAiStore((s) => s.clock);
+  const reviewOpen = useReviewOpen();
   const material = usePosition();
+  const turn = turnOf(moves);
+  const active = phase === 'playing' && turn === me;
+  const now = useAiTicker(phase === 'playing' && clock?.runningSince != null);
+  const ms = clock && !reviewOpen ? remaining(clock, me, turn, now) : null;
   return (
-    <PlayerPlate
-      avatar={myAvatar}
-      name={myName}
-      tag={`вы · ${me === 'w' ? 'белые' : 'чёрные'}`}
-      active={phase === 'playing' && turnOf(moves) === me}
-      color={me}
-      material={material}
-      testId="plate-me"
-      pos="bottom"
-    />
+    <>
+      <PlayerPlate
+        avatar={myAvatar}
+        name={myName}
+        tag={`вы · ${me === 'w' ? 'белые' : 'чёрные'}`}
+        active={active}
+        color={me}
+        material={material}
+        testId="plate-me"
+        pos="bottom"
+      />
+      {ms !== null && (
+        <Clock ms={ms} running={active && clock?.runningSince != null} active={active} label="Часы: вы" />
+      )}
+    </>
   );
 }
 
@@ -312,6 +381,9 @@ function AiPanel() {
   const me = useAiStore((s) => s.me);
   const level = useAiStore((s) => s.level);
   const engineError = useAiStore((s) => s.engineError);
+  const thinking = useAiStore((s) => s.thinking);
+  const drawDeclinedAtPly = useAiStore((s) => s.drawDeclinedAtPly);
+  const [drawBusy, setDrawBusy] = useState(false);
   const checked = useCheckedSide();
   const over = phase === 'over';
   const resultClosed = useResultView((s) => s.closed) && over;
@@ -319,6 +391,32 @@ function AiPanel() {
   const store = useAiStore.getState();
   const check = !over && checked === turn && turn === me;
   const canTakeback = !over && moves.length >= (me === 'w' ? 1 : 2);
+  const drawDeclined = drawDeclinedAtPly !== null && moves.length < drawDeclinedAtPly + 2;
+  const canOfferDraw = !over && !thinking && !drawBusy && !drawDeclined && moves.length >= 2;
+
+  const offerDraw = async () => {
+    if (!canOfferDraw) return;
+    const pliesNow = moves.length;
+    if (pliesNow < AI_DRAW_MIN_PLIES) {
+      store.markDrawDeclined(pliesNow);
+      return;
+    }
+    setDrawBusy(true);
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 2000);
+    try {
+      const fen = rulesOf(moves).fen();
+      const res = await aiEngine().evaluate(fen, { depth: 10, signal: ac.signal });
+      if (useAiStore.getState().phase !== 'playing') return;
+      if (shouldAiAcceptDraw(pliesNow, res.eval)) useAiStore.getState().agreeDraw();
+      else useAiStore.getState().markDrawDeclined(pliesNow);
+    } catch {
+      if (useAiStore.getState().phase === 'playing') useAiStore.getState().markDrawDeclined(pliesNow);
+    } finally {
+      clearTimeout(timer);
+      setDrawBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!canTakeback) return;
@@ -357,7 +455,16 @@ function AiPanel() {
             </div>
           </div>
         )}
-        <MoveList sans={moves.map((m) => m.san)} />
+        <MoveList
+          sans={moves.map((m) => m.san)}
+          activePly={useHistoryView((s) => s.viewPly)}
+          onSelectPly={over ? undefined : (p) => useHistoryView.getState().view(p, moves.length)}
+        />
+        {!over && drawDeclined && (
+          <p className="review-note" role="status" data-testid="ai-draw-declined">
+            ИИ отклонил ничью
+          </p>
+        )}
         {!over && <MoveCheckSlot side={me} moves={moves} />}
       </PanelBody>
       <PanelFoot>
@@ -381,6 +488,14 @@ function AiPanel() {
               <BackIcon />
               Отменить ход
             </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={!canOfferDraw}
+              onClick={() => void offerDraw()}
+            >
+              Ничья
+            </button>
             <ResignButton onResign={() => store.resign()} />
             <FlipBoardButton />
           </div>
@@ -396,9 +511,11 @@ function AiResult() {
   const me = useAiStore((s) => s.me);
   const plies = useAiStore((s) => s.moves.length);
   const takebacks = useAiStore((s) => s.takebacks);
+  const preset = useAiStore((s) => s.preset);
   const canReview = useCanReview();
   const { title, detail } = aiResultText(result, endReason, me);
-  const meta = [movesMeta(plies, 'без часов'), takebacks > 0 ? `Отмен: ${takebacks}` : null].filter(Boolean).join(' · ');
+  const controlLabel = preset === 'none' ? 'без часов' : (presetById(preset)?.label ?? 'без часов');
+  const meta = [movesMeta(plies, controlLabel), takebacks > 0 ? `Отмен: ${takebacks}` : null].filter(Boolean).join(' · ');
   return (
     <ResultCard title={title} ribbon={title !== 'Поражение'} detail={detail} meta={meta}>
       <ReviewButton />
@@ -409,20 +526,25 @@ function AiResult() {
 }
 
 /**
- * «Реванш» и «Новая партия»: в карточке итога и в подвале разбора. Реванш — тот же уровень,
- * цвет противоположный сыгранному (контракт §3, «Реванш»); «Новая партия» — к выбору уровня и цвета.
+ * «Реванш» и «Новая партия» (CHE-85): «Реванш» меняет цвет, «Новая партия» сразу стартует с прошлыми
+ * настройками, «Изменить» возвращает к выбору уровня и цвета.
  */
 function AiAgainButtons({ primary = false }: { primary?: boolean }) {
   const store = useAiStore.getState();
   return (
-    <div className="row">
-      <button type="button" className={primary ? 'btn primary block' : 'btn block'} onClick={() => store.rematch()}>
-        Реванш
+    <>
+      <div className="row">
+        <button type="button" className={primary ? 'btn primary block' : 'btn block'} onClick={() => store.rematch()}>
+          Реванш
+        </button>
+        <button type="button" className="btn block" onClick={() => store.start()}>
+          Новая партия
+        </button>
+      </div>
+      <button type="button" className="btn ghost block" onClick={() => store.toSetup()}>
+        Изменить
       </button>
-      <button type="button" className="btn block" onClick={() => store.toSetup()}>
-        Новая партия
-      </button>
-    </div>
+    </>
   );
 }
 

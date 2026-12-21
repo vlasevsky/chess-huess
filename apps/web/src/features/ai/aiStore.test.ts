@@ -108,4 +108,23 @@ describe('aiStore', () => {
     expect(store().restore()).toBe(true);
     expect(store().gameId).not.toBe('');
   });
+
+  it('CHE-110: часы против ИИ идут после первых ходов и фиксируют проигрыш по времени', () => {
+    store().setPreset('1+1');
+    store().start(undefined, 1_000);
+    expect(store().clock).toMatchObject({ w: 60_000, b: 60_000, runningSince: null });
+    expect(store().move('e2e4', 2_000)).toBe(true);
+    expect(store().move('e7e5', 3_000)).toBe(true);
+    // После 2 полуходов часы белых пошли с t=3000.
+    expect(store().clock?.runningSince).toBe(3_000);
+    // Через 61 секунду флаг у белых (игрока).
+    store().tick(65_000);
+    expect(store().phase).toBe('over');
+    expect(store().endReason).toBe('timeout');
+    expect(aiResultText(store().result, store().endReason, 'w')).toEqual({
+      title: 'Поражение',
+      detail: 'У вас вышло время',
+    });
+    store().setPreset('none');
+  });
 });

@@ -68,7 +68,7 @@ describe('LocalGame', () => {
     click('Да');
     expect(screen.getByRole('dialog', { name: 'Итог партии' })).toHaveTextContent('Белые сдались');
     expect(screen.queryByRole('button', { name: 'Сдаться' })).toBeNull();
-    click('Новая партия');
+    click('Изменить');
     expect(screen.getByRole('form', { name: 'Вдвоём на одном экране' })).toBeInTheDocument();
   });
 

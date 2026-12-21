@@ -1,18 +1,22 @@
 'use client';
 
-import { MOVE_BADGE, type MoveRate } from '@chess/chess-core';
+import { createGame, MOVE_BADGE, type MoveRate } from '@chess/chess-core';
 import type { Color, MoveClass } from '@chess/contract';
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { squareToView } from '@/components/board/game/coords';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AlertIcon, FirstIcon, LastIcon, NextIcon, PrevIcon, RetryIcon, ShareIcon } from '@/components/ui/icons';
+import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
 import { analysisAt, plyVerdict, reviewHeadline, verdictNote, type PlyVerdict, type ReviewPly } from './model';
 import { EvalBar } from './EvalBar';
 import { BestArrow, EvalGraph, formatAccuracy, RateMark, ReviewAvatar, SIDE_NAME, titleOf, useGraphDots, type ReviewPlayer } from './parts';
 import { useReviewKeys } from './hooks';
+import { judgeRetryMove, RETRY_MAX_ATTEMPTS, RETRY_TEXT, RETRYABLE_CLASSES, useReviewRetry } from './retry';
 import { useReviewStore } from './reviewStore';
 import { ShareModal } from './ShareModal';
+import { formatSan } from '@/features/game/notation';
+import { useSettings } from '@/features/settings/settingsStore';
 
 /** Строка «Победа · соперник сдался · 28 ходов · 5+0». */
 export function useHeadline(me: Color | null) {
@@ -39,9 +43,12 @@ export function ReviewBoardLayer() {
   const open = useReviewStore((s) => s.open);
   const ply = useReviewStore((s) => s.ply);
   const orientation = useBoardStore((s) => s.orientation);
+  const retryPly = useReviewRetry((s) => s.ply);
+  const retryRevealed = useReviewRetry((s) => s.revealed);
   const { p, v } = useVerdict(ply);
   if (!open) return null;
-  if (!p || !v) return <EvalBar />;
+  const hidingForRetry = retryPly === ply && !retryRevealed;
+  if (!p || !v || hidingForRetry) return <EvalBar />;
   const to = squareToView(p.to, orientation);
   const rate = v.badge.rate;
   return (
@@ -228,6 +235,7 @@ function ReviewMoveList() {
   const game = useReviewStore((s) => s.game);
   const analysis = useReviewStore((s) => s.analysis);
   const ply = useReviewStore((s) => s.ply);
+  const notation = useSettings((s) => s.notation);
   if (!game || game.plies.length === 0) return null;
   const rows: [ReviewPly, ReviewPly | undefined][] = [];
   for (let i = 0; i < game.plies.length; i += 2) rows.push([game.plies[i]!, game.plies[i + 1]]);
@@ -243,7 +251,7 @@ function ReviewMoveList() {
         aria-current={active ? 'step' : undefined}
         onClick={() => useReviewStore.getState().setPly(p.ply)}
       >
-        <span>{p.san}</span>
+        <span>{formatSan(p.san, notation)}</span>
         {badge && <RateMark rate={badge.rate} mark={badge.mark} />}
       </button>
     );
@@ -263,11 +271,90 @@ function ReviewMoveList() {
   );
 }
 
+/** Полоса режима «Ключевые моменты» над карточкой хода (CHE-134). */
+function KeyMomentsBar() {
+  const status = useReviewStore((s) => s.status);
+  const moments = useReviewStore((s) => s.moments);
+  const keyMode = useReviewStore((s) => s.keyMode);
+  const ply = useReviewStore((s) => s.ply);
+  if (status !== 'done') return null;
+  if (moments.length === 0) {
+    return (
+      <p className="review-note" data-testid="key-moments-empty">
+        Ровная партия без серьёзных ошибок
+      </p>
+    );
+  }
+  const store = useReviewStore.getState();
+  if (!keyMode) {
+    return (
+      <button type="button" className="btn block" data-testid="key-moments-enter" onClick={() => store.enterKeyMoments()}>
+        Ключевые моменты ({moments.length})
+      </button>
+    );
+  }
+  const idx = Math.max(0, moments.findIndex((m) => m.ply === ply));
+  const isLast = idx >= moments.length - 1;
+  return (
+    <div className="offer rv-keybar" role="region" aria-label="Ключевые моменты" data-testid="key-moments-bar">
+      <p>
+        Ключевой момент {idx + 1} из {moments.length}
+      </p>
+      <div className="row">
+        <button type="button" className="btn" disabled={idx <= 0} onClick={() => store.stepKeyMoment(-1)}>
+          Назад
+        </button>
+        <button type="button" className="btn gold" onClick={() => (isLast ? store.exitKeyMoments() : store.stepKeyMoment(1))}>
+          {isLast ? 'Смотреть всю партию' : 'Дальше'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Текущий ход: значок, «22… Qb3 Зевок», ниже «→ Лучше: Na3». */
 function CurrentMove() {
   const ply = useReviewStore((s) => s.ply);
+  const game = useReviewStore((s) => s.game);
+  const analysis = useReviewStore((s) => s.analysis);
   const status = useReviewStore((s) => s.status);
+  const notation = useSettings((s) => s.notation);
+  const retry = useReviewRetry();
   const { p, v } = useVerdict(ply);
+  const moveAnalysis = analysisAt(analysis, ply);
+  const inRetry = p !== null && retry.ply === p.ply;
+  const canRetry = Boolean(p && v && v.arrow && v.bestSan && RETRYABLE_CLASSES.has(v.classification));
+
+  // При переходе на другой ход — закрываем незавершённую попытку.
+  useEffect(() => {
+    const r = useReviewRetry.getState();
+    if (r.ply !== null && r.ply !== ply) r.close();
+  }, [ply]);
+
+  // Пока идёт попытка (до раскрытия ответа): ставим доску на позицию до хода и принимаем клик игрока (CHE-135).
+  useEffect(() => {
+    if (!inRetry || !p || !game || !moveAnalysis || retry.revealed) return;
+    const scene = useBoardStore.getState();
+    scene.loadMoves(game.plies.slice(0, p.ply - 1).map((m) => [m.uci, m.san] as const));
+    const onSq = (sq: string) => {
+      const b = useBoardStore.getState();
+      const res = clickSquare(createGame(p.fenBefore), p.color, b.input, sq);
+      b.setInput(res.input);
+      if (res.kind === 'move' || res.kind === 'promote') {
+        const uci = res.kind === 'move' ? res.uci : `${res.from}${res.to}q`;
+        const verdict = judgeRetryMove(uci, moveAnalysis.bestMove, p.color, moveAnalysis.evalBefore);
+        useReviewRetry.getState().submit(verdict);
+      }
+    };
+    scene.setOnSquare(onSq);
+    return () => {
+      const b = useBoardStore.getState();
+      b.setOnSquare(null);
+      b.setInput(EMPTY_INPUT);
+      b.loadMoves(game.plies.slice(0, p.ply).map((m) => [m.uci, m.san] as const));
+    };
+  }, [inRetry, p, game, moveAnalysis, retry.revealed]);
+
   let body: ReactNode;
   let rate: MoveRate | undefined;
   if (!p) {
@@ -282,7 +369,7 @@ function CurrentMove() {
       <div>
         <div className="l1">
           <span className="no">{p.no}</span>
-          {p.san}
+          {formatSan(p.san, notation)}
         </div>
         <div className="l2">{status === 'error' ? 'Оценки нет: разбор не удался.' : 'Оценка появится, когда движок дойдёт до хода.'}</div>
       </div>
@@ -294,19 +381,40 @@ function CurrentMove() {
         <RateMark rate={v.badge.rate} mark={v.badge.mark} />
         <div className="l1">
           <span className="no">{p.no}</span>
-          {p.san}
+          {formatSan(p.san, notation)}
           <span className="word">{v.badge.label}</span>
         </div>
         <div className="l2">
-          {v.arrow && v.bestSan ? (
+          {inRetry && !retry.revealed ? (
+            <span>
+              {retry.verdict ? RETRY_TEXT[retry.verdict] : `Сделайте лучший ход (попытка ${retry.attempts + 1} из ${RETRY_MAX_ATTEMPTS})`}
+            </span>
+          ) : v.arrow && v.bestSan ? (
             <>
               <span className="arr" aria-hidden />
-              Лучше было <b>{v.bestSan}</b>
+              Лучше было <b>{formatSan(v.bestSan, notation)}</b>
             </>
           ) : (
             verdictNote(v)
           )}
         </div>
+        {canRetry && (
+          <div className="row" style={{ gridColumn: '1 / -1', marginTop: 6 }}>
+            {!inRetry ? (
+              <button type="button" className="btn" data-testid="retry-start" onClick={() => useReviewRetry.getState().start(p.ply)}>
+                Найти лучший ход
+              </button>
+            ) : !retry.revealed ? (
+              <button type="button" className="btn ghost" data-testid="retry-reveal" onClick={() => useReviewRetry.getState().reveal()}>
+                Показать ответ
+              </button>
+            ) : (
+              <button type="button" className="btn" data-testid="retry-done" onClick={() => useReviewRetry.getState().close()}>
+                {retry.verdict === 'correct' ? 'Верно! Продолжить' : 'Продолжить'}
+              </button>
+            )}
+          </div>
+        )}
       </>
     );
   }
@@ -365,6 +473,7 @@ export function ReviewPanel({
 }) {
   useReviewKeys();
   const status = useReviewStore((s) => s.status);
+  const opening = useReviewStore((s) => s.analysis?.opening);
   const shareOpen = useReviewStore((s) => s.shareOpen);
   const headline = useHeadline(me);
   const shareRef = useRef<HTMLButtonElement>(null);
@@ -379,11 +488,17 @@ export function ReviewPanel({
               {[headline.reason, meta].filter(Boolean).map((t) => ` · ${t}`)}
             </p>
           )}
+          {opening && (
+            <p className="rv-sub" data-testid="review-opening">
+              {opening.eco} {opening.name}
+            </p>
+          )}
         </div>
         <Duel players={players} />
         <AnalysisBlock />
         <ReviewChips />
         <ReviewMoveList />
+        <KeyMomentsBar />
         <CurrentMove />
         <NavRow />
       </PanelBody>

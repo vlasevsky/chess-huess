@@ -41,7 +41,7 @@ test('онлайн-разбор: оба игрока открывают разб
     await play(b, 'e7e5');
     await expect(w.locator('.play-moves')).toContainText('e5', { timeout: 30_000 });
     await play(w, 'g1f3');
-    await expect(b.locator('.play-moves')).toContainText('Nf3', { timeout: 30_000 });
+    await expect(b.locator('.play-moves')).toContainText('♘f3', { timeout: 30_000 });
 
     // Чёрные сдаются на 2-м ходу.
     await resign(b);

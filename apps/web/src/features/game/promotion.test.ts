@@ -46,6 +46,11 @@ describe('настройки', () => {
   it('«автоферзь» по умолчанию выключен и сохраняется в localStorage', () => {
     expect(DEFAULT_SETTINGS.autoQueen).toBe(false);
     useSettings.getState().setAutoQueen(true);
-    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).state).toEqual({ showMoves: true, autoQueen: true, premoves: false });
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).state).toEqual({
+      showMoves: true,
+      autoQueen: true,
+      premoves: false,
+      notation: 'figurine',
+    });
   });
 });

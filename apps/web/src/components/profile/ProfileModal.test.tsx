@@ -42,7 +42,12 @@ describe('модалка профиля', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(useProfile.getState()).toMatchObject({ displayName: 'Ночная Сова', avatar: 2 });
-    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).state).toEqual({ showMoves: false, autoQueen: true, premoves: true });
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).state).toEqual({
+      showMoves: false,
+      autoQueen: true,
+      premoves: true,
+      notation: 'figurine',
+    });
     expect(syncProfile).toHaveBeenCalledWith({ createGuest: false });
     expect(screen.getByRole('button', { name: 'Профиль: Ночная Сова' })).toBeInTheDocument();
   });

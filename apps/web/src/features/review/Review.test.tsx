@@ -65,13 +65,13 @@ describe('экран разбора', () => {
 
   it('открывается на последнем ходе; ← → Home End и кнопки листают ходы', async () => {
     await openDone();
-    expect(current()).toHaveTextContent('4.Qxf7#Отличный');
+    expect(current()).toHaveTextContent('4.♕xf7#Отличный');
     expect(screen.getByRole('button', { name: 'Следующий ход' })).toBeDisabled();
     expect(useBoardStore.getState().ply).toBe(7);
 
     key('ArrowLeft');
-    expect(current()).toHaveTextContent('3…Nf6Зевок');
-    expect(current()).toHaveTextContent('Лучше было Qe7');
+    expect(current()).toHaveTextContent('3…♘f6Зевок');
+    expect(current()).toHaveTextContent('Лучше было ♕e7');
     expect(useBoardStore.getState().ply).toBe(6);
     expect(useBoardStore.getState().lastMove).toEqual(['g8', 'f6']);
 
@@ -125,7 +125,7 @@ describe('экран разбора', () => {
     expect(screen.getByRole('button', { name: /Поделиться карточкой/ })).toBeDisabled();
     expect(current()).toHaveTextContent('Оценка появится');
     key('ArrowLeft');
-    expect(current()).toHaveTextContent('3…Nf6');
+    expect(current()).toHaveTextContent('3…♘f6');
   });
 
   it('движок упал: карточка ошибки, точность «—», повтор', async () => {

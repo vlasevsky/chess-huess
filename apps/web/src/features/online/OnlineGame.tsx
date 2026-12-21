@@ -28,7 +28,9 @@ import { myColor, rulesFor, useOnlineStore } from './onlineStore';
 import { OnlineRematchRow, useRematchBanner, useRematchRedirect } from './Rematch';
 import { subscribeGame, trackActivity } from './socket';
 import { colorName, ERRORS, resultText } from './texts';
+import { inviteShareText, telegramShareUrl, whatsappShareUrl } from './inviteShare';
 import { MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
+import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
 
 /** Экран онлайн-партии: лобби (приглашение, ожидание), игра, итог. Маршрут /play/{id}?code=… */
 export function OnlineGame({ gameId, code }: { gameId: string; code: string | null }) {
@@ -99,17 +101,22 @@ function useSceneSync() {
   const moves = useOnlineStore((s) => s.moves);
   const phase = useOnlineStore((s) => s.phase);
   const synced = useOnlineStore((s) => s.synced);
+  const viewPly = useHistoryView((s) => s.viewPly);
   const seenSync = useRef(synced);
 
   useEffect(() => {
     const scene = useBoardStore.getState();
     const target = moves.map((m) => [m.uci, m.san] as const);
+    if (viewPly !== null) {
+      scene.loadMoves(target.slice(0, viewPly), { keepPremove: true });
+      return;
+    }
     // После сверки с сервером (обновление вкладки, реконнект) — сразу актуальная позиция,
     // пропущенные ходы не проигрываются (3D* §4). Иначе — анимация одного нового хода.
     const resynced = seenSync.current !== synced;
     seenSync.current = synced;
     if (!resynced && target.length === scene.ply + 1) scene.playMove(target.at(-1)!);
-    else if (target.length !== scene.ply) scene.loadMoves(target);
+    else if (target.length !== scene.ply) scene.loadMoves(target, { keepPremove: !resynced });
     // Пришёл ход соперника — предход уходит на сервер сразу, если ещё легален (CHE-62).
     // После сверки позиции (loadMoves) предхода уже нет.
     const s = useOnlineStore.getState();
@@ -121,7 +128,7 @@ function useSceneSync() {
         if (uci) void s.move(uci);
       }
     }
-  }, [moves, synced]);
+  }, [moves, synced, viewPly]);
 
   useEffect(() => {
     const scene = useBoardStore.getState();
@@ -135,10 +142,10 @@ function useSceneSync() {
 
   useEffect(() => {
     const scene = useBoardStore.getState();
-    scene.setOnSquare(phase === 'playing' ? onSquare : null);
+    scene.setOnSquare(phase === 'playing' && viewPly === null ? onSquare : null);
     // Партия закончилась (сдача, ничья) — открытое меню превращения закрываем.
     if (phase !== 'playing' && scene.promotion) scene.answerPromotion(null);
-  }, [phase]);
+  }, [phase, viewPly]);
 
   // Предход живёт только при включённой настройке, в идущей партии и при живом соединении:
   // при реконнекте локальный предход сбрасывается (CHE-62).
@@ -349,6 +356,8 @@ function WaitingPanel() {
   );
   if (!game) return null;
   const color = myColor(game, me) ?? 'w';
+  const controlText = timeControlText(game.timeControl);
+  const shareText = inviteShareText(controlText);
   const copy = async () => {
     try {
       await navigator.clipboard?.writeText(link);
@@ -377,7 +386,7 @@ function WaitingPanel() {
             Ссылка-приглашение
           </label>
           <div className="field link">
-            <input id="invite-link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
+            <input id="invite-link" readOnly value={link} title={link} onFocus={(e) => e.currentTarget.select()} />
             <button type="button" className={`btn gold${copied ? ' done' : ''}`} onClick={() => void copy()}>
               {copied ? <CheckIcon /> : <CopyIcon />}
               {copied ? 'Скопировано' : 'Скопировать'}
@@ -386,6 +395,26 @@ function WaitingPanel() {
           <span className="visually-hidden" aria-live="polite">
             {copied ? 'Ссылка скопирована' : ''}
           </span>
+          {link && (
+            <div className="row">
+              <a
+                className="btn"
+                href={telegramShareUrl(link, shareText)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Telegram
+              </a>
+              <a
+                className="btn"
+                href={whatsappShareUrl(link, shareText)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                WhatsApp
+              </a>
+            </div>
+          )}
           {share && (
             <button
               type="button"
@@ -433,6 +462,8 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
   useReviewGame(over && game.status === 'finished', moves.map((m) => m.uci), game.result, game.endReason, game.initialFen);
   useReviewScene();
   const reviewOpen = useReviewOpen();
+  const viewPly = useHistoryView((s) => s.viewPly);
+  useHistoryControls(moves.length, !over && !reviewOpen);
   const resultShown = useResultShown(over) && !reviewOpen;
   // Срок первого хода (полуходы 0 и 1); дальше — обычные часы.
   const deadline = over ? null : firstMoveDeadline(game, moves);
@@ -466,6 +497,8 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
       banner={
         connection ? (
           <ReconnectBanner key={connection} text={connection} />
+        ) : !over && !reviewOpen && viewPly !== null ? (
+          <HistoryBanner />
         ) : firstMove ? (
           <FirstMoveNotice key={deadline} banner={firstMove} />
         ) : (
@@ -478,7 +511,7 @@ function GameScreen({ color, orientation }: { color: Color | null; orientation: 
       }
       top={<Plate info={player(opp)} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={reviewOpen ? null : clockOf(opp)} running={running && turn === opp} material={material} />}
       bottom={<Plate info={player(me)} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={reviewOpen ? null : myMs} running={running && turn === me} material={material} />}
-      dim={resultShown}
+      dim={resultShown || (!over && !reviewOpen && viewPly !== null)}
       overlay={resultShown && <OnlineResult color={color} />}
       panelLabel={reviewOpen ? 'Разбор партии' : 'Партия'}
       panel={
@@ -521,7 +554,11 @@ function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }
         {offerByOpp && !over && (
           <DrawOfferNotice onAccept={() => void store.draw('accept')} onDecline={() => void store.draw('decline')} />
         )}
-        <MoveList sans={moves.map((m) => m.san)} />
+        <MoveList
+          sans={moves.map((m) => m.san)}
+          activePly={useHistoryView((s) => s.viewPly)}
+          onSelectPly={over ? undefined : (p) => useHistoryView.getState().view(p, moves.length)}
+        />
         {!over && color && <MoveCheckSlot side={color} moves={moves} initialFen={game.initialFen} />}
       </PanelBody>
       <PanelFoot>

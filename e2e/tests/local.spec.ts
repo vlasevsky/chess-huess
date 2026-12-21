@@ -38,7 +38,7 @@ test('вдвоём: детский мат 5+0 — часы, перезагруз
   await expect(result(page)).toContainText('Победа чёрных');
   await expect(result(page)).toContainText('Мат');
   await expect(status(page)).toHaveText('Партия окончена');
-  await expect(moveList(page)).toContainText('Qh4#');
+  await expect(moveList(page)).toContainText('♕h4#');
   await expect(square(page, 'e1')).toHaveClass(/check/);
   await expect(square(page, 'a2')).toBeDisabled();
   // Часы встали.

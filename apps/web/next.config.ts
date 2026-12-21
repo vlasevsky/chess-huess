@@ -6,6 +6,14 @@ const nextConfig: NextConfig = {
   // Правила агентов живут в корневом AGENTS.md, не даём next dev генерировать свои.
   agentRules: false,
   experimental: { agentUpgrade: false },
+  async headers() {
+    return [
+      {
+        source: '/assets/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

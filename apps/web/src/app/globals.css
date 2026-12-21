@@ -114,18 +114,23 @@ button { cursor: pointer; }
 .cb-sq.hover::before { background: rgba(255, 240, 200, 0.22); box-shadow: inset 0 0 0 3px rgba(255, 236, 170, 0.55); }
 .cb-sq.check::before { background: radial-gradient(circle, var(--sq-check) 0%, rgba(226, 52, 36, 0.55) 38%, rgba(226, 52, 36, 0) 72%); }
 .cb-sq.check.mate::before { background: radial-gradient(circle, var(--sq-check) 0%, rgba(226, 52, 36, 0.75) 50%, rgba(226, 52, 36, 0.2) 80%); }
+/* CHE-89: светлая руна с тёмной обводкой 1.5 px (контраст ≥ 3:1 на светлых и тёмных клетках). */
 .cb-sq.target::after {
   width: 28%;
   aspect-ratio: 1;
-  border-radius: 50%;
+  border-radius: 25%;
+  transform: rotate(45deg);
   background: var(--sq-hint);
-  box-shadow: 0 0 0 calc(var(--side) * 0.0035) rgba(255, 220, 130, 0.6);
+  border: 1.5px solid rgba(20, 14, 9, 0.85);
+  box-shadow: 0 0 6px rgba(20, 14, 9, 0.55);
 }
 .cb-sq.target.capture::after {
   width: 92%;
+  border-radius: 50%;
+  transform: none;
   background: none;
-  border: calc(var(--side) * 0.006) solid var(--sq-hint);
-  box-shadow: inset 0 0 0 calc(var(--side) * 0.003) rgba(255, 220, 130, 0.6);
+  border: calc(var(--side) * 0.0065) solid var(--sq-hint);
+  box-shadow: 0 0 0 1.5px rgba(20, 14, 9, 0.8), inset 0 0 0 1.5px rgba(20, 14, 9, 0.8);
 }
 /* Предход (CHE-62): янтарный, отличим от выбора (золото) и последнего хода. Цвета — tokens.css. */
 .cb-sq.premove::before {
@@ -403,14 +408,14 @@ button { cursor: pointer; }
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 .plate .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plate .tag { flex: none; font: 500 calc(var(--plate-h) * 0.2) / 1 var(--font-ui); color: var(--fg-muted); }
+.plate .tag { flex: none; font: 500 max(13px, calc(var(--plate-h) * 0.22)) / 1 var(--font-ui); color: var(--fg-muted); }
 .plate .meta {
   overflow: hidden;
   display: flex;
   align-items: center;
   gap: 6px;
-  height: calc(var(--plate-h) * 0.33);
-  font: 700 calc(var(--plate-h) * 0.2) / 1 var(--font-ui);
+  height: calc(var(--plate-h) * 0.34);
+  font: 700 max(13px, calc(var(--plate-h) * 0.22)) / 1 var(--font-ui);
   font-variant-numeric: var(--num);
   color: var(--gold-hi);
   white-space: nowrap;
@@ -858,8 +863,25 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .moves li:nth-child(odd) { background: rgba(244, 232, 204, 0.035); }
 .moves li.empty { display: block; padding: 6px 8px; color: var(--fg-faint); font-size: 15px; background: none; }
 .moves .n { padding-left: 6px; color: var(--fg-faint); font-size: 14px; }
-.moves .m { padding: 4px 8px; border-radius: 6px; color: var(--fg); }
-.moves .m.cur { color: var(--fg-on-gold); font-weight: 700; background: linear-gradient(#f6dc94, #d9b45c); }
+.moves .m {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  color: var(--fg);
+}
+.moves .m-btn { background: transparent; text-align: left; cursor: pointer; }
+.moves .m-btn:hover { background: rgba(244, 232, 204, 0.08); }
+.moves .m.cur {
+  color: var(--color-text-primary);
+  font-weight: 700;
+  border-color: var(--color-gold-primary);
+  background: color-mix(in srgb, var(--color-gold-primary) 16%, transparent);
+}
+.moves .move-badge { width: 16px; height: 16px; font-size: 10px; border-width: 1.5px; }
 .review-slot { display: flex; flex-direction: column; gap: 8px; }
 /* «Проверка хода» (CHE-84): золотая магическая кнопка в единой палитре «Зала Мастера». */
 .review {
@@ -1042,6 +1064,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   clip-path: polygon(0 0, 100% 0, 50% 50%, 100% 100%, 0 100%, 50% 50%);
 }
 .banner.urgent .play-hourglass { color: #ff8f7a; opacity: 1; }
+.history-banner { pointer-events: auto; gap: 12px; }
+.history-back { min-height: 30px; padding: 4px 12px; font-size: 14px; }
 @keyframes banner-in { from { transform: translateY(-40%); opacity: 0; } }
 
 /* ════════ Модалка профиля ════════ */
@@ -1400,7 +1424,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   .rv-pl .who .avatar, .rv-pl .who .ai-ava { width: 30px; height: 30px; }
   .rv-pl .acc { margin-top: 4px; font-size: 28px; }
   .rv-pl .acc small { font-size: 17px; }
-  .rv-pl .acc-lbl { font-size: 12px; }
+  .rv-pl .acc-lbl { font-size: 13px; }
   .rv-pl .title-chip { margin-top: 4px; font-size: 13px; padding: 3px 9px; }
   .rv-duel .cats { margin-top: 6px; padding-top: 4px; }
   .rv-duel .cw, .rv-duel .cb { padding: 1px 4px; font-size: 15px; }
@@ -1497,3 +1521,27 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-mv:hover { background: var(--color-surface-wood-elev); }
 .rv-mv.cur { border-color: var(--color-gold-primary); background: color-mix(in srgb, var(--color-gold-primary) 16%, transparent); }
 .rv-mv .rmark { width: 16px; height: 16px; font-size: 10px; flex: none; }
+
+/* ════════ Страница «О проекте» в стиле «Зала Мастера» (CHE-127) ════════ */
+.about-page {
+  position: relative;
+  min-height: 100vh;
+  padding: 32px 24px;
+  display: grid;
+  place-items: start center;
+}
+.about-shell {
+  position: relative;
+  z-index: 1;
+  width: min(760px, 100%);
+  padding: 28px 32px;
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--color-surface-wood) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-brass-border) 65%, transparent);
+  box-shadow: var(--shadow-panel);
+}
+.about-shell .about-links a {
+  color: var(--color-gold-primary);
+  text-decoration-color: color-mix(in srgb, var(--color-gold-primary) 50%, transparent);
+}
+.about-shell .about-links a:hover { color: var(--color-gold-hover); }
