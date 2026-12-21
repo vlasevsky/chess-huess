@@ -37,6 +37,7 @@ async function openShare() {
   await act(async () => {});
   act(() => useReviewStore.getState().openReview());
   render(<ReviewPanel players={PLAYERS} me="w" meta="4 хода" actions={null} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'По ходам' }));
   fireEvent.click(screen.getByRole('button', { name: /Поделиться карточкой/ }));
   return screen.getByRole('dialog', { name: 'Карточка итогов' });
 }

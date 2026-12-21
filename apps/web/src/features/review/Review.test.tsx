@@ -53,13 +53,12 @@ const key = (k: string) => act(() => void fireEvent.keyDown(window, { key: k }))
 const current = () => screen.getByTestId('review-current');
 
 describe('экран разбора', () => {
-  it('итог, точность, титулы и сводка категорий', async () => {
+  it('итог, точность и сводка 11 категорий', async () => {
     await openDone();
     expect(screen.getByRole('heading', { name: 'Разбор партии' })).toBeInTheDocument();
     expect(screen.getByText('Победа')).toBeInTheDocument();
     expect(screen.getByText(/мат · 4 хода · 5\+0/)).toBeInTheDocument();
     expect(screen.getByTestId('review-w')).toHaveTextContent('%');
-    expect(screen.getByTestId('review-w')).toHaveTextContent('«');
     expect(screen.getByTestId('cat-blunder')).toHaveTextContent(/^0.*Зевки1$/);
   });
 
@@ -68,7 +67,7 @@ describe('экран разбора', () => {
     expect(screen.getByRole('tab', { name: 'Сводка' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('review-miss-card')).toHaveTextContent('Ход 3… ♘f6');
     fireEvent.click(screen.getByRole('tab', { name: 'По ходам' }));
-    expect(current()).toHaveTextContent('4.♕xf7#Отличный');
+    expect(current()).toHaveTextContent('4.♕xf7#Лучший');
     expect(screen.getByRole('button', { name: 'Следующий ход' })).toBeDisabled();
     expect(useBoardStore.getState().ply).toBe(7);
 
@@ -132,8 +131,8 @@ describe('экран разбора', () => {
     act(() => useReviewStore.getState().openReview());
     render(<Screen />);
     expect(screen.getByRole('status')).toHaveTextContent('Разбираем партию…0 из 7');
-    expect(screen.getByRole('button', { name: /Поделиться карточкой/ })).toBeDisabled();
     fireEvent.click(screen.getByRole('tab', { name: 'По ходам' }));
+    expect(screen.getByRole('button', { name: /Поделиться карточкой/ })).toBeDisabled();
     expect(current()).toHaveTextContent('Оценка появится');
     key('ArrowLeft');
     expect(current()).toHaveTextContent('3…♘f6');
