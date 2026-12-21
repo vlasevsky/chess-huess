@@ -432,7 +432,7 @@ function CurrentMove() {
           ) : v.arrow && v.bestSan ? (
             <>
               <span className="arr" aria-hidden />
-              Лучше: <b>{formatSan(v.bestSan, notation)}</b>
+              Лучше было <b>{formatSan(v.bestSan, notation)}</b>
             </>
           ) : (
             verdictNote(v)

@@ -104,10 +104,14 @@ export interface PlyVerdict {
   bestSan: SAN | null;
 }
 
+/** Классы, для которых стрелка лучшего хода не рисуется (CHE-101). */
+const NO_ARROW_CLASSES: ReadonlySet<MoveClass> = new Set(['best', 'brilliant', 'great', 'book', 'forced']);
+
 export function plyVerdict(p: ReviewPly, a: MoveAnalysis | undefined): PlyVerdict | null {
   if (!a) return null;
   const badge = MOVE_BADGE[a.classification];
-  const best = a.bestMove && a.bestMove !== p.uci ? a.bestMove : null;
+  const showArrow = !NO_ARROW_CLASSES.has(a.classification) && a.bestMove && a.bestMove !== p.uci;
+  const best = showArrow ? a.bestMove : null;
   return {
     classification: a.classification,
     badge,
