@@ -41,13 +41,13 @@ describe('AiGame', () => {
     render(<AiGame />);
     const level = screen.getByRole('group', { name: 'Сложность' });
     expect([...level.querySelectorAll('label')].map((l) => l.textContent)).toEqual([
-      'Ученик',
-      'Подмастерье',
-      'Чародей',
-      'Мастер',
-      'Архимаг',
+      'Пупсик',
+      'Знайка',
+      'Хитрец',
+      'Профессор',
+      'Мегамозг',
     ]);
-    expect(screen.getByRole('radio', { name: 'Ученик' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Пупсик' })).toBeChecked();
     const color = screen.getByRole('group', { name: 'Цвет' });
     expect([...color.querySelectorAll('label')].map((l) => l.textContent)).toEqual(['Белые', 'Случайно', 'Чёрные']);
   });
@@ -56,7 +56,7 @@ describe('AiGame', () => {
     useSettings.getState().setPremoves(false);
     bestMove.mockResolvedValue('e7e5');
     render(<AiGame />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Мастер' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Профессор' }));
     click('Начать партию');
     expect(screen.getByText('Ваш ход')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ничья' })).toBeDisabled();

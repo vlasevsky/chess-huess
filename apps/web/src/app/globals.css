@@ -2257,15 +2257,15 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   transition: transform 260ms var(--ease-out);
 }
 .peek-top {
-  top: -30px;
-  right: 10%;
+  top: 18%;
+  left: -46px;
   width: 78px;
   height: 40px;
-  transform: translateY(8px);
+  transform: rotate(-90deg) translateY(8px);
   animation: peek-bob-top 5.5s ease-in-out infinite;
 }
 .peek-top.excited {
-  transform: translateY(-4px) scale(1.06);
+  transform: rotate(-90deg) translateY(-4px) scale(1.06);
   animation: none;
 }
 .peek-left {
@@ -2297,8 +2297,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   animation: mp-blink 5.8s ease-in-out infinite;
 }
 @keyframes peek-bob-top {
-  0%, 100% { transform: translateY(8px); }
-  50% { transform: translateY(3px); }
+  0%, 100% { transform: rotate(-90deg) translateY(8px); }
+  50% { transform: rotate(-90deg) translateY(2px); }
 }
 @keyframes peek-bob-left {
   0%, 100% { transform: translateX(5px); }

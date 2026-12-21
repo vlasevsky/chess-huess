@@ -67,11 +67,11 @@ export const AI_LEVELS = [1, 2, 3, 4, 5] as const;
 export type AiLevel = (typeof AI_LEVELS)[number];
 /** Имена уровней ИИ (UX/UI §3.1). Параметры движка — `AI_LEVEL_PARAMS` в `chess-core`. */
 export const AI_LEVEL_NAMES: Readonly<Record<AiLevel, string>> = {
-  1: 'Ученик',
-  2: 'Подмастерье',
-  3: 'Чародей',
-  4: 'Мастер',
-  5: 'Архимаг',
+  1: 'Пупсик',
+  2: 'Знайка',
+  3: 'Хитрец',
+  4: 'Профессор',
+  5: 'Мегамозг',
 };
 
 /** Пресет аватара гостя. */

@@ -25,7 +25,7 @@ test('ИИ: мат в один ход из сохранённой партии',
     );
   });
   await page.goto('/ai');
-  await expect(page.getByTestId('plate-ai')).toContainText('Ученик');
+  await expect(page.getByTestId('plate-ai')).toContainText('Пупсик');
   await expect(status(page)).toHaveText('Ваш ход');
   await expect(moveList(page)).toContainText('♘f6');
   await expect(square(page, 'h5')).toHaveAccessibleName('h5, белый ферзь');
@@ -51,7 +51,7 @@ test('ИИ: мат в один ход из сохранённой партии',
 test('ИИ: партия белыми с ответами движка, перезагрузка и сдача', async ({ page }) => {
   await page.goto('/ai');
   const form = page.getByRole('form', { name: 'Против ИИ' });
-  await form.locator('label.level-dot', { hasText: 'Ученик' }).click();
+  await form.locator('label.level-dot', { hasText: 'Пупсик' }).click();
   await form.getByText('Белые', { exact: true }).click();
   await form.getByRole('button', { name: 'Начать партию' }).click();
 
@@ -86,7 +86,7 @@ test('ИИ: партия белыми с ответами движка, пере
 test('ИИ: за чёрных движок ходит первым, доска развёрнута', async ({ page }) => {
   await page.goto('/ai');
   const form = page.getByRole('form', { name: 'Против ИИ' });
-  await form.locator('label.level-dot', { hasText: 'Ученик' }).click();
+  await form.locator('label.level-dot', { hasText: 'Пупсик' }).click();
   await form.getByText('Чёрные', { exact: true }).click();
   await form.getByRole('button', { name: 'Начать партию' }).click();
 
@@ -138,10 +138,10 @@ async function withPremovesAndSlowEngine(page: Page) {
 async function startArchmage(page: Page) {
   await page.goto('/ai');
   const form = page.getByRole('form', { name: 'Против ИИ' });
-  await form.locator('label.level-dot', { hasText: 'Архимаг' }).click();
+  await form.locator('label.level-dot', { hasText: 'Мегамозг' }).click();
   await form.getByText('Белые', { exact: true }).click();
   await form.getByRole('button', { name: 'Начать партию' }).click();
-  await expect(page.getByTestId('plate-ai')).toContainText('Архимаг');
+  await expect(page.getByTestId('plate-ai')).toContainText('Мегамозг');
   await expect(status(page)).toHaveText('Ваш ход');
 }
 

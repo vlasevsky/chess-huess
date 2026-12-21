@@ -61,7 +61,7 @@ describe('Game Review против ИИ', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Разобрать партию' }));
     expect(screen.getByRole('heading', { name: 'Разбор партии' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Итог партии' })).toBeNull();
-    expect(screen.getByTestId('review-b')).toHaveTextContent('Чародей');
+    expect(screen.getByTestId('review-b')).toHaveTextContent('Хитрец');
     expect(screen.getByText(/мат · 4 хода/)).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
