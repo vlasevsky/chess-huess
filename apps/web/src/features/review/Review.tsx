@@ -418,28 +418,32 @@ function CurrentMove() {
     rate = v.badge.rate;
     body = (
       <>
-        <RateMark rate={v.badge.rate} mark={v.badge.mark} cls={v.classification} />
-        <div className="l1">
-          <span className="no">{p.no}</span>
-          {formatSan(p.san, notation)}
-          <span className="word">{v.badge.label}</span>
-        </div>
-        <div className="l2">
-          {inRetry && !retry.revealed ? (
-            <span>
-              {retry.verdict ? RETRY_TEXT[retry.verdict] : `Сделайте лучший ход (попытка ${retry.attempts + 1} из ${RETRY_MAX_ATTEMPTS})`}
-            </span>
-          ) : v.arrow && v.bestSan ? (
-            <>
-              <span className="arr" aria-hidden />
-              Лучше было <b>{formatSan(v.bestSan, notation)}</b>
-            </>
-          ) : (
-            verdictNote(v)
-          )}
+        <div className="rv-cur-top">
+          <RateMark rate={v.badge.rate} mark={v.badge.mark} cls={v.classification} />
+          <div className="rv-cur-text">
+            <div className="l1">
+              <span className="no">{p.no}</span>
+              {formatSan(p.san, notation)}
+              <span className="word">{v.badge.label}</span>
+            </div>
+            <div className="l2">
+              {inRetry && !retry.revealed ? (
+                <span>
+                  {retry.verdict ? RETRY_TEXT[retry.verdict] : `Сделайте лучший ход (попытка ${retry.attempts + 1} из ${RETRY_MAX_ATTEMPTS})`}
+                </span>
+              ) : v.arrow && v.bestSan ? (
+                <>
+                  <span className="arr" aria-hidden />
+                  Лучше было <b>{formatSan(v.bestSan, notation)}</b>
+                </>
+              ) : (
+                verdictNote(v)
+              )}
+            </div>
+          </div>
         </div>
         {canRetry && (
-          <div className="row" style={{ gridColumn: '1 / -1', marginTop: 6 }}>
+          <div className="row rv-cur-act">
             {!inRetry ? (
               <button type="button" className="btn" data-testid="retry-start" onClick={() => useReviewRetry.getState().start(p.ply)}>
                 Найти лучший ход
@@ -471,25 +475,23 @@ function NavRow() {
   const total = useReviewStore((s) => s.game?.plies.length ?? 0);
   const go = useReviewStore.getState().go;
   return (
-    <>
-      <div className="rv-nav" role="group" aria-label="Навигация по ходам">
-        <button type="button" className="btn" aria-label="К началу партии" title="К началу (Home)" disabled={ply === 0} onClick={() => go('first')}>
-          <FirstIcon />
-        </button>
-        <button type="button" className="btn" aria-label="Предыдущий ход" title="Предыдущий ход (←)" disabled={ply === 0} onClick={() => go('prev')}>
-          <PrevIcon />
-        </button>
-        <button type="button" className="btn" aria-label="Следующий ход" title="Следующий ход (→)" disabled={ply >= total} onClick={() => go('next')}>
-          <NextIcon />
-        </button>
-        <button type="button" className="btn" aria-label="К концу партии" title="К концу (End)" disabled={ply >= total} onClick={() => go('last')}>
-          <LastIcon />
-        </button>
-      </div>
-      <p className="rv-kbd">
-        Клавиши <kbd>←</kbd> <kbd>→</kbd> — по ходам, <kbd>Home</kbd> <kbd>End</kbd> — к началу и концу
-      </p>
-    </>
+    <div className="rv-nav" role="group" aria-label="Навигация по ходам">
+      <button type="button" className="btn" aria-label="К началу партии" title="К началу (Home)" disabled={ply === 0} onClick={() => go('first')}>
+        <FirstIcon />
+      </button>
+      <button type="button" className="btn" aria-label="Предыдущий ход" title="Предыдущий ход (←)" disabled={ply === 0} onClick={() => go('prev')}>
+        <PrevIcon />
+      </button>
+      <span className="rv-nav-pos" aria-label="Номер хода">
+        {ply} / {total}
+      </span>
+      <button type="button" className="btn" aria-label="Следующий ход" title="Следующий ход (→)" disabled={ply >= total} onClick={() => go('next')}>
+        <NextIcon />
+      </button>
+      <button type="button" className="btn" aria-label="К концу партии" title="К концу (End)" disabled={ply >= total} onClick={() => go('last')}>
+        <LastIcon />
+      </button>
+    </div>
   );
 }
 
