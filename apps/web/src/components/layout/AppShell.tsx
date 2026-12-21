@@ -65,7 +65,7 @@ export function PanelHead() {
   return (
     <header className="panel-head">
       <Link className="brand" href="/">
-        <img src="/assets/pieces/cburnett/wN.svg" alt="" width={24} height={24} />
+        <img src="/assets/pieces/master-hall/wN.png" alt="" width={26} height={26} />
         Chess-Huess
       </Link>
       <GuestBadge />

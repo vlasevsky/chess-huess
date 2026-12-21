@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import type { PieceSetId } from '@/components/board/theme';
 import type { NotationStyle } from '@/features/game/notation';
 
 /** Настройки игры (UX/UI §6). В v1.0 живут только в localStorage. */
@@ -14,16 +15,20 @@ export interface GameSettings {
   notation?: NotationStyle;
   /** Показывать координаты a–h и 1–8 на доске (CHE-113). По умолчанию вкл. */
   showCoords?: boolean;
+  /** Набор фигур: 'master-hall' (2.5D Зал Мастера) или 'cburnett' (классические) (CHE-115). */
+  pieceSet?: PieceSetId;
 }
 
 interface SettingsState extends GameSettings {
   notation: NotationStyle;
   showCoords: boolean;
+  pieceSet: PieceSetId;
   setShowMoves: (on: boolean) => void;
   setAutoQueen: (on: boolean) => void;
   setPremoves: (on: boolean) => void;
   setNotation: (notation: NotationStyle) => void;
   setShowCoords: (on: boolean) => void;
+  setPieceSet: (pieceSet: PieceSetId) => void;
   setSettings: (s: GameSettings) => void;
 }
 
@@ -34,6 +39,7 @@ export const DEFAULT_SETTINGS: Required<GameSettings> = {
   premoves: false,
   notation: 'figurine',
   showCoords: true,
+  pieceSet: 'master-hall',
 };
 
 export const useSettings = create<SettingsState>()(
@@ -45,19 +51,21 @@ export const useSettings = create<SettingsState>()(
       setPremoves: (premoves) => set({ premoves }),
       setNotation: (notation) => set({ notation }),
       setShowCoords: (showCoords) => set({ showCoords }),
-      setSettings: ({ showMoves, autoQueen, premoves, notation, showCoords }) =>
+      setPieceSet: (pieceSet) => set({ pieceSet }),
+      setSettings: ({ showMoves, autoQueen, premoves, notation, showCoords, pieceSet }) =>
         set((s) => ({
           showMoves,
           autoQueen,
           premoves,
           notation: notation ?? s.notation,
           showCoords: showCoords ?? s.showCoords,
+          pieceSet: pieceSet ?? s.pieceSet,
         })),
     }),
     {
       name: SETTINGS_KEY,
-      // v1: autoQueen, v2: premoves, v3: notation, v4: showCoords.
-      version: 4,
+      // v1: autoQueen, v2: premoves, v3: notation, v4: showCoords, v5: pieceSet.
+      version: 5,
       migrate: (saved) => ({ ...DEFAULT_SETTINGS, ...(saved as Partial<GameSettings>) }),
       storage: createJSONStorage(() => localStorage),
       partialize: (s): Required<GameSettings> => ({
@@ -66,6 +74,7 @@ export const useSettings = create<SettingsState>()(
         premoves: s.premoves,
         notation: s.notation,
         showCoords: s.showCoords,
+        pieceSet: s.pieceSet,
       }),
     },
   ),

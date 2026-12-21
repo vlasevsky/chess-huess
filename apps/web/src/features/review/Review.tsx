@@ -59,7 +59,7 @@ export function ReviewBoardLayer() {
       <div className="rv-layer" data-testid="review-layer" data-rate={rate} data-square={p.to}>
         {v.arrow && <BestArrow from={v.arrow[0]} to={v.arrow[1]} orientation={orientation} />}
         <div className="rv-sq-badge" style={{ left: `${to.col * 12.5}%`, top: `${to.row * 12.5}%` }}>
-          <RateMark key={`${ply}`} rate={rate} mark={v.badge.mark} />
+          <RateMark key={`${ply}`} rate={rate} mark={v.badge.mark} cls={v.classification} />
         </div>
       </div>
     </>
@@ -170,7 +170,7 @@ function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
                   {wCount}
                 </span>
                 <span className="cl">
-                  <RateMark rate={badge.rate} mark={badge.mark} />
+                  <RateMark rate={badge.rate} mark={badge.mark} cls={cls} />
                   {label}
                 </span>
                 <span className={`cb${bCount ? '' : ' zero'}`} data-class={bCount ? cls : undefined}>
@@ -259,7 +259,7 @@ function ReviewChips() {
         const badge = MOVE_BADGE[cls];
         return (
           <button key={cls} type="button" className="rv-chip" data-class={cls} onClick={() => jump(plies)}>
-            <RateMark rate={badge.rate} mark={badge.mark} />
+            <RateMark rate={badge.rate} mark={badge.mark} cls={cls} />
             <span>
               {label} <b>{plies.length}</b>
             </span>
@@ -292,7 +292,7 @@ function ReviewMoveList() {
         onClick={() => useReviewStore.getState().setPly(p.ply)}
       >
         <span>{formatSan(p.san, notation)}</span>
-        {badge && <RateMark rate={badge.rate} mark={badge.mark} />}
+        {badge && a && <RateMark rate={badge.rate} mark={badge.mark} cls={a.classification} />}
       </button>
     );
   };
@@ -418,7 +418,7 @@ function CurrentMove() {
     rate = v.badge.rate;
     body = (
       <>
-        <RateMark rate={v.badge.rate} mark={v.badge.mark} />
+        <RateMark rate={v.badge.rate} mark={v.badge.mark} cls={v.classification} />
         <div className="l1">
           <span className="no">{p.no}</span>
           {formatSan(p.san, notation)}

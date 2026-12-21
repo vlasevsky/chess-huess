@@ -1,12 +1,12 @@
 'use client';
 
-import type { AvatarId, Color } from '@chess/contract';
+import type { AiLevel, AvatarId, Color } from '@chess/contract';
 import { MOVE_BADGE, type Material } from '@chess/chess-core';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useBoardTheme } from '@/components/board/theme';
 import { useBoardStore } from '@/components/board/game/boardStore';
-import { Avatar } from '@/components/profile/Avatar';
-import { CloseIcon, FlipIcon, OrbIcon } from '@/components/ui/icons';
+import { AiAvatar, Avatar } from '@/components/profile/Avatar';
+import { CloseIcon, FlipIcon } from '@/components/ui/icons';
 import { formatClock, LOW_TIME_MS } from '@/features/local/clock';
 import { formatSan } from '@/features/game/notation';
 import { useMoveCheck } from '@/features/moveCheck/moveCheckStore';
@@ -20,6 +20,7 @@ import { useResultView } from './resultView';
  */
 export function PlayerPlate({
   avatar,
+  aiLevel,
   name,
   tag,
   presence,
@@ -31,8 +32,9 @@ export function PlayerPlate({
   pos,
   children,
 }: {
-  /** Аватарка, 'ai' — медальон с хрустальным шаром, null — пустое гнездо. */
+  /** Аватарка, 'ai' — портрет уровня ИИ, null — пустое гнездо. */
   avatar: AvatarId | 'ai' | null | undefined;
+  aiLevel?: AiLevel;
   name: string;
   tag?: string;
   /** Точка «в сети» у онлайн-соперника. */
@@ -49,11 +51,9 @@ export function PlayerPlate({
   return (
     <div className={`plate ${pos}${active ? ' active' : ''}`} data-testid={testId} data-color={color}>
       {avatar === 'ai' ? (
-        <span className="ai-socket" aria-hidden>
-          <OrbIcon />
-        </span>
+        <AiAvatar level={aiLevel ?? 3} size={46} className="ava" />
       ) : (
-        <Avatar id={avatar} size={64} className="ava" />
+        <Avatar id={avatar} size={46} className="ava" />
       )}
       <div className="info">
         <div className="name">

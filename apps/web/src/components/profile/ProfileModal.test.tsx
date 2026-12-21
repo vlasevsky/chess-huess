@@ -48,6 +48,7 @@ describe('модалка профиля', () => {
       premoves: true,
       notation: 'figurine',
       showCoords: true,
+      pieceSet: 'master-hall',
     });
     expect(syncProfile).toHaveBeenCalledWith({ createGuest: false });
     expect(screen.getByRole('button', { name: 'Профиль: Ночная Сова' })).toBeInTheDocument();
