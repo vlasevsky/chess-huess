@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeEngine, SECRET_BEST } from './fakeEngine';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
-vi.mock('@/features/online/api', () => ({
+vi.mock('@/features/online/api', async (original) => ({
+  ...(await original<typeof import('@/features/online/api')>()),
   ApiRequestError: class extends Error {},
   api: { me: vi.fn(), getGame: vi.fn() },
 }));
@@ -20,7 +21,7 @@ import { checkKey, setCheckEngineFactory } from './moveCheckStore';
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1';
 const player = (id: string, displayName: string) => ({ id, username: `guest_${id}`, displayName, avatar: 1 as const, rating: 1200, isGuest: true });
-const profile = (id: string): Profile => ({ id, username: `guest_${id}`, displayName: id, avatar: 1, isGuest: true, avatarUrl: null, rating: 1200, createdAt: '' });
+const profile = (id: string): Profile => ({ id, username: `guest_${id}`, displayName: id, avatar: 1, isGuest: true, email: null, hasPassword: false, hasGoogle: false, avatarUrl: null, rating: 1200, createdAt: '' });
 const game: Game = {
   id: 'g1', mode: 'online', status: 'active', whiteId: 'me', blackId: 'opp',
   white: player('me', 'Я'), black: player('opp', 'Соперник'),
