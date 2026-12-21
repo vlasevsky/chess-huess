@@ -131,6 +131,8 @@ export interface Game {
   inviteCode: string | null;
   /** online: кто предложил ничью и ждёт ответа. */
   drawOfferBy: Color | null;
+  /** online: кто запросил отмену хода и ждёт ответа (CHE-104). */
+  takebackOfferBy?: Color | null;
   /** online, `finished`: кто предложил реванш и ждёт ответа. Для `vs_ai`/`local` всегда `null`. */
   rematchOfferBy: Color | null;
   /** online, `finished`: соперник отказал, реванш в этой партии больше не предлагается. Для `vs_ai`/`local` — `false`. */
@@ -270,6 +272,8 @@ export const isValidDisplayName = (name: string): boolean => {
 
 /** Онлайн: сколько ждём первый ход стороны, потом партия → `aborted`. */
 export const FIRST_MOVE_TIMEOUT_MS = 30_000;
+/** Онлайн: таймаут ожидания ответа соперника на запрос отмены хода (CHE-104/107). */
+export const TAKEBACK_TIMEOUT_MS = 15_000;
 /** Онлайн: сколько живёт партия в `waiting`, потом → `aborted`. */
 export const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 /** Без активности дольше этого игрок `idle`. */
@@ -334,6 +338,15 @@ export interface DrawRequest {
   action: DrawAction;
 }
 /**
+ * Отмена хода в активной онлайн-партии (CHE-104): `offer` — запросить, `accept`/`decline` — ответить,
+ * `cancel` — отозвать свой запрос.
+ */
+export const TAKEBACK_ACTIONS = ['offer', 'accept', 'decline', 'cancel'] as const;
+export type TakebackAction = (typeof TAKEBACK_ACTIONS)[number];
+export interface TakebackRequest {
+  action: TakebackAction;
+}
+/**
  * Реванш в онлайн-партии (`finished`). `offer` повторно — без изменений, встречный `offer` = согласие;
  * `accept`/`decline` — сопернику предложившего, `cancel` — предложившему.
  */
@@ -391,6 +404,7 @@ export interface ApiEndpoints {
   };
   'POST /games/{id}/resign': { req: void; res: Game; errors: 'game_over' };
   'POST /games/{id}/draw': { req: DrawRequest; res: Game; errors: 'no_offer' | 'game_over' };
+  'POST /games/{id}/takeback': { req: TakebackRequest; res: GameWithMoves; errors: 'no_offer' | 'game_over' | 'invalid_params' };
   'POST /games/{id}/rematch': {
     req: RematchRequest;
     res: Game;
@@ -430,6 +444,11 @@ export type GameEvent = (
   | { type: 'draw_offer'; by: Color }
   /** `by` — цвет отклонившего. */
   | { type: 'draw_declined'; by: Color }
+  /** Онлайн-отмена хода (CHE-104): запрос, отзыв, отказ и принятый откат позиции. */
+  | { type: 'takeback_offer'; by: Color }
+  | { type: 'takeback_cancelled'; by: Color }
+  | { type: 'takeback_declined'; by: Color }
+  | { type: 'takeback'; by: Color; game: Game; moves: Move[] }
   | { type: 'game_over'; game: Game }
   | { type: 'presence'; status: { w: PresenceStatus; b: PresenceStatus } }
   /** Реванш (топик законченной партии); `by` — цвет в ней. */

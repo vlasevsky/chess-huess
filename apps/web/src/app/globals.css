@@ -1673,3 +1673,18 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   text-decoration-color: color-mix(in srgb, var(--color-gold-primary) 50%, transparent);
 }
 .about-shell .about-links a:hover { color: var(--color-gold-hover); }
+
+/* Полоска 15-секундного таймера запроса отмены хода в онлайне (CHE-107). */
+.takeback-timer {
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-sunk);
+  margin: 4px 0 8px;
+}
+.takeback-timer i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi));
+  transition: width 100ms linear;
+}
