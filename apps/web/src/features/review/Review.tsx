@@ -2,14 +2,14 @@
 
 import { MOVE_BADGE, type MoveRate } from '@chess/chess-core';
 import type { Color, MoveClass } from '@chess/contract';
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { squareToView } from '@/components/board/game/coords';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AlertIcon, FirstIcon, LastIcon, NextIcon, PrevIcon, RetryIcon, ShareIcon } from '@/components/ui/icons';
 import { analysisAt, CLASS_TOOLTIP, plyVerdict, reviewHeadline, verdictNote, type PlyVerdict, type ReviewPly } from './model';
 import { EvalBar } from './EvalBar';
-import { BestArrow, EvalGraph, formatAccuracy, RateMark, ReviewAvatar, SIDE_NAME, titleOf, useGraphDots, type ReviewPlayer } from './parts';
+import { BestArrow, EvalGraph, formatAccuracy, RateMark, ReviewAvatar, SIDE_NAME, useGraphDots, type ReviewPlayer } from './parts';
 import { useReviewKeys } from './hooks';
 import { useReviewStore } from './reviewStore';
 import { ShareModal } from './ShareModal';
@@ -113,7 +113,22 @@ function MissedMoveCard({ me }: { me: Color | null }) {
   );
 }
 
-/** Сравнение игроков: контрастные плашки точности, титул, 11 классов ходов. Белые слева, чёрные справа. */
+/** Точные русские названия всех 11 классов ходов для карточки текущего хода. */
+const CLASS_LABEL: Record<MoveClass, string> = {
+  brilliant: 'Блестящий',
+  great: 'Великолепный',
+  best: 'Лучший',
+  excellent: 'Отличный',
+  good: 'Хороший',
+  book: 'Книжный',
+  inaccuracy: 'Неточность',
+  miss: 'Промах',
+  mistake: 'Ошибка',
+  blunder: 'Зевок',
+  forced: 'Вынужденный',
+};
+
+/** Сравнение игроков: контрастные плашки точности и 11 классов ходов (без титулов, они — на карточке «Поделиться»). */
 function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
   const status = useReviewStore((s) => s.status);
   const summary = useReviewStore((s) => s.summary);
@@ -144,14 +159,15 @@ function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
             <span className="skel" aria-label="считаем" />
           )}
         </div>
-        {s && <div className="title-chip">«{titleOf(s.title)}»</div>}
       </div>
     );
   };
   return (
     <section className="rv-duel" aria-label="Сравнение игроков">
-      {col('w')}
-      {col('b')}
+      <div className="rv-duel-head">
+        {col('w')}
+        {col('b')}
+      </div>
       {summary && (
         <div className="cats" aria-label="Ходы по категориям: белые — слева, чёрные — справа">
           {CATS.map(({ cls, label }) => {
@@ -265,12 +281,32 @@ function ReviewChips() {
   );
 }
 
-/** Список ходов в разборе со значками классов, синхронизированный с доской и графиком (CHE-102). */
+/** Список ходов в разборе со значками классов, с автопрокруткой к выбранному ходу (CHE-102). */
 function ReviewMoveList() {
   const game = useReviewStore((s) => s.game);
   const analysis = useReviewStore((s) => s.analysis);
   const ply = useReviewStore((s) => s.ply);
   const notation = useSettings((s) => s.notation);
+  const listRef = useRef<HTMLOListElement>(null);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    if (ply <= 0) {
+      el.scrollTop = 0;
+      return;
+    }
+    const cur = el.querySelector<HTMLElement>('[aria-current="step"]');
+    if (!cur) return;
+    const itemTop = cur.offsetTop;
+    const itemBottom = itemTop + cur.offsetHeight;
+    if (itemTop < el.scrollTop) {
+      el.scrollTop = Math.max(0, itemTop - 6);
+    } else if (itemBottom > el.scrollTop + el.clientHeight) {
+      el.scrollTop = itemBottom - el.clientHeight + 6;
+    }
+  }, [ply]);
+
   if (!game || game.plies.length === 0) return null;
   const rows: [ReviewPly, ReviewPly | undefined][] = [];
   for (let i = 0; i < game.plies.length; i += 2) rows.push([game.plies[i]!, game.plies[i + 1]]);
@@ -292,7 +328,7 @@ function ReviewMoveList() {
     );
   };
   return (
-    <ol className="moves rv-moves" aria-label="Ходы в разборе" data-testid="review-moves">
+    <ol ref={listRef} className="moves rv-moves" aria-label="Ходы в разборе" data-testid="review-moves">
       {rows.map(([w, b], i) => (
         <li key={i}>
           <span className="n" aria-hidden>
@@ -382,7 +418,9 @@ function CurrentMove() {
           <div className="l1">
             <span className="no">{p.no}</span>
             {formatSan(p.san, notation)}
-            <span className="word">{v.badge.label}</span>
+            <span className="word" data-class={v.classification}>
+              {CLASS_LABEL[v.classification]}
+            </span>
           </div>
           <div className="l2">
             {v.arrow && v.bestSan ? (
@@ -521,17 +559,18 @@ export function ReviewPanel({
             >
               Начать разбор
             </button>
-          ) : null}
-          <button
-            ref={shareRef}
-            type="button"
-            className={`btn${tab === 'moves' ? ' primary' : ''} block`}
-            disabled={status !== 'done'}
-            onClick={() => useReviewStore.getState().setShareOpen(true)}
-          >
-            <ShareIcon />
-            Поделиться карточкой
-          </button>
+          ) : (
+            <button
+              ref={shareRef}
+              type="button"
+              className="btn primary block"
+              disabled={status !== 'done'}
+              onClick={() => useReviewStore.getState().setShareOpen(true)}
+            >
+              <ShareIcon />
+              Поделиться карточкой
+            </button>
+          )}
           {actions}
         </div>
       </PanelFoot>
