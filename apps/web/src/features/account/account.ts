@@ -1,0 +1,77 @@
+import type { LoginRequest, Profile, RegisterRequest, UpdateProfileRequest } from '@chess/contract';
+import { api, authApi } from '@/features/online/api';
+import { useOnlineStore } from '@/features/online/onlineStore';
+import { DEFAULT_AVATAR, randomGuestName } from '@/features/profile/profile';
+import { PROFILE_KEY, useProfile } from '@/features/profile/profileStore';
+import { inProfileQueue, profileDiff } from '@/features/profile/sync';
+
+/**
+ * Вход, регистрация и выход вместе с локальным профилем (контракт §3, «Источник истины»):
+ * у гостя ник и аватар живут в localStorage, у аккаунта — на сервере.
+ */
+
+/** Пока игрок ждёт соперника или играет онлайн, менять игрока нельзя: партия останется без него. */
+export const useAccountLocked = () => useOnlineStore((s) => s.phase === 'waiting' || s.phase === 'playing');
+
+/** Экран онлайн-партии открыт под прежним игроком: открываем её заново. */
+function reopenGame() {
+  const { gameId, code, open } = useOnlineStore.getState();
+  if (gameId) void open(gameId, code);
+}
+
+const adopt = ({ displayName, avatar }: Profile) => useProfile.getState().setProfile({ displayName, avatar });
+
+/** Новый аккаунт получает ник и аватар гостя. Не вышло — на сервере останутся его значения. */
+async function pushLocal(profile: Profile) {
+  const diff = profileDiff(profile);
+  if (Object.keys(diff).length === 0) return;
+  try {
+    await api.updateMe(diff);
+  } catch (e) {
+    console.warn('Ник и аватар не перенесены в аккаунт', e);
+    adopt(profile);
+  }
+}
+
+export async function register(req: RegisterRequest): Promise<void> {
+  await inProfileQueue(async () => pushLocal((await authApi.register(req)).profile));
+  reopenGame();
+}
+
+export async function login(req: LoginRequest): Promise<void> {
+  await inProfileQueue(async () => adopt((await authApi.login(req)).profile));
+  reopenGame();
+}
+
+/** `true` — аккаунт создан сейчас. */
+export async function signInWithGoogle(idToken: string): Promise<boolean> {
+  const created = await inProfileQueue(async () => {
+    const r = await authApi.google(idToken);
+    if (r.created) await pushLocal(r.profile);
+    else adopt(r.profile);
+    return r.created;
+  });
+  reopenGame();
+  return created;
+}
+
+/** Профиль аккаунта: сначала сервер, потом устройство. Бросает при ошибке. */
+export async function saveAccount(req: UpdateProfileRequest): Promise<void> {
+  if (Object.keys(req).length > 0) adopt(await api.updateMe(req));
+}
+
+/** Выход, а при истёкшей сессии — «продолжить гостем»: на устройстве начинает новый игрок. */
+export function logout(): void {
+  useProfile.getState().setProfile({ displayName: randomGuestName(), avatar: DEFAULT_AVATAR });
+  authApi.logout();
+  reopenGame();
+}
+
+/** Ник и аватар, сохранённые в соседней вкладке (в т. ч. при входе и выходе), видны и здесь. */
+export function watchProfile(): () => void {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === PROFILE_KEY && e.newValue) void useProfile.persist.rehydrate();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => window.removeEventListener('storage', onStorage);
+}

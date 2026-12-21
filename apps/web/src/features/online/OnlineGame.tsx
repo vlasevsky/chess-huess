@@ -32,6 +32,7 @@ import { LOW_TIME_MS } from '@/features/local/clock';
 import { onlineRemaining, serverNow, timeControlText } from './clock';
 import { firstMoveBanner, firstMoveDeadline, type FirstMoveBanner } from './firstMove';
 import { clickSquare, EMPTY_INPUT } from './moveInput';
+import { useAccountDialog } from '@/features/account/accountDialog';
 import { myColor, rulesFor, useOnlineStore } from './onlineStore';
 import { OnlineRematchRow, useRematchBanner, useRematchRedirect } from './Rematch';
 import { subscribeGame, trackActivity } from './socket';
@@ -207,6 +208,7 @@ function LoadingPanel() {
 
 function ErrorPanel() {
   const error = useOnlineStore((s) => s.error) ?? 'network';
+  const expired = error === 'session_expired';
   return (
     <>
       <PanelBody>
@@ -214,15 +216,21 @@ function ErrorPanel() {
         <div className="notice" role="alert">
           <AlertIcon />
           <div>
-            <b>Приглашение не сработало</b>
+            <b>{expired ? 'Нужно войти' : 'Приглашение не сработало'}</b>
             <p>{ERRORS[error] ?? ERRORS.network}</p>
           </div>
         </div>
       </PanelBody>
       <PanelFoot>
-        <Link className="btn primary block" href="/play">
-          Создать свою партию
-        </Link>
+        {expired ? (
+          <button type="button" className="btn primary block" onClick={() => useAccountDialog.getState().openAuth('login')}>
+            Войти снова
+          </button>
+        ) : (
+          <Link className="btn primary block" href="/play">
+            Создать свою партию
+          </Link>
+        )}
         <Link className="btn ghost block" href="/">
           На главную
         </Link>

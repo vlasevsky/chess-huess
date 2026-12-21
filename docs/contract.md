@@ -1,4 +1,4 @@
-# Контракт (черновик v0.7)
+# Контракт (черновик v0.8)
 
 Общий для всех ролей. Изменения — отдельным PR `contract: ...`. Типы дублируются в `packages/contract/src/index.ts` (TS) и в DTO сервера `server/` (Java).
 
@@ -42,6 +42,9 @@ interface Profile {
   avatarUrl: string | null; // задел под загруженные аватары, в v1.0 всегда null
   rating: number;           // по умолчанию 1200
   createdAt: ISODate;
+  email: string | null;     // null у гостя; видит только сам игрок
+  hasPassword: boolean;     // можно войти по почте и паролю
+  hasGoogle: boolean;       // привязан вход через Google
 }
 
 interface Game {
@@ -127,12 +130,15 @@ type MoveClass =
 
 | Метод и путь | Вход | Выход | Ошибки |
 |---|---|---|---|
-| `POST /auth/guest` | — | `AuthTokens` | |
-| `POST /auth/register` | `{ email, password, username }` | `AuthTokens` | `email_taken`, `username_taken`, `invalid_params` |
-| `POST /auth/login` | `{ email, password }` | `AuthTokens` | `invalid_credentials` |
+| `POST /auth/guest` | — | `AuthTokens` | `too_many_requests` |
+| `POST /auth/register` | `{ email, password, username }` | `AuthTokens` | `email_taken`, `username_taken`, `invalid_params`, `too_many_requests` |
+| `POST /auth/login` | `{ email, password }` | `AuthTokens` | `invalid_credentials`, `too_many_requests` |
+| `POST /auth/google` | `{ idToken }` | `GoogleAuthResult` | `invalid_google_token`, `email_taken`, `google_unavailable`, `too_many_requests` |
 | `POST /auth/refresh` | `{ refreshToken }` | `AuthTokens` | `invalid_token` |
+| `POST /auth/logout` | `{ refreshToken }` | — (204) | |
 | `GET  /me` | — | `Profile` | |
-| `PATCH /me` | `{ displayName?, avatar? }` | `Profile` | `invalid_params` |
+| `PATCH /me` | `{ displayName?, avatar?, username? }` | `Profile` | `invalid_params`, `username_taken`, `forbidden` |
+| `POST /me/google` | `{ idToken }` | `Profile` | `invalid_google_token`, `google_taken`, `google_already_linked`, `google_unavailable`, `forbidden` |
 | `POST /games` | `{ mode, aiLevel?, timeControl?, color?: Color \| 'random' }` | `Game` | `invalid_params` |
 | `GET  /games/{id}/invite?code` | — | `InvitePreview` | `not_found` |
 | `POST /games/{id}/join` | `{ inviteCode }` | `Game` | `not_found`, `already_full` |
@@ -151,6 +157,7 @@ type MoveClass =
 
 ```ts
 interface AuthTokens { accessToken: string; refreshToken: string; profile: Profile }
+interface GoogleAuthResult extends AuthTokens { created: boolean } // true — аккаунт создан сейчас (новый или из гостя)
 interface InvitePreview {
   gameId: UUID;
   status: GameStatus;
@@ -182,14 +189,24 @@ interface InvitePreview {
 
 Детали аутентификации:
 - **Гость → аккаунт:** `POST /auth/register` с заголовком `Authorization: Bearer <accessToken гостя>` превращает гостя в обычный аккаунт: тот же `profile.id`, партии сохраняются, старые refresh-токены гостя отзываются. Без заголовка создаётся новый аккаунт.
-- **Валидация** (`invalid_params`): `email` — валидный адрес; `password` — 8–72 символа; `username` — `^[A-Za-z0-9_]{3,20}$`. `email` и `username` уникальны без учёта регистра.
+- **Валидация** (`invalid_params`): `email` — валидный адрес; `password` — 8–72 символа и не больше 72 байт в UTF-8 (предел bcrypt, кириллица занимает по два); `username` — `^[A-Za-z0-9_]{3,20}$`. `email` и `username` уникальны без учёта регистра.
 - **Refresh-токен одноразовый:** каждый `POST /auth/refresh` возвращает новую пару, старый refresh-токен больше не принимается (`invalid_token`).
+- **Вход через Google:** `idToken` — ID-токен Google Identity Services. Сервер проверяет подпись по ключам Google, `iss`, `aud` (наш client ID), срок и `email_verified`; любое несовпадение → `invalid_google_token`. Аккаунт ищется по `sub`, не по почте.
+  - `sub` уже привязан → вход в этот аккаунт, `created: false`. Если запрос пришёл с токеном гостя, гость остаётся отдельным игроком, его онлайн-партии в аккаунт не переходят.
+  - `sub` новый → `created: true`: с токеном гостя гость становится аккаунтом (как при регистрации), без него создаётся новый. `username` сервер выдаёт сам: `player_` и 8 символов `[0-9a-f]`; игрок может сменить его через `PATCH /me`.
+  - `sub` новый, а почта занята аккаунтом с паролем → `email_taken`: почта при регистрации не подтверждается, поэтому автоматической привязки нет. Игрок входит по паролю и привязывает Google из профиля.
+- **Привязка Google:** `POST /me/google` — только для аккаунта, гость → `forbidden`. Почта Google может отличаться от почты аккаунта, `Profile.email` не меняется. Повтор с тем же Google ничего не меняет; этот Google у другого игрока → `google_taken`; у аккаунта уже привязан другой → `google_already_linked`.
+- **Google не настроен или недоступен:** на сервере нет client ID или не удалось получить ключи Google → HTTP 503 `google_unavailable`. Остальные способы входа работают.
+- **Выход:** `POST /auth/logout` отзывает переданный refresh-токен (только это устройство), access-токен доживает свои 15 минут. Неизвестный токен → тоже 204.
+- **Ограничение попыток:** слишком много неудачных входов, регистраций или новых гостей с одного адреса → HTTP 429 `too_many_requests` с заголовком `Retry-After` (секунды). Пороги — деталь сервера (`server/README.md`).
+- **Сбой обновления токена на клиенте:** токены удаляются только при ответе `invalid_token`. Гость тогда начинает заново новым гостем, аккаунт — видит «Войдите снова» и сам в гостя не превращается. Обрыв сети и 5xx токены не трогают.
 - Нет токена, он просрочен или неверен на защищённом эндпоинте → HTTP 401 `unauthorized`. Клиент делает `POST /auth/refresh` и повторяет запрос.
 - Чужая партия отдаётся как `not_found` (её существование не раскрывается).
 
 Профиль гостя:
 - **Поля:** `displayName` — ник для UI: 1–16 символов после trim (считаются символы Unicode, не байты), любые буквы, цифры, пробелы и знаки, без управляющих символов; не уникальный. Сервер хранит его уже обрезанным. По умолчанию при `POST /auth/guest` — «Игрок #NNN», `NNN` — случайное число 100–999. `avatar` — 1 из 3 пресетов, по умолчанию 1.
-- **`PATCH /me`** меняет только переданные поля и возвращает `Profile`. Пустой ник после trim, длиннее 16 символов, `avatar` не из `1 | 2 | 3` или неизвестное поле → `invalid_params`. Клиент вызывает его сразу после входа гостем (переносит ник и аватар из `localStorage`) и при сохранении профиля. На клиенте источник истины — `localStorage`.
+- **`PATCH /me`** меняет только переданные поля и возвращает `Profile`. Пустой ник после trim, длиннее 16 символов, `avatar` не из `1 | 2 | 3` или неизвестное поле → `invalid_params`. `username` меняет только аккаунт (гость → `forbidden`), правила — как при регистрации. Клиент вызывает `PATCH /me` сразу после входа гостем (переносит ник и аватар из `localStorage`) и при сохранении профиля.
+- **Источник истины:** у гостя — `localStorage`, у аккаунта — сервер. После входа в существующий аккаунт клиент берёт ник и аватар из `Profile`, а не наоборот.
 - `username` (`guest_…`) остаётся техническим и в UI не показывается. Фильтра мата в v1.0 нет. При регистрации гостя `displayName` и `avatar` переходят без изменений.
 - Плашки игроков берут `displayName` и `avatar` из `PlayerInfo` (`Game.white`/`Game.black`, `InvitePreview.creator`). Сервер берёт их из текущего профиля, копии в партии нет.
 

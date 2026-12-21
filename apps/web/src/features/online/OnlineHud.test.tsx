@@ -5,7 +5,8 @@ import type { SocketStatus } from './socket';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock('@/components/board/GameBoard', () => ({ GameBoard: () => null }));
-vi.mock('./api', () => ({
+vi.mock('./api', async (original) => ({
+  ...(await original<typeof import('./api')>()),
   ApiRequestError: class extends Error {},
   api: { me: vi.fn(), getGame: vi.fn() },
 }));
@@ -25,7 +26,7 @@ import { OnlineGame } from './OnlineGame';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const NOW = new Date().toISOString();
-const me: Profile = { id: 'me', username: 'guest_me', displayName: 'Я', avatar: 1, isGuest: true, avatarUrl: null, rating: 1200, createdAt: '' };
+const me: Profile = { id: 'me', username: 'guest_me', displayName: 'Я', avatar: 1, isGuest: true, email: null, hasPassword: false, hasGoogle: false, avatarUrl: null, rating: 1200, createdAt: '' };
 const player = (id: string, displayName: string) => ({ id, username: `guest_${id}`, displayName, avatar: 1 as const, rating: 1200, isGuest: true });
 
 function game(over: Partial<Game> = {}): Game {

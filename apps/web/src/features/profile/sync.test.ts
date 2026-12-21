@@ -2,7 +2,7 @@ import type { Profile } from '@chess/contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/features/online/api', () => ({
-  api: { me: vi.fn(), updateMe: vi.fn() },
+  api: { me: vi.fn(), updateMe: vi.fn(), fetchMe: vi.fn() },
   currentAuth: vi.fn(),
 }));
 
@@ -13,7 +13,7 @@ import { profileDiff, syncProfile } from './sync';
 const server: Profile = {
   id: 'u1',
   username: 'guest_u1',
-  isGuest: true,
+  isGuest: true, email: null, hasPassword: false, hasGoogle: false,
   displayName: 'Игрок #555',
   avatar: 1,
   avatarUrl: null,
@@ -54,5 +54,17 @@ describe('синхронизация профиля с сервером (PATCH /
     vi.mocked(currentAuth).mockReturnValue(null);
     await syncProfile({ createGuest: false });
     expect(api.me).not.toHaveBeenCalled();
+  });
+
+  it('аккаунт: берёт профиль с сервера, а не наоборот, и один раз за страницу', async () => {
+    const account: Profile = { ...server, id: 'a1', isGuest: false, email: 'a@example.com', hasPassword: true };
+    vi.mocked(api.me).mockResolvedValue(account);
+    vi.mocked(currentAuth).mockReturnValue({ accessToken: 'a', refreshToken: 'r', profile: account });
+    vi.mocked(api.fetchMe).mockResolvedValue({ ...account, displayName: 'Сова', avatar: 2 });
+    await syncProfile();
+    await syncProfile();
+    expect(api.fetchMe).toHaveBeenCalledTimes(1);
+    expect(api.updateMe).not.toHaveBeenCalled();
+    expect(useProfile.getState()).toMatchObject({ displayName: 'Сова', avatar: 2 });
   });
 });

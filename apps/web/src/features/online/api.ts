@@ -6,8 +6,11 @@ import {
   type DrawAction,
   type Game,
   type GameWithMoves,
+  type GoogleAuthResult,
   type InvitePreview,
+  type LoginRequest,
   type MakeMoveResponse,
+  type RegisterRequest,
   type RematchAction,
   type TakebackAction,
   type TimeControl,
@@ -17,7 +20,8 @@ import {
 import { noteServerNow } from './clock';
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1').replace(/\/$/, '');
-const STORAGE_KEY = 'chess.auth';
+const AUTH_KEY = 'chess.auth';
+const EXPIRED_KEY = 'chess.auth.expired';
 
 /** STOMP-эндпоинт выводится из адреса REST: https://host/api/v1 → wss://host/ws. */
 export function wsUrl(apiUrl = API_URL): string {
@@ -29,28 +33,96 @@ export class ApiRequestError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** Через сколько секунд повторить (`too_many_requests`). */
+    readonly retryAfter: number | null = null,
   ) {
     super(message);
   }
 }
 
+/** Код ошибки контракта; всё, что пришло не от API (обрыв, прокси), — `network`. */
+export const errorCode = (e: unknown): string => (e instanceof ApiRequestError ? e.code : 'network');
+
+/* ── Сессия ── */
+
+export type Session =
+  /** Ещё не играл онлайн: гость появится при первом запросе. */
+  | { status: 'none'; profile: null }
+  | { status: 'guest' | 'account'; profile: Profile }
+  /** Сессия аккаунта сгорела: в гостя сами не превращаем (контракт §3), ждём входа или выхода. */
+  | { status: 'expired'; profile: null };
+
+const NONE: Session = { status: 'none', profile: null };
+const EXPIRED: Session = { status: 'expired', profile: null };
+
 function load(): AuthTokens | null {
   if (typeof localStorage === 'undefined') return null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(AUTH_KEY);
     return raw ? (JSON.parse(raw) as AuthTokens) : null;
   } catch {
     return null;
   }
 }
 
-function save(tokens: AuthTokens | null) {
-  if (tokens) localStorage.setItem(STORAGE_KEY, JSON.stringify(tokens));
-  else localStorage.removeItem(STORAGE_KEY);
-}
+const loadExpired = () => typeof localStorage !== 'undefined' && localStorage.getItem(EXPIRED_KEY) !== null;
 
 let auth: AuthTokens | null = null;
-let pending: Promise<AuthTokens> | null = null;
+let session: Session | null = null;
+let creating: Promise<AuthTokens> | null = null;
+let refreshing: Promise<AuthTokens> | null = null;
+const listeners = new Set<() => void>();
+
+function read(): Session {
+  if (auth) return { status: auth.profile.isGuest ? 'guest' : 'account', profile: auth.profile };
+  return loadExpired() ? EXPIRED : NONE;
+}
+
+function notify() {
+  session = read();
+  for (const l of listeners) l();
+}
+
+function setAuth(tokens: AuthTokens | null, { expired = false } = {}) {
+  auth = tokens;
+  if (tokens) localStorage.setItem(AUTH_KEY, JSON.stringify(tokens));
+  else localStorage.removeItem(AUTH_KEY);
+  if (expired) localStorage.setItem(EXPIRED_KEY, '1');
+  else localStorage.removeItem(EXPIRED_KEY);
+  notify();
+}
+
+/** Текущая сессия; ссылка не меняется, пока не сменилась сама сессия (для `useSyncExternalStore`). */
+export function getSession(): Session {
+  if (!session) {
+    auth ??= load();
+    session = read();
+  }
+  return session;
+}
+
+/** Подписка на вход, выход и смену профиля — и в этой вкладке, и в соседних. */
+export function subscribeSession(listener: () => void): () => void {
+  if (listeners.size === 0) window.addEventListener('storage', onStorage);
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) window.removeEventListener('storage', onStorage);
+  };
+}
+
+function onStorage(e: StorageEvent) {
+  // key === null — хранилище очистили целиком.
+  if (e.key !== null && e.key !== AUTH_KEY && e.key !== EXPIRED_KEY) return;
+  auth = load();
+  notify();
+}
+
+/** Токены, если игрок уже вошёл (в т. ч. гостем); нового гостя не создаёт. */
+export function currentAuth(): AuthTokens | null {
+  auth ??= load();
+  return auth;
+}
 
 async function raw<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
   const headers: Record<string, string> = {};
@@ -64,12 +136,22 @@ async function raw<T>(method: string, path: string, body?: unknown, token?: stri
   // Сдвиг часов от сервера — по каждому ответу, и успешному, и с ошибкой (контракт §3).
   noteServerNow(res.headers?.get(SERVER_NOW_HEADER));
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
   if (!res.ok) {
-    const err = (data as ApiError | null)?.error;
-    throw new ApiRequestError(res.status, err?.code ?? 'network', err?.message ?? res.statusText);
+    let err: ApiError['error'] | undefined;
+    try {
+      err = (JSON.parse(text) as ApiError | null)?.error;
+    } catch {
+      // Ответ прокси, а не API.
+    }
+    const retryAfter = Number(res.headers?.get('Retry-After') ?? NaN);
+    throw new ApiRequestError(
+      res.status,
+      err?.code ?? 'network',
+      err?.message ?? res.statusText,
+      Number.isFinite(retryAfter) ? retryAfter : null,
+    );
   }
-  return data as T;
+  return (text ? JSON.parse(text) : null) as T;
 }
 
 /** Срок access-токена (сек, epoch) из payload JWT. */
@@ -82,78 +164,121 @@ export function tokenExpiry(token: string): number {
   }
 }
 
+const sessionExpired = () => new ApiRequestError(401, 'session_expired', 'Сессия закончилась. Войдите в аккаунт снова.');
+
 /** Вход гостем при первом визите; токены живут в localStorage. */
 export function ensureAuth(): Promise<AuthTokens> {
-  auth ??= load();
-  if (auth) return Promise.resolve(auth);
-  pending ??= raw<AuthTokens>('POST', '/auth/guest').then((t) => {
-    auth = t;
-    save(t);
-    pending = null;
-    return t;
-  });
-  return pending;
+  const current = currentAuth();
+  if (current) return Promise.resolve(current);
+  if (loadExpired()) return Promise.reject(sessionExpired());
+  creating ??= raw<AuthTokens>('POST', '/auth/guest')
+    .then((t) => {
+      // Пока летел запрос, игрок мог войти в аккаунт: гость уже не нужен.
+      if (auth) return auth;
+      setAuth(t);
+      return t;
+    })
+    .finally(() => {
+      creating = null;
+    });
+  return creating;
 }
 
-async function refresh(): Promise<AuthTokens> {
-  const current = await ensureAuth();
-  pending ??= raw<AuthTokens>('POST', '/auth/refresh', { refreshToken: current.refreshToken })
-    .catch(() => {
-      // Refresh сгорел: начинаем заново гостем.
-      auth = null;
-      save(null);
-      pending = null;
-      return ensureAuth();
-    })
-    .then((t) => {
-      auth = t;
-      save(t);
-      pending = null;
-      return t;
-    });
-  return pending;
+/** Обновление токенов — по одному на все вкладки: refresh-токен одноразовый. */
+function exclusive<T>(run: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  return locks ? (locks.request('chess.auth.refresh', run) as Promise<T>) : run();
+}
+
+/** Новая пара вместо `stale`. Чужую сессию (в соседней вкладке вошли в другой аккаунт) не подсовывает. */
+function refresh(stale: AuthTokens): Promise<AuthTokens> {
+  refreshing ??= exclusive(async () => {
+    const stored = load();
+    if (stored?.refreshToken !== stale.refreshToken) {
+      auth = stored;
+      notify();
+      if (stored?.profile.id === stale.profile.id) return stored;
+      throw new ApiRequestError(401, 'session_changed', 'Вы вошли под другим именем. Повторите действие.');
+    }
+    try {
+      const next = await raw<AuthTokens>('POST', '/auth/refresh', { refreshToken: stale.refreshToken });
+      // Пока летел ответ, игрок вышел или вошёл заново — его выбор важнее.
+      if (load()?.refreshToken === stale.refreshToken) setAuth(next);
+      return next;
+    } catch (e) {
+      // Обрыв сети и 5xx токены не трогают (контракт §3).
+      if (errorCode(e) !== 'invalid_token') throw e;
+      if (load()?.refreshToken !== stale.refreshToken) throw e;
+      if (stale.profile.isGuest) {
+        setAuth(null);
+        return ensureAuth();
+      }
+      setAuth(null, { expired: true });
+      throw sessionExpired();
+    }
+  }).finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+async function fresh(): Promise<AuthTokens> {
+  const t = await ensureAuth();
+  return tokenExpiry(t.accessToken) - Date.now() / 1000 > 60 ? t : refresh(t);
 }
 
 /** Access-токен, живой ещё минимум минуту (для STOMP CONNECT). */
-export async function freshAccessToken(): Promise<string> {
-  const t = await ensureAuth();
-  if (tokenExpiry(t.accessToken) - Date.now() / 1000 > 60) return t.accessToken;
-  return (await refresh()).accessToken;
-}
+export const freshAccessToken = (): Promise<string> => fresh().then((t) => t.accessToken);
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const t = await ensureAuth();
   try {
     return await raw<T>(method, path, body, t.accessToken);
   } catch (e) {
-    if (e instanceof ApiRequestError && e.status === 401) {
-      const next = await refresh();
+    if (e instanceof ApiRequestError && e.status === 401 && e.code === 'unauthorized') {
+      const next = await refresh(t);
       return raw<T>(method, path, body, next.accessToken);
     }
     throw e;
   }
 }
 
-/** Токены, если гость уже вошёл; нового гостя не создаёт. */
-export function currentAuth(): AuthTokens | null {
-  auth ??= load();
-  return auth;
+/** Вход и регистрация. С токеном гостя сервер превращает его в аккаунт: тот же id, партии сохраняются. */
+async function signIn<T extends AuthTokens>(path: string, body: unknown, { asGuest }: { asGuest: boolean }): Promise<T> {
+  const guest = asGuest && currentAuth()?.profile.isGuest ? await fresh() : null;
+  const tokens = await raw<T>('POST', path, body, guest?.accessToken).catch(async (e: unknown) => {
+    // Часы устройства отстают: токен гостя уже просрочен, хотя здесь казался живым.
+    if (!guest || errorCode(e) !== 'unauthorized') throw e;
+    return raw<T>('POST', path, body, (await refresh(guest)).accessToken);
+  });
+  setAuth({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, profile: tokens.profile });
+  return tokens;
 }
 
-/** Запоминает свежий профиль рядом с токенами (после `PATCH /me`). */
-function rememberProfile(profile: Profile) {
-  if (!auth) return;
-  auth = { ...auth, profile };
-  save(auth);
+export const authApi = {
+  register: (req: RegisterRequest) => signIn<AuthTokens>('/auth/register', req, { asGuest: true }),
+  login: (req: LoginRequest) => signIn<AuthTokens>('/auth/login', req, { asGuest: false }),
+  google: (idToken: string) => signIn<GoogleAuthResult>('/auth/google', { idToken }, { asGuest: true }),
+  /** Выход с этого устройства. Без сети токен на сервере доживёт свой срок, но здесь его уже нет. */
+  logout: () => {
+    const refreshToken = currentAuth()?.refreshToken;
+    setAuth(null);
+    if (refreshToken) void raw<null>('POST', '/auth/logout', { refreshToken }).catch(() => {});
+  },
+};
+
+/** Запоминает свежий профиль рядом с токенами (после `GET` и `PATCH /me`). */
+function rememberProfile(profile: Profile): Profile {
+  if (auth?.profile.id === profile.id) setAuth({ ...auth, profile });
+  return profile;
 }
 
 export const api = {
+  /** Профиль из последнего ответа сервера, без запроса. */
   me: () => ensureAuth().then((t) => t.profile),
-  updateMe: (req: UpdateProfileRequest) =>
-    request<Profile>('PATCH', '/me', req).then((p) => {
-      rememberProfile(p);
-      return p;
-    }),
+  fetchMe: () => request<Profile>('GET', '/me').then(rememberProfile),
+  updateMe: (req: UpdateProfileRequest) => request<Profile>('PATCH', '/me', req).then(rememberProfile),
+  linkGoogle: (idToken: string) => request<Profile>('POST', '/me/google', { idToken }).then(rememberProfile),
   createOnline: (color: Color | 'random', timeControl: TimeControl | null) =>
     request<Game>('POST', '/games', { mode: 'online', color, timeControl }),
   getGame: (id: string) => request<GameWithMoves>('GET', `/games/${id}`),
@@ -172,5 +297,7 @@ export const api = {
 /** Только для тестов. */
 export function __resetAuth() {
   auth = null;
-  pending = null;
+  session = null;
+  creating = null;
+  refreshing = null;
 }

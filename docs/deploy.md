@@ -20,12 +20,14 @@
    | `PGHOST` `PGPORT` `PGDATABASE` `PGUSER` `PGPASSWORD` | ссылки на Postgres: `${{Postgres.PGHOST}}` и т.д. (кнопка **Add Reference**) |
    | `JWT_SECRET` | случайная строка ≥ 32 символов, например `openssl rand -base64 48` |
    | `CORS_ALLOWED_ORIGINS` | пока `http://localhost:3000`, после шага 2 — домены Vercel |
+   | `GOOGLE_CLIENT_ID` | OAuth client ID из Google Cloud (`….apps.googleusercontent.com`) |
+   | `CLIENT_IP_HEADER` | `X-Real-IP`: без него лимит попыток входа один на всех игроков |
 5. Проверка: `https://<имя>.up.railway.app/actuator/health` → `{"status":"UP"}`.
 
 ## 2. Vercel (веб)
 1. vercel.com → **Sign up / Log in with GitHub** → **Add New → Project** → импорт `chess-huess`.
 2. **Root Directory**: `apps/web`. Framework — Next.js (определится сам), команды сборки не трогать: pnpm и монорепо Vercel понимает по `pnpm-lock.yaml`.
-3. **Environment Variables**: `NEXT_PUBLIC_API_URL` = `https://<имя>.up.railway.app/api/v1`, для Production и Preview.
+3. **Environment Variables**: `NEXT_PUBLIC_API_URL` = `https://<имя>.up.railway.app/api/v1`, для Production и Preview. Туда же `NEXT_PUBLIC_GOOGLE_CLIENT_ID` = тот же client ID, что на Railway; без него кнопка Google скрыта.
 4. **Deploy**. Прод-домен будет `https://chess-huess.vercel.app` (или с суффиксом, если имя занято).
 5. Превью PR: Vercel сам комментирует ссылку в каждом PR. `apps/web/vercel.json` пропускает сборку, если PR не трогает веб и его зависимости (`turbo-ignore`).
 
@@ -38,8 +40,15 @@ CORS_ALLOWED_ORIGINS=https://chess-huess.vercel.app,https://chess-huess-*-<scope
 
 Сервер принимает `*` в origin (Spring `allowedOriginPatterns`), так что превью всех веток работают без правок.
 
+## 4. Вход через Google
+Google Cloud → **Google Auth Platform → Clients** → клиент типа Web application:
+- **Authorized JavaScript origins**: `https://chess-huess.vercel.app`, `http://localhost` и `http://localhost:3000`. Маски Google не принимает, поэтому на превью Vercel кнопка Google не работает, пока адрес превью не добавлен руками.
+- Redirect URI и client secret не нужны: вход идёт через Google Identity Services, сервер проверяет ID-токен по открытым ключам.
+- **Audience → Publish app**, иначе войдут только тестовые пользователи.
+
 ## Переменные окружения — сводка
 | Где | Переменная | Назначение |
 |---|---|---|
 | Vercel | `NEXT_PUBLIC_API_URL` | базовый адрес REST API, с `/api/v1` |
-| Railway | `JWT_SECRET`, `PG*`, `CORS_ALLOWED_ORIGINS`, `PORT` (Railway задаёт сам) | см. `server/README.md` |
+| Vercel | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | client ID для кнопки Google |
+| Railway | `JWT_SECRET`, `PG*`, `CORS_ALLOWED_ORIGINS`, `GOOGLE_CLIENT_ID`, `CLIENT_IP_HEADER`, `PORT` (Railway задаёт сам) | см. `server/README.md` |

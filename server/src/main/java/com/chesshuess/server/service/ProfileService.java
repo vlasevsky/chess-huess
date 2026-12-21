@@ -4,6 +4,7 @@ import com.chesshuess.server.domain.User;
 import com.chesshuess.server.repository.UserRepository;
 import java.time.Clock;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.random.RandomGenerator;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,10 @@ public class ProfileService {
     public static final int DISPLAY_NAME_MAX = 16;
     public static final int AVATAR_MIN = 1;
     public static final int AVATAR_MAX = 3;
+
+    public static final String USERNAME_PATTERN = "^[A-Za-z0-9_]{3,20}$";
+
+    private static final Pattern USERNAME = Pattern.compile(USERNAME_PATTERN);
 
     private final UserRepository users;
     private final Clock clock;
@@ -51,14 +56,30 @@ public class ProfileService {
      * {@code PATCH /me}: меняет только переданные (не {@code null}) поля.
      */
     @Transactional
-    public User update(UUID userId, String displayName, Integer avatar) {
+    public User update(UUID userId, String displayName, Integer avatar, String username) {
         String name = displayName == null ? null : normalizeDisplayName(displayName);
         if (avatar != null && (avatar < AVATAR_MIN || avatar > AVATAR_MAX)) {
             throw invalid("avatar must be one of 1, 2, 3");
         }
         User user = users.findById(userId).orElseThrow(ApiException::unauthorized);
+        if (username != null) {
+            rename(user, username);
+        }
         user.updateProfile(name, avatar, clock.instant());
         return users.saveAndFlush(user);
+    }
+
+    private void rename(User user, String username) {
+        if (user.isGuest()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "forbidden", "Guests cannot change username");
+        }
+        if (!USERNAME.matcher(username).matches()) {
+            throw invalid("username must match " + USERNAME_PATTERN);
+        }
+        if (users.existsByUsernameExcept(username, user.getId())) {
+            throw new ApiException(HttpStatus.CONFLICT, "username_taken", "Username is already taken");
+        }
+        user.rename(username, clock.instant());
     }
 
     static ApiException invalid(String message) {

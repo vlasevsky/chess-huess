@@ -2,3 +2,7 @@
 app:
   jwt:
     secret: local-dev-secret-not-for-production-0123456789
+  # e2e и разработка идут с одного адреса.
+  rate-limit:
+    register-per-ip: { max: 100000, window: 1h }
+    guest-per-ip: { max: 100000, window: 1h }

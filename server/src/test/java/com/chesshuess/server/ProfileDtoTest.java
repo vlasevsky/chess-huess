@@ -24,7 +24,7 @@ class ProfileDtoTest {
         JsonNode node = mapper.valueToTree(ProfileDto.from(u));
         assertThat(node.fieldNames()).toIterable()
                 .containsExactlyInAnyOrder("id", "username", "isGuest", "displayName", "avatar", "avatarUrl", "rating",
-                        "createdAt");
+                        "createdAt", "email", "hasPassword", "hasGoogle");
         assertThat(node.path("displayName").asText()).isEqualTo("Игрок #123");
         assertThat(node.path("avatar").asInt()).isEqualTo(1);
         assertThat(node.path("createdAt").asText()).isEqualTo("2026-12-10T12:00:00Z");
