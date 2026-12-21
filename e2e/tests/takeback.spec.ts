@@ -23,7 +23,7 @@ test('отмена хода вдвоём (Pass & Play) откатывает по
   await play(page, 'e2e4');
   await expect(square(page, 'e4')).toHaveAccessibleName('e4, белая пешка');
   await page.getByRole('button', { name: 'Отменить' }).click();
-  await page.getByRole('button', { name: 'Да' }).click();
+  await page.getByRole('button', { name: 'Да', exact: true }).click();
   await expect(square(page, 'e2')).toHaveAccessibleName('e2, белая пешка');
 });
 
