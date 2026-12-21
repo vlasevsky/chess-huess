@@ -1,9 +1,13 @@
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { AccountDialogs } from '@/components/account/AccountDialogs';
+import { watchProfile } from '@/features/account/account';
+import { useAccountDialog } from '@/features/account/accountDialog';
+import { useSession } from '@/features/account/useSession';
 import { useProfile } from '@/features/profile/profileStore';
+import { syncProfile } from '@/features/profile/sync';
 import { Avatar } from './Avatar';
-import { ProfileModal } from './ProfileModal';
 
 const noop = () => () => {};
 /** true только в браузере: профиль живёт в localStorage, на сервере его нет (иначе расхождение гидрации). */
@@ -14,25 +18,32 @@ export const useIsClient = () =>
     () => false,
   );
 
-/** Аватар гостя в шапке панели: компактная круглая кнопка, ник и настройки внутри модалки профиля. */
+/** Аватар игрока в шапке панели: компактная круглая кнопка; ник, аккаунт и настройки — в модалке профиля. */
 export function GuestBadge() {
   const name = useProfile((s) => s.displayName);
   const avatar = useProfile((s) => s.avatar);
   const client = useIsClient();
-  const [open, setOpen] = useState(false);
+  const { status, profile } = useSession();
+  const expired = status === 'expired';
+  const accountId = status === 'account' ? profile.id : null;
+  useEffect(watchProfile, []);
+  // Аккаунт: ник и аватар могли поменять на другом устройстве.
+  useEffect(() => {
+    if (accountId) void syncProfile({ createGuest: false });
+  }, [accountId]);
   return (
     <>
       <button
         type="button"
-        className="guest guest-icon"
+        className={`guest guest-icon${expired ? ' alert' : ''}`}
         aria-haspopup="dialog"
-        aria-label={client ? `Профиль: ${name}` : 'Профиль'}
+        aria-label={client ? `Профиль: ${name}${expired ? ', войдите снова' : ''}` : 'Профиль'}
         title={client ? `${name} — профиль и настройки` : 'Профиль и настройки'}
-        onClick={() => setOpen(true)}
+        onClick={() => useAccountDialog.getState().openProfile()}
       >
         <Avatar id={client ? avatar : 1} size={34} />
       </button>
-      {open && <ProfileModal onClose={() => setOpen(false)} />}
+      <AccountDialogs />
     </>
   );
 }
