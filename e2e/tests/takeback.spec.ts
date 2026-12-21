@@ -22,7 +22,9 @@ test('отмена хода вдвоём (Pass & Play) откатывает по
   await page.getByRole('button', { name: 'Начать партию' }).click();
   await play(page, 'e2e4');
   await expect(square(page, 'e4')).toHaveAccessibleName('e4, белая пешка');
-  await page.getByRole('button', { name: 'Отменить' }).click();
+  await page.getByRole('button', { name: 'Отменить ход' }).click();
+  // Вдвоём отмену подтверждает соперник: «Чёрные, разрешаете отменить ход?» → «Да».
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Да' }).click();
   await expect(square(page, 'e2')).toHaveAccessibleName('e2, белая пешка');
 });
 
