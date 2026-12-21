@@ -137,7 +137,7 @@ function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
             )}
           </div>
         </div>
-        <div className={`rv-acc-pill ${c}`} aria-label={`Точность · ${SIDE_NAME[c]}`}>
+        <div className={`acc rv-acc-pill ${c}`} aria-label={`Точность · ${SIDE_NAME[c]}`}>
           {s ? (
             <>
               {formatAccuracy(s.accuracy)}
