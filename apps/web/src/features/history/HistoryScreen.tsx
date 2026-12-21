@@ -1,9 +1,12 @@
 'use client';
 
+import type { Color } from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useBoardStore } from '@/components/board/game/boardStore';
+import { PlayerPlate } from '@/components/game/Match';
+import { useMaterial } from '@/components/game/Material';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { BackIcon } from '@/components/ui/icons';
 import {
@@ -14,7 +17,7 @@ import {
   type HistoryEntry,
 } from './historyStore';
 import { buildReviewGame } from '@/features/review/model';
-import { useReviewScene } from '@/features/review/hooks';
+import { useReviewFen, useReviewScene } from '@/features/review/hooks';
 import { ReviewBoardLayer, ReviewPanel } from '@/features/review/Review';
 import { useReviewStore } from '@/features/review/reviewStore';
 
@@ -33,64 +36,103 @@ function formatDate(iso: string): string {
   }
 }
 
+function useHistoryReviewPlates(entry: HistoryEntry) {
+  const fen = useReviewFen(entry.initialFen);
+  const material = useMaterial(fen, entry.initialFen);
+  const oppColor: Color = entry.me === 'w' ? 'b' : 'w';
+  const opp = oppColor === 'w' ? entry.white : entry.black;
+  const mine = entry.me === 'w' ? entry.white : entry.black;
+  const oppAvatar = typeof opp.avatar === 'object' ? 'ai' : opp.avatar;
+  const oppAiLevel = typeof opp.avatar === 'object' ? opp.avatar.aiLevel : undefined;
+  const myAvatar = typeof mine.avatar === 'object' ? 'ai' : mine.avatar;
+  const myAiLevel = typeof mine.avatar === 'object' ? mine.avatar.aiLevel : undefined;
+  return {
+    top: (
+      <PlayerPlate
+        avatar={oppAvatar}
+        aiLevel={oppAiLevel}
+        name={opp.name}
+        active={false}
+        color={oppColor}
+        material={material}
+        pos="top"
+      />
+    ),
+    bottom: (
+      <PlayerPlate
+        avatar={myAvatar}
+        aiLevel={myAiLevel}
+        name={mine.name}
+        tag="вы"
+        active={false}
+        color={entry.me}
+        material={material}
+        pos="bottom"
+      />
+    ),
+  };
+}
+
+function HistoryReviewView({ entry, onBack }: { entry: HistoryEntry; onBack: () => void }) {
+  useReviewScene();
+
+  useEffect(() => {
+    const game = buildReviewGame(`hist-${entry.id}`, entry.ucis, entry.result, entry.endReason, entry.initialFen);
+    const store = useReviewStore.getState();
+    store.prepare(game);
+    store.openReview();
+    return () => {
+      useReviewStore.getState().reset();
+    };
+  }, [entry]);
+
+  const plates = useHistoryReviewPlates(entry);
+
+  return (
+    <AppShell
+      board={
+        <>
+          <GameBoard orientation={entry.me} />
+          <ReviewBoardLayer />
+        </>
+      }
+      top={plates.top}
+      bottom={plates.bottom}
+      panelLabel="Разбор партии из истории"
+      panel={
+        <ReviewPanel
+          players={{
+            w: { name: entry.white.name, avatar: entry.white.avatar },
+            b: { name: entry.black.name, avatar: entry.black.avatar },
+          }}
+          me={entry.me}
+          meta={entry.meta}
+          actions={
+            <button type="button" className="btn block" onClick={onBack}>
+              <BackIcon />
+              К истории партий
+            </button>
+          }
+        />
+      }
+    />
+  );
+}
+
 /** Экран «История партий»: список сыгранных игр, клик сразу открывает полноценный разбор партии. */
 export function HistoryScreen() {
   const entries = useSyncExternalStore(subscribeHistory, getHistorySnapshot, getServerHistorySnapshot);
   const [selected, setSelected] = useState<HistoryEntry | null>(null);
-  useReviewScene();
 
   useEffect(() => {
-    if (!selected) {
-      useReviewStore.getState().reset();
-      const board = useBoardStore.getState();
-      board.setOnSquare(null);
-      board.loadMoves([]);
-    }
-    return () => {
-      useReviewStore.getState().reset();
-    };
+    if (selected) return;
+    const board = useBoardStore.getState();
+    board.setOnSquare(null);
+    board.loadMoves([]);
   }, [selected]);
 
-  const openEntry = (entry: HistoryEntry) => {
-    const game = buildReviewGame(`hist-${entry.id}`, entry.ucis, entry.result, entry.endReason, entry.initialFen);
-    useReviewStore.getState().prepare(game);
-    useReviewStore.getState().openReview();
-    setSelected(entry);
-  };
-
-  const closeReview = () => {
-    useReviewStore.getState().reset();
-    setSelected(null);
-  };
-
   if (selected) {
-    return (
-      <AppShell
-        board={
-          <>
-            <GameBoard orientation={selected.me} />
-            <ReviewBoardLayer />
-          </>
-        }
-        panelLabel="Разбор партии из истории"
-        panel={
-          <ReviewPanel
-            players={{
-              w: { name: selected.white.name, avatar: selected.white.avatar },
-              b: { name: selected.black.name, avatar: selected.black.avatar },
-            }}
-            me={selected.me}
-            meta={selected.meta}
-            actions={
-              <button type="button" className="btn block" onClick={closeReview}>
-                <BackIcon />
-                К истории партий
-              </button>
-            }
-          />
-        }
-      />
-    );
+    return <HistoryReviewView entry={selected} onBack={() => setSelected(null)} />;
   }
 
   return (
@@ -122,7 +164,7 @@ export function HistoryScreen() {
                   const opp = e.me === 'w' ? e.black : e.white;
                   return (
                     <li key={e.id}>
-                      <button type="button" className="hist-item" onClick={() => openEntry(e)}>
+                      <button type="button" className="hist-item" onClick={() => setSelected(e)}>
                         <span className={`hist-res ${out.cls}`}>{out.label}</span>
                         <div className="hist-main">
                           <b>

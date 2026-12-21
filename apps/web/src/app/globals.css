@@ -1946,22 +1946,6 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .hist-main small { font-size: 13px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hist-go { font-size: 20px; color: var(--fg-faint); }
 
-.puzzle-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border-radius: var(--radius-m);
-  background: var(--surface-2);
-  border: 1px solid rgba(226, 191, 106, 0.22);
-}
-.puzzle-meta { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--fg-muted); }
-.puzzle-meta b { color: var(--gold-hi); }
-.puzzle-prev { margin: 0; font-size: 15px; color: var(--fg); line-height: 1.4; }
-.puzzle-feedback { margin: 0; padding: 8px 10px; border-radius: var(--radius-s); font-size: 14px; background: var(--surface-sunk); color: var(--fg-muted); }
-.puzzle-feedback.ok { background: rgba(111, 191, 115, 0.16); color: #a7e8aa; border: 1px solid rgba(111, 191, 115, 0.4); }
-.puzzle-feedback.err { background: rgba(229, 96, 74, 0.16); color: #f7a799; border: 1px solid rgba(229, 96, 74, 0.4); }
-
 /* Быстрые реакции в онлайне: панель чипов и всплывающее облачко у плашки игрока. */
 .react-bar { display: flex; flex-wrap: wrap; gap: 5px; }
 .react-chip {
