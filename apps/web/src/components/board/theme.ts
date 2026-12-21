@@ -56,7 +56,7 @@ export const MASTER_HALL_BOARD: BoardLayer = {
 /** Кастомный векторный сет фигур «Зал Мастера» (CHE-115): слоновая кость и обсидиан с чётким контуром. */
 export const MASTER_HALL_PIECES: PieceSet = {
   id: 'master-hall',
-  src: (color, kind) => `/assets/pieces/master-hall/${color}${kind.toUpperCase()}.svg`,
+  src: (color, kind) => `/assets/pieces/master-hall/${color}${kind.toUpperCase()}.svg?v=2`,
 };
 
 /** Открытый сет cburnett (лицензия — apps/web/public/assets/LICENSES.md). Остаётся в настройках как «Классические фигуры». */

@@ -6,7 +6,8 @@ import { useEffect, useMemo } from 'react';
 import { useBoardStore, type BoardMark } from '@/components/board/game/boardStore';
 import { LensIcon } from '@/components/ui/icons';
 import { useReviewStore } from '@/features/review/reviewStore';
-import { FREE_CHECKS, useMoveCheck, type CheckSlot } from './moveCheckStore';
+import { useBrainStore } from '@/features/shop/brainStore';
+import { CHECK_COST_BRAINS, useMoveCheck, type CheckSlot } from './moveCheckStore';
 
 /** Ход партии: проверке нужен только UCI. */
 export interface CheckableMove {
@@ -127,21 +128,27 @@ export function MoveCheckSlot({
     return g.fen();
   }, [initialFen, moves, ply]);
 
-  const used = slot?.result != null;
+  const brains = useBrainStore((s) => s.balance);
+  const checkedThisPly = slot?.result?.ply === ply && ply >= 0;
   const checking = slot?.checking === true;
-  const failed = !used && !checking && slot?.failedPly === ply && ply >= 0;
-  const ready = !!gameId && !!side && ply >= 0 && fenBefore !== null && !used && !checking;
+  const failed = !checkedThisPly && !checking && slot?.failedPly === ply && ply >= 0;
+  const canAfford = brains >= CHECK_COST_BRAINS;
+  const ready = !!gameId && !!side && ply >= 0 && fenBefore !== null && !checkedThisPly && !checking;
 
   const onClick = () => {
     if (!ready || !side || fenBefore === null) return;
+    if (!canAfford) {
+      useBrainStore.getState().setShopOpen(true);
+      return;
+    }
     void useMoveCheck.getState().check(side, { fenBefore, uci: moves[ply]!.uci, ply });
   };
 
-  const usedBadge = slot?.result ? MOVE_BADGE[slot.result.cls] : null;
-  const note = used
-    ? 'Полный разбор откроется после партии.'
-    : failed
-      ? 'Не удалось проверить, попробуйте ещё раз.'
+  const usedBadge = slot?.result && badgeVisible(slot.result.ply, moves.length) ? MOVE_BADGE[slot.result.cls] : null;
+  const note = failed
+    ? 'Не удалось проверить, попробуйте ещё раз.'
+    : !canAfford && ply >= 0
+      ? 'Не хватает мозгов — нажмите, чтобы пополнить.'
       : ply < 0
         ? waitText
         : null;
@@ -160,7 +167,16 @@ export function MoveCheckSlot({
           {checking ? <span className="spin" aria-hidden /> : <LensIcon />}
           {checking ? 'Проверяем…' : 'Проверить ход'}
         </span>
-        <span className="cnt">{used ? 'Использовано' : `${FREE_CHECKS} за партию`}</span>
+        <span className="cnt review-brain-cost">
+          {checkedThisPly ? (
+            'Проверено'
+          ) : (
+            <>
+              <img src="/assets/theme/monsters/brain-icon.png" alt="" width={18} height={18} draggable={false} />
+              {CHECK_COST_BRAINS}
+            </>
+          )}
+        </span>
       </button>
       {usedBadge && (
         <p className="review-note" data-testid="move-check-verdict">

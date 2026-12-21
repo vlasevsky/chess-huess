@@ -1,20 +1,20 @@
 import { AI_LEVEL_NAMES, type AiLevel, type AvatarId } from '@chess/contract';
 import { AVATARS } from '@/features/profile/profile';
 
-/** Портреты-монстрики аватаров (1..3). */
+/** Портреты-монстрики аватаров (1..3, ?v=2 для сброса кэша CDN). */
 export const AVATAR_SRC: Record<AvatarId, string> = {
-  1: '/assets/theme/monsters/avatar-1.svg',
-  2: '/assets/theme/monsters/avatar-2.svg',
-  3: '/assets/theme/monsters/avatar-3.svg',
+  1: '/assets/theme/monsters/avatar-1.svg?v=2',
+  2: '/assets/theme/monsters/avatar-2.svg?v=2',
+  3: '/assets/theme/monsters/avatar-3.svg?v=2',
 };
 
 /** 5 портретов-монстриков уровней ИИ (1 — Ученик в каске … 5 — Архимаг). */
 export const AI_AVATAR_SRC: Record<AiLevel, string> = {
-  1: '/assets/theme/monsters/ai-1.svg',
-  2: '/assets/theme/monsters/ai-2.svg',
-  3: '/assets/theme/monsters/ai-3.svg',
-  4: '/assets/theme/monsters/ai-4.svg',
-  5: '/assets/theme/monsters/ai-5.svg',
+  1: '/assets/theme/monsters/ai-1.svg?v=2',
+  2: '/assets/theme/monsters/ai-2.svg?v=2',
+  3: '/assets/theme/monsters/ai-3.svg?v=2',
+  4: '/assets/theme/monsters/ai-4.svg?v=2',
+  5: '/assets/theme/monsters/ai-5.svg?v=2',
 };
 
 /** Портрет аватара гостя. `id` вне 1..3 — нейтральный пустой круг. */

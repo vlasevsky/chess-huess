@@ -41,18 +41,30 @@ export const BRAIN_PACKS: readonly BrainPack[] = [
 
 interface BrainState {
   balance: number;
+  shopOpen: boolean;
   addBrains: (amount: number) => void;
+  /** Списать `amount` мозгов. Возвращает false, если баланса не хватает. */
+  spendBrains: (amount: number) => boolean;
+  setShopOpen: (open: boolean) => void;
 }
 
 export const useBrainStore = create<BrainState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       balance: 100,
+      shopOpen: false,
       addBrains: (amount) => set((s) => ({ balance: s.balance + amount })),
+      spendBrains: (amount) => {
+        if (get().balance < amount) return false;
+        set((s) => ({ balance: s.balance - amount }));
+        return true;
+      },
+      setShopOpen: (shopOpen) => set({ shopOpen }),
     }),
     {
       name: 'chess.brains.v1',
       storage: createJSONStorage(() => localStorage),
+      partialize: (s) => ({ balance: s.balance }),
     },
   ),
 );

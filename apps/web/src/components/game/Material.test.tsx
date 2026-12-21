@@ -19,11 +19,11 @@ describe('PlateMaterial', () => {
       ['play-captured b', 2],
       ['play-captured b', 1],
     ]);
-    expect(white.querySelector('.play-captured img')).toHaveAttribute('src', '/assets/pieces/master-hall/bP.svg');
+    expect(white.querySelector('.play-captured img')).toHaveAttribute('src', '/assets/pieces/master-hall/bP.svg?v=2');
     expect(white.querySelector('.play-advantage')).toHaveTextContent('+4');
     const black = screen.getByTestId('material-b');
     expect(black).toHaveAccessibleName('Взято: конь');
-    expect(black.querySelector('.play-captured.w img')).toHaveAttribute('src', '/assets/pieces/master-hall/wN.svg');
+    expect(black.querySelector('.play-captured.w img')).toHaveAttribute('src', '/assets/pieces/master-hall/wN.svg?v=2');
     expect(black.querySelector('.play-advantage')).toBeNull();
     expect(container.querySelectorAll('.play-material')).toHaveLength(2);
   });

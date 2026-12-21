@@ -727,10 +727,10 @@ fieldset.group > legend.label { margin-bottom: 8px; }
 }
 .segment label:hover { color: var(--fg); background: rgba(244, 232, 204, 0.05); }
 .segment label.on { color: var(--fg); font-weight: 700; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--gold-line), 0 2px 6px rgba(0, 0, 0, 0.35); }
-.segment img { width: 22px; height: 22px; }
-.rnd { width: 22px; height: 22px; display: inline-grid; grid-template-columns: 1fr 1fr; border-radius: 50%; overflow: hidden; border: 1.5px solid currentColor; }
-.rnd::before { content: ''; background: #f4e8cc; }
-.rnd::after { content: ''; background: #1c1611; }
+.segment img { width: 24px; height: 24px; }
+.rnd { width: 22px; height: 22px; display: inline-grid; grid-template-columns: 1fr 1fr; border-radius: 50%; overflow: hidden; border: 2px solid #232B3D; }
+.rnd::before { content: ''; background: #FFFFFF; }
+.rnd::after { content: ''; background: #7C4DFF; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips.time { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.9fr); }
 .chip {
@@ -2371,35 +2371,83 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   50% { transform: scale(1.16); }
 }
 
-/* ════════ Ползающие монстры на заднем фоне ════════ */
+/* ════════ Ползающие и шагающие монстры на заднем фоне (реально двигают лапками/ножками) ════════ */
 .board-bg { overflow: hidden; }
 .bg-crawler {
   position: absolute;
   pointer-events: none;
-  opacity: 0.72;
+  opacity: 0.78;
   filter: drop-shadow(0 6px 10px rgba(31, 38, 56, 0.12));
   will-change: transform;
 }
 .bg-crawler-1 {
-  width: 96px;
+  width: 108px;
+  height: 90px;
   bottom: 5%;
-  left: -110px;
+  left: -120px;
   animation: crawl-lr 42s linear infinite;
 }
 .bg-crawler-2 {
-  width: 92px;
+  width: 102px;
+  height: 90px;
   top: 12%;
-  left: -110px;
+  left: -120px;
   animation: crawl-lr-top 54s linear infinite;
   animation-delay: -18s;
 }
 .bg-crawler-3 {
-  width: 90px;
+  width: 98px;
+  height: 94px;
   bottom: 24%;
-  right: -110px;
-  animation: crawl-rl 48s linear infinite;
-  animation-delay: -28s;
+  right: -120px;
+  animation: crawl-rl 46s linear infinite;
+  animation-delay: -26s;
 }
+.cr-leg-a { animation: cr-walk-a 650ms ease-in-out infinite; }
+.cr-leg-b { animation: cr-walk-b 650ms ease-in-out infinite; }
+.cr-tent-a { animation: cr-tent-wave-a 750ms ease-in-out infinite; }
+.cr-tent-b { animation: cr-tent-wave-b 750ms ease-in-out infinite; }
+.cr-step-l { animation: cr-step-a 600ms ease-in-out infinite; }
+.cr-step-r { animation: cr-step-b 600ms ease-in-out infinite; }
+.cr-arm { animation: cr-step-b 600ms ease-in-out infinite; }
+.cr-torso { animation: cr-bob 650ms ease-in-out infinite; }
+.cr-eyes { animation: mp-blink 5.2s ease-in-out infinite; }
+
+@keyframes cr-walk-a {
+  0%, 100% { transform: rotate(-18deg); }
+  50% { transform: rotate(22deg); }
+}
+@keyframes cr-walk-b {
+  0%, 100% { transform: rotate(22deg); }
+  50% { transform: rotate(-18deg); }
+}
+@keyframes cr-tent-wave-a {
+  0%, 100% { transform: rotate(-14deg); }
+  50% { transform: rotate(16deg); }
+}
+@keyframes cr-tent-wave-b {
+  0%, 100% { transform: rotate(16deg); }
+  50% { transform: rotate(-14deg); }
+}
+@keyframes cr-step-a {
+  0%, 100% { transform: rotate(-24deg); }
+  50% { transform: rotate(24deg); }
+}
+@keyframes cr-step-b {
+  0%, 100% { transform: rotate(24deg); }
+  50% { transform: rotate(-24deg); }
+}
+@keyframes cr-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+.review-brain-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 800;
+}
+.review-brain-cost img { width: 18px; height: 18px; object-fit: contain; }
 @keyframes crawl-lr {
   0% { transform: translate(0, 0) rotate(-2deg); }
   25% { transform: translate(32vw, -10px) rotate(3deg); }
