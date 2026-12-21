@@ -7,8 +7,8 @@
 
 :root {
   /* Шрифты подключает next/font (layout.tsx); здесь — подстановка в токены темы. */
-  --font-display: var(--font-alegreya-sc), 'Alegreya SC', Georgia, serif;
-  --font-ui: var(--font-alegreya-sans), 'Alegreya Sans', system-ui, sans-serif;
+  --font-display: var(--font-alegreya-sc), 'Rubik', system-ui, sans-serif;
+  --font-ui: var(--font-alegreya-sans), 'Nunito', system-ui, sans-serif;
 }
 
 /* ════════ База ════════ */
@@ -1986,16 +1986,329 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 }
 .react-chip:hover:not(:disabled) { color: var(--gold-hi); border-color: var(--gold); background: var(--surface-3); }
 .react-chip:disabled { opacity: 0.45; cursor: default; }
+/* ════════ Светлая мультяшно-фабричная тема (референс) + анимации MonsterPiece и PeekingMonsters ════════ */
+
+/* Доска: белая комикс-рамка с бирюзово-фиолетовыми углами и бирюзово-белыми клетками */
+.cb {
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 0 0, #48cbe2 0 38px, #7b52dc 38px 46px, transparent 47px),
+    radial-gradient(circle at 100% 0, #48cbe2 0 38px, #7b52dc 38px 46px, transparent 47px),
+    radial-gradient(circle at 0 100%, #48cbe2 0 38px, #7b52dc 38px 46px, transparent 47px),
+    radial-gradient(circle at 100% 100%, #48cbe2 0 38px, #7b52dc 38px 46px, transparent 47px),
+    #ffffff;
+  border: 3px solid #232b3d;
+  box-shadow: var(--shadow-board);
+}
+.cb-grid {
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid #232b3d;
+}
+.cb-sq.light { background-color: #ffffff; background-image: none !important; }
+.cb-sq.dark { background-color: #38c9e0; background-image: none !important; }
+.cb-sq.light .cb-c-rank, .cb-sq.light .cb-c-file { color: #232b3d; text-shadow: none; }
+.cb-sq.dark .cb-c-rank, .cb-sq.dark .cb-c-file { color: #ffffff; text-shadow: 0 1px 2px rgba(31, 38, 56, 0.35); }
+
+/* Правая панель: чистая белая карточка с тёмной комикс-обводкой */
+.panel {
+  position: relative;
+  overflow: visible;
+  background: #ffffff !important;
+  border: 2.5px solid #232b3d !important;
+  outline: none !important;
+  box-shadow: var(--shadow-panel) !important;
+}
+.panel-head {
+  background: linear-gradient(180deg, #ffffff 0%, #f5fafd 100%);
+  border-bottom: 1.5px solid rgba(35, 43, 61, 0.12);
+  border-radius: 17px 17px 0 0;
+}
+.brand { color: #1f2638 !important; font-weight: 800; letter-spacing: 0.01em; }
+.panel-foot {
+  background: #ffffff;
+  border-top: 1.5px solid rgba(35, 43, 61, 0.12);
+  border-radius: 0 0 17px 17px;
+}
+
+/* Главная жёлтая кнопка с жёлто-чёрными полосками по нижним краям (как на референсе) */
+.btn.primary {
+  position: relative;
+  color: #1f2638 !important;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #ffe564 0%, #f8c63d 100%) !important;
+  border: 2.5px solid #232b3d !important;
+  border-radius: 14px;
+  box-shadow: 0 3px 0 #232b3d !important;
+  overflow: hidden;
+}
+.btn.primary::before,
+.btn.primary::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 38px;
+  height: 7px;
+  background: repeating-linear-gradient(-45deg, #232b3d 0 5px, #f8c63d 5px 10px);
+  pointer-events: none;
+}
+.btn.primary::before { left: 10px; }
+.btn.primary::after { right: 10px; }
+.btn.primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffeb7a 0%, #ffd04f 100%) !important;
+  transform: translateY(-1px);
+}
+.btn.primary:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 #232b3d !important; }
+
+/* Второстепенные кнопки и карточки на светлом фоне */
+.btn:not(.primary):not(.danger):not(.ghost) {
+  background: #ffffff;
+  color: #1f2638;
+  border: 1.5px solid #c5d6e4;
+  box-shadow: 0 2px 0 rgba(35, 43, 61, 0.08);
+}
+.btn:not(.primary):not(.danger):not(.ghost):hover:not(:disabled) {
+  background: #eef7fc;
+  border-color: #26b5ce;
+}
+.btn.danger {
+  background: #fff0f0;
+  color: #c93232;
+  border: 1.5px solid #e89696;
+}
+.btn.danger:hover:not(:disabled) { background: #ffe2e2; border-color: #e24c4b; }
+
+.mode {
+  background: #ffffff;
+  border: 1.5px solid #d2e0ec;
+  border-radius: 14px;
+}
+.mode[aria-checked='true'] {
+  background: linear-gradient(180deg, #f0fbfe 0%, #e5f7fc 100%);
+  border: 2px solid #26b5ce;
+  box-shadow: 0 2px 10px rgba(38, 181, 206, 0.18);
+}
+.medal {
+  background: #e6f7fb;
+  border: 2px solid #26b5ce;
+  color: #1b8da3;
+  box-shadow: none;
+}
+.mode[aria-checked='true'] .medal { background: #d4f3fa; border-color: #1b8da3; }
+
+.level-card {
+  background: #ffffff;
+  border: 1.5px solid #d2e0ec;
+}
+.level-title { color: #1f2638; }
+.level-dot { background: #d8e4ee; border-color: #b4c8d8; }
+.level-dot.on { background: #f8c63d; border-color: #232b3d; }
+
+.segment { background: #edf4f9; border: 1.5px solid #d2e0ec; }
+.segment label.on { background: #ffffff; color: #1f2638; box-shadow: 0 1px 4px rgba(31, 38, 56, 0.12), inset 0 0 0 1.5px #26b5ce; }
+.chip { background: #ffffff; border: 1.5px solid #d2e0ec; color: #506078; }
+.chip.on { background: #e6f7fb; border-color: #26b5ce; color: #1f2638; font-weight: 700; }
+
+/* Плашки игроков, часы и модалки в светлой теме */
+.plate {
+  background: #ffffff !important;
+  border: 2px solid #232b3d !important;
+  box-shadow: 0 4px 12px rgba(31, 38, 56, 0.1) !important;
+}
+.plate.active {
+  border-color: #26b5ce !important;
+  box-shadow: 0 0 0 3px rgba(56, 201, 224, 0.28), 0 4px 12px rgba(31, 38, 56, 0.1) !important;
+}
+.clock {
+  background: #ffffff;
+  color: #1f2638;
+  border: 2px solid #232b3d;
+  box-shadow: 0 3px 0 rgba(35, 43, 61, 0.15);
+}
+.clock.run { background: #fff7d6; border-color: #232b3d; color: #1f2638; }
+.clock.low { background: #ffe2e2; border-color: #e24c4b; color: #b92222; }
+.modal {
+  background: #ffffff !important;
+  border: 2.5px solid #232b3d !important;
+  outline: none !important;
+  box-shadow: 0 24px 60px rgba(31, 38, 56, 0.28) !important;
+}
+.banner {
+  background: #ffffff;
+  color: #1f2638;
+  border: 2px solid #232b3d;
+  box-shadow: 0 8px 20px rgba(31, 38, 56, 0.16);
+}
+.result {
+  background: #ffffff !important;
+  border: 2.5px solid #232b3d !important;
+  color: #1f2638;
+}
+.moves { background: #f4f9fc; border: 1.5px solid #d2e0ec; }
+.moves li:nth-child(even) { background: rgba(38, 181, 206, 0.05); }
+.moves .m.cur, .rv-mv.cur { background: #fff4c2; border-color: #f0b429; color: #1f2638; }
+.rv-moves li.cur-row { background: #ffffff; box-shadow: 0 2px 8px rgba(31, 38, 56, 0.14); }
+.rv-cur { background: #f6fafd; border: 1.5px solid #d2e0ec; }
+.rv-cur-why { color: #c93232; font-weight: 600; }
+.rv-duel { background: #f6fafd; border: 1.5px solid #d2e0ec; box-shadow: none; }
+.rv-acc-pill.w { background: #ffffff; color: #1f2638; border: 2px solid #232b3d; }
+.rv-acc-pill.b { background: #7b52dc; color: #ffffff; border: 2px solid #232b3d; }
+.rv-graph { background: #6b46c8; border: 1.5px solid #232b3d; }
+.rv-graph .gw { fill: #ffffff; opacity: 0.95; }
+.rv-evalbar { background: #5c3dc4; border: 2px solid #232b3d; }
+.rv-evalbar-w { background: #ffffff; }
+.rv-evalbar-lbl.on-w { color: #1f2638; }
+.rv-evalbar-lbl.on-b { color: #ffffff; }
+.rv-tabs { background: #edf4f9; border: 1.5px solid #d2e0ec; }
+.rv-tab.on { background: #ffffff; color: #1f2638; border-color: #26b5ce; }
+.rv-miss-card { background: linear-gradient(180deg, #fff9e0 0%, #fff3c4 100%); border: 1.5px solid #f0b429; }
+.rv-miss-tag { color: #9c6500; }
+.rv-miss-row { background: #ffffff; border-color: #e8d28c; }
+.rv-miss-text b { color: #1f2638; }
+.play-captured.b img { filter: drop-shadow(0 1px 1px rgba(31, 38, 56, 0.2)); }
+.turn-orb { background: #e6f7fb; border: 2px solid #232b3d; box-shadow: none; }
+.review { background: linear-gradient(180deg, #fff9e0 0%, #ffefc0 100%); border: 2px solid #232b3d; color: #1f2638; }
+.review:hover:not(:disabled) { background: linear-gradient(180deg, #fff4c2 0%, #ffe699 100%); }
+.review .cnt { color: #506078; }
+.offer { background: #f4fbfe; border: 1.5px solid #26b5ce; }
+.sound-btn, .guest { background: #f2f8fc; border: 1.5px solid #c5d6e4; color: #1f2638; }
+.sound-btn:hover, .guest:hover { background: #e4f4fb; border-color: #26b5ce; }
+.hist-res.win { background: #e6faec; color: #1e7d41; border-color: #7cd89b; }
+.hist-res.loss { background: #ffeaea; color: #c22e2e; border-color: #f0a1a1; }
+.hist-res.draw { background: #fff6d6; color: #8c6200; border-color: #e8ca6b; }
 .react-bubble {
   display: inline-flex;
   align-items: center;
   padding: 2px 9px;
   margin-left: 6px;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(246, 220, 148, 0.24), rgba(168, 128, 46, 0.28));
-  border: 1px solid var(--gold);
-  color: var(--gold-hi);
+  background: #fff4c2;
+  border: 2px solid #232b3d;
+  color: #1f2638;
   font: 700 13px/1.2 var(--font-ui);
   white-space: nowrap;
   animation: fade-in 160ms ease-out;
+}
+.about-shell { background: #ffffff; border: 2.5px solid #232b3d; }
+
+/* ════════ Анимации живых фигур MonsterPiece (60 FPS, GPU transform) ════════ */
+.cb-piece {
+  display: grid;
+  place-items: center;
+}
+.mp-svg {
+  width: 92%;
+  height: 92%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px rgba(31, 38, 56, 0.22));
+  transition: transform 160ms var(--ease-out);
+}
+.mp-body {
+  transform-origin: 50px 88px;
+  animation: mp-breathe 4.4s ease-in-out infinite;
+  animation-delay: var(--blink-delay, 0s);
+}
+.mp-eyes {
+  animation: mp-blink var(--blink-dur, 5.5s) ease-in-out infinite;
+  animation-delay: var(--blink-delay, 0s);
+}
+.mp-state-selected {
+  transform: translateY(-4px) scale(1.07);
+  filter: drop-shadow(0 8px 10px rgba(31, 38, 56, 0.28));
+}
+.mp-state-check .mp-body {
+  animation: mp-shake 280ms ease-in-out infinite;
+}
+.mp-state-mate .mp-body {
+  animation: none;
+  transform: rotate(78deg) translate(10px, -8px);
+  opacity: 0.82;
+}
+.mp-sweat {
+  animation: mp-sweat-drop 900ms ease-in infinite;
+}
+@keyframes mp-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.08); }
+}
+@keyframes mp-breathe {
+  0%, 100% { transform: scaleX(1) scaleY(1); }
+  50% { transform: scaleX(1.015) scaleY(0.985); }
+}
+@keyframes mp-shake {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  25% { transform: translateX(-2px) rotate(-2.5deg); }
+  75% { transform: translateX(2px) rotate(2.5deg); }
+}
+@keyframes mp-sweat-drop {
+  0% { transform: translateY(-2px); opacity: 0.95; }
+  80% { transform: translateY(7px); opacity: 0.9; }
+  100% { transform: translateY(10px); opacity: 0; }
+}
+
+/* ════════ Выглядывающие монстрики за рамкой доски и панели ════════ */
+.peek-monster {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  transition: transform 260ms var(--ease-out);
+}
+.peek-top {
+  top: -30px;
+  right: 10%;
+  width: 78px;
+  height: 40px;
+  transform: translateY(8px);
+  animation: peek-bob-top 5.5s ease-in-out infinite;
+}
+.peek-top.excited {
+  transform: translateY(-4px) scale(1.06);
+  animation: none;
+}
+.peek-left {
+  left: -26px;
+  bottom: 13%;
+  width: 32px;
+  height: 64px;
+  transform: translateX(5px);
+  animation: peek-bob-left 6s ease-in-out infinite;
+}
+.peek-left.excited {
+  transform: translateX(-4px) rotate(-4deg);
+  animation: none;
+}
+.peek-panel {
+  left: -34px;
+  top: 44px;
+  width: 44px;
+  height: 64px;
+  transform: translateX(6px);
+  animation: peek-bob-panel 6.5s ease-in-out infinite;
+}
+.peek-panel.excited {
+  transform: translateX(-5px) rotate(-5deg);
+  animation: none;
+}
+.peek-eyes {
+  transform-origin: center;
+  animation: mp-blink 5.8s ease-in-out infinite;
+}
+@keyframes peek-bob-top {
+  0%, 100% { transform: translateY(8px); }
+  50% { transform: translateY(3px); }
+}
+@keyframes peek-bob-left {
+  0%, 100% { transform: translateX(5px); }
+  50% { transform: translateX(1px); }
+}
+@keyframes peek-bob-panel {
+  0%, 100% { transform: translateX(6px); }
+  50% { transform: translateX(1px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-body, .mp-eyes, .mp-sweat, .peek-monster, .peek-eyes { animation: none !important; }
 }

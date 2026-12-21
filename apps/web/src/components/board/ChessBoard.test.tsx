@@ -98,10 +98,10 @@ describe('ChessBoard: ввод указателем и слои', () => {
     expect(onSquare).toHaveBeenCalledTimes(1);
   });
 
-  it('фигуры — отдельный слой картинок из набора темы, набор меняется на лету', () => {
+  it('фигуры — отдельный слой, по умолчанию анимированные SVG, набор меняется на лету', () => {
     const { container } = render(<ChessBoard />);
     expect(container.querySelectorAll('.cb-piece')).toHaveLength(32);
-    expect(container.querySelector('[data-piece="wk"] img')).toHaveAttribute('src', '/assets/pieces/master-hall/wK.svg');
+    expect(container.querySelector('[data-piece="wk"] svg.mp-svg')).not.toBeNull();
     act(() => useBoardTheme.getState().setLayer('pieces', { id: 'test', src: (c, k) => `/t/${c}${k}.svg` }));
     expect(container.querySelector('[data-piece="wk"] img')).toHaveAttribute('src', '/t/wk.svg');
     act(() => useBoardTheme.getState().setLayer('pieces', MASTER_HALL_PIECES));

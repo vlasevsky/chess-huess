@@ -1,18 +1,18 @@
 import type { Metadata } from 'next';
-import { Alegreya_SC, Alegreya_Sans } from 'next/font/google';
+import { Nunito, Rubik } from 'next/font/google';
 import type { ReactNode } from 'react';
 import './globals.css';
 
-// Шрифты темы (SIL OFL, с кириллицей): Alegreya SC — заголовки и знак, Alegreya Sans — интерфейс.
-const display = Alegreya_SC({
+// Округлые живые шрифты с кириллицей (как на референсе).
+const display = Rubik({
   subsets: ['latin', 'cyrillic'],
-  weight: ['500', '700'],
+  weight: ['600', '700', '800'],
   variable: '--font-alegreya-sc',
   display: 'swap',
 });
-const ui = Alegreya_Sans({
+const ui = Nunito({
   subsets: ['latin', 'cyrillic'],
-  weight: ['400', '500', '700'],
+  weight: ['500', '600', '700', '800'],
   variable: '--font-alegreya-sans',
   display: 'swap',
 });

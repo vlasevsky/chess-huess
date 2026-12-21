@@ -113,7 +113,7 @@ export function useMoveFx(rootRef: RefObject<HTMLElement | null>) {
       { offset: land + (1 - land) * 0.45, transform: 'scale(0.97, 1.04)', easing: 'ease-out' },
       { offset: 1, transform: 'none' },
     );
-    play(root.querySelector('.cb-piece.mover img'), frames, { duration: total });
+    play(root.querySelector('.cb-piece.mover img, .cb-piece.mover svg'), frames, { duration: total });
 
     // Дрожь клетки взятия (на проходе — клетка взятой пешки).
     if (captured) {

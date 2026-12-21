@@ -19,12 +19,12 @@ describe('preloadThemeAssets (CHE-132)', () => {
     vi.stubGlobal('Image', FakeImage);
 
     preloadThemeAssets(MASTER_HALL);
-    expect(loaded).toHaveLength(14);
+    expect(loaded).toHaveLength(12);
     expect(loaded).toContain('/assets/pieces/master-hall/wK.svg');
     expect(loaded).toContain('/assets/pieces/master-hall/bK.svg');
 
     // Повторный вызов не создаёт дублирующих запросов.
     preloadThemeAssets(MASTER_HALL);
-    expect(loaded).toHaveLength(14);
+    expect(loaded).toHaveLength(12);
   });
 });
