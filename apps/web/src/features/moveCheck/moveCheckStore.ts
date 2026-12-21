@@ -2,9 +2,12 @@
 import { createEngine, type Engine } from '@chess/chess-core';
 import { MOVE_CLASSES, type Color, type MoveClass } from '@chess/contract';
 import { create } from 'zustand';
+import { useBrainStore } from '@/features/shop/brainStore';
 import { runMoveCheck, type MoveCheckInput, type MoveCheckResult } from './check';
 
-/** Сколько бесплатных проверок у стороны в партии (v1.0). */
+/** Стоимость одной проверки хода в мозгах. */
+export const CHECK_COST_BRAINS = 1;
+/** Оставлено для совместимости с импортами. */
 export const FREE_CHECKS = 1;
 
 /** localStorage: `chess.check.<gameId>.<color>` → `{ v: 1, ply, cls }`. Серверный учёт — M4. */
@@ -85,7 +88,9 @@ export const useMoveCheck = create<MoveCheckState>((set, get) => {
 
     check: async (color, input) => {
       const { gameId, slots } = get();
-      if (!gameId || slots[color].checking || slots[color].result) return;
+      // Не проверяем повторно уже проверенный полуход и не запускаем без мозгов на балансе.
+      if (!gameId || slots[color].checking || slots[color].result?.ply === input.ply) return;
+      if (useBrainStore.getState().balance < CHECK_COST_BRAINS) return;
       patch(color, { checking: true, failedPly: null });
       let result: MoveCheckResult | null = null;
       try {
@@ -97,6 +102,7 @@ export const useMoveCheck = create<MoveCheckState>((set, get) => {
       // Пока считали, открыли другую партию — результат не наш.
       if (get().gameId !== gameId) return;
       if (result) {
+        useBrainStore.getState().spendBrains(CHECK_COST_BRAINS);
         writeCheck(gameId, color, result);
         patch(color, { checking: false, result });
       } else {

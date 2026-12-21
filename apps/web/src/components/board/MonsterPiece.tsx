@@ -127,22 +127,21 @@ export function MonsterPiece({
             <circle cx="50" cy="39" r="19" fill={fill} stroke={stroke} strokeWidth="3.2" />
             <path d="M56,22 A18,18 0 0,1 65,49 A19,19 0 0,1 46,57 A16,16 0 0,0 56,22 Z" fill={shade} opacity="0.6" />
             <circle cx="41" cy="29" r="4" fill={hi} opacity="0.65" />
-            {/* Лицо пешки (4 настроения как на референсе) */}
+            {/* Лицо пешки: в покое спокойные эмоции, капля пота — только когда под боем или при взятии */}
             {renderEyes(43, 57, 38, 4.3)}
             {panicking ? (
               <ellipse cx="50" cy="49" rx="4" ry="4.8" fill={stroke} />
+            ) : threatened ? (
+              <path d="M44,50 Q50,46 56,50" fill="none" stroke={stroke} strokeWidth="2.6" strokeLinecap="round" />
             ) : pawnMood === 0 ? (
               <path d="M44,47 Q50,53 56,47" fill="none" stroke={stroke} strokeWidth="2.6" strokeLinecap="round" />
             ) : pawnMood === 1 ? (
-              <>
-                <ellipse cx="50" cy="49" rx="3.5" ry="3.8" fill={stroke} />
-                <path d="M67,25 Q71,31 67,35 Q63,31 67,25 Z" fill="#46D6EE" stroke={stroke} strokeWidth="1.6" />
-              </>
+              <path d="M45,48 Q50,51 55,48" fill="none" stroke={stroke} strokeWidth="2.5" strokeLinecap="round" />
             ) : pawnMood === 2 ? (
               <path d="M43,48 Q50,54 57,46" fill="#FFFFFF" stroke={stroke} strokeWidth="2.4" strokeLinecap="round" />
             ) : (
               <>
-                <path d="M44,49 Q50,46 56,49" fill="none" stroke={stroke} strokeWidth="2.5" strokeLinecap="round" />
+                <path d="M44,48 Q50,52 56,48" fill="none" stroke={stroke} strokeWidth="2.5" strokeLinecap="round" />
                 <line x1="39" y1="32" x2="46" y2="33.5" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
                 <line x1="61" y1="32" x2="54" y2="33.5" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
               </>

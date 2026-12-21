@@ -51,7 +51,7 @@ function everything(): string {
 }
 
 describe('«Проверка хода» против ИИ', () => {
-  it('до хода выключена; после — «Проверить ход 1 за партию» → бейдж над клеткой → «Использовано»', async () => {
+  it('до хода выключена; после — «Проверить ход 1» (мозг) → бейдж над клеткой → «Проверено»', async () => {
     bestMove.mockResolvedValue('e7e5');
     render(<AiGame />);
     click('Начать партию');
@@ -62,7 +62,7 @@ describe('«Проверка хода» против ИИ', () => {
     square('e4');
     // Доступна сразу после хода, пока ИИ думает.
     expect(reviewButton()).toBeEnabled();
-    expect(reviewButton()).toHaveTextContent('Проверить ход1 за партию');
+    expect(reviewButton()).toHaveTextContent('Проверить ход1');
     await flush(); // ИИ ответил e5 — окно проверки ещё открыто
 
     click(/Проверить ход/);
@@ -76,8 +76,8 @@ describe('«Проверка хода» против ИИ', () => {
     expect(cell).not.toBeNull();
     expect(cell.querySelector('.rate-badge')).toHaveTextContent('!Отличный');
     expect(reviewButton()).toBeDisabled();
-    expect(reviewButton()).toHaveTextContent('Проверить ходИспользовано');
-    expect(screen.getByText('Полный разбор откроется после партии.')).toBeInTheDocument();
+    expect(reviewButton()).toHaveTextContent('Проверить ходПроверено');
+    expect(screen.getByTestId('move-check-verdict')).toHaveTextContent('Оценка хода: ! Отличный');
 
     // Лучший ход движка не утекает: ни в DOM, ни в aria, ни в localStorage, ни в консоль.
     const dom = everything();
@@ -88,13 +88,14 @@ describe('«Проверка хода» против ИИ', () => {
     for (const s of consoleSpy) expect(s).not.toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem(checkKey(useAiStore.getState().gameId, 'w'))!)).toEqual({ v: 1, ply: 0, cls: 'excellent' });
 
-    // Мой следующий ход убирает бейдж на доске; проверка остаётся использованной, а бейдж в списке ходов живёт до конца партии (CHE-92).
+    // Мой следующий ход убирает бейдж на доске; новый ход можно снова проверить за 1 мозг, а бейдж в списке ходов живёт до конца партии (CHE-92).
     bestMove.mockResolvedValue('b8c6');
     square('g1');
     square('f3');
     expect(document.querySelector('.rate-badge')).toBeNull();
     expect(screen.getByTestId('move-badge-1')).toBeInTheDocument();
-    expect(reviewButton()).toHaveTextContent('Использовано');
+    expect(reviewButton()).toBeEnabled();
+    expect(reviewButton()).toHaveTextContent('Проверить ход1');
   });
 
   it('ошибка движка: «Не удалось проверить», проверка не списана, можно ещё раз', async () => {
@@ -112,7 +113,7 @@ describe('«Проверка хода» против ИИ', () => {
     await flush();
     expect(screen.getByRole('alert')).toHaveTextContent('Не удалось проверить, попробуйте ещё раз.');
     expect(reviewButton()).toBeEnabled();
-    expect(reviewButton()).toHaveTextContent('1 за партию');
+    expect(reviewButton()).toHaveTextContent('Проверить ход1');
     expect(document.querySelector('.rate-badge')).toBeNull();
 
     setCheckEngineFactory(() => fakeEngine());
@@ -122,7 +123,7 @@ describe('«Проверка хода» против ИИ', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('после перезагрузки «Использовано» и бейдж сохраняются (localStorage по id партии)', async () => {
+  it('после перезагрузки «Проверено» и бейдж сохраняются (localStorage по id партии)', async () => {
     bestMove.mockResolvedValue('e7e5');
     const { unmount } = render(<AiGame />);
     click('Начать партию');
@@ -136,7 +137,7 @@ describe('«Проверка хода» против ИИ', () => {
     useAiStore.setState({ phase: 'setup', moves: [], gameId: '' });
     render(<AiGame />);
     expect(useAiStore.getState().gameId).toBe(id);
-    expect(reviewButton()).toHaveTextContent('Использовано');
+    expect(reviewButton()).toHaveTextContent('Проверено');
     expect(document.querySelector('[data-mark-square="e4"] .rate-badge')).not.toBeNull();
   });
 });
@@ -153,13 +154,13 @@ describe('«Проверка хода» на одном экране', () => {
     click(/Проверить ход/);
     await flush();
     expect(document.querySelector('[data-mark-square="e4"]')).not.toBeNull();
-    expect(reviewButton()).toHaveTextContent('Использовано');
+    expect(reviewButton()).toHaveTextContent('Проверено');
 
-    // Ход чёрных — у них своя проверка.
+    // Ход чёрных — можно проверить за 1 мозг.
     square('e7');
     square('e5');
     expect(reviewButton()).toBeEnabled();
-    expect(reviewButton()).toHaveTextContent('1 за партию');
+    expect(reviewButton()).toHaveTextContent('Проверить ход1');
     click(/Проверить ход/);
     await flush();
     expect(document.querySelectorAll('.rate-badge')).toHaveLength(2);
@@ -167,12 +168,13 @@ describe('«Проверка хода» на одном экране', () => {
     expect(localStorage.getItem(checkKey(id, 'w'))).not.toBeNull();
     expect(localStorage.getItem(checkKey(id, 'b'))).not.toBeNull();
 
-    // Следующий ход белых убирает бейдж белых.
+    // Следующий ход белых убирает бейдж белых, новый ход снова можно проверить.
     square('g1');
     square('f3');
     expect(document.querySelector('[data-mark-square="e4"]')).toBeNull();
     expect(document.querySelector('[data-mark-square="e5"]')).not.toBeNull();
-    expect(reviewButton()).toHaveTextContent('Использовано');
+    expect(reviewButton()).toBeEnabled();
+    expect(reviewButton()).toHaveTextContent('Проверить ход1');
   });
 });
 

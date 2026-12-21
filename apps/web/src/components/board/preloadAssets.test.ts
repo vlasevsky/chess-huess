@@ -20,8 +20,8 @@ describe('preloadThemeAssets (CHE-132)', () => {
 
     preloadThemeAssets(MASTER_HALL);
     expect(loaded).toHaveLength(12);
-    expect(loaded).toContain('/assets/pieces/master-hall/wK.svg');
-    expect(loaded).toContain('/assets/pieces/master-hall/bK.svg');
+    expect(loaded).toContain('/assets/pieces/master-hall/wK.svg?v=2');
+    expect(loaded).toContain('/assets/pieces/master-hall/bK.svg?v=2');
 
     // Повторный вызов не создаёт дублирующих запросов.
     preloadThemeAssets(MASTER_HALL);

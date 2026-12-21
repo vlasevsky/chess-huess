@@ -32,7 +32,7 @@ test('v1.0: проверка хода, итог в правой панели, Ga
   const checkBtn = page.getByRole('button', { name: /Проверить ход/ });
   await expect(checkBtn).toBeEnabled();
   await checkBtn.click();
-  await expect(checkBtn).toContainText('Использовано', { timeout: 25_000 });
+  await expect(checkBtn).toContainText('Проверено', { timeout: 25_000 });
   await expect(page.getByTestId('move-badge-5')).toBeVisible();
 
   // 2. Мат → итог партии в правой панели (CHE-120 / CHE-78), доска не затемнена.

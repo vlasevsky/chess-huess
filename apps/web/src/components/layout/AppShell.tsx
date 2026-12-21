@@ -71,7 +71,7 @@ export function PanelHead() {
   return (
     <header className="panel-head">
       <Link className="brand" href="/">
-        <img src="/assets/pieces/master-hall/wN.svg" alt="" width={26} height={26} />
+        <img src="/assets/pieces/master-hall/wN.svg?v=2" alt="" width={26} height={26} />
         Chess-Huess
       </Link>
       <div className="head-actions">

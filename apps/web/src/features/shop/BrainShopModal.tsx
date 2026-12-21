@@ -5,13 +5,15 @@ import { createPortal } from 'react-dom';
 import { CloseIcon } from '@/components/ui/icons';
 import { trapFocus } from '@/components/ui/focusTrap';
 import { useIsClient } from '@/components/profile/GuestBadge';
+import { playCoinSound } from '@/features/sound/sounds';
 import { BRAIN_PACKS, useBrainStore, type BrainPack } from './brainStore';
 
 /** Бейдж валюты «Мозги» с плюсиком в левом верхнем углу экрана: клик открывает магазин. */
 export function BrainCounter() {
   const balance = useBrainStore((s) => s.balance);
+  const open = useBrainStore((s) => s.shopOpen);
+  const setShopOpen = useBrainStore((s) => s.setShopOpen);
   const client = useIsClient();
-  const [open, setOpen] = useState(false);
 
   return (
     <>
@@ -22,7 +24,7 @@ export function BrainCounter() {
         aria-label={`Мозги: ${client ? balance : 100}. Открыть магазин`}
         title="Магазин мозгов"
         data-testid="brain-counter"
-        onClick={() => setOpen(true)}
+        onClick={() => setShopOpen(true)}
       >
         <img src="/assets/theme/monsters/brain-icon.png" alt="" width={28} height={28} draggable={false} />
         <span className="brain-val">{client ? balance : 100}</span>
@@ -30,7 +32,7 @@ export function BrainCounter() {
           +
         </span>
       </button>
-      {open && <BrainShopModal onClose={() => setOpen(false)} />}
+      {open && <BrainShopModal onClose={() => setShopOpen(false)} />}
     </>
   );
 }
@@ -51,6 +53,7 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
 
   const buy = (pack: BrainPack) => {
     addBrains(pack.amount);
+    playCoinSound();
     setBought(`+${pack.amount} мозгов начислено!`);
     window.setTimeout(() => setBought(null), 2200);
   };

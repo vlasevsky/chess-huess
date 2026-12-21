@@ -1,5 +1,6 @@
 import { START_FEN } from '@chess/chess-core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { useBrainStore } from '@/features/shop/brainStore';
 import { fakeEngine, SECRET_BEST } from './fakeEngine';
 import { checkKey, readCheck, setCheckEngineFactory, useMoveCheck } from './moveCheckStore';
 
@@ -7,6 +8,7 @@ const E4 = { fenBefore: START_FEN, uci: 'e2e4', ply: 0 };
 
 beforeEach(() => {
   localStorage.clear();
+  useBrainStore.setState({ balance: 100, shopOpen: false });
   setCheckEngineFactory(() => fakeEngine());
   useMoveCheck.getState().bind('g1');
 });
@@ -35,13 +37,19 @@ describe('useMoveCheck', () => {
     expect(useMoveCheck.getState().slots.w.checking).toBe(false);
   });
 
-  it('1/1: после использования повторная проверка ничего не делает', async () => {
+  it('повторная проверка того же хода не запускается, нового хода — списывает 1 мозг', async () => {
     await useMoveCheck.getState().check('w', E4);
+    expect(useBrainStore.getState().balance).toBe(99);
     const engine = fakeEngine();
     setCheckEngineFactory(() => engine);
-    await useMoveCheck.getState().check('w', { ...E4, ply: 2 });
+    await useMoveCheck.getState().check('w', E4);
     expect(engine.evaluate).not.toHaveBeenCalled();
-    expect(useMoveCheck.getState().slots.w.result?.ply).toBe(0);
+
+    // Новый ход проверяется и списывает ещё 1 мозг.
+    await useMoveCheck.getState().check('w', { ...E4, ply: 2 });
+    expect(engine.evaluate).toHaveBeenCalled();
+    expect(useBrainStore.getState().balance).toBe(98);
+    expect(useMoveCheck.getState().slots.w.result?.ply).toBe(2);
   });
 
   it('ошибка движка: проверка не списывается, помечен полуход', async () => {

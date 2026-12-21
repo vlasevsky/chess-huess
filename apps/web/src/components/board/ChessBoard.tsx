@@ -411,7 +411,7 @@ function computeThreatenedSquares(pieces: readonly BoardPiece[]): Set<string> {
 
   const threatened = new Set<string>();
   for (const p of pieces) {
-    if (p.kind === 'p' || p.kind === 'k') continue;
+    if (p.kind === 'k') continue;
     const oppAttacks = p.color === 'w' ? attackedByB : attackedByW;
     if (oppAttacks.has(p.square)) threatened.add(p.square);
   }

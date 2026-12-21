@@ -8,7 +8,7 @@ import { useReviewStore } from './reviewStore';
 import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
 
-const KNIGHT = '/assets/pieces/master-hall/wN.svg';
+const KNIGHT = '/assets/pieces/master-hall/wN.svg?v=2';
 const BANNER = '/assets/theme/master-hall/banner.webp';
 
 /**
