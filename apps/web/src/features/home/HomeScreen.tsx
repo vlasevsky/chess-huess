@@ -34,12 +34,24 @@ export function HomeScreen() {
     }
     const board = useBoardStore.getState();
     board.setOnSquare(null);
-    board.loadMoves([]);
   }, []);
 
+  useEffect(() => {
+    const board = useBoardStore.getState();
+    const active = saved[0];
+    if (active && active.moves.length > 0) {
+      board.loadMoves(active.moves);
+    } else {
+      board.loadMoves([]);
+    }
+  }, [saved]);
+
   const mode: HomeMode = home.mode === 'friend' ? 'friend' : 'ai';
-  const orientation =
-    (mode === 'ai' && home.aiColor === 'b') || (mode === 'friend' && home.friendColor === 'b') ? 'b' : 'w';
+  const orientation = saved[0]
+    ? saved[0].me
+    : (mode === 'ai' && home.aiColor === 'b') || (mode === 'friend' && home.friendColor === 'b')
+      ? 'b'
+      : 'w';
 
   const start = async () => {
     if (mode === 'ai') {

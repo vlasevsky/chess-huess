@@ -106,6 +106,107 @@ export interface PlyVerdict {
 
 /** Классы, для которых стрелка лучшего хода не рисуется (CHE-101). */
 const NO_ARROW_CLASSES: ReadonlySet<MoveClass> = new Set(['best', 'brilliant', 'great', 'book', 'forced']);
+const ERROR_CLASSES: ReadonlySet<MoveClass> = new Set(['inaccuracy', 'mistake', 'miss', 'blunder']);
+
+/** Фигура на клетке FEN (нижний регистр: p, n, b, r, q, k) или null. */
+function pieceAtFen(fen: FEN, sq: string): string | null {
+  const board = fen.split(' ')[0];
+  if (!board || sq.length < 2) return null;
+  const file = sq.charCodeAt(0) - 97;
+  const rank = 8 - Number(sq[1]);
+  if (file < 0 || file > 7 || rank < 0 || rank > 7) return null;
+  const row = board.split('/')[rank];
+  if (!row) return null;
+  let col = 0;
+  for (const ch of row) {
+    const n = Number(ch);
+    if (n >= 1 && n <= 8) {
+      col += n;
+    } else {
+      if (col === file) return ch.toLowerCase();
+      col += 1;
+    }
+  }
+  return null;
+}
+
+const PIECE_ACCUSATIVE: Record<string, string> = {
+  q: 'ферзя',
+  r: 'ладью',
+  b: 'слона',
+  n: 'коня',
+  p: 'пешку',
+};
+
+/** Объяснение ошибки и сильнейшее наказание соперника (3–4 полухода для «Показать продолжение»). */
+export interface PunishmentInfo {
+  /** Красная стрелка ответа соперника на доске. */
+  replyArrow: [from: string, to: string];
+  /** Первый ответ соперника в SAN. */
+  replySan: SAN;
+  /** До 4 полуходов продолжения от позиции после ошибки. */
+  line: { uci: UCI; san: SAN }[];
+  /** Понятное объяснение на русском, почему ход плохой. */
+  reason: string;
+}
+
+/** Строит объяснение ошибки и линию наказания по оценке следующей позиции (`analysis.moves[ply]`). */
+export function punishmentOf(
+  p: ReviewPly,
+  a: MoveAnalysis | undefined,
+  nextA: MoveAnalysis | undefined,
+  fmtSan: (san: SAN) => string = (s) => s,
+): PunishmentInfo | null {
+  if (!a || !ERROR_CLASSES.has(a.classification)) return null;
+  const rawLine = nextA?.bestLine?.length ? nextA.bestLine : nextA?.bestMove ? [nextA.bestMove] : [];
+  if (rawLine.length === 0) return null;
+
+  const g = createGame(p.fenAfter);
+  const line: { uci: UCI; san: SAN }[] = [];
+  for (const uci of rawLine.slice(0, 4)) {
+    const m = g.move(uci);
+    if (!m) break;
+    line.push({ uci: m.uci, san: m.san });
+  }
+  const first = line[0];
+  if (!first) return null;
+
+  const from = first.uci.slice(0, 2);
+  const to = first.uci.slice(2, 4);
+  const replyText = fmtSan(first.san);
+
+  // Определяем, в чью пользу мат (evalAfter со стороны белых).
+  const oppMate =
+    a.evalAfter.type === 'mate' && ((p.color === 'w' && a.evalAfter.value < 0) || (p.color === 'b' && a.evalAfter.value > 0));
+
+  let reason: string;
+  if (first.san.endsWith('#')) {
+    reason = `Соперник ставит мат: ${replyText}`;
+  } else if (oppMate && a.evalAfter.type === 'mate') {
+    const n = Math.abs(a.evalAfter.value);
+    const word = n === 1 ? 'ход' : n < 5 ? 'хода' : 'ходов';
+    reason = `Ведёт к мату в ${n} ${word} (${replyText})`;
+  } else if (first.san.includes('x')) {
+    const victim = pieceAtFen(p.fenAfter, to);
+    const victimName = victim ? PIECE_ACCUSATIVE[victim] : null;
+    if (victimName) {
+      reason = to === p.to ? `Под боем: соперник забирает ${victimName} (${replyText})` : `Соперник забирает ${victimName} (${replyText})`;
+    } else {
+      reason = `Соперник бьёт в ответ: ${replyText}`;
+    }
+  } else if (first.san.endsWith('+')) {
+    reason = `Соперник отвечает шахом: ${replyText}`;
+  } else {
+    reason = `Сильный ответ соперника: ${replyText}`;
+  }
+
+  return {
+    replyArrow: [from, to],
+    replySan: first.san,
+    line,
+    reason,
+  };
+}
 
 export function plyVerdict(p: ReviewPly, a: MoveAnalysis | undefined): PlyVerdict | null {
   if (!a) return null;

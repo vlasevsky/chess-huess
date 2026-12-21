@@ -336,6 +336,8 @@ function Marks() {
 }
 
 function Coords({ orientation }: { orientation: PieceColor }) {
+  const showCoords = useSettings((s) => s.showCoords ?? true);
+  if (!showCoords) return null;
   const files = orientation === 'w' ? FILES.split('') : FILES.split('').reverse();
   const ranks = orientation === 'w' ? ['8', '7', '6', '5', '4', '3', '2', '1'] : ['1', '2', '3', '4', '5', '6', '7', '8'];
   return (

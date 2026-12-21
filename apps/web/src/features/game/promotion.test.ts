@@ -54,6 +54,7 @@ describe('настройки', () => {
       notation: 'figurine',
       showCoords: true,
       pieceSet: 'master-hall',
+      sound: true,
     });
   });
 });

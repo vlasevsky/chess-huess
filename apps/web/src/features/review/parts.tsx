@@ -48,17 +48,45 @@ export function ReviewAvatar({ avatar, size }: { avatar: ReviewPlayer['avatar'];
 }
 
 
-/** Стрелка лучшего хода: viewBox 0..80, клетка = 10. Ход конём — уголком (длинная сторона, потом короткая). */
-export function BestArrow({ from, to, orientation }: { from: string; to: string; orientation: Color }) {
+/** Стрелка лучшего хода или ответа соперника (variant='danger'): viewBox 0..80, клетка = 10. */
+export function BestArrow({
+  from,
+  to,
+  orientation,
+  variant = 'best',
+}: {
+  from: string;
+  to: string;
+  orientation: Color;
+  variant?: 'best' | 'danger';
+}) {
   const d = arrowPath(from, to, orientation);
+  const isDanger = variant === 'danger';
+  const color = isDanger ? 'var(--danger)' : 'var(--arrow-best)';
+  const markerId = isDanger ? 'rv-ah-danger' : 'rv-ah';
   return (
-    <svg className="rv-arrow" viewBox="0 0 80 80" aria-hidden data-testid="best-arrow" data-from={from} data-to={to}>
+    <svg
+      className={`rv-arrow${isDanger ? ' rv-arrow-danger' : ''}`}
+      viewBox="0 0 80 80"
+      aria-hidden
+      data-testid={isDanger ? 'reply-arrow' : 'best-arrow'}
+      data-from={from}
+      data-to={to}
+    >
       <defs>
-        <marker id="rv-ah" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto">
-          <path d="M0,0L10,5L0,10Z" fill="var(--arrow-best)" />
+        <marker id={markerId} viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto">
+          <path d="M0,0L10,5L0,10Z" fill={color} />
         </marker>
       </defs>
-      <path d={d} fill="none" stroke="var(--arrow-best)" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" markerEnd="url(#rv-ah)" />
+      <path
+        d={d}
+        fill="none"
+        stroke={color}
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        markerEnd={`url(#${markerId})`}
+      />
     </svg>
   );
 }

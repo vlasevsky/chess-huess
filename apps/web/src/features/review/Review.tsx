@@ -7,7 +7,7 @@ import { squareToView } from '@/components/board/game/coords';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AlertIcon, FirstIcon, LastIcon, NextIcon, PrevIcon, RetryIcon, ShareIcon } from '@/components/ui/icons';
-import { analysisAt, CLASS_TOOLTIP, plyVerdict, reviewHeadline, verdictNote, type PlyVerdict, type ReviewPly } from './model';
+import { analysisAt, CLASS_TOOLTIP, plyVerdict, punishmentOf, reviewHeadline, verdictNote, type PlyVerdict, type PunishmentInfo, type ReviewPly } from './model';
 import { EvalBar } from './EvalBar';
 import { BestArrow, EvalGraph, formatAccuracy, RateMark, ReviewAvatar, SIDE_NAME, useGraphDots, type ReviewPlayer } from './parts';
 import { useReviewKeys } from './hooks';
@@ -22,28 +22,33 @@ export function useHeadline(me: Color | null) {
   return game ? reviewHeadline(game.result, game.endReason, me) : null;
 }
 
-/** Полуход с оценкой, если разбор до него дошёл. */
-function useVerdict(ply: number): { p: ReviewPly | null; v: PlyVerdict | null } {
+/** Полуход с оценкой и объяснением наказания (если это ошибка). */
+function useVerdict(ply: number): { p: ReviewPly | null; v: PlyVerdict | null; punishment: PunishmentInfo | null } {
   const game = useReviewStore((s) => s.game);
   const analysis = useReviewStore((s) => s.analysis);
+  const notation = useSettings((s) => s.notation);
   return useMemo(() => {
     const p = game?.plies[ply - 1] ?? null;
-    return { p, v: p ? plyVerdict(p, analysisAt(analysis, ply)) : null };
-  }, [game, analysis, ply]);
+    const a = analysisAt(analysis, ply);
+    const nextA = analysisAt(analysis, ply + 1);
+    const v = p ? plyVerdict(p, a) : null;
+    const punishment = p ? punishmentOf(p, a, nextA, (san) => formatSan(san, notation)) : null;
+    return { p, v, punishment };
+  }, [game, analysis, ply, notation]);
 }
 
 /**
- * Слой разбора поверх доски (UX/UI §3.4): клетка «куда» цветом оценки, бейдж-кружок в её
- * правом верхнем углу и стрелка лучшего хода. «Откуда» — обычная подсветка последнего хода.
- * Без анимации, кроме появления бейджа (360 мс, прерывается следующим ходом).
+ * Слой разбора поверх доски (UX/UI §3.4): клетка «куда», бейдж-кружок в её
+ * правом верхнем углу, зелёная стрелка лучшего хода и красная стрелка ответа соперника на ошибке.
  */
 export function ReviewBoardLayer() {
   const open = useReviewStore((s) => s.open);
   const ply = useReviewStore((s) => s.ply);
+  const previewLine = useReviewStore((s) => s.previewLine);
   const orientation = useBoardStore((s) => s.orientation);
-  const { p, v } = useVerdict(ply);
+  const { p, v, punishment } = useVerdict(ply);
   if (!open) return null;
-  if (!p || !v) return <EvalBar />;
+  if (!p || !v || previewLine) return <EvalBar />;
   const to = squareToView(p.to, orientation);
   const rate = v.badge.rate;
   return (
@@ -52,6 +57,7 @@ export function ReviewBoardLayer() {
       {/* Клетка доски — тёплая подсветка как у последнего хода (CHE-84: цвета классов только на бейджах). */}
       <style>{`.board-box .cb-sq[data-square="${p.to}"]::before{background:var(--color-move-last)}`}</style>
       <div className="rv-layer" data-testid="review-layer" data-rate={rate} data-square={p.to}>
+        {punishment && <BestArrow from={punishment.replyArrow[0]} to={punishment.replyArrow[1]} orientation={orientation} variant="danger" />}
         {v.arrow && <BestArrow from={v.arrow[0]} to={v.arrow[1]} orientation={orientation} />}
         <div className="rv-sq-badge" style={{ left: `${to.col * 12.5}%`, top: `${to.row * 12.5}%` }}>
           <RateMark key={`${ply}`} rate={rate} mark={v.badge.mark} cls={v.classification} />
@@ -170,13 +176,12 @@ function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
       </div>
       {summary && (
         <div className="cats" aria-label="Ходы по категориям: белые — слева, чёрные — справа">
-          {CATS.map(({ cls, label }) => {
+          {CATS.filter(({ cls }) => summary.w.classCounts[cls] > 0 || summary.b.classCounts[cls] > 0).map(({ cls, label }) => {
             const wCount = summary.w.classCounts[cls];
             const bCount = summary.b.classCounts[cls];
             const badge = MOVE_BADGE[cls];
-            const rowZero = wCount === 0 && bCount === 0;
             return (
-              <div key={cls} data-testid={`cat-${cls}`} className={rowZero ? 'cat-zero' : undefined} title={CLASS_TOOLTIP[cls]}>
+              <div key={cls} data-testid={`cat-${cls}`} title={CLASS_TOOLTIP[cls]}>
                 <span className={`cat-w${wCount ? '' : ' zero'}`} data-class={wCount ? cls : undefined}>
                   {wCount}
                 </span>
@@ -359,13 +364,15 @@ function openingStepText(step: OpeningStep | null): string | null {
   return step.prev ? `Переход: ${step.prev.name} → ${step.opening.name}` : `Дебют: ${step.opening.eco} ${step.opening.name}`;
 }
 
-/** Текущий ход: значок, «22… Qb3 Зевок», ниже «→ Лучше было Na3» или переход дебюта. */
+/** Текущий ход: значок, «22… Qb3 Зевок», объяснение ошибки, «→ Лучше было Na3» и «Показать продолжение». */
 function CurrentMove({ openingStep }: { openingStep: OpeningStep | null }) {
   const ply = useReviewStore((s) => s.ply);
   const status = useReviewStore((s) => s.status);
+  const previewLine = useReviewStore((s) => s.previewLine);
   const notation = useSettings((s) => s.notation);
-  const { p, v } = useVerdict(ply);
+  const { p, v, punishment } = useVerdict(ply);
   const stepNote = openingStepText(openingStep);
+  const store = useReviewStore.getState();
 
   let body: ReactNode;
   let rate: MoveRate | undefined;
@@ -395,37 +402,89 @@ function CurrentMove({ openingStep }: { openingStep: OpeningStep | null }) {
     rate = v.badge.rate;
     const inlineStep = v.classification === 'book' && !v.arrow && stepNote;
     body = (
-      <div className="rv-cur-top">
-        <RateMark rate={v.badge.rate} mark={v.badge.mark} cls={v.classification} />
-        <div className="rv-cur-text">
-          <div className="l1">
-            <span className="no">{p.no}</span>
-            {formatSan(p.san, notation)}
-            <span className="word" data-class={v.classification}>
-              {CLASS_LABEL[v.classification]}
-            </span>
-          </div>
-          <div className="l2">
-            {v.arrow && v.bestSan ? (
-              <>
-                <span className="arr" aria-hidden />
-                Лучше было <b>{formatSan(v.bestSan, notation)}</b>
-              </>
-            ) : inlineStep ? (
-              <span className="rv-cur-opening" data-testid="review-opening-step">
-                {stepNote}
+      <>
+        <div className="rv-cur-top">
+          <RateMark rate={v.badge.rate} mark={v.badge.mark} cls={v.classification} />
+          <div className="rv-cur-text">
+            <div className="l1">
+              <span className="no">{p.no}</span>
+              {formatSan(p.san, notation)}
+              <span className="word" data-class={v.classification}>
+                {CLASS_LABEL[v.classification]}
               </span>
-            ) : (
-              verdictNote(v)
+            </div>
+            {punishment && (
+              <div className="rv-cur-why" data-testid="review-why">
+                {punishment.reason}
+              </div>
+            )}
+            <div className="l2">
+              {v.arrow && v.bestSan ? (
+                <>
+                  <span className="arr" aria-hidden />
+                  Лучше было <b>{formatSan(v.bestSan, notation)}</b>
+                </>
+              ) : inlineStep ? (
+                <span className="rv-cur-opening" data-testid="review-opening-step">
+                  {stepNote}
+                </span>
+              ) : !punishment ? (
+                verdictNote(v)
+              ) : null}
+            </div>
+            {!inlineStep && stepNote && (
+              <div className="rv-cur-opening" data-testid="review-opening-step">
+                {stepNote}
+              </div>
             )}
           </div>
-          {!inlineStep && stepNote && (
-            <div className="rv-cur-opening" data-testid="review-opening-step">
-              {stepNote}
-            </div>
-          )}
         </div>
-      </div>
+        {punishment && punishment.line.length > 0 && (
+          previewLine ? (
+            <div className="rv-preview-bar" data-testid="review-preview-bar">
+              <span className="rv-preview-seq">
+                {previewLine.moves.map((m, idx) => (
+                  <b key={idx} className={idx < previewLine.step ? 'on' : undefined}>
+                    {formatSan(m.san, notation)}
+                  </b>
+                ))}
+              </span>
+              <div className="rv-preview-btns">
+                <button
+                  type="button"
+                  className="btn"
+                  aria-label="Предыдущий ход продолжения"
+                  disabled={previewLine.step <= 0}
+                  onClick={() => store.stepPreviewLine(-1)}
+                >
+                  <PrevIcon />
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  aria-label="Следующий ход продолжения"
+                  disabled={previewLine.step >= previewLine.moves.length}
+                  onClick={() => store.stepPreviewLine(1)}
+                >
+                  <NextIcon />
+                </button>
+                <button type="button" className="btn" onClick={() => store.stopPreviewLine()}>
+                  К партии
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn rv-show-line"
+              data-testid="review-show-line"
+              onClick={() => store.startPreviewLine(punishment.line)}
+            >
+              Показать продолжение ({punishment.line.slice(0, 3).map((m) => formatSan(m.san, notation)).join(' ')})
+            </button>
+          )
+        )}
+      </>
     );
   }
   return (
@@ -483,6 +542,7 @@ export function ReviewPanel({
   const game = useReviewStore((s) => s.game);
   const ply = useReviewStore((s) => s.ply);
   const status = useReviewStore((s) => s.status);
+  const moments = useReviewStore((s) => s.moments);
   const opening = useReviewStore((s) => s.analysis?.opening);
   const shareOpen = useReviewStore((s) => s.shareOpen);
   const tab = useReviewStore((s) => s.tab);
@@ -493,12 +553,11 @@ export function ReviewPanel({
     () => (game ? openingTimeline(game.plies.map((p) => p.fenAfter)) : null),
     [game],
   );
-  const shownChain =
-    tab === 'moves' && ply > 0
-      ? (timeline?.chainAtPly[ply - 1] ?? [])
-      : (timeline?.chain ?? []);
+  // В шапке всегда показываем итоговый дебют партии, чтобы название не прыгало при листании ходов.
+  const shownChain = timeline?.chain ?? [];
   const openingText = formatOpeningChain(shownChain.length > 0 ? shownChain : opening ? [opening] : []);
   const openingStep = ply > 0 ? (timeline?.steps.get(ply) ?? null) : null;
+  const momentIdx = moments.findIndex((m) => m.ply === ply);
 
   return (
     <>
@@ -564,6 +623,28 @@ export function ReviewPanel({
             >
               Начать разбор
             </button>
+          ) : moments.length > 0 ? (
+            <div className="rv-foot-primary">
+              <button
+                type="button"
+                className="btn primary block"
+                data-testid="review-next-error"
+                onClick={() => useReviewStore.getState().nextKeyMoment()}
+              >
+                Следующая ошибка{momentIdx >= 0 ? ` (${momentIdx + 1}/${moments.length})` : ` (${moments.length})`}
+              </button>
+              <button
+                ref={shareRef}
+                type="button"
+                className="btn"
+                disabled={status !== 'done'}
+                title="Поделиться карточкой"
+                aria-label="Поделиться карточкой"
+                onClick={() => useReviewStore.getState().setShareOpen(true)}
+              >
+                <ShareIcon />
+              </button>
+            </div>
           ) : (
             <button
               ref={shareRef}
