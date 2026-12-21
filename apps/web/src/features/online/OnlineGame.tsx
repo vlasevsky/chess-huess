@@ -31,6 +31,8 @@ import { colorName, ERRORS, resultText } from './texts';
 import { inviteShareText, telegramShareUrl, whatsappShareUrl } from './inviteShare';
 import { MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
 import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
+import { recordHistoryGame } from '@/features/history/historyStore';
+import { formatSeriesScore, getSeriesScore, recordSeriesResult } from './seriesStore';
 
 /** Экран онлайн-партии: лобби (приглашение, ожидание), игра, итог. Маршрут /play/{id}?code=… */
 export function OnlineGame({ gameId, code }: { gameId: string; code: string | null }) {
@@ -596,7 +598,28 @@ function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }
   const aborted = over && game.status === 'aborted';
   const resultClosed = useResultView((s) => s.closed) && over;
   const check = !over && color !== null && checked === turn && turn === me;
-  const control = `С другом по ссылке · ${timeControlText(game.timeControl)}`;
+  const series = color ? getSeriesScore(game.id) : null;
+  const controlBase = `С другом по ссылке · ${timeControlText(game.timeControl)}`;
+  const control = series ? `${controlBase} · Серия ${formatSeriesScore(series.me, series.opp)}` : controlBase;
+
+  useEffect(() => {
+    if (!over || game.status !== 'finished' || !color || game.result === '*') return;
+    recordSeriesResult(game.id, color, game.result);
+    if (moves.length >= 3) {
+      recordHistoryGame({
+        id: game.id,
+        mode: 'online',
+        me: color,
+        white: { name: game.white?.displayName || 'Белые', avatar: game.white?.avatar ?? 1 },
+        black: { name: game.black?.displayName || 'Чёрные', avatar: game.black?.avatar ?? 2 },
+        result: game.result,
+        endReason: game.endReason,
+        ucis: moves.map((m) => m.uci),
+        initialFen: game.initialFen,
+        meta: movesMeta(moves.length, timeControlText(game.timeControl)),
+      });
+    }
+  }, [over, game, color, moves]);
 
   return (
     <>
