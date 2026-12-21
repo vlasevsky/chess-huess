@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { PromotionBackdrop, PromotionPicker } from '@/components/game/PromotionPicker';
 import { arrowPath } from '@/features/review/parts';
 import { useSettings } from '@/features/settings/settingsStore';
@@ -359,15 +359,84 @@ function Coords({ orientation }: { orientation: PieceColor }) {
   );
 }
 
+/** Клетки с фигурами (Q, R, B, N), которые прямо сейчас находятся под боем фигур соперника. */
+function computeThreatenedSquares(pieces: readonly BoardPiece[]): Set<string> {
+  const occupied = new Map<string, BoardPiece>();
+  for (const p of pieces) occupied.set(p.square, p);
+  const attackedByW = new Set<string>();
+  const attackedByB = new Set<string>();
+  const files = 'abcdefgh';
+  const sqOf = (f: number, r: number) => (f >= 0 && f < 8 && r >= 1 && r <= 8 ? `${files[f]}${r}` : null);
+
+  for (const p of pieces) {
+    const f = p.square.charCodeAt(0) - 97;
+    const r = Number(p.square[1]);
+    const out = p.color === 'w' ? attackedByW : attackedByB;
+    const addRay = (df: number, dr: number) => {
+      for (let step = 1; step < 8; step++) {
+        const sq = sqOf(f + df * step, r + dr * step);
+        if (!sq) break;
+        out.add(sq);
+        if (occupied.has(sq)) break;
+      }
+    };
+    if (p.kind === 'p') {
+      const dr = p.color === 'w' ? 1 : -1;
+      const l = sqOf(f - 1, r + dr);
+      const rt = sqOf(f + 1, r + dr);
+      if (l) out.add(l);
+      if (rt) out.add(rt);
+    } else if (p.kind === 'n') {
+      for (const [df, dr] of [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]] as const) {
+        const sq = sqOf(f + df, r + dr);
+        if (sq) out.add(sq);
+      }
+    } else if (p.kind === 'k') {
+      for (let df = -1; df <= 1; df++) {
+        for (let dr = -1; dr <= 1; dr++) {
+          if (!df && !dr) continue;
+          const sq = sqOf(f + df, r + dr);
+          if (sq) out.add(sq);
+        }
+      }
+    } else {
+      if (p.kind === 'b' || p.kind === 'q') {
+        addRay(1, 1); addRay(1, -1); addRay(-1, 1); addRay(-1, -1);
+      }
+      if (p.kind === 'r' || p.kind === 'q') {
+        addRay(1, 0); addRay(-1, 0); addRay(0, 1); addRay(0, -1);
+      }
+    }
+  }
+
+  const threatened = new Set<string>();
+  for (const p of pieces) {
+    if (p.kind === 'p' || p.kind === 'k') continue;
+    const oppAttacks = p.color === 'w' ? attackedByB : attackedByW;
+    if (oppAttacks.has(p.square)) threatened.add(p.square);
+  }
+  return threatened;
+}
+
 function Pieces({ set }: { set: PieceSet }) {
   const pieces = useBoardStore((s) => s.pieces);
   const captured = useBoardStore((s) => s.captured);
   const lastMove = useBoardStore((s) => s.lastMove);
   const dropped = useBoardStore((s) => s.dropped);
   const ply = useBoardStore((s) => s.ply);
+  const live = useBoardStore((s) => s.live);
   const held = useBoardStore((s) => s.held);
   const promotionOpen = useBoardStore((s) => s.promotion !== null);
   const animated = set.id === 'master-hall';
+
+  const threatened = useMemo(() => (animated ? computeThreatenedSquares(pieces) : new Set<string>()), [animated, pieces]);
+  const [triumphDonePly, setTriumphDonePly] = useState(-1);
+  const triumphSquare = live && captured && lastMove && triumphDonePly !== ply ? lastMove[1] : null;
+  useEffect(() => {
+    if (!triumphSquare) return;
+    const id = window.setTimeout(() => setTriumphDonePly(ply), 1500);
+    return () => window.clearTimeout(id);
+  }, [triumphSquare, ply]);
 
   // Ход так и не пришёл (сервер отказал, позиция сменилась) — фигура возвращается на клетку.
   useEffect(() => {
@@ -381,7 +450,15 @@ function Pieces({ set }: { set: PieceSet }) {
   return (
     <div className="cb-pieces" aria-hidden>
       {pieces.map((p) => (
-        <Piece key={p.id} piece={p} src={animated ? null : set.src(p.color, p.kind)} duration={duration} mover={p.square === lastMove?.[1]} />
+        <Piece
+          key={p.id}
+          piece={p}
+          src={animated ? null : set.src(p.color, p.kind)}
+          duration={duration}
+          mover={p.square === lastMove?.[1]}
+          threatened={threatened.has(p.square)}
+          triumph={triumphSquare === p.square}
+        />
       ))}
       {captured && lastMove && (
         <Vanishing
@@ -403,12 +480,16 @@ const Piece = memo(function Piece({
   src,
   duration,
   mover,
+  threatened,
+  triumph,
 }: {
   piece: BoardPiece;
   src: string | null;
   duration: number;
   /** Фигура последнего хода летит поверх остальных. */
   mover: boolean;
+  threatened: boolean;
+  triumph: boolean;
 }) {
   const orientation = useBoardStore((s) => s.orientation);
   const selected = useBoardStore((s) => s.input.selected === piece.square);
@@ -427,7 +508,20 @@ const Piece = memo(function Piece({
   const cls = ['cb-piece', selected ? 'lifted' : '', mover ? 'mover' : '', drag ? 'dragging' : '', fallen ? 'fallen' : '']
     .filter(Boolean)
     .join(' ');
-  const animState: PieceAnimState = fallen ? 'mate' : inCheck ? 'check' : selected || !!drag ? 'selected' : 'idle';
+  const isSeventhPawn = piece.kind === 'p' && ((piece.color === 'w' && piece.square[1] === '7') || (piece.color === 'b' && piece.square[1] === '2'));
+  const animState: PieceAnimState = fallen
+    ? 'mate'
+    : inCheck
+      ? 'check'
+      : triumph
+        ? 'triumph'
+        : selected || !!drag
+          ? 'selected'
+          : isSeventhPawn
+            ? 'excited'
+            : threatened
+              ? 'threatened'
+              : 'idle';
   return (
     <div className={cls} style={style} data-piece={`${piece.color}${piece.kind}`}>
       {src ? <img src={src} alt="" draggable={false} /> : <MonsterPiece color={piece.color} kind={piece.kind} pieceId={piece.id} state={animState} />}

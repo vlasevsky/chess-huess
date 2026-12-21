@@ -2,7 +2,6 @@
 
 import {
   invitePath,
-  REACTION_IDS,
   REACTION_LABELS,
   TAKEBACK_TIMEOUT_MS,
   type Color,
@@ -524,7 +523,12 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
         )
       }
       top={<Plate info={player(opp)} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={reviewOpen ? null : clockOf(opp)} running={running && turn === opp} material={material} />}
-      bottom={<Plate info={player(me)} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={reviewOpen ? null : myMs} running={running && turn === me} material={material} />}
+      bottom={
+        <>
+          <Plate info={player(me)} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={reviewOpen ? null : myMs} running={running && turn === me} material={material} />
+          {!over && !reviewOpen && color && <ReactionBar onReact={onReact} />}
+        </>
+      }
       dim={resultShown || (!over && !reviewOpen && viewPly !== null)}
       overlay={resultShown && <OnlineResult color={color} />}
       panelLabel={reviewOpen ? 'Разбор партии' : 'Партия'}
@@ -532,7 +536,7 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
         reviewOpen ? (
           <OnlineReviewPanel color={color} />
         ) : (
-          <GamePanel color={color} lowTime={!over && myMs !== null && myMs < LOW_TIME_MS && turn === me} onReact={onReact} />
+          <GamePanel color={color} lowTime={!over && myMs !== null && myMs < LOW_TIME_MS && turn === me} />
         )
       }
     />
@@ -588,6 +592,8 @@ function TakebackOfferNotice({
   );
 }
 
+const BOTTOM_REACTIONS: readonly ReactionId[] = ['gl', 'sorry', 'noob'];
+
 function ReactionBar({ onReact }: { onReact: (code: ReactionId) => void }) {
   const [cooling, setCooling] = useState(false);
   const send = (code: ReactionId) => {
@@ -597,8 +603,8 @@ function ReactionBar({ onReact }: { onReact: (code: ReactionId) => void }) {
     window.setTimeout(() => setCooling(false), 3000);
   };
   return (
-    <div className="react-bar" role="group" aria-label="Быстрые реакции" data-testid="reaction-bar">
-      {REACTION_IDS.map((id) => (
+    <div className="react-bar react-bar-bottom" role="group" aria-label="Быстрые реакции" data-testid="reaction-bar">
+      {BOTTOM_REACTIONS.map((id) => (
         <button key={id} type="button" className="react-chip" disabled={cooling} onClick={() => send(id)}>
           {REACTION_LABELS[id]}
         </button>
@@ -622,7 +628,7 @@ function ReactionBubble({ color }: { color: Color }) {
   );
 }
 
-function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: boolean; onReact: (code: ReactionId) => void }) {
+function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }) {
   const game = useOnlineStore((s) => s.game)!;
   const moves = useOnlineStore((s) => s.moves);
   const phase = useOnlineStore((s) => s.phase);
@@ -703,7 +709,6 @@ function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: 
           activePly={useHistoryView((s) => s.viewPly)}
           onSelectPly={over ? undefined : (p) => useHistoryView.getState().view(p, moves.length)}
         />
-        {!over && color && <ReactionBar onReact={onReact} />}
         {!over && color && <MoveCheckSlot side={color} moves={moves} initialFen={game.initialFen} />}
       </PanelBody>
       <PanelFoot>

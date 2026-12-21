@@ -1,0 +1,58 @@
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+
+export interface BrainPack {
+  id: 'small' | 'medium' | 'mega';
+  title: string;
+  subtitle: string;
+  amount: number;
+  priceLabel: string;
+  image: string;
+  badge?: string;
+}
+
+export const BRAIN_PACKS: readonly BrainPack[] = [
+  {
+    id: 'small',
+    title: 'Горсть мозгов',
+    subtitle: 'На пару партий',
+    amount: 50,
+    priceLabel: '99 ₽',
+    image: '/assets/theme/monsters/brain-small.png',
+  },
+  {
+    id: 'medium',
+    title: 'Банка мозгов',
+    subtitle: 'Выгодный запас',
+    amount: 250,
+    priceLabel: '349 ₽',
+    image: '/assets/theme/monsters/brain-medium.png',
+  },
+  {
+    id: 'mega',
+    title: 'Сундук гения',
+    subtitle: 'Максимум извилин',
+    amount: 1000,
+    priceLabel: '890 ₽',
+    image: '/assets/theme/monsters/brain-mega.png',
+    badge: 'ХИТ!',
+  },
+];
+
+interface BrainState {
+  balance: number;
+  addBrains: (amount: number) => void;
+}
+
+export const useBrainStore = create<BrainState>()(
+  persist(
+    (set) => ({
+      balance: 100,
+      addBrains: (amount) => set((s) => ({ balance: s.balance + amount })),
+    }),
+    {
+      name: 'chess.brains.v1',
+      storage: createJSONStorage(() => localStorage),
+    },
+  ),
+);

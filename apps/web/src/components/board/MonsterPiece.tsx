@@ -3,7 +3,7 @@
 import type { CSSProperties } from 'react';
 import type { PieceColor, PieceKind } from './game/boardState';
 
-export type PieceAnimState = 'idle' | 'selected' | 'check' | 'mate' | 'vanishing';
+export type PieceAnimState = 'idle' | 'selected' | 'threatened' | 'triumph' | 'excited' | 'check' | 'mate' | 'vanishing';
 
 /** Детерминированный хэш по id фигуры для разной задержки моргания и варианта эмоции пешки. */
 function hashId(id: string): number {
@@ -43,6 +43,9 @@ export function MonsterPiece({
   const pupil = '#1F2638';
   const accent = isW ? '#F8C63D' : '#43D4EC';
   const panicking = state === 'check' || state === 'vanishing';
+  const threatened = state === 'threatened';
+  const triumph = state === 'triumph';
+  const excited = state === 'excited';
   const dead = state === 'mate';
 
   const style = {
@@ -60,11 +63,40 @@ export function MonsterPiece({
       );
       return <g className="mp-eyes-dead">{cx2 !== null ? [x(cx1), x(cx2)] : x(cx1)}</g>;
     }
+    if (excited) {
+      // Звёздочки в глазах у пешки на 7-й горизонтали!
+      const star = (cx: number) => (
+        <path
+          key={cx}
+          d={`M${cx},${cy - 5.2} L${cx + 1.5},${cy - 1.5} L${cx + 5.2},${cy} L${cx + 1.5},${cy + 1.5} L${cx},${cy + 5.2} L${cx - 1.5},${cy + 1.5} L${cx - 5.2},${cy} L${cx - 1.5},${cy - 1.5} Z`}
+          fill="#FFD43B"
+          stroke={stroke}
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+      );
+      return <g className="mp-eyes-star">{cx2 !== null ? [star(cx1), star(cx2)] : star(cx1)}</g>;
+    }
+    if (triumph) {
+      // Победное подмигивание после взятия!
+      const wink = (cx: number) => (
+        <path key={cx} d={`M${cx - 4},${cy + 1} Q${cx},${cy - 4} ${cx + 4},${cy + 1}`} fill="none" stroke={stroke} strokeWidth="2.6" strokeLinecap="round" />
+      );
+      const openEye = (cx: number, rad: number) => (
+        <g key={cx}>
+          <circle cx={cx} cy={cy} r={rad} fill={eyeWhite} stroke={stroke} strokeWidth="2" />
+          <circle cx={cx + 0.6} cy={cy} r={rad * 0.48} fill={pupil} />
+          <circle cx={cx + 1.4} cy={cy - 1.3} r={rad * 0.2} fill="#FFFFFF" />
+        </g>
+      );
+      return <g className="mp-eyes">{cx2 === null ? wink(cx1) : [openEye(cx1, r), wink(cx2)]}</g>;
+    }
     const oneEye = (cx: number, rad: number) => (
       <g key={cx}>
         <circle cx={cx} cy={cy} r={rad} fill={eyeWhite} stroke={stroke} strokeWidth="2" />
-        <circle cx={cx + (panicking ? 0 : 0.7)} cy={cy + (panicking ? 0.5 : 0)} r={rad * (panicking ? 0.36 : 0.48)} fill={pupil} />
+        <circle cx={cx + (panicking || threatened ? 0 : 0.7)} cy={cy + (panicking || threatened ? 0.5 : 0)} r={rad * (panicking ? 0.36 : threatened ? 0.38 : 0.48)} fill={pupil} />
         <circle cx={cx + 1.4} cy={cy - 1.3} r={rad * 0.2} fill="#FFFFFF" />
+        {threatened && <line x1={cx - rad} y1={cy - rad * 0.35} x2={cx + rad} y2={cy - rad * 0.35} stroke={stroke} strokeWidth="2" />}
       </g>
     );
     return (
@@ -215,11 +247,11 @@ export function MonsterPiece({
         )}
       </g>
 
-      {/* Капли пота при шахе! */}
-      {panicking && (
+      {/* Капли пота при шахе или когда фигура под боем! */}
+      {(panicking || threatened) && (
         <g className="mp-sweat">
           <path d="M22,30 Q26,37 22,42 Q18,37 22,30 Z" fill="#46D6EE" stroke={stroke} strokeWidth="1.8" />
-          <path d="M78,26 Q82,33 78,38 Q74,33 78,26 Z" fill="#46D6EE" stroke={stroke} strokeWidth="1.8" />
+          {panicking && <path d="M78,26 Q82,33 78,38 Q74,33 78,26 Z" fill="#46D6EE" stroke={stroke} strokeWidth="1.8" />}
         </g>
       )}
     </svg>

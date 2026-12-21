@@ -25,13 +25,13 @@ describe('модалка профиля', () => {
   it('плашка гостя показывает ник и аватар', () => {
     render(<GuestBadge />);
     expect(screen.getByRole('button', { name: 'Профиль: Игрок #482' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Аватар: Рыцарь' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Аватар: Искрик' })).toBeInTheDocument();
   });
 
   it('«Сохранить» пишет ник, аватар и настройки в localStorage и отправляет профиль на сервер', () => {
     open();
     fireEvent.change(screen.getByLabelText('Ник'), { target: { value: ' Ночная Сова ' } });
-    fireEvent.click(screen.getByRole('radio', { name: /Маг/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Шустрик/ }));
     fireEvent.click(screen.getByLabelText('Показывать доступные ходы'));
     fireEvent.click(screen.getByLabelText('Сразу превращать пешку в ферзя'));
     const premoves = screen.getByRole('switch', { name: 'Предходы' });
