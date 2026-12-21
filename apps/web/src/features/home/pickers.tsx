@@ -3,6 +3,7 @@
 import { AI_LEVEL_NAMES, AI_LEVELS, type AiLevel, type Color } from '@chess/contract';
 import { useId } from 'react';
 import { useBoardTheme } from '@/components/board/theme';
+import { AiAvatar } from '@/components/profile/Avatar';
 import { AI_LEVEL_NOTES } from '@/features/ai/texts';
 import { PRESETS, type PresetId } from '@/features/local/clock';
 
@@ -31,10 +32,12 @@ export function LevelPicker({ level, onChange, disabled }: { level: AiLevel; onC
           </label>
         ))}
       </div>
-      <p className="level-note">
-        <b>{AI_LEVEL_NAMES[level]}</b>
-        {AI_LEVEL_NOTES[level]}
-      </p>
+      <div className="level-note">
+        <AiAvatar level={level} size={40} />
+        <p style={{ margin: 0 }}>
+          <b>{AI_LEVEL_NAMES[level]}</b> {AI_LEVEL_NOTES[level]}
+        </p>
+      </div>
     </fieldset>
   );
 }

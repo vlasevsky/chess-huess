@@ -327,6 +327,7 @@ function AiPlate() {
     <>
       <PlayerPlate
         avatar="ai"
+        aiLevel={level}
         name={AI_LEVEL_NAMES[level]}
         tag={`ИИ · уровень ${level}`}
         active={active}
@@ -556,7 +557,7 @@ function AiReviewPanel() {
   const myName = useProfile((s) => s.displayName);
   const myAvatar = useProfile((s) => s.avatar);
   const mine = { name: myName, avatar: myAvatar };
-  const ai = { name: AI_LEVEL_NAMES[level], avatar: 'ai' as const };
+  const ai = { name: AI_LEVEL_NAMES[level], avatar: { aiLevel: level } as const };
   return (
     <ReviewPanel
       players={me === 'w' ? { w: mine, b: ai } : { w: ai, b: mine }}

@@ -26,6 +26,7 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
   const [premoves, setPremoves] = useState(settings.premoves);
   const [ruNotation, setRuNotation] = useState(settings.notation === 'ru');
   const [showCoords, setShowCoords] = useState(settings.showCoords);
+  const [classicPieces, setClassicPieces] = useState(settings.pieceSet === 'cburnett');
   const premovesHintId = useId();
   const error = nameError(name);
   const titleId = useId();
@@ -49,6 +50,7 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
       premoves,
       notation: ruNotation ? 'ru' : 'figurine',
       showCoords,
+      pieceSet: classicPieces ? 'cburnett' : 'master-hall',
     });
     // Ник и аватар уходят сопернику через сервер; без сервера остаются локально.
     void syncProfile({ createGuest: false });
@@ -216,6 +218,20 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
                     aria-label="Координаты на доске"
                     checked={showCoords}
                     onChange={(e) => setShowCoords(e.target.checked)}
+                  />
+                </label>
+                <label className="toggle">
+                  <span>
+                    <b>Классические фигуры</b>
+                    <small>Плоский набор cburnett вместо 2.5D-фигур «Зала Мастера».</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="switch"
+                    aria-label="Классические фигуры"
+                    checked={classicPieces}
+                    onChange={(e) => setClassicPieces(e.target.checked)}
                   />
                 </label>
               </div>

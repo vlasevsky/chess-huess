@@ -2,26 +2,33 @@
 
 // Общие части экрана разбора и карточки итогов (CHE-45).
 import { MOVE_BADGE, TITLES, type MoveRate, type TitleId } from '@chess/chess-core';
-import type { AvatarId, Color, MoveClass } from '@chess/contract';
+import type { AiLevel, AvatarId, Color, MoveClass } from '@chess/contract';
 import { useMemo, useRef, type PointerEvent } from 'react';
 import { squareToView } from '@/components/board/game/coords';
-import { Avatar } from '@/components/profile/Avatar';
-import { OrbIcon } from '@/components/ui/icons';
+import { AiAvatar, Avatar } from '@/components/profile/Avatar';
 import { momentLabel } from './model';
 import { useReviewStore } from './reviewStore';
 
-/** Игрок на разборе и карточке: имя, аватарка ('ai' — медальон с шаром) и статус присутствия в дуэли. */
+/** Игрок на разборе и карточке: имя, аватарка ('ai' / { aiLevel } — портрет ИИ) и статус присутствия в дуэли. */
 export interface ReviewPlayer {
   name: string;
-  avatar: AvatarId | 'ai' | null | undefined;
+  avatar: AvatarId | 'ai' | { aiLevel: AiLevel } | null | undefined;
   /** Онлайн-разбор (CHE-117): «смотрит разбор» / «ждёт реванша» / «ушёл». */
   status?: string | null;
 }
 
 export const SIDE_NAME: Record<Color, string> = { w: 'белые', b: 'чёрные' };
 
-/** Кружок оценки со значком (`!!` `!` `✓` `?` `??`). Цвет — токен `--rate-*`, значок контрастный. */
-export function RateMark({ rate, mark, className }: { rate: MoveRate; mark: string; className?: string }) {
+/** Бейдж класса хода: при переданном `cls` показывает графический бейдж темы «Зал Мастера» (CHE-97/136). */
+export function RateMark({ rate, mark, cls, className }: { rate: MoveRate; mark: string; cls?: MoveClass; className?: string }) {
+  if (cls) {
+    return (
+      <span className={`rmark rmark-img${className ? ` ${className}` : ''}`} data-rate={rate} data-class={cls} aria-hidden>
+        <img src={`/assets/badges/${cls}.png`} alt="" draggable={false} />
+        <span className="visually-hidden">{mark}</span>
+      </span>
+    );
+  }
   return (
     <span className={`rmark${className ? ` ${className}` : ''}`} data-rate={rate} aria-hidden>
       {mark}
@@ -29,14 +36,13 @@ export function RateMark({ rate, mark, className }: { rate: MoveRate; mark: stri
   );
 }
 
-/** Аватарка на разборе и карточке: портрет или медальон ИИ. */
+/** Аватарка на разборе и карточке: портрет игрока или портрет уровня ИИ. */
 export function ReviewAvatar({ avatar, size }: { avatar: ReviewPlayer['avatar']; size: number }) {
   if (avatar === 'ai') {
-    return (
-      <span className="ai-ava" style={{ width: size, height: size }} aria-hidden>
-        <OrbIcon size={Math.round(size * 0.6)} />
-      </span>
-    );
+    return <AiAvatar level={3} size={size} />;
+  }
+  if (avatar && typeof avatar === 'object' && 'aiLevel' in avatar) {
+    return <AiAvatar level={avatar.aiLevel} size={size} />;
   }
   return <Avatar id={avatar} size={size} />;
 }

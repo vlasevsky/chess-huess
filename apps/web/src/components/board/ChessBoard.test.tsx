@@ -6,7 +6,7 @@ import { ChessBoard, pieceAriaName } from './ChessBoard';
 import { BoardBackground } from './BoardBackground';
 import { GameBoard } from './GameBoard';
 import { cancelDrag } from './game/dragStore';
-import { CBURNETT, useBoardTheme } from './theme';
+import { MASTER_HALL_PIECES, useBoardTheme } from './theme';
 
 afterEach(() => {
   const s = useBoardStore.getState();
@@ -101,10 +101,10 @@ describe('ChessBoard: ввод указателем и слои', () => {
   it('фигуры — отдельный слой картинок из набора темы, набор меняется на лету', () => {
     const { container } = render(<ChessBoard />);
     expect(container.querySelectorAll('.cb-piece')).toHaveLength(32);
-    expect(container.querySelector('[data-piece="wk"] img')).toHaveAttribute('src', '/assets/pieces/cburnett/wK.svg');
+    expect(container.querySelector('[data-piece="wk"] img')).toHaveAttribute('src', '/assets/pieces/master-hall/wK.png');
     act(() => useBoardTheme.getState().setLayer('pieces', { id: 'test', src: (c, k) => `/t/${c}${k}.svg` }));
     expect(container.querySelector('[data-piece="wk"] img')).toHaveAttribute('src', '/t/wk.svg');
-    act(() => useBoardTheme.getState().setLayer('pieces', CBURNETT));
+    act(() => useBoardTheme.getState().setLayer('pieces', MASTER_HALL_PIECES));
   });
 
   it('ход двигает фигуру transform-ом, а не пересозданием', () => {

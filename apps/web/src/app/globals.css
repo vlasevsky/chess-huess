@@ -693,8 +693,8 @@ fieldset.group > legend.label { margin-bottom: 8px; }
 .level.on { color: var(--fg-on-gold); font-weight: 700; background: linear-gradient(#f6dc94, #d9b45c); border-color: var(--gold-hi); }
 .level.on .pips i { background: rgba(42, 26, 8, 0.25); }
 .level.on .pips i.on { background: var(--fg-on-gold); }
-.level-note { display: flex; gap: 8px; align-items: baseline; margin: 2px 0 0; font-size: 15px; color: var(--fg-muted); }
-.level-note b { font: 700 16px/1 var(--font-display); color: var(--gold); }
+.level-note { display: flex; gap: 10px; align-items: center; margin: 4px 0 0; font-size: 14.5px; color: var(--fg-muted); }
+.level-note b { font: 700 16px/1 var(--font-display); color: var(--gold); margin-right: 4px; }
 .segment {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1283,6 +1283,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   border: 2px solid rgba(255, 255, 255, 0.9); font: 700 13px/1 var(--font-ui); letter-spacing: -0.04em;
   color: var(--rate-on-light); background: var(--rate);
 }
+.rmark.rmark-img { border: 0; background: transparent; padding: 0; }
+.rmark.rmark-img img { width: 100%; height: 100%; display: block; object-fit: contain; }
 .rmark[data-rate='great'], .rmark[data-rate='blunder'] { color: var(--rate-on-dark); }
 .ai-ava { display: inline-grid; place-items: center; flex: none; border-radius: 50%; color: var(--gold-hi); background: radial-gradient(circle at 35% 30%, #3d4f7a, #151b30 75%); box-shadow: inset 0 0 0 2px var(--gold-lo); }
 

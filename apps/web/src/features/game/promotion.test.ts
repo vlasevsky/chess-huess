@@ -52,6 +52,7 @@ describe('настройки', () => {
       premoves: false,
       notation: 'figurine',
       showCoords: true,
+      pieceSet: 'master-hall',
     });
   });
 });
