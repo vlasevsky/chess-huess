@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BoardBackground } from '@/components/board/BoardBackground';
+import { FriendNotices } from '@/components/friends/FriendNotices';
 import { SITE_NAME, SITE_SLOGAN } from '@/features/about/brand';
 import { ENGINE_LICENSE, STOCKFISH_JS_VERSION, STOCKFISH_VERSION } from '@/features/about/engineLicense';
 
@@ -23,6 +24,7 @@ export default function AboutPage() {
             ← К доске
           </Link>
         </header>
+        <FriendNotices />
         <div className="about">
           <h2>О проекте</h2>
           <p>{SITE_SLOGAN}</p>

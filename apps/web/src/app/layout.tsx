@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Nunito, Rubik } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { FriendsHost } from '@/components/friends/FriendsHost';
 import './globals.css';
 
 // Округлые живые шрифты с кириллицей (как на референсе).
@@ -40,7 +41,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ru" className={`${display.variable} ${ui.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <FriendsHost />
+      </body>
     </html>
   );
 }
