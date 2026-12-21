@@ -22,6 +22,10 @@ public class User {
     @Column(name = "password_hash")
     private String passwordHash;
 
+    /** {@code sub} из ID-токена Google; {@code null} — вход через Google не привязан. */
+    @Column(name = "google_sub")
+    private String googleSub;
+
     @Column(nullable = false)
     private String username;
 
@@ -78,6 +82,34 @@ public class User {
         this.updatedAt = now;
     }
 
+    /** Новый аккаунт через Google, без пароля. */
+    public static User registeredWithGoogle(String email, String googleSub, String username, String displayName,
+            Instant now) {
+        User u = guest(username, displayName, now);
+        u.upgradeWithGoogle(email, googleSub, username, now);
+        return u;
+    }
+
+    /** Превращает гостя в аккаунт через Google; id и партии сохраняются. */
+    public void upgradeWithGoogle(String email, String googleSub, String username, Instant now) {
+        this.email = email;
+        this.googleSub = googleSub;
+        this.username = username;
+        this.guest = false;
+        this.updatedAt = now;
+    }
+
+    /** Привязывает вход через Google к аккаунту; почта аккаунта не меняется. */
+    public void linkGoogle(String googleSub, Instant now) {
+        this.googleSub = googleSub;
+        this.updatedAt = now;
+    }
+
+    public void rename(String username, Instant now) {
+        this.username = username;
+        this.updatedAt = now;
+    }
+
     /** Меняет ник и/или аватар; {@code null} — поле не трогаем. Значения уже проверены сервисом. */
     public void updateProfile(String displayName, Integer avatar, Instant now) {
         if (displayName != null) this.displayName = displayName;
@@ -88,6 +120,7 @@ public class User {
     public UUID getId() { return id; }
     public String getEmail() { return email; }
     public String getPasswordHash() { return passwordHash; }
+    public String getGoogleSub() { return googleSub; }
     public String getUsername() { return username; }
     public boolean isGuest() { return guest; }
     public String getDisplayName() { return displayName; }

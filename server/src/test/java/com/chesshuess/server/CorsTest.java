@@ -41,7 +41,7 @@ class CorsTest extends IntegrationTest {
         mvc.perform(post("/api/v1/auth/guest")
                         .header("Origin", "http://localhost:3000"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Expose-Headers", "X-Server-Now"))
+                .andExpect(header().string("Access-Control-Expose-Headers", "X-Server-Now, Retry-After"))
                 .andExpect(header().exists("X-Server-Now"));
     }
 

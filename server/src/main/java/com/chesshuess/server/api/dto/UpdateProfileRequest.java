@@ -1,6 +1,7 @@
 package com.chesshuess.server.api.dto;
 
 import com.chesshuess.server.service.ApiException;
+import com.chesshuess.server.service.ProfileService;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Iterator;
@@ -8,14 +9,15 @@ import java.util.Set;
 import org.springframework.http.HttpStatus;
 
 /**
- * contract §3 {@code PATCH /me { displayName?, avatar? }}. Отсутствующее поле ({@code null}) не меняется.
+ * contract §3 {@code PATCH /me { displayName?, avatar?, username? }}. Отсутствующее поле ({@code null}) не меняется.
  * Разбирается вручную из JSON: неизвестное поле, {@code null} или неверный тип → {@code invalid_params}.
  */
 public record UpdateProfileRequest(
         @Schema(minLength = 1, maxLength = 16) String displayName,
-        @Schema(allowableValues = {"1", "2", "3"}) Integer avatar) {
+        @Schema(allowableValues = {"1", "2", "3"}) Integer avatar,
+        @Schema(pattern = ProfileService.USERNAME_PATTERN) String username) {
 
-    private static final Set<String> FIELDS = Set.of("displayName", "avatar");
+    private static final Set<String> FIELDS = Set.of("displayName", "avatar", "username");
 
     public static UpdateProfileRequest parse(JsonNode body) {
         if (body == null || !body.isObject()) {
@@ -43,7 +45,15 @@ public record UpdateProfileRequest(
             }
             avatar = n.intValue();
         }
-        return new UpdateProfileRequest(displayName, avatar);
+        String username = null;
+        if (body.has("username")) {
+            JsonNode n = body.get("username");
+            if (!n.isTextual()) {
+                throw invalid("username must be a string");
+            }
+            username = n.textValue();
+        }
+        return new UpdateProfileRequest(displayName, avatar, username);
     }
 
     private static ApiException invalid(String message) {
