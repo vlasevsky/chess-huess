@@ -16,7 +16,15 @@ export {
   type MoveRate,
 } from './classify';
 export { SACRIFICE_LINE_PLIES, SACRIFICE_MIN_DROP, isSacrifice } from './sacrifice';
-export { detectOpening, lookupOpening, openingKey } from './openings';
+export {
+  OPENING_LINES,
+  detectOpening,
+  lookupOpening,
+  openingKey,
+  openingTimeline,
+  type OpeningStep,
+  type OpeningTimeline,
+} from './openings';
 export {
   TITLES,
   TITLE_RULES,

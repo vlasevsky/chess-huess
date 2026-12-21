@@ -55,6 +55,8 @@ export interface ReviewState {
   go: (where: NavTarget) => void;
   setPly: (ply: number) => void;
   setTab: (tab: 'summary' | 'moves') => void;
+  /** «Начать разбор» из сводки: открыть «По ходам» сразу на первом ходе. */
+  startReview: () => void;
   setShareOpen: (open: boolean) => void;
   enterKeyMoments: () => void;
   stepKeyMoment: (delta: -1 | 1) => void;
@@ -150,6 +152,11 @@ export const useReviewStore = create<ReviewState>((set, get) => {
       set({ ply: clamped, keyMode: stillKey, tab: 'moves' });
     },
     setTab: (tab) => set({ tab }),
+    startReview: () => {
+      const { game } = get();
+      if (!game) return;
+      set({ tab: 'moves', keyMode: false, ply: game.plies.length > 0 ? 1 : 0 });
+    },
     setShareOpen: (shareOpen) => set({ shareOpen }),
     enterKeyMoments: () => {
       const { moments } = get();

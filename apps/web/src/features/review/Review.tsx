@@ -1,7 +1,7 @@
 'use client';
 
-import { MOVE_BADGE, type MoveRate } from '@chess/chess-core';
-import type { Color, MoveClass } from '@chess/contract';
+import { MOVE_BADGE, openingTimeline, type MoveRate, type OpeningStep } from '@chess/chess-core';
+import type { Color, MoveClass, OpeningInfo } from '@chess/contract';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { squareToView } from '@/components/board/game/coords';
 import { useBoardStore } from '@/components/board/game/boardStore';
@@ -281,7 +281,7 @@ function ReviewChips() {
   );
 }
 
-/** Список ходов в разборе со значками классов, с автопрокруткой к выбранному ходу (CHE-102). */
+/** Список ходов в разборе со значками классов: активная строка липкая (sticky) и центрируется при навигации. */
 function ReviewMoveList() {
   const game = useReviewStore((s) => s.game);
   const analysis = useReviewStore((s) => s.analysis);
@@ -296,15 +296,15 @@ function ReviewMoveList() {
       el.scrollTop = 0;
       return;
     }
-    const cur = el.querySelector<HTMLElement>('[aria-current="step"]');
-    if (!cur) return;
-    const itemTop = cur.offsetTop;
-    const itemBottom = itemTop + cur.offsetHeight;
-    if (itemTop < el.scrollTop) {
-      el.scrollTop = Math.max(0, itemTop - 6);
-    } else if (itemBottom > el.scrollTop + el.clientHeight) {
-      el.scrollTop = itemBottom - el.clientHeight + 6;
+    const rowIndex = Math.floor((ply - 1) / 2);
+    const row = el.children[rowIndex] as HTMLElement | undefined;
+    if (!row) return;
+    // Суммируем высоты предыдущих строк: не зависит от position: sticky у активной строки.
+    let naturalTop = 0;
+    for (let i = 0; i < rowIndex; i++) {
+      naturalTop += (el.children[i] as HTMLElement | undefined)?.offsetHeight ?? 0;
     }
+    el.scrollTop = Math.max(0, naturalTop - (el.clientHeight - row.offsetHeight) / 2);
   }, [ply]);
 
   if (!game || game.plies.length === 0) return null;
@@ -329,66 +329,43 @@ function ReviewMoveList() {
   };
   return (
     <ol ref={listRef} className="moves rv-moves" aria-label="Ходы в разборе" data-testid="review-moves">
-      {rows.map(([w, b], i) => (
-        <li key={i}>
-          <span className="n" aria-hidden>
-            {i + 1}.
-          </span>
-          {cell(w)}
-          {cell(b)}
-        </li>
-      ))}
+      {rows.map(([w, b], i) => {
+        const isCurrentRow = w.ply === ply || b?.ply === ply;
+        return (
+          <li key={i} className={isCurrentRow ? 'cur-row' : undefined}>
+            <span className="n" aria-hidden>
+              {i + 1}.
+            </span>
+            {cell(w)}
+            {cell(b)}
+          </li>
+        );
+      })}
     </ol>
   );
 }
 
-/** Полоса режима «Ключевые моменты» над карточкой хода (CHE-134). */
-function KeyMomentsBar() {
-  const status = useReviewStore((s) => s.status);
-  const moments = useReviewStore((s) => s.moments);
-  const keyMode = useReviewStore((s) => s.keyMode);
-  const ply = useReviewStore((s) => s.ply);
-  if (status !== 'done') return null;
-  if (moments.length === 0) {
-    return (
-      <p className="review-note" data-testid="key-moments-empty">
-        Ровная партия без серьёзных ошибок
-      </p>
-    );
-  }
-  const store = useReviewStore.getState();
-  if (!keyMode) {
-    return (
-      <button type="button" className="btn block" data-testid="key-moments-enter" onClick={() => store.enterKeyMoments()}>
-        Ключевые моменты ({moments.length})
-      </button>
-    );
-  }
-  const idx = Math.max(0, moments.findIndex((m) => m.ply === ply));
-  const isLast = idx >= moments.length - 1;
-  return (
-    <div className="offer rv-keybar" role="region" aria-label="Ключевые моменты" data-testid="key-moments-bar">
-      <p>
-        Ключевой момент {idx + 1} из {moments.length}
-      </p>
-      <div className="row">
-        <button type="button" className="btn" disabled={idx <= 0} onClick={() => store.stepKeyMoment(-1)}>
-          Назад
-        </button>
-        <button type="button" className="btn gold" onClick={() => (isLast ? store.exitKeyMoments() : store.stepKeyMoment(1))}>
-          {isLast ? 'Смотреть всю партию' : 'Дальше'}
-        </button>
-      </div>
-    </div>
-  );
+/** Форматирует цепочку эволюции дебюта: «C50 Итальянская партия → C55 Защита двух коней». */
+function formatOpeningChain(chain: readonly OpeningInfo[]): string {
+  if (chain.length === 0) return '';
+  if (chain.length === 1) return `${chain[0]!.eco} ${chain[0]!.name}`;
+  const shown = chain.length <= 3 ? chain : [chain[0]!, chain[chain.length - 1]!];
+  return shown.map((o) => `${o.eco} ${o.name}`).join(' → ');
 }
 
-/** Текущий ход: значок, «22… Qb3 Зевок», ниже «→ Лучше было Na3». */
-function CurrentMove() {
+/** Текст перехода или первого определения дебюта в карточке хода. */
+function openingStepText(step: OpeningStep | null): string | null {
+  if (!step) return null;
+  return step.prev ? `Переход: ${step.prev.name} → ${step.opening.name}` : `Дебют: ${step.opening.eco} ${step.opening.name}`;
+}
+
+/** Текущий ход: значок, «22… Qb3 Зевок», ниже «→ Лучше было Na3» или переход дебюта. */
+function CurrentMove({ openingStep }: { openingStep: OpeningStep | null }) {
   const ply = useReviewStore((s) => s.ply);
   const status = useReviewStore((s) => s.status);
   const notation = useSettings((s) => s.notation);
   const { p, v } = useVerdict(ply);
+  const stepNote = openingStepText(openingStep);
 
   let body: ReactNode;
   let rate: MoveRate | undefined;
@@ -407,10 +384,16 @@ function CurrentMove() {
           {formatSan(p.san, notation)}
         </div>
         <div className="l2">{status === 'error' ? 'Оценки нет: разбор не удался.' : 'Оценка появится, когда движок дойдёт до хода.'}</div>
+        {stepNote && (
+          <div className="rv-cur-opening" data-testid="review-opening-step">
+            {stepNote}
+          </div>
+        )}
       </div>
     );
   } else {
     rate = v.badge.rate;
+    const inlineStep = v.classification === 'book' && !v.arrow && stepNote;
     body = (
       <div className="rv-cur-top">
         <RateMark rate={v.badge.rate} mark={v.badge.mark} cls={v.classification} />
@@ -428,10 +411,19 @@ function CurrentMove() {
                 <span className="arr" aria-hidden />
                 Лучше было <b>{formatSan(v.bestSan, notation)}</b>
               </>
+            ) : inlineStep ? (
+              <span className="rv-cur-opening" data-testid="review-opening-step">
+                {stepNote}
+              </span>
             ) : (
               verdictNote(v)
             )}
           </div>
+          {!inlineStep && stepNote && (
+            <div className="rv-cur-opening" data-testid="review-opening-step">
+              {stepNote}
+            </div>
+          )}
         </div>
       </div>
     );
@@ -488,12 +480,26 @@ export function ReviewPanel({
   actions: ReactNode;
 }) {
   useReviewKeys();
+  const game = useReviewStore((s) => s.game);
+  const ply = useReviewStore((s) => s.ply);
   const status = useReviewStore((s) => s.status);
   const opening = useReviewStore((s) => s.analysis?.opening);
   const shareOpen = useReviewStore((s) => s.shareOpen);
   const tab = useReviewStore((s) => s.tab);
   const headline = useHeadline(me);
   const shareRef = useRef<HTMLButtonElement>(null);
+
+  const timeline = useMemo(
+    () => (game ? openingTimeline(game.plies.map((p) => p.fenAfter)) : null),
+    [game],
+  );
+  const shownChain =
+    tab === 'moves' && ply > 0
+      ? (timeline?.chainAtPly[ply - 1] ?? [])
+      : (timeline?.chain ?? []);
+  const openingText = formatOpeningChain(shownChain.length > 0 ? shownChain : opening ? [opening] : []);
+  const openingStep = ply > 0 ? (timeline?.steps.get(ply) ?? null) : null;
+
   return (
     <>
       <PanelBody>
@@ -505,9 +511,9 @@ export function ReviewPanel({
               {[headline.reason, meta].filter(Boolean).map((t) => ` · ${t}`)}
             </p>
           )}
-          {opening && (
-            <p className="rv-sub" data-testid="review-opening">
-              {opening.eco} {opening.name}
+          {openingText && (
+            <p className="rv-sub rv-opening" data-testid="review-opening">
+              {openingText}
             </p>
           )}
         </div>
@@ -542,8 +548,7 @@ export function ReviewPanel({
             <AnalysisBlock />
             <ReviewChips />
             <ReviewMoveList />
-            <KeyMomentsBar />
-            <CurrentMove />
+            <CurrentMove openingStep={openingStep} />
             <NavRow />
           </>
         )}
@@ -555,7 +560,7 @@ export function ReviewPanel({
               type="button"
               className="btn primary block"
               data-testid="review-start"
-              onClick={() => useReviewStore.getState().enterKeyMoments()}
+              onClick={() => useReviewStore.getState().startReview()}
             >
               Начать разбор
             </button>
