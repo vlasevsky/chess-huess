@@ -124,6 +124,17 @@ describe('экран разбора', () => {
     expect(useReviewStore.getState().ply).toBe(6);
   });
 
+  it('«Показать продолжение» проигрывает линию на доске без зацикливания и возвращает к партии', async () => {
+    await openDone();
+    fireEvent.click(screen.getByRole('button', { name: '3… Nf6 — Зевок' }));
+    fireEvent.click(screen.getByTestId('review-show-line'));
+    expect(screen.getByTestId('review-preview-bar')).toBeInTheDocument();
+    expect(useBoardStore.getState().ply).toBe(7);
+    fireEvent.click(screen.getByRole('button', { name: 'К партии' }));
+    expect(screen.queryByTestId('review-preview-bar')).toBeNull();
+    expect(useBoardStore.getState().ply).toBe(6);
+  });
+
   it('пока открыта модалка, стрелки не листают', async () => {
     await openDone();
     act(() => useReviewStore.getState().setShareOpen(true));
