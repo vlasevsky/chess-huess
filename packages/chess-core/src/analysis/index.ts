@@ -16,6 +16,7 @@ export {
   type MoveRate,
 } from './classify';
 export { SACRIFICE_LINE_PLIES, SACRIFICE_MIN_DROP, isSacrifice } from './sacrifice';
+export { detectOpening, lookupOpening, openingKey } from './openings';
 export {
   TITLES,
   TITLE_RULES,

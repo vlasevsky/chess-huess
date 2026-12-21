@@ -2,6 +2,7 @@
 import type { Analysis, Eval, MoveAnalysis, UCI, UUID } from '@chess/contract';
 import { createEngine, ENGINE_NAME, type Engine, type EvaluateResult } from '../engine/engine';
 import { classifyMove, moveAccuracy, moveLoss, sideAccuracy } from './classify';
+import { detectOpening } from './openings';
 import { replayPgn } from './replay';
 import { isSacrifice } from './sacrifice';
 import { winPercentFor } from './win';
@@ -58,6 +59,7 @@ export async function analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<An
       if (i > 0) onProgress?.(i, total);
     }
 
+    const { opening, bookPlies } = detectOpening(replay.moves.map((m) => m.fenAfter));
     const acc: Record<'w' | 'b', number[]> = { w: [], b: [] };
     let prevLossEp: number | undefined;
     const moves: MoveAnalysis[] = replay.moves.map((m, i) => {
@@ -80,6 +82,7 @@ export async function analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<An
         isBest: bestMove === m.uci,
         legalMoveCount: m.legalCount,
         onlyMove: m.legalCount === 1,
+        isBook: i < bookPlies,
         isSacrifice: m.legalCount > 1 && isSacrifice(m.fenBefore, m.uci, after.lines[0] ?? []),
         secondBestEp,
         isRecapture,
@@ -108,6 +111,7 @@ export async function analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<An
         w: acc.w.length > 0 ? sideAccuracy(acc.w) : 0,
         b: acc.b.length > 0 ? sideAccuracy(acc.b) : 0,
       },
+      ...(opening ? { opening } : {}),
       createdAt: new Date().toISOString(),
     };
   } finally {
