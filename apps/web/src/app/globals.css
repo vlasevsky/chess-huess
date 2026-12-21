@@ -1297,35 +1297,131 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-sq-badge .rmark[data-rate='brilliant'] { box-shadow: 0 0.5cqw 1.2cqw rgba(0, 0, 0, 0.5), 0 0 2.4cqw color-mix(in srgb, var(--rate-brilliant) 80%, transparent); }
 @keyframes rv-mark-in { from { transform: scale(0.4); opacity: 0; } }
 
-/* Панель разбора. */
+/* Панель разбора: вкладки «Сводка» / «По ходам», карточка главного промаха, контрастные пилюли точности. */
 .rv-sub { margin: 2px 0 0; font-size: 15px; color: var(--fg-muted); font-variant-numeric: var(--num); }
 .rv-sub b { color: var(--gold-hi); font-weight: 700; }
+.rv-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-m);
+  background: var(--surface-sunk);
+  border: 1px solid color-mix(in srgb, var(--color-brass-border) 50%, transparent);
+}
+.rv-tab {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--fg-muted);
+  font: 700 14.5px/1 var(--font-ui);
+  transition: background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+}
+.rv-tab:hover { color: var(--fg); }
+.rv-tab.on {
+  color: var(--fg);
+  background: var(--color-surface-wood-elev);
+  border-color: var(--gold-line);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.rv-miss-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-m);
+  text-align: left;
+  background: linear-gradient(180deg, rgba(217, 167, 74, 0.14), rgba(23, 17, 13, 0.72));
+  border: 1px solid color-mix(in srgb, var(--color-gold-primary) 55%, transparent);
+  transition: border-color var(--t-fast), background-color var(--t-fast), transform var(--t-fast);
+}
+.rv-miss-card:hover {
+  border-color: var(--color-gold-hover);
+  background: linear-gradient(180deg, rgba(217, 167, 74, 0.22), rgba(23, 17, 13, 0.78));
+}
+.rv-miss-card:active { transform: translateY(1px); }
+.rv-miss-tag {
+  font: 700 12.5px/1 var(--font-display);
+  letter-spacing: 0.03em;
+  color: var(--gold-hi);
+}
+.rv-miss-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--radius-s);
+  background: rgba(18, 12, 8, 0.58);
+  border: 1px solid rgba(226, 191, 106, 0.18);
+}
+.rv-miss-side { font-size: 20px; line-height: 1; color: var(--fg); }
+.rv-miss-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rv-miss-text b { font: 700 15.5px/1.15 var(--font-ui); color: var(--gold-hi); font-variant-numeric: var(--num); }
+.rv-miss-text small { font-size: 13px; color: var(--fg-muted); }
+.rv-miss-arrow { font-size: 22px; line-height: 1; color: var(--fg-muted); }
+
 .rv-duel {
-  display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; padding: 12px 12px 8px; border-radius: var(--radius-m);
+  display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; padding: 12px 12px 10px; border-radius: var(--radius-m);
   background: var(--surface-sunk); border: 1px solid rgba(226, 191, 106, 0.16); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
 }
-.rv-pl { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.rv-pl { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .rv-pl.b { align-items: flex-end; text-align: right; }
-.rv-pl .who { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.rv-pl .who { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; }
 .rv-pl.b .who { flex-direction: row-reverse; }
-.rv-pl .who .avatar, .rv-pl .who .ai-ava { width: 32px; height: 32px; flex: none; }
-.rv-pl .who span:not(.ai-ava) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 15px; }
-.rv-pl .acc { margin-top: 6px; font: 700 34px/1 var(--font-ui); font-variant-numeric: var(--num); color: var(--fg); letter-spacing: -0.01em; }
-.rv-pl .acc small { font-size: 20px; color: var(--fg-muted); margin-left: 1px; }
-.rv-pl .acc .none { color: var(--fg-faint); }
+.rv-pl .who .avatar, .rv-pl .who .ai-ava { width: 28px; height: 28px; flex: none; }
+.rv-pl .who span:not(.ai-ava) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 14.5px; }
+.rv-acc-pill {
+  margin-top: 2px;
+  min-width: 84px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  text-align: center;
+  font: 700 22px/1 var(--font-ui);
+  font-variant-numeric: var(--num);
+  letter-spacing: -0.01em;
+}
+.rv-acc-pill small { font-size: 14px; opacity: 0.78; margin-left: 1px; }
+.rv-acc-pill .none { opacity: 0.55; }
+.rv-acc-pill.w {
+  background: var(--color-text-primary);
+  color: var(--color-bg-table);
+  border: 1px solid rgba(255, 250, 238, 0.9);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.rv-acc-pill.b {
+  background: var(--color-surface-input);
+  color: var(--color-text-primary);
+  border: 1px solid color-mix(in srgb, var(--color-brass-border) 70%, transparent);
+}
 .rv-pl .acc-lbl { font-size: 13px; color: var(--fg-faint); }
 .rv-pl .title-chip {
-  margin-top: 6px; max-width: 100%; text-wrap: balance; padding: 4px 10px; border-radius: 12px; font: 700 14px/1.15 var(--font-display);
+  margin-top: 2px; max-width: 100%; text-wrap: balance; padding: 3px 9px; border-radius: 10px; font: 700 13px/1.15 var(--font-display);
   color: var(--gold-hi); background: rgba(226, 191, 106, 0.1); border: 1px solid var(--gold-line);
 }
 .rv-duel .cats { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--gold-line-soft); }
 .rv-duel .cats > div { display: contents; }
-.rv-duel .cw, .rv-duel .cb { padding: 2px 4px; font: 700 15px/1.2 var(--font-ui); font-variant-numeric: var(--num); }
+.rv-duel .cw, .rv-duel .cb { padding: 2px 6px; font: 700 15px/1.25 var(--font-ui); font-variant-numeric: var(--num); }
 .rv-duel .cb { text-align: right; }
 .rv-duel .zero { color: var(--fg-faint); font-weight: 500; }
+.rv-duel [data-class='brilliant'] { color: var(--color-class-brilliant); }
+.rv-duel [data-class='great'] { color: var(--color-class-great-text); }
+.rv-duel [data-class='best'] { color: var(--color-class-best); }
+.rv-duel [data-class='excellent'] { color: var(--color-class-excellent); }
+.rv-duel [data-class='good'] { color: var(--color-class-good); }
+.rv-duel [data-class='book'] { color: var(--color-class-book-text); }
+.rv-duel [data-class='inaccuracy'] { color: var(--color-class-inaccuracy); }
+.rv-duel [data-class='miss'] { color: var(--color-class-miss-text); }
+.rv-duel [data-class='mistake'] { color: var(--color-class-mistake); }
+.rv-duel [data-class='blunder'] { color: var(--color-class-blunder-text); }
+.rv-duel [data-class='forced'] { color: var(--color-class-forced-text); }
 .rv-duel .cl { display: flex; align-items: center; gap: 8px; padding: 2px 0; font-size: 14px; color: var(--fg-muted); }
-.rv-duel .cat-zero > * { opacity: 0.45; }
-.rv-duel .cl .rmark { width: 22px; height: 22px; font-size: 12px; }
+.rv-duel .cat-zero > * { opacity: 0.42; }
+.rv-duel .cl .rmark { width: 20px; height: 20px; font-size: 11px; }
 .skel { display: inline-block; height: 0.8em; width: 2.2em; border-radius: 6px; background: rgba(244, 232, 204, 0.1); vertical-align: middle; animation: rv-skel 1.4s ease-in-out infinite; }
 @keyframes rv-skel { 50% { opacity: 0.45; } }
 
@@ -1333,7 +1429,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-graph { position: relative; flex: none; height: 96px; border-radius: var(--radius-s); background: var(--color-surface-input); border: 1px solid color-mix(in srgb, var(--color-brass-border) 55%, transparent); touch-action: none; }
 .rv-graph.interactive { cursor: ew-resize; }
 .rv-graph svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; overflow: hidden; }
-.rv-graph .gw { fill: var(--color-board-light); opacity: 0.28; }
+.rv-graph .gw { fill: var(--color-board-light); opacity: 0.85; }
 .rv-graph .gmid { stroke: color-mix(in srgb, var(--color-gold-primary) 55%, transparent); stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
 .rv-graph .gline { fill: none; stroke: var(--color-gold-primary); stroke-width: 1.75; vector-effect: non-scaling-stroke; }
 .rv-graph .gcur { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--gold-hi); box-shadow: 0 0 6px var(--gold-glow); pointer-events: none; }
