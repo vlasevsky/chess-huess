@@ -65,4 +65,10 @@ describe('Главная', () => {
     render(<HomePage />);
     expect(screen.getByRole('link', { name: 'О проекте' })).toHaveAttribute('href', '/about');
   });
+
+  it('политика и условия открываются с главной (требование Google к входу)', () => {
+    render(<HomePage />);
+    expect(screen.getByRole('link', { name: 'Конфиденциальность' })).toHaveAttribute('href', '/privacy');
+    expect(screen.getByRole('link', { name: 'Условия' })).toHaveAttribute('href', '/terms');
+  });
 });

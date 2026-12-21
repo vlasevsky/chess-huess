@@ -185,7 +185,8 @@ export function HomeScreen() {
                     : 'Создать ссылку'}
             </button>
             <p className="foot-note">
-              <Link href="/about">О проекте</Link>
+              <Link href="/about">О проекте</Link> · <Link href="/privacy">Конфиденциальность</Link> ·{' '}
+              <Link href="/terms">Условия</Link>
             </p>
           </PanelFoot>
           {confirmOverwrite && saved[0] && (
