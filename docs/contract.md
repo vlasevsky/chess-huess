@@ -1,4 +1,4 @@
-# Контракт (черновик v0.9)
+# Контракт (черновик v0.10)
 
 Общий для всех ролей. Изменения — отдельным PR `contract: ...`. Типы дублируются в `packages/contract/src/index.ts` (TS) и в DTO сервера `server/` (Java).
 
@@ -123,7 +123,7 @@ type MoveClass =
   | 'inaccuracy' | 'mistake' | 'miss' | 'blunder' | 'forced';
 ```
 
-Таблицы: `users`, `games`, `moves`, `analyses`. Доступ: партию читают только её участники; ходы онлайн-партии пишет только сервер после проверки. Законченную партию с ИИ клиент сохраняет целиком (`PUT /games/{id}`, §3 «История и статистика»); партии `local` живут только в браузере.
+Таблицы: `users`, `games`, `moves`, `analyses`, `friendships`, `friend_requests`, `blocks`, `challenges`. Доступ: партию читают только её участники; ходы онлайн-партии пишет только сервер после проверки. Законченную партию с ИИ клиент сохраняет целиком (`PUT /games/{id}`, §3 «История и статистика»); партии `local` живут только в браузере.
 
 ## 3. REST API (Spring Boot)
 
@@ -152,6 +152,16 @@ type MoveClass =
 | `GET  /games/{id}` | — | `{ game: Game, moves: Move[] }` | `not_found` |
 | `GET  /me/games?mode&result&opponent&limit&cursor` | — | `{ items: Game[], nextCursor: string \| null }` | `invalid_params` |
 | `GET  /me/stats` | — | `PlayerStats` | |
+| `GET  /players?q` | — | `{ items: PlayerCard[] }` | `invalid_params`, `forbidden`, `too_many_requests` |
+| `GET  /players/{id}` | — | `PublicProfile` | `not_found` |
+| `GET  /players/{id}/games?mode&result&opponent&limit&cursor` | — | `{ items: Game[], nextCursor: string \| null }` | `not_found`, `forbidden`, `invalid_params` |
+| `GET  /me/friends` | — | `FriendsState` | `forbidden` |
+| `POST /me/friends/{playerId}` | `{ action: FriendAction }` | `FriendsState` | `not_found`, `forbidden`, `no_request`, `requests_closed`, `friend_limit`, `too_many_requests` |
+| `POST /me/challenges` | `{ playerId, color: Color \| 'random', timeControl }` | `Challenge` | `not_friends`, `challenge_exists`, `invalid_params`, `forbidden`, `too_many_requests` |
+| `POST /me/challenges/{id}` | `{ action: ChallengeAction }` | `{ gameId: UUID \| null }` | `not_found`, `forbidden` |
+| `GET  /me/privacy` | — | `PrivacySettings` | `forbidden` |
+| `PATCH /me/privacy` | `{ history?, friendRequests? }` | `PrivacySettings` | `invalid_params`, `forbidden` |
+| `DELETE /me` | — | — (204) | `forbidden` |
 | `PUT  /games/{id}/analysis` | `Analysis` | `Analysis` | `not_found` |
 | `GET  /games/{id}/analysis` | — | `Analysis` | `not_found` |
 
@@ -179,6 +189,37 @@ interface SaveGameRequest {
 type PlayerOutcome = 'win' | 'loss' | 'draw'; // итог глазами игрока
 interface ScoreLine { wins: number; draws: number; losses: number }
 interface PlayerStats { online: ScoreLine; vsAi: ScoreLine }
+
+// Кто этот игрок мне: outgoing — я отправил заявку, incoming — он мне, blocked — я его заблокировал.
+type FriendRelation = 'self' | 'none' | 'friend' | 'incoming' | 'outgoing' | 'blocked';
+type FriendAction = 'request' | 'accept' | 'decline' | 'cancel' | 'remove' | 'block' | 'unblock';
+type ChallengeAction = 'accept' | 'decline' | 'cancel';
+interface PlayerCard { player: PlayerInfo; relation: FriendRelation }
+interface PublicProfile extends PlayerCard {
+  requestsOpen: boolean;           // принимает заявки в друзья
+  stats: PlayerStats | null;       // null — игрок скрыл историю и счёт
+}
+interface Friend { player: PlayerInfo; online: boolean; since: ISODate }
+interface FriendRequest { player: PlayerInfo; createdAt: ISODate }
+interface Challenge {
+  id: UUID;
+  from: PlayerInfo;                // кто вызвал
+  to: PlayerInfo;
+  color: Color | 'random';         // цвет вызвавшего
+  timeControl: TimeControl | null;
+  createdAt: ISODate;
+  expiresAt: ISODate;
+}
+interface FriendsState {
+  friends: Friend[];               // сначала «в сети», потом по нику
+  incoming: FriendRequest[];       // новые сверху
+  outgoing: FriendRequest[];
+  blocked: PlayerInfo[];
+  challenges: Challenge[];         // и мои, и мне; только действующие
+}
+type HistoryVisibility = 'all' | 'friends' | 'nobody';
+type FriendRequestPolicy = 'all' | 'nobody';
+interface PrivacySettings { history: HistoryVisibility; friendRequests: FriendRequestPolicy }
 ```
 
 Серверное время: каждый ответ REST (и успешный, и с ошибкой) несёт заголовок `X-Server-Now: ISODate` (миллисекунды, UTC; сервер отдаёт его в `Access-Control-Expose-Headers`). По нему и по `serverNow` в событиях WebSocket клиент считает сдвиг своих часов от сервера (§4, «Часы»).
@@ -208,6 +249,32 @@ interface PlayerStats { online: ScoreLine; vsAi: ScoreLine }
 - **Только аккаунт:** гость → `forbidden`. Его партии с ИИ остаются в браузере и переезжают в аккаунт после регистрации или входа.
 - **`GET /me/games`:** только `finished`, новые сверху (`finishedAt`). Фильтры: `mode` — `online` или `vs_ai`; `result` — `win`, `loss`, `draw` глазами игрока; `opponent` — `id` соперника. `limit` 1–50, по умолчанию 20. `cursor` — непрозрачная строка из `nextCursor`; `null` — страниц больше нет. Неверное значение → `invalid_params`. Доступно и гостю: он видит свои онлайн-партии.
 - **`GET /me/stats`:** победы, ничьи и поражения отдельно онлайн и против ИИ. Итог партии с ИИ сервер принимает со слов клиента, поэтому в онлайн-счёт и рейтинг он не попадает никогда. Отменённые партии (`aborted`) не считаются.
+
+Друзья:
+- **Только аккаунты.** Гость получает `forbidden` на `/me/friends`, `/me/challenges`, `/me/privacy` и поиск. Профиль другого игрока (`GET /players/{id}`) гость открыть может: ссылка «добавь меня» должна показать, кто зовёт, и предложить регистрацию. Сам гость для других — `not_found`.
+- **Поиск:** `q` — начало `username`, без учёта регистра, от 3 до 20 символов `[A-Za-z0-9_]`, `@` в начале допустим; до 10 результатов, точное совпадение первым. Себя и тех, кто меня заблокировал, в ответе нет.
+- **Ссылка «добавь меня»:** `/player/{id}` — страница игрока, на ней кнопка «Добавить в друзья». Смена `username` ссылку не ломает.
+- **`request`** — отправить заявку. Встречная заявка сразу делает игроков друзьями. Повтор и заявка другу ничего не меняют. Игрок закрыл заявки → `requests_closed` (ответить на его собственную заявку всё равно можно). Заявка самому себе или гостю → `not_found`; тому, кого я заблокировал, → `forbidden`.
+- **`accept`/`decline`** — ответ на входящую заявку, **`cancel`** — отзыв своей; заявки нет → `no_request`. После отказа заявку можно отправить снова.
+- **`remove`** убирает из друзей у обоих, **`unblock`** снимает блокировку; повтор ничего не меняет.
+- **`block`** удаляет дружбу, заявки и вызов между игроками. Заблокированный не находит игрока поиском, на его профиль, заявку и вызов получает `not_found` и о блокировке не узнаёт. После `unblock` дружба не возвращается.
+- **Пределы:** до 200 друзей и до 50 неотвеченных своих заявок → `friend_limit`. Частые заявки, поиски и вызовы → `too_many_requests`.
+- **Статус «в сети»** (`Friend.online`) — у друга открыт сайт: есть подписка на личный канал (§4). Виден только друзьям. Закрытая вкладка гасит статус через 5 секунд, чтобы он не мигал при обновлении страницы.
+
+Вызов друга на партию:
+- **Создание:** только другу, иначе `not_friends`. Действует 5 минут (`expiresAt`), потом сервер его удаляет. Между двумя игроками — не больше одного вызова: если он уже есть, мой или встречный, → `challenge_exists`.
+- **`accept`/`decline`** — только вызванный, **`cancel`** — только вызвавший, иначе `forbidden`. Вызова нет (истёк, отозван, на него ответили в другой вкладке) → `not_found`.
+- **Согласие** создаёт партию как реванш: `online`, сразу `active`, `inviteCode: null`, `clockRunningSince: null`, «30 с на первый ход» белых от её `createdAt`. Дальше обычные правила онлайн-партии. `id` партии совпадает с `id` вызова; он приходит в ответе и вызвавшему в событии `challenge_closed`. Кто пропустил событие из-за обрыва, проверяет исчезнувший вызов через `GET /games/{id}`. Остальные вызовы, которые отправили эти два игрока, снимаются: в двух партиях сразу играть нельзя. На `decline` и `cancel` — `gameId: null`.
+- Если вызвавший ушёл с сайта, партия всё равно создаётся; её отменит «30 с на первый ход» — без поражения.
+- Удаление из друзей и блокировка снимают вызов.
+
+Чужой профиль и приватность:
+- **`GET /players/{id}`:** ник, аватар, `username` и счёт. Почта не отдаётся никому, кроме владельца.
+- **`PrivacySettings.history`** — кто видит историю и счёт: все, друзья (по умолчанию) или никто. Кому нельзя: `stats: null`, а `GET /players/{id}/games` → `forbidden`. Сам игрок видит своё всегда.
+- **`GET /players/{id}/games`:** фильтры, страницы и ошибки как у `GET /me/games`; `result` — глазами этого игрока. `inviteCode` в партиях всегда `null`. Ходы — в `pgn`; `GET /games/{id}` остаётся только для участников.
+- **`PrivacySettings.friendRequests`** — кто может прислать заявку: все (по умолчанию) или никто.
+- **`DELETE /me`:** удаляет аккаунт сразу и навсегда: почту, способы входа, ник, `username`, друзей, заявки, блокировки, вызовы и партии с ИИ. Идущие онлайн-партии считаются сданными, законченные остаются у соперников, вместо игрока там «Удалённый игрок» (`isGuest: true`, профиля нет). Все токены аккаунта перестают действовать. Гость → `forbidden`.
+- `GET/PATCH /me/privacy` и `DELETE /me` сервер реализует в CHE-152; до этого у всех действуют значения по умолчанию.
 
 Детали аутентификации:
 - **Гость → аккаунт:** `POST /auth/register` с заголовком `Authorization: Bearer <accessToken гостя>` превращает гостя в обычный аккаунт: тот же `profile.id`, партии сохраняются, старые refresh-токены гостя отзываются. Без заголовка создаётся новый аккаунт.
@@ -242,7 +309,9 @@ Endpoint `/ws` (STOMP поверх WebSocket), токен в заголовке 
 - Ходы отправляются через REST (`POST /games/{id}/moves`), не через сокет: проще ретраи и ошибки.
 - Сигнал активности: клиент шлёт STOMP `SEND /app/games/{gameId}/activity` с телом `{ active: boolean }` (см. «Присутствие»). Слать может только участник партии, остальное сервер игнорирует.
 
-События от сервера (каждое несёт `serverNow` — серверное время отправки):
+- Личный канал: `/topic/players/{playerId}`. Подписаться может только сам игрок и только с аккаунтом, иначе STOMP `ERROR`. Клиент держит эту подписку на всём сайте, см. «Личный канал».
+
+События партии (каждое несёт `serverNow` — серверное время отправки):
 
 ```ts
 type GameEvent = (
@@ -276,6 +345,22 @@ interface ActivityMessage { active: boolean } // SEND /app/games/{gameId}/activi
 - **Ход «в последний момент».** Ход, пришедший после истечения часов по серверному времени, отклоняется с `game_over`.
 - **Обрыв связи часы не останавливает.** Конец партии (по любой причине) часы останавливает: `clockRunningSince: null`.
 - **Без лимита:** `clock: null`, `clockRunningSince: null`, `Move.clockMs: null`.
+
+### Личный канал
+
+```ts
+type PlayerEvent = (
+  | { type: 'friends_changed' }
+  | { type: 'friend_online'; playerId: UUID; online: boolean }
+  | { type: 'challenge_closed'; challengeId: UUID; playerId: UUID; reason: ChallengeCloseReason; gameId: UUID | null }
+) & { serverNow: ISODate };
+type ChallengeCloseReason = 'accepted' | 'declined' | 'cancelled' | 'expired';
+```
+
+- **`friends_changed`** — изменились друзья, заявки, блокировки или вызовы. Содержимого нет: клиент перечитывает `GET /me/friends`. Поэтому пропущенное или пришедшее дважды событие ничего не портит, а ответ в одной вкладке убирает уведомление в остальных.
+- **`friend_online`** — друг зашёл на сайт или ушёл.
+- **`challenge_closed`** уходит обоим, `playerId` — второй игрок. `gameId` есть только у `accepted`. `cancelled` приходит и тогда, когда вызов сняли удаление из друзей, блокировка или другая начавшаяся партия.
+- **После каждого (пере)подключения:** подписка, потом `GET /me/friends`.
 
 ### Присутствие и реконнект
 
