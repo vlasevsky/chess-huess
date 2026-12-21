@@ -1,4 +1,4 @@
-import { AI_LEVEL_NAMES, AI_LEVELS, type AiLevel } from '@chess/contract';
+import { AI_LEVEL_NAMES, AI_LEVELS, type AiLevel, type Color } from '@chess/contract';
 import { AI_GAME_KEY } from '@/features/ai/aiStore';
 import { movesMeta } from '@/components/game/Match';
 
@@ -7,6 +7,8 @@ export interface SavedGameSummary {
   href: '/ai';
   title: string;
   detail: string;
+  me: Color;
+  moves: readonly (readonly [uci: string, san: string])[];
 }
 
 function safeStorage(): Storage | null {
@@ -26,13 +28,21 @@ export function readSavedGames(): SavedGameSummary[] {
   try {
     const rawAi = st.getItem(AI_GAME_KEY);
     if (rawAi) {
-      const s = JSON.parse(rawAi) as { v?: unknown; level?: unknown; moves?: unknown };
+      const s = JSON.parse(rawAi) as { v?: unknown; level?: unknown; me?: unknown; moves?: unknown };
       if (s.v === 1 && AI_LEVELS.includes(s.level as AiLevel) && Array.isArray(s.moves) && s.moves.length > 0) {
+        const parsedMoves: (readonly [string, string])[] = [];
+        for (const m of s.moves) {
+          if (m && typeof m === 'object' && typeof (m as { uci?: unknown }).uci === 'string') {
+            parsedMoves.push([(m as { uci: string }).uci, typeof (m as { san?: unknown }).san === 'string' ? (m as { san: string }).san : '']);
+          }
+        }
         out.push({
           mode: 'ai',
           href: '/ai',
           title: `Против ИИ · ${AI_LEVEL_NAMES[s.level as AiLevel]}`,
           detail: movesMeta(s.moves.length),
+          me: s.me === 'b' ? 'b' : 'w',
+          moves: parsedMoves,
         });
       }
     }

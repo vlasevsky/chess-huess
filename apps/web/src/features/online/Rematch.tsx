@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import { myColor, useOnlineStore } from './onlineStore';
+import { linkRematchSeries } from './seriesStore';
 
 /**
  * Состояние реванша онлайн-партии для меня (контракт §3, «Реванш»; docs/design/review.md,
@@ -88,8 +89,11 @@ export function useRematchRedirect(gameId: string) {
   const router = useRouter();
   useEffect(() => {
     // replace: «назад» из новой партии не возвращает в старую, которая сразу снова переправила бы сюда.
-    if (next) router.replace(`/play/${next}`);
-  }, [next, router]);
+    if (next) {
+      linkRematchSeries(gameId, next);
+      router.replace(`/play/${next}`);
+    }
+  }, [gameId, next, router]);
 }
 
 /**

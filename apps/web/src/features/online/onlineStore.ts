@@ -7,6 +7,7 @@ import type {
   Move,
   PresenceStatus,
   Profile,
+  ReactionId,
   RematchAction,
   TakebackAction,
 } from '@chess/contract';
@@ -60,8 +61,11 @@ export interface OnlineState {
    * говорит только `rematchDeclined: true` — тогда `null`.
    */
   rematchDeclinedBy: Color | null;
+  /** Последняя быстрая реакция от каждой стороны (исчезает через ~3.5 с). */
+  reactions: { w: { code: ReactionId; at: number } | null; b: { code: ReactionId; at: number } | null };
 
   open: (gameId: string, code: string | null) => Promise<void>;
+  clearReaction: (by: Color, at: number) => void;
   join: () => Promise<void>;
   abort: () => Promise<void>;
   move: (uci: string) => Promise<void>;
@@ -95,6 +99,7 @@ const initial = {
   takebackBusy: false,
   takebackOfferAt: null as number | null,
   rematchDeclinedBy: null as Color | null,
+  reactions: { w: null, b: null } as { w: { code: ReactionId; at: number } | null; b: { code: ReactionId; at: number } | null },
 };
 
 export function myColor(game: Game | null, me: Profile | null): Color | null {
@@ -291,13 +296,25 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     }
   },
 
+  clearReaction: (by, at) => {
+    const cur = get().reactions[by];
+    if (cur && cur.at === at) {
+      set({ reactions: { ...get().reactions, [by]: null } });
+    }
+  },
+
   handleEvent: (e) => {
     noteServerNow(e.serverNow);
     const { game, moves } = get();
     if (!game) return;
-    // `presence` не меняет `game`, а `game_over` сам запускает `resync()` — не сбрасываем его версию.
-    if (e.type !== 'presence' && e.type !== 'game_over') bumpVersion();
+    // `presence`, `reaction` и `game_over` не сбрасывают версию ресинка.
+    if (e.type !== 'presence' && e.type !== 'game_over' && e.type !== 'reaction') bumpVersion();
     switch (e.type) {
+      case 'reaction': {
+        const at = Date.now();
+        set({ reactions: { ...get().reactions, [e.by]: { code: e.code, at } } });
+        return;
+      }
       case 'move': {
         if (e.move.ply <= moves.length) return; // свой ход уже применён оптимистично
         if (e.move.ply !== moves.length + 1) {

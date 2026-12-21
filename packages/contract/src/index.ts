@@ -81,6 +81,17 @@ export type AvatarId = (typeof AVATAR_IDS)[number];
 export const PRESENCE_STATUSES = ['online', 'idle', 'offline'] as const;
 export type PresenceStatus = (typeof PRESENCE_STATUSES)[number];
 
+/** Быстрые фразы-реакции в онлайн-партии (рассылаются через WebSocket без хранения в БД). */
+export const REACTION_IDS = ['gl', 'nice', 'sorry', 'noob', 'gg'] as const;
+export type ReactionId = (typeof REACTION_IDS)[number];
+export const REACTION_LABELS: Readonly<Record<ReactionId, string>> = {
+  gl: 'Удачи!',
+  nice: 'Отличный ход!',
+  sorry: 'Прости!',
+  noob: 'Ну ты и лох!',
+  gg: 'GG!',
+};
+
 // ───────────────────────── §2. Модели данных ─────────────────────────
 
 export interface Profile {
@@ -427,6 +438,8 @@ export const WS_PATH = '/ws' as const;
 export const gameTopic = (gameId: UUID): string => `/topic/games/${gameId}`;
 /** STOMP-назначение сигнала активности (`SEND`, тело `ActivityMessage`). */
 export const gameActivityDestination = (gameId: UUID): string => `/app/games/${gameId}/activity`;
+/** STOMP-назначение быстрой реакции (`SEND`, тело `{ code: ReactionId }`). */
+export const gameReactionDestination = (gameId: UUID): string => `/app/games/${gameId}/reaction`;
 
 /** Тело `SEND /app/games/{id}/activity`: `true` — активность, `false` — вкладка скрыта. */
 export interface ActivityMessage {
@@ -459,6 +472,8 @@ export type GameEvent = (
   | { type: 'rematch_declined'; by: Color }
   /** Создана партия-реванш: клиент переходит на `/play/{gameId}`. */
   | { type: 'rematch'; gameId: UUID }
+  /** Быстрая фраза-реакция игрока в онлайне. */
+  | { type: 'reaction'; by: Color; code: ReactionId }
 ) & { serverNow: ISODate };
 
 export type GameEventType = GameEvent['type'];

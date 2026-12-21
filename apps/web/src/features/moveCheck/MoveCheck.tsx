@@ -59,12 +59,34 @@ export function useMoveCheckGame(
     const marks: BoardMark[] = [];
     // В Game Review доска показывает собственные бейджи разбора — не дублируем и не залипаем (CHE-82).
     if (!reviewOpen && gameId && boundId === gameId) {
+      // Проверяем, не забрал ли соперник нашу фигуру на целевой клетке — не вешаем свой ?? на чужую фигуру.
+      const g = createGame(initialFen);
+      for (const m of moves) g.move(m.uci);
+      const boardRows = g.fen().split(' ')[0]?.split('/') ?? [];
+      const colorAt = (sq: string): Color | null => {
+        const file = sq.charCodeAt(0) - 97;
+        const rank = 8 - Number(sq[1]);
+        const row = boardRows[rank];
+        if (!row) return null;
+        let col = 0;
+        for (const ch of row) {
+          const n = Number(ch);
+          if (n >= 1 && n <= 8) col += n;
+          else {
+            if (col === file) return ch === ch.toUpperCase() ? 'w' : 'b';
+            col += 1;
+          }
+        }
+        return null;
+      };
       for (const [color, r] of [['w', w], ['b', b]] as const) {
         if (!sides.includes(color) || !r || !badgeVisible(r.ply, moves.length) || colorOfPly(r.ply, initialFen) !== color) continue;
+        const sq = moves[r.ply]!.uci.slice(2, 4);
+        if (colorAt(sq) !== color) continue;
         const badge = MOVE_BADGE[r.cls];
         marks.push({
           key: `${gameId}-${r.ply}`,
-          square: moves[r.ply]!.uci.slice(2, 4),
+          square: sq,
           mark: badge.mark,
           label: badge.label,
           rate: badge.rate,
