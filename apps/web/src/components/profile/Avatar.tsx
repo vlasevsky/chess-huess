@@ -1,12 +1,8 @@
-import { AI_LEVEL_NAMES, type AiLevel, type AvatarId } from '@chess/contract';
-import { AVATARS } from '@/features/profile/profile';
+import { AI_LEVEL_NAMES, type AiLevel } from '@chess/contract';
+import { monsterByNo } from '@/features/album/albumStore';
 
-/** Портреты-монстрики аватаров (1..3). */
-export const AVATAR_SRC: Record<AvatarId, string> = {
-  1: '/assets/avatars/avatar-1.png',
-  2: '/assets/avatars/avatar-2.png',
-  3: '/assets/avatars/avatar-3.png',
-};
+/** Портрет монстра альбома: та же картинка, что на карточке, но без рамки и номера. */
+export const avatarSrc = (no: number): string => `/assets/avatars/monsters/m${String(no).padStart(2, '0')}.webp`;
 
 /** 5 портретов-монстриков уровней ИИ (1 — Ученик … 5 — Архимаг). */
 export const AI_AVATAR_SRC: Record<AiLevel, string> = {
@@ -17,16 +13,16 @@ export const AI_AVATAR_SRC: Record<AiLevel, string> = {
   5: '/assets/avatars/ai-5.png',
 };
 
-/** Портрет аватара гостя. `id` вне 1..3 — нейтральный пустой круг. */
-export function Avatar({ id, size = 32, className }: { id: AvatarId | null | undefined; size?: number; className?: string }) {
-  const name = AVATARS.find((a) => a.id === id)?.name;
+/** Аватар игрока: `id` — номер монстра альбома. Неизвестный номер — нейтральный пустой круг. */
+export function Avatar({ id, size = 32, className }: { id: number | null | undefined; size?: number; className?: string }) {
+  const name = id ? monsterByNo(id)?.name : undefined;
   if (!id || !name) {
     return <span className={`avatar avatar-empty ${className ?? ''}`} style={{ width: size, height: size }} aria-hidden />;
   }
   return (
     <img
       className={`avatar ${className ?? ''}`}
-      src={AVATAR_SRC[id]}
+      src={avatarSrc(id)}
       width={size}
       height={size}
       alt={`Аватар: ${name}`}

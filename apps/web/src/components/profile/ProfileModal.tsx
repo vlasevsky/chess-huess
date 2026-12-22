@@ -1,9 +1,8 @@
 'use client';
 
-import type { AvatarId } from '@chess/contract';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AVATARS, cleanName, NAME_MAX, nameError, nameLength } from '@/features/profile/profile';
+import { cleanName, NAME_MAX, nameError, nameLength, serverAvatar } from '@/features/profile/profile';
 import { useProfile } from '@/features/profile/profileStore';
 import { syncProfile } from '@/features/profile/sync';
 import { useSettings } from '@/features/settings/settingsStore';
@@ -15,7 +14,7 @@ import { accountError } from '@/features/account/errors';
 import { useSession } from '@/features/account/useSession';
 import { usernameError, USERNAME_MAX } from '@/features/account/validate';
 import { errorCode } from '@/features/online/api';
-import { Avatar } from './Avatar';
+import { MonsterPicker } from './MonsterPicker';
 import { trapFocus } from '@/components/ui/focusTrap';
 
 /**
@@ -27,7 +26,7 @@ export function ProfileModal({ welcome = false, onClose }: { welcome?: boolean; 
   const profile = useProfile.getState();
   const settings = useSettings.getState();
   const [name, setName] = useState(profile.displayName);
-  const [avatar, setAvatar] = useState<AvatarId>(profile.avatar);
+  const [avatar, setAvatar] = useState(profile.avatar);
   const [showMoves, setShowMoves] = useState(settings.showMoves);
   const [autoQueen, setAutoQueen] = useState(settings.autoQueen);
   const [premoves, setPremoves] = useState(settings.premoves);
@@ -64,7 +63,7 @@ export function ProfileModal({ welcome = false, onClose }: { welcome?: boolean; 
       try {
         await saveAccount({
           ...(displayName !== account.displayName ? { displayName } : {}),
-          ...(avatar !== account.avatar ? { avatar } : {}),
+          ...(serverAvatar(avatar) !== account.avatar ? { avatar: serverAvatar(avatar) } : {}),
           ...(nick !== account.username ? { username: nick } : {}),
         });
       } catch (e) {
@@ -73,6 +72,8 @@ export function ProfileModal({ welcome = false, onClose }: { welcome?: boolean; 
         else setFailure(accountError(e));
         return;
       }
+      // Какой именно монстр выбран, сервер может не знать: номер храним и на устройстве.
+      useProfile.getState().setProfile({ displayName, avatar });
     } else {
       useProfile.getState().setProfile({ displayName: name, avatar });
       // Ник и аватар уходят сопернику через сервер; без сервера остаются локально.
@@ -129,28 +130,7 @@ export function ProfileModal({ welcome = false, onClose }: { welcome?: boolean; 
                 <CheckIcon size={18} /> Аккаунт создан. Проверьте ник и имя для друзей.
               </p>
             )}
-            <fieldset className="group">
-              <legend className="label">Аватарка</legend>
-              <div className="avatars">
-                {AVATARS.map((a) => (
-                  <label key={a.id} className={`av${avatar === a.id ? ' on' : ''}`}>
-                    <input
-                      type="radio"
-                      name="avatar"
-                      value={a.id}
-                      checked={avatar === a.id}
-                      onChange={() => setAvatar(a.id)}
-                      className="visually-hidden"
-                    />
-                    <Avatar id={a.id} size={104} />
-                    <span className="nm">{a.name}</span>
-                    <span className="tick" aria-hidden>
-                      <CheckIcon size={15} />
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <MonsterPicker value={avatar} onChange={setAvatar} />
 
             <div className="group">
               <label className="label" htmlFor={nameId}>

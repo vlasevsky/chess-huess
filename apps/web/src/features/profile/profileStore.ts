@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { cleanName, DEFAULT_AVATAR, isAvatarId, nameError, randomGuestName, type GuestProfile } from './profile';
+import { useAlbumStore } from '@/features/album/albumStore';
+import { cleanName, DEFAULT_AVATAR, isAvatar, nameError, randomGuestName, type GuestProfile } from './profile';
 
 interface ProfileState extends GuestProfile {
   setProfile: (p: GuestProfile) => void;
@@ -26,7 +27,7 @@ export const useProfile = create<ProfileState>()(
         return {
           ...current,
           ...(typeof p.displayName === 'string' && !nameError(p.displayName) ? { displayName: cleanName(p.displayName) } : {}),
-          ...(isAvatarId(p.avatar) ? { avatar: p.avatar } : {}),
+          ...(isAvatar(p.avatar) ? { avatar: p.avatar } : {}),
         };
       },
       // Первый визит: случайный ник сразу пишем в localStorage, чтобы он не менялся при перезагрузке.
@@ -38,6 +39,11 @@ export const useProfile = create<ProfileState>()(
     },
   ),
 );
+
+// Монстр на аватаре всегда открыт в альбоме: аватар, выбранный до CHE-181 или на другом устройстве, не пропадает.
+const keepWorn = ({ avatar }: GuestProfile) => useAlbumStore.getState().keep(avatar);
+keepWorn(useProfile.getState());
+useProfile.subscribe(keepWorn);
 
 export const getProfile = (): GuestProfile => {
   const { displayName, avatar } = useProfile.getState();

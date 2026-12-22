@@ -1,20 +1,15 @@
 import { AVATAR_IDS, type AvatarId } from '@chess/contract';
+import { FIRST_MONSTER, monsterByNo } from '@/features/album/albumStore';
 
 /** Профиль гостя на клиенте (контракт §3, «Профиль гостя»). Источник истины — localStorage. */
 export interface GuestProfile {
   displayName: string;
-  avatar: AvatarId;
+  /** Номер монстра альбома (CHE-181). */
+  avatar: number;
 }
 
 export const NAME_MAX = 16;
-export const DEFAULT_AVATAR: AvatarId = 1;
-
-/** Пресеты аватаров-монстриков. Картинки — `components/profile/Avatar.tsx`. */
-export const AVATARS: readonly { id: AvatarId; name: string }[] = [
-  { id: 1, name: 'Искрик' },
-  { id: 2, name: 'Шустрик' },
-  { id: 3, name: 'Умник' },
-];
+export const DEFAULT_AVATAR = FIRST_MONSTER;
 
 /** «Игрок #NNN», NNN — 100–999, как у сервера при `POST /auth/guest`. */
 export function randomGuestName(random: () => number = Math.random): string {
@@ -39,4 +34,10 @@ export function nameError(raw: string): string | null {
   return null;
 }
 
-export const isAvatarId = (v: unknown): v is AvatarId => AVATAR_IDS.includes(v as AvatarId);
+export const isAvatar = (v: unknown): v is number => monsterByNo(v as number) !== undefined;
+
+/** Контракт пока знает только аватары 1–3 (они же монстры №1–3 альбома): остальных видно лишь на этом устройстве. */
+export const isSharedAvatar = (no: number): no is AvatarId => (AVATAR_IDS as readonly number[]).includes(no);
+
+/** Что уходит на сервер вместо выбранного монстра: незнакомый серверу номер отклонил бы весь `PATCH /me` с ником. */
+export const serverAvatar = (no: number): AvatarId => (isSharedAvatar(no) ? no : 1);

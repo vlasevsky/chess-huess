@@ -1,6 +1,6 @@
 'use client';
 
-import type { Color, EndReason, GameResult } from '@chess/contract';
+import { AVATAR_IDS, type Color, type EndReason, type GameResult } from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
@@ -19,7 +19,7 @@ import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
 import { presetById, remaining } from './clock';
 import { DEFAULT_LOCAL_PLAYERS, rulesOf, turnOf, useLocalStore } from './localStore';
 import { localResignDetail, localResultText, sideName } from './texts';
-import { AVATARS } from '@/features/profile/profile';
+import { monsterByNo } from '@/features/album/albumStore';
 import { Avatar } from '@/components/profile/Avatar';
 import { colorOfPly, MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
 import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
@@ -166,16 +166,16 @@ function SetupPanel() {
         />
       </div>
       <div className="chips" role="group" aria-label={`Аватар: ${label}`}>
-        {AVATARS.map((a) => (
+        {AVATAR_IDS.map((id) => (
           <button
-            key={a.id}
+            key={id}
             type="button"
-            aria-pressed={players[color].avatar === a.id}
-            className={`chip${players[color].avatar === a.id ? ' on' : ''}`}
-            onClick={() => store.setPlayer(color, { avatar: a.id })}
+            aria-pressed={players[color].avatar === id}
+            className={`chip${players[color].avatar === id ? ' on' : ''}`}
+            onClick={() => store.setPlayer(color, { avatar: id })}
           >
-            <Avatar id={a.id} size={22} />
-            {a.name}
+            <Avatar id={id} size={22} />
+            {monsterByNo(id)?.name}
           </button>
         ))}
       </div>

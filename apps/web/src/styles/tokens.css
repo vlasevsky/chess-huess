@@ -50,6 +50,13 @@
   --clock-mon-idle: #c9dbe8;
   --clock-mon-bell: #f8c63d;
 
+  /* ── Полка аватарок (CHE-181) ── бумага и рамки альбома */
+  --pick-bg: #fff8e8;
+  --pick-line: #e3d2b4;
+  --pick-fg: #3a2410;
+  --pick-lock: #f3e8d2;
+  --pick-lock-fg: #7d6a4c;
+
   /* ── Доска: подсветки поверх бирюзово-белых клеток ── */
   --sq-last: rgba(255, 214, 72, 0.52);
   --sq-selected: rgba(255, 206, 48, 0.72);

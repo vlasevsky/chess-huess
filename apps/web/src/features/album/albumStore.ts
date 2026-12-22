@@ -13,32 +13,35 @@ export interface AlbumMonster {
   stars: 1 | 2 | 3;
 }
 
-/** 20 монстров в порядке макета CHE-171: от обычных к редким. */
+/** 20 монстров по порядку номеров (CHE-181). Номер нарисован на карточке и лежит в сохранениях: не менять. */
 export const ALBUM: readonly AlbumMonster[] = [
   { no: 1, name: 'Рожок', stars: 1 },
+  { no: 2, name: 'Сквиш', stars: 2 },
   { no: 3, name: 'Кепка', stars: 1 },
   { no: 4, name: 'Малыш', stars: 1 },
-  { no: 11, name: 'Слизняк', stars: 1 },
-  { no: 14, name: 'Грибок', stars: 1 },
-  { no: 19, name: 'Пончик', stars: 1 },
-  { no: 2, name: 'Сквиш', stars: 2 },
+  { no: 5, name: 'Знайка', stars: 2 },
   { no: 6, name: 'Бро', stars: 2 },
   { no: 7, name: 'Профи', stars: 2 },
+  { no: 8, name: 'Король', stars: 3 },
+  { no: 9, name: 'Ворчун', stars: 3 },
   { no: 10, name: 'Ушастик', stars: 2 },
+  { no: 11, name: 'Слизняк', stars: 1 },
+  { no: 12, name: 'Спарк', stars: 3 },
+  { no: 13, name: 'Капитан', stars: 3 },
+  { no: 14, name: 'Грибок', stars: 1 },
   { no: 15, name: 'Клык', stars: 2 },
   { no: 16, name: 'Няша', stars: 2 },
-  { no: 5, name: 'Знайка', stars: 2 },
-  { no: 9, name: 'Ворчун', stars: 3 },
-  { no: 12, name: 'Спарк', stars: 3 },
-  { no: 18, name: 'Огонёк', stars: 3 },
-  { no: 13, name: 'Капитан', stars: 3 },
   { no: 17, name: 'Космо', stars: 3 },
-  { no: 8, name: 'Король', stars: 3 },
+  { no: 18, name: 'Огонёк', stars: 3 },
+  { no: 19, name: 'Пончик', stars: 1 },
   { no: 20, name: 'Астро', stars: 3 },
 ];
 
 /** Кого даёт победа над уровнем ИИ: монстр альбома с тем же артом, что на аватаре соперника. */
 export const AI_LEVEL_MONSTER: Record<AiLevel, number> = { 1: 4, 2: 5, 3: 6, 4: 7, 5: 8 };
+
+/** Рожок открыт у всех с самого начала: он же аватар по умолчанию (CHE-181). */
+export const FIRST_MONSTER = 1;
 
 export const ALBUM_KEY = 'chess.album';
 
@@ -54,12 +57,14 @@ interface AlbumState {
   setOpen: (open: boolean) => void;
   /** Выдаёт монстра один раз. `false` — он уже есть или такого номера нет. */
   unlock: (no: number) => boolean;
+  /** Открывает монстра, который уже стоит на аватаре: без точки «новый». */
+  keep: (no: number) => void;
 }
 
 export const useAlbumStore = create<AlbumState>()(
   persist(
     (set, get) => ({
-      owned: [],
+      owned: [FIRST_MONSTER],
       unseen: false,
       open: false,
       setOpen: (open) => set(open ? { open, unseen: false } : { open }),
@@ -68,12 +73,21 @@ export const useAlbumStore = create<AlbumState>()(
         set({ owned: [...get().owned, no], unseen: true });
         return true;
       },
+      keep: (no) => {
+        if (monsterByNo(no) && !get().owned.includes(no)) set({ owned: [...get().owned, no] });
+      },
     }),
     {
       name: ALBUM_KEY,
       version: 1,
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({ owned: s.owned, unseen: s.unseen }),
+      // Коллекции, собранные до CHE-181, остаются как есть и получают Рожка.
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<Pick<AlbumState, 'owned' | 'unseen'>>;
+        const owned = Array.isArray(p.owned) ? p.owned : [];
+        return { ...current, ...p, owned: [...new Set([FIRST_MONSTER, ...owned])] };
+      },
     },
   ),
 );
