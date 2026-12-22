@@ -45,8 +45,11 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
  * Время двигает тест; фоновый таймер выключен (база общая с другими тестами), таймер зовём руками.
  */
 @Import(ClockApiTest.FakeClockConfig.class)
-@TestPropertySource(properties = "app.clock.timer-enabled=false")
+@TestPropertySource(properties = {"app.clock.timer-enabled=false", ClockApiTest.NO_CHALLENGE_TIMER})
 class ClockApiTest extends IntegrationTest {
+
+    /** Часы, ушедшие вперёд, сделали бы истёкшими вызовы соседних тестов: таймер вызовов их удалил бы. */
+    static final String NO_CHALLENGE_TIMER = "app.challenges.sweep-interval-ms=86400000";
 
     /** Часы, которые двигает тест, только вперёд. */
     static final class MutableClock extends Clock {

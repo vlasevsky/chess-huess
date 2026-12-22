@@ -3,6 +3,8 @@ package com.chesshuess.server;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.UUID;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,5 +23,36 @@ class MigrationTest extends IntegrationTest {
         Integer applied = jdbc.queryForObject(
                 "select count(*) from flyway_schema_history where success", Integer.class);
         assertThat(applied).isGreaterThanOrEqualTo(1);
+    }
+
+    /** V11 на базе с людьми и партиями: у всех 1200 ± 350, старые партии нерейтинговые. */
+    @Test
+    void ratingMigrationKeepsExistingData() {
+        String schema = "v11_with_data";
+        jdbc.execute("drop schema if exists " + schema + " cascade");
+        flyway(schema, "10").migrate();
+        UUID white = UUID.randomUUID();
+        UUID black = UUID.randomUUID();
+        for (UUID id : List.of(white, black)) {
+            jdbc.update("insert into " + schema + ".users (id, username, is_guest, display_name, rating, created_at, "
+                    + "updated_at) values (?, ?, true, 'Игрок', 1200, now(), now())", id, "g_" + id.toString().substring(0, 8));
+        }
+        jdbc.update("insert into " + schema + ".games (id, created_by, mode, status, white_id, black_id, initial_fen, "
+                + "current_fen, result, end_reason, finished_at, created_at, updated_at) "
+                + "values (?, ?, 'online', 'finished', ?, ?, 'x', 'x', '1-0', 'resign', now(), now(), now())",
+                UUID.randomUUID(), white, white, black);
+
+        flyway(schema, "11").migrate();
+
+        assertThat(jdbc.queryForObject("select count(*) from " + schema + ".users where rating = 1200 "
+                + "and rating_deviation = 350 and rating_volatility = 0.06 and rated_games = 0 "
+                + "and last_rated_at is null", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from " + schema + ".games where not rated "
+                + "and white_rating_after is null", Integer.class)).isEqualTo(1);
+        jdbc.execute("drop schema " + schema + " cascade");
+    }
+
+    private Flyway flyway(String schema, String target) {
+        return Flyway.configure().dataSource(jdbc.getDataSource()).schemas(schema).target(target).load();
     }
 }

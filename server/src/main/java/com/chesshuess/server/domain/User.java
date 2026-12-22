@@ -6,13 +6,20 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 
+/**
+ * {@code DynamicUpdate}: смена ника, загруженная до конца рейтинговой партии, не должна записать старый рейтинг.
+ */
 @Entity
+@DynamicUpdate
 @Table(name = "users")
 public class User {
 
     public static final int DEFAULT_RATING = 1200;
     public static final int DEFAULT_AVATAR = 1;
+    /** contract §3: пока рейтинговых партий меньше, рейтинг показывают с «?». */
+    public static final int PROVISIONAL_GAMES = 10;
 
     @Id
     private UUID id;
@@ -43,6 +50,19 @@ public class User {
 
     @Column(nullable = false)
     private int rating;
+
+    /** Отклонение Glicko-2 на момент {@link #lastRatedAt}; наружу не отдаётся. */
+    @Column(name = "rating_deviation", nullable = false)
+    private double ratingDeviation = Glicko2.MAX_DEVIATION;
+
+    @Column(name = "rating_volatility", nullable = false)
+    private double ratingVolatility = Glicko2.DEFAULT_VOLATILITY;
+
+    @Column(name = "rated_games", nullable = false)
+    private int ratedGames;
+
+    @Column(name = "last_rated_at")
+    private Instant lastRatedAt;
 
     /** Кто видит историю и счёт: {@code all}, {@code friends}, {@code nobody} (contract §3 PrivacySettings). */
     @Column(name = "history_visibility", nullable = false)
@@ -145,9 +165,31 @@ public class User {
         this.username = "deleted_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         this.displayName = "Удалённый игрок";
         this.avatar = (short) DEFAULT_AVATAR;
-        this.rating = DEFAULT_RATING;
         this.guest = true;
         this.deletedAt = now;
+        this.updatedAt = now;
+    }
+
+    /** Стирает рейтинг удалённого аккаунта. Отдельно от {@link #anonymize}: сначала засчитываются его партии. */
+    public void resetRating() {
+        this.rating = DEFAULT_RATING;
+        this.ratingDeviation = Glicko2.MAX_DEVIATION;
+        this.ratingVolatility = Glicko2.DEFAULT_VOLATILITY;
+        this.ratedGames = 0;
+        this.lastRatedAt = null;
+    }
+
+    public Glicko2.Rating ratingState() {
+        return new Glicko2.Rating(rating, ratingDeviation, ratingVolatility);
+    }
+
+    /** Итог рейтинговой партии. */
+    public void applyRating(Glicko2.Rating next, Instant now) {
+        this.rating = (int) Math.round(next.value());
+        this.ratingDeviation = next.deviation();
+        this.ratingVolatility = next.volatility();
+        this.ratedGames++;
+        this.lastRatedAt = now;
         this.updatedAt = now;
     }
 
@@ -161,6 +203,9 @@ public class User {
     public int getAvatar() { return avatar; }
     public String getAvatarUrl() { return avatarUrl; }
     public int getRating() { return rating; }
+    public boolean isRatingProvisional() { return ratedGames < PROVISIONAL_GAMES; }
+    public int getRatedGames() { return ratedGames; }
+    public Instant getLastRatedAt() { return lastRatedAt; }
     public String getHistoryVisibility() { return historyVisibility; }
     public String getFriendRequests() { return friendRequests; }
     public boolean acceptsFriendRequests() { return "all".equals(friendRequests); }

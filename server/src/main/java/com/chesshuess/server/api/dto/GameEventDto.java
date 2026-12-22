@@ -14,10 +14,10 @@ public sealed interface GameEventDto {
     String type();
 
     record GameSlice(String currentFen, String status, String result, String endReason, ClockDto clock,
-                     Instant clockRunningSince) {
+                     Instant clockRunningSince, RatingChangesDto ratingChange) {
         public static GameSlice of(GameDto g) {
             return new GameSlice(g.currentFen(), g.status(), g.result(), g.endReason(), g.clock(),
-                    g.clockRunningSince());
+                    g.clockRunningSince(), g.ratingChange());
         }
     }
 

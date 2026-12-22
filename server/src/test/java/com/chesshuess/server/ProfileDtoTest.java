@@ -23,7 +23,7 @@ class ProfileDtoTest {
         User u = User.registered("a@b.c", "hash", "alice", "Игрок #123", Instant.parse("2026-12-10T12:00:00Z"));
         JsonNode node = mapper.valueToTree(ProfileDto.from(u));
         assertThat(node.fieldNames()).toIterable()
-                .containsExactlyInAnyOrder("id", "username", "isGuest", "displayName", "avatar", "avatarUrl", "rating",
+                .containsExactlyInAnyOrder("id", "username", "isGuest", "displayName", "avatar", "avatarUrl", "rating", "ratingProvisional",
                         "createdAt", "email", "hasPassword", "hasGoogle");
         assertThat(node.path("displayName").asText()).isEqualTo("Игрок #123");
         assertThat(node.path("avatar").asInt()).isEqualTo(1);
