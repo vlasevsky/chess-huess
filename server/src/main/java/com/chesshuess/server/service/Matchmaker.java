@@ -1,0 +1,123 @@
+package com.chesshuess.server.service;
+
+import com.chesshuess.server.config.RatedProperties;
+import com.chesshuess.server.domain.MatchSearch;
+import com.chesshuess.server.repository.SearchRepository;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+/**
+ * Подбор соперника для рейтинговой партии. Раз в {@code app.rated.matching-interval-ms} снимает поиски
+ * тех, кто ушёл с сайта, и сводит остальных: ближайший по рейтингу с тем же контролем времени внутри
+ * окна, окно растёт с ожиданием. Каждая пара — своя транзакция ({@link SearchService#match}).
+ */
+@Component
+public class Matchmaker {
+
+    private static final Logger log = LoggerFactory.getLogger(Matchmaker.class);
+
+    private final SearchRepository searches;
+    private final SearchService service;
+    private final OnlinePlayers online;
+    private final RatedProperties props;
+    private final Clock clock;
+    /** Когда ищущего последний раз видели на сайте. В памяти: после рестарта у всех снова есть время вернуться. */
+    private final Map<UUID, Instant> lastSeen = new HashMap<>();
+
+    public Matchmaker(SearchRepository searches, SearchService service, OnlinePlayers online,
+                      RatedProperties props, Clock clock) {
+        this.searches = searches;
+        this.service = service;
+        this.online = online;
+        this.props = props;
+        this.clock = clock;
+    }
+
+    @Scheduled(fixedDelayString = "${app.rated.matching-interval-ms:1000}")
+    void tick() {
+        if (props.timerEnabled()) {
+            run();
+        }
+    }
+
+    /** Один проход подбора. */
+    public synchronized void run() {
+        Instant now = ServerTime.now(clock);
+        List<MatchSearch> waiting = new ArrayList<>(searches.all());
+        dropAbsent(waiting, now);
+        // Кто переподключается, пока ждёт: партия с ним отменилась бы, не начавшись.
+        waiting.removeIf(s -> !online.isSubscribed(s.playerId()));
+        Set<UUID> taken = new HashSet<>();
+        for (MatchSearch s : waiting) {
+            if (taken.contains(s.playerId())) {
+                continue;
+            }
+            List<MatchSearch> rivals = waiting.stream()
+                    .filter(o -> !o.playerId().equals(s.playerId()) && !taken.contains(o.playerId()))
+                    .filter(o -> o.sameTimeControl(s) && distance(s, o) <= Math.max(window(s, now), window(o, now)))
+                    .sorted(Comparator.comparingInt(o -> distance(s, o))) // при равенстве — кто ждёт дольше
+                    .toList();
+            for (MatchSearch o : rivals) {
+                if (matched(s, o)) {
+                    taken.add(s.playerId());
+                    taken.add(o.playerId());
+                    break;
+                }
+            }
+        }
+    }
+
+    private boolean matched(MatchSearch a, MatchSearch b) {
+        try {
+            return service.match(a, b);
+        } catch (RuntimeException e) {
+            log.warn("Could not start a rated game for {} and {}", a.playerId(), b.playerId(), e);
+            return false;
+        }
+    }
+
+    /** Убирает из {@code waiting} и снимает поиски тех, кого давно нет; режим выключен — снимает все. */
+    private void dropAbsent(List<MatchSearch> waiting, Instant now) {
+        lastSeen.keySet().retainAll(waiting.stream().map(MatchSearch::playerId).collect(Collectors.toSet()));
+        List<UUID> gone = new ArrayList<>();
+        for (MatchSearch s : waiting) {
+            UUID id = s.playerId();
+            if (online.isSubscribed(id)) {
+                lastSeen.put(id, now);
+            }
+            Instant seen = lastSeen.computeIfAbsent(id, x -> now);
+            if (!props.enabled() || Duration.between(seen, now).compareTo(props.searchOfflineTimeout()) >= 0) {
+                gone.add(id);
+            }
+        }
+        if (!gone.isEmpty()) {
+            service.drop(gone);
+            waiting.removeIf(s -> gone.contains(s.playerId()));
+        }
+    }
+
+    private static int distance(MatchSearch a, MatchSearch b) {
+        return Math.abs(a.rating() - b.rating());
+    }
+
+    /** На сколько соперник может отличаться по рейтингу после такого ожидания. */
+    private int window(MatchSearch s, Instant now) {
+        RatedProperties.Window w = props.window();
+        long steps = Math.max(0, Duration.between(s.startedAt(), now).toMillis()) / w.every().toMillis();
+        return (int) Math.min(w.max(), w.start() + steps * w.step());
+    }
+}

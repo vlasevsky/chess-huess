@@ -22,16 +22,18 @@ public class AccountService {
     private final FriendRepository friends;
     private final GameRepository games;
     private final GameService gameService;
+    private final SearchService searches;
     private final TokenService tokens;
     private final PlayerEvents events;
     private final Clock clock;
 
     public AccountService(UserRepository users, FriendRepository friends, GameRepository games,
-                          GameService gameService, TokenService tokens, PlayerEvents events, Clock clock) {
+                          GameService gameService, SearchService searches, TokenService tokens, PlayerEvents events, Clock clock) {
         this.users = users;
         this.friends = friends;
         this.games = games;
         this.gameService = gameService;
+        this.searches = searches;
         this.tokens = tokens;
         this.events = events;
         this.clock = clock;
@@ -61,6 +63,7 @@ public class AccountService {
         List<UUID> linked = friends.linked(userId);
         List<Challenge> challenges = friends.removeChallengesOf(userId);
         friends.removeAllLinks(userId);
+        searches.drop(List.of(userId));
         tokens.revokeAll(userId);
         // Имя стираем до закрытия партий: соперник уже в game_over видит «Удалённый игрок».
         me.anonymize(now);

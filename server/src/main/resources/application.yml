@@ -49,6 +49,11 @@ app:
     # Чем короче период, тем быстрее падает точность без игры. 112 ч: от 60 до 110 примерно за год.
     rd-period: 112h
     min-deviation: 45
+    timer-enabled: true
+    matching-interval-ms: 1000
+    search-offline-timeout: 15s
+    # Разница рейтингов соперников: сначала до 100, каждые 5 с шире на 25, не больше 300.
+    window: { start: 100, step: 25, every: 5s, max: 300 }
 
 management:
   endpoints:

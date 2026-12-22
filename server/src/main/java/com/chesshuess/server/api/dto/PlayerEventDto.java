@@ -27,4 +27,17 @@ public sealed interface PlayerEventDto {
             this("challenge_closed", challengeId, playerId, reason, gameId);
         }
     }
+
+    /** Поиск соперника начат или снят: клиент перечитывает {@code GET /me/search}. */
+    record SearchChanged(String type) implements PlayerEventDto {
+        public SearchChanged() {
+            this("search_changed");
+        }
+    }
+
+    record MatchFound(String type, UUID gameId) implements PlayerEventDto {
+        public MatchFound(UUID gameId) {
+            this("match_found", gameId);
+        }
+    }
 }

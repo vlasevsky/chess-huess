@@ -30,6 +30,10 @@ public class PlayerEvents {
         }
     }
 
+    public void searchChanged(UUID playerId) {
+        publish(playerId, new PlayerEventDto.SearchChanged());
+    }
+
     /** Вызов закрыт: оба узнают причину и перечитывают список. */
     public void challengeClosed(Challenge c, String reason, UUID gameId) {
         for (UUID id : List.of(c.fromId(), c.toId())) {

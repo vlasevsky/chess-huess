@@ -1,0 +1,65 @@
+package com.chesshuess.server.repository;
+
+import com.chesshuess.server.domain.MatchSearch;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/** Очередь поиска соперника. Начинать поиск и сводить пару можно только под блокировкой строк игроков. */
+@Repository
+public class SearchRepository {
+
+    private static final String SELECT = """
+            select s.player_id, s.time_initial_sec, s.time_increment_sec, s.started_at, u.rating
+            from match_searches s join users u on u.id = s.player_id
+            """;
+
+    private final JdbcClient db;
+
+    public SearchRepository(JdbcClient db) {
+        this.db = db;
+    }
+
+    /** Все поиски, кто раньше начал, тот первый. */
+    public List<MatchSearch> all() {
+        return db.sql(SELECT + " order by s.started_at, s.player_id").query(SearchRepository::search).list();
+    }
+
+    public Optional<MatchSearch> of(UUID playerId) {
+        return db.sql(SELECT + " where s.player_id = :id").param("id", playerId)
+                .query(SearchRepository::search).optional();
+    }
+
+    /** false — поиск уже идёт, он не изменился. */
+    public boolean add(MatchSearch s) {
+        return db.sql("""
+                        insert into match_searches (player_id, time_initial_sec, time_increment_sec, started_at)
+                        values (:id, :initial, :increment, :started) on conflict do nothing
+                        """)
+                .param("id", s.playerId()).param("initial", s.timeInitialSec())
+                .param("increment", s.timeIncrementSec()).param("started", Timestamp.from(s.startedAt()))
+                .update() > 0;
+    }
+
+    /** Снимает поиски и возвращает, чьи сняты. Строки берём по порядку, чтобы запросы не ждали друг друга по кругу. */
+    public List<UUID> remove(Collection<UUID> playerIds) {
+        return db.sql("""
+                        delete from match_searches where player_id in (
+                            select player_id from match_searches where player_id in (:ids)
+                            order by player_id for update)
+                        returning player_id
+                        """)
+                .param("ids", playerIds).query(UUID.class).list();
+    }
+
+    private static MatchSearch search(ResultSet rs, int row) throws SQLException {
+        return new MatchSearch(rs.getObject("player_id", UUID.class), rs.getInt("time_initial_sec"),
+                rs.getInt("time_increment_sec"), rs.getTimestamp("started_at").toInstant(), rs.getInt("rating"));
+    }
+}
