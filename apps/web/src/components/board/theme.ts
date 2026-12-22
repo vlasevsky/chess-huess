@@ -43,9 +43,12 @@ export interface BoardTheme {
   pieces: PieceSet;
 }
 
+/** Базовый фон (CHE-170): небо с облаками и звёздами. Под картинкой — близкий по тону градиент, пока она грузится. */
+export const MASTER_HALL_BACKGROUND_ART = '/assets/theme/master-hall/bg-sky.webp?v=1';
+
 export const MASTER_HALL_BACKGROUND: BackgroundLayer = {
   id: 'master-hall',
-  css: `radial-gradient(circle at 18% 22%, rgba(72, 203, 226, 0.14) 0%, transparent 42%), radial-gradient(circle at 82% 78%, rgba(123, 82, 220, 0.1) 0%, transparent 44%), linear-gradient(160deg, #F5FAFD 0%, #EAF4FA 55%, #EFF7FC 100%)`,
+  css: `url('${MASTER_HALL_BACKGROUND_ART}') var(--bg-sky-pos) / cover no-repeat, radial-gradient(circle at 18% 22%, rgba(72, 203, 226, 0.14) 0%, transparent 42%), radial-gradient(circle at 82% 78%, rgba(123, 82, 220, 0.1) 0%, transparent 44%), linear-gradient(160deg, #F5FAFD 0%, #EAF4FA 55%, #EFF7FC 100%)`,
 };
 
 export const MASTER_HALL_BOARD: BoardLayer = {

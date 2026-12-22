@@ -33,7 +33,7 @@ export const PIECE_SKINS: readonly SkinItem<PieceSkinId>[] = [
 ];
 
 export const BG_SKINS: readonly SkinItem<BgSkinId>[] = [
-  { id: 'light', name: 'Светлый', price: 0, previewImg: '/assets/skins/bg-light.png' },
+  { id: 'light', name: 'Светлый', price: 0, previewImg: '/assets/skins/bg-light.png?v=2' },
   { id: 'lab', name: 'Лаборатория', price: 200, previewImg: '/assets/skins/bg-lab.png?v=2' },
   { id: 'space', name: 'Космос', price: 450, previewImg: '/assets/skins/bg-space.png?v=2' },
   { id: 'castle', name: 'Замок', price: 1000, previewImg: '/assets/skins/bg-castle.png?v=2' },
