@@ -1,0 +1,71 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useBrainStore } from '@/features/shop/brainStore';
+import { InventoryModal, SkinCard } from './InventoryModal';
+import { BG_SKINS, BOARD_SKINS, PIECE_SKINS, useInventoryStore } from './inventoryStore';
+
+beforeEach(() => {
+  localStorage.clear();
+  useBrainStore.setState({ balance: 200, shopOpen: false });
+  useInventoryStore.setState({ ...useInventoryStore.getInitialState(), open: true });
+});
+afterEach(cleanup);
+
+const tab = (name: string) => screen.getByRole('tab', { name });
+const cards = () => screen.getAllByRole('group').map((el) => el.getAttribute('aria-label'));
+
+describe('Инвентарь с вкладками (CHE-205)', () => {
+  it('открывается на досках, на каждой вкладке все её скины', () => {
+    render(<InventoryModal />);
+    expect(tab('ДОСКИ').getAttribute('aria-selected')).toBe('true');
+    expect(cards()).toEqual(BOARD_SKINS.map((x) => x.name));
+    fireEvent.click(tab('ФИГУРЫ'));
+    expect(cards()).toEqual(PIECE_SKINS.map((x) => x.name));
+    fireEvent.click(tab('ФОНЫ'));
+    expect(cards()).toEqual(BG_SKINS.map((x) => x.name));
+    act(() => useInventoryStore.getState().setOpen(false));
+    act(() => useInventoryStore.getState().setOpen(true));
+    expect(tab('ДОСКИ').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('стрелки, Home и End листают вкладки по кругу и ведут за собой фокус', () => {
+    render(<InventoryModal />);
+    const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+    tab('ДОСКИ').focus();
+    for (const [key, name] of [['ArrowRight', 'ФИГУРЫ'], ['End', 'ФОНЫ'], ['ArrowRight', 'ДОСКИ'], ['ArrowLeft', 'ФОНЫ'], ['Home', 'ДОСКИ']] as const) {
+      press(key);
+      expect(document.activeElement).toBe(tab(name));
+      expect(tab(name).getAttribute('aria-selected')).toBe('true');
+    }
+    expect(screen.getAllByRole('tab').map((t) => t.tabIndex)).toEqual([0, -1, -1]);
+  });
+
+  it('покупка фона через «Вы уверены?» применяет его и возвращает на ту же вкладку', () => {
+    render(<InventoryModal />);
+    fireEvent.click(tab('ФОНЫ'));
+    fireEvent.click(screen.getByRole('button', { name: '200' }));
+    fireEvent.click(screen.getByRole('button', { name: '✓ ДА' }));
+    expect(useBrainStore.getState().balance).toBe(0);
+    expect(useInventoryStore.getState().background).toBe('lab');
+    expect(tab('ФОНЫ').getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'ВЫБРАТЬ' }));
+    expect(useInventoryStore.getState().background).toBe('light');
+  });
+
+  it.each([
+    ['выбран', { active: true, owned: true }, {}, '✓ ВЫБРАНО', false],
+    ['куплен', { active: false, owned: true }, {}, 'ВЫБРАТЬ', true],
+    ['не куплен', { active: false, owned: false }, {}, '300', true],
+    ['награда альбома', { active: false, owned: false }, { price: 0, albumMonsters: 10 }, 'АЛЬБОМ: 10 МОНСТРОВ', false],
+    ['полученная награда альбома', { active: false, owned: true }, { price: 0, albumMonsters: 10 }, 'ВЫБРАТЬ', true],
+  ])('карточка: %s', (_, state, extra, label, clickable) => {
+    const onPick = vi.fn();
+    const item = { id: 'x', name: 'Скин', price: 300, previewImg: '/x.png', ...extra };
+    render(<SkinCard item={item} category="board" {...state} onPick={onPick} />);
+    const btn = screen.getByRole('button', { name: label }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(!clickable);
+    fireEvent.click(btn);
+    expect(onPick).toHaveBeenCalledTimes(clickable ? 1 : 0);
+    expect(!!document.querySelector('.inv-lock')).toBe(label.startsWith('АЛЬБОМ'));
+  });
+});
