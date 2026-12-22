@@ -7,6 +7,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useBoardStore, type BoardMove } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
+import { useAlbumStore } from '@/features/album/albumStore';
+import { NewMonsterNote } from '@/features/album/NewMonsterNote';
+import { hasBonusMonster } from '@/features/daily/dailyStore';
 import { useToday } from '@/features/daily/useToday';
 import { clickSquare, EMPTY_INPUT, type InputState } from '@/features/online/moveInput';
 import { playChessSound, playCoinSound } from '@/features/sound/sounds';
@@ -69,6 +72,8 @@ function solutionMoves(puzzle: DailyPuzzle): BoardMove[] {
 function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDifficulty }) {
   const solved = useDailyTasksStore((s) => s.solved);
   const hintUsed = useDailyTasksStore((s) => s.hintUsed);
+  const lastMonster = useDailyTasksStore((s) => s.lastMonster);
+  const monsterLeft = useAlbumStore((s) => hasBonusMonster(s.owned));
   const consumeHint = useDailyTasksStore((s) => s.consumeHint);
   const markSolved = useDailyTasksStore((s) => s.markSolved);
   const setModalOpen = useDailyTasksStore((s) => s.setModalOpen);
@@ -205,6 +210,8 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
     setFeedback(null);
   };
 
+  // Монстра обещаем, только пока есть кого дать; после решения — только если его дали.
+  const withMonster = difficulty === 'hard' && (isSolvedNow ? lastMonster !== null : monsterLeft);
   const mate = useMemo(() => isMatePuzzle(puzzle), [puzzle]);
   const movesLeft = Math.max(0, Math.ceil((puzzle.solution.length - step) / 2));
 
@@ -237,7 +244,9 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
             <div className="puzzle-reward-bar">
               <img src="/assets/theme/monsters/brain-icon.png" alt="" width={24} height={24} draggable={false} />
               <span>
-                Награда: <b>+{meta.reward} мозгов</b>
+                Награда: <b>
+                  +{meta.reward} мозгов{withMonster && ' и монстр в альбом'}
+                </b>
               </span>
             </div>
 
@@ -256,6 +265,8 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
                 +{rewardEarned} мозгов добавлено на баланс!
               </div>
             )}
+
+            {isSolvedNow && lastMonster && <NewMonsterNote no={lastMonster} />}
 
             <div className="puzzle-actions">
               <button

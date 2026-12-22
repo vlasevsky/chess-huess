@@ -25,13 +25,16 @@ export const DAILY_REWARDS: readonly DailyReward[] = [
   { day: 7, brains: 40, isGrand: true, label: '+40 МОЗГОВ', image: '/assets/theme/daily/grand-album.webp' },
 ];
 
-/** Монстры 7-го дня: все, кроме тех, что дают победы над ИИ. */
+/** Монстры 7-го дня и сложной задачи дня: все, кроме тех, что дают победы над ИИ. */
 export const BONUS_MONSTERS: readonly AlbumMonster[] = ALBUM.filter(
   (m) => !Object.values(AI_LEVEL_MONSTER).includes(m.no),
 );
 
+/** Остались ли ненайденные монстры, которых даёт бонус и сложная задача. */
+export const hasBonusMonster = (owned: readonly number[]): boolean => BONUS_MONSTERS.some((m) => !owned.includes(m.no));
+
 /** Открывает случайного ещё не полученного монстра бонуса. `null` — все уже в альбоме. */
-function unlockBonusMonster(): AlbumMonster | null {
+export function unlockBonusMonster(): AlbumMonster | null {
   const { owned, unlock } = useAlbumStore.getState();
   const locked = BONUS_MONSTERS.filter((m) => !owned.includes(m.no));
   const pick = locked[Math.floor(Math.random() * locked.length)];

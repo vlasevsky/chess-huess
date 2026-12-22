@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { useAlbumStore } from '@/features/album/albumStore';
+import { hasBonusMonster } from '@/features/daily/dailyStore';
 import { useToday } from '@/features/daily/useToday';
 import { TASK_DIFFICULTIES, type TaskDifficulty } from './puzzlesDb';
 import { useDailyTasksStore } from './dailyTasksStore';
@@ -18,6 +20,8 @@ export function DailyTasksModal() {
   useToday();
   useDailyTasksStore((s) => s.chosenDifficulty);
   useDailyTasksStore((s) => s.solved);
+
+  const monsterLeft = useAlbumStore((s) => hasBonusMonster(s.owned));
 
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -101,7 +105,9 @@ export function DailyTasksModal() {
                 <p className="task-desc">{d.subtitle}</p>
                 <div className="task-reward">
                   <img src={d.rewardImg} alt="" width={46} height={46} draggable={false} />
-                  <b>+{d.reward} МОЗГОВ</b>
+                  <b>
+                    +{d.reward} МОЗГОВ{d.id === 'hard' && monsterLeft && ' + МОНСТР'}
+                  </b>
                 </div>
                 {locked ? (
                   <button type="button" className={`task-cta task-cta-${d.id}`} disabled>

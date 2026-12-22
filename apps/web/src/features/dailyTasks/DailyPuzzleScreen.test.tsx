@@ -1,6 +1,8 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBoardStore } from '@/components/board/game/boardStore';
+import { useAlbumStore } from '@/features/album/albumStore';
+import { BONUS_MONSTERS } from '@/features/daily/dailyStore';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { DailyPuzzleScreen } from './DailyPuzzleScreen';
 import { useDailyTasksStore } from './dailyTasksStore';
@@ -13,7 +15,15 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 11, 22, 23, 59, 0));
   localStorage.clear();
   useBrainStore.setState({ balance: 100, shopOpen: false });
-  useDailyTasksStore.setState({ date: null, chosenDifficulty: null, solved: false, hintUsed: false, modalOpen: false });
+  useAlbumStore.setState({ owned: [], unseen: false, open: false });
+  useDailyTasksStore.setState({
+    date: null,
+    chosenDifficulty: null,
+    solved: false,
+    hintUsed: false,
+    lastMonster: null,
+    modalOpen: false,
+  });
 });
 afterEach(() => {
   cleanup();
@@ -46,6 +56,39 @@ describe('/tasks', () => {
     expect(screen.getByText('Задача дня выполнена!')).toBeTruthy();
     expect(useBrainStore.getState().balance).toBe(105);
     expect(useDailyTasksStore.getState().markSolved()).toBe(0);
+  });
+
+  it('сложная задача один раз даёт монстра из тех, что не дают победы над ИИ', () => {
+    useDailyTasksStore.setState({ date: DAY, chosenDifficulty: 'hard' });
+    render(<DailyPuzzleScreen />);
+    expect(screen.getByText(/и монстр в альбом/)).toBeTruthy();
+    act(() => void useDailyTasksStore.getState().markSolved());
+    act(() => void useDailyTasksStore.getState().markSolved());
+    const { owned } = useAlbumStore.getState();
+    expect(owned).toHaveLength(1);
+    expect(BONUS_MONSTERS.map((m) => m.no)).toContain(owned[0]);
+    expect(screen.getByTestId('album-new')).toBeTruthy();
+    expect(useBrainStore.getState().balance).toBe(120);
+  });
+
+  it('собраны все монстры бонуса: сложная задача даёт только мозги и монстра не обещает', () => {
+    const all = BONUS_MONSTERS.map((m) => m.no);
+    useAlbumStore.setState({ owned: all });
+    useDailyTasksStore.setState({ date: DAY, chosenDifficulty: 'hard' });
+    render(<DailyPuzzleScreen />);
+    expect(screen.queryByText(/и монстр в альбом/)).toBeNull();
+    act(() => void useDailyTasksStore.getState().markSolved());
+    expect(useAlbumStore.getState().owned).toEqual(all);
+    expect(screen.queryByTestId('album-new')).toBeNull();
+    expect(useBrainStore.getState().balance).toBe(120);
+  });
+
+  it('лёгкая и средняя задачи монстра не дают', () => {
+    for (const chosenDifficulty of ['easy', 'medium'] as const) {
+      useDailyTasksStore.setState({ date: DAY, chosenDifficulty, solved: false });
+      useDailyTasksStore.getState().markSolved();
+    }
+    expect(useAlbumStore.getState().owned).toEqual([]);
   });
 
   it('задача на выигрыш: ничего не говорит о мате, после решения объявляет перевес', () => {
