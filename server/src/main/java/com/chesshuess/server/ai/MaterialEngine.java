@@ -6,6 +6,7 @@ import com.github.bhlangonijr.chesslib.Side;
 import com.github.bhlangonijr.chesslib.move.Move;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Random;
 import java.util.random.RandomGenerator;
 
 /**
@@ -19,7 +20,7 @@ public class MaterialEngine implements ChessEngine {
     /** Ходы с такой разницей считаем почти равными. */
     private static final double CLOSE = 0.3;
 
-    private final RandomGenerator random = RandomGenerator.getDefault();
+    private final RandomGenerator random = new Random();
 
     @Override
     public Thought think(Position position, int level, boolean hurried) {

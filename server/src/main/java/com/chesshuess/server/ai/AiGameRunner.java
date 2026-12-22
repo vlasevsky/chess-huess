@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.SplittableRandom;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -62,7 +63,7 @@ public class AiGameRunner {
     private final RatedProperties rated;
     private final Clock clock;
     private final Executor engineThreads;
-    private final RandomGenerator random = RandomGenerator.getDefault();
+    private final RandomGenerator random = new Random();
 
     private final Map<UUID, Seat> seats = new HashMap<>();
     private Instant nextPoll = Instant.EPOCH;

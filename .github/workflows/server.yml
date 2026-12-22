@@ -43,6 +43,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t chess-server .
+      # Тесты идут на полной Java, а в образе урезанная (jre): то, чего в ней нет, видно только при запуске.
+      - name: Сервер из образа запускается
+        run: |
+          docker network create chess
+          docker run -d --name db --network chess -e POSTGRES_USER=chess -e POSTGRES_PASSWORD=chess -e POSTGRES_DB=chess postgres:16-alpine
+          timeout 60 sh -c 'until docker exec db pg_isready -h 127.0.0.1 -U chess; do sleep 1; done'
+          docker run -d --name server --network chess --memory 512m -p 8080:8080 -e PGHOST=db -e RATED_ENABLED=true \
+            -e JWT_SECRET=ci-only-secret-ci-only-secret-ci-only chess-server
+          timeout 90 sh -c 'until curl -fs localhost:8080/actuator/health; do sleep 2; docker top server > /dev/null || exit 1; done' \
+            || { docker logs server; exit 1; }
       - run: docker cp "$(docker create chess-server)":/usr/games/stockfish "$RUNNER_TEMP/stockfish"
       - uses: actions/setup-java@v4
         with:
