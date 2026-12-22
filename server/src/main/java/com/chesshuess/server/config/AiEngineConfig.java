@@ -4,7 +4,7 @@ import com.chesshuess.server.ai.ChessEngine;
 import com.chesshuess.server.ai.MaterialEngine;
 import com.chesshuess.server.ai.StockfishEngine;
 import java.time.Duration;
-import java.util.random.RandomGenerator;
+import java.util.Random;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,7 +22,7 @@ public class AiEngineConfig {
     ChessEngine chessEngine(@Value("${app.ai-engine.path}") String path,
                             @Value("${app.ai-engine.timeout}") Duration timeout, RatedProperties rated) {
         if (!path.isBlank()) {
-            return new StockfishEngine(path, timeout, RandomGenerator.getDefault());
+            return new StockfishEngine(path, timeout, new Random());
         }
         if (rated.enabled() && rated.ai().enabled()) {
             log.warn("AI_ENGINE_PATH is not set: AI players use the test engine and do not play at their rating");
