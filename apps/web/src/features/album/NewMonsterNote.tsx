@@ -2,8 +2,8 @@
 
 import { monsterByNo, monsterImage, useAlbumStore } from './albumStore';
 
-/** Награда открыла монстра: показываем его и ведём в альбом. */
-export function NewMonsterNote({ no }: { no: number }) {
+/** Награда открыла монстра: показываем его и ведём в альбом. `onOpen` — закрыть своё окно перед альбомом. */
+export function NewMonsterNote({ no, onOpen }: { no: number; onOpen?: () => void }) {
   const monster = monsterByNo(no);
   if (!monster) return null;
   return (
@@ -11,7 +11,10 @@ export function NewMonsterNote({ no }: { no: number }) {
       type="button"
       className="album-new"
       data-testid="album-new"
-      onClick={() => useAlbumStore.getState().setOpen(true)}
+      onClick={() => {
+        onOpen?.();
+        useAlbumStore.getState().setOpen(true);
+      }}
     >
       <img src={monsterImage(no)} alt="" width={52} height={52} draggable={false} />
       <span>

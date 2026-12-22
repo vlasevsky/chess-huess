@@ -4,8 +4,7 @@ import Link from 'next/link';
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { trapFocus } from '@/components/ui/focusTrap';
-import { useAlbumStore } from '@/features/album/albumStore';
-import { hasBonusMonster } from '@/features/daily/dailyStore';
+import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
 import { useToday } from '@/features/daily/useToday';
 import { TASK_DIFFICULTIES, type TaskDifficulty } from './puzzlesDb';
 import { useDailyTasksStore } from './dailyTasksStore';
@@ -21,7 +20,7 @@ export function DailyTasksModal() {
   useDailyTasksStore((s) => s.chosenDifficulty);
   useDailyTasksStore((s) => s.solved);
 
-  const monsterLeft = useAlbumStore((s) => hasBonusMonster(s.owned));
+  const monsterLeft = useAlbumStore((s) => hasSecretMonster(s.owned));
 
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);

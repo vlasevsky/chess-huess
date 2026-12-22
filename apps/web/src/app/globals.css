@@ -3315,7 +3315,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 
 /* ════════ Альбом монстров, макет CHE-171 ════════ */
 .modal.album-modal {
-  --disc: min(118px, calc((100dvh - 470px) / 4));
+  --disc: min(118px, calc((100dvh - 536px) / 4));
   width: min(920px, calc(100vw - 32px));
   margin-top: 0;
   padding: 12px 56px 14px;
@@ -3356,16 +3356,18 @@ button.back { border: 0; background: none; cursor: pointer; }
 .album-card b { margin-top: 5px; font: 800 15px/1.15 var(--font-ui); }
 .album-stars { font-size: 14px; line-height: 1.1; letter-spacing: 1px; color: #F5B731; -webkit-text-stroke: 0.8px #8A5A12; }
 .album-card.locked .album-stars { color: #FFFBF0; -webkit-text-stroke-color: #A08A6C; }
+.album-how { margin-top: 2px; font: 700 12px/1.2 var(--font-ui); color: #6B5433; text-align: center; text-wrap: balance; }
 .album-hint { position: relative; margin: 8px 0 0; font: 700 13px/1.3 var(--font-ui); color: #6B5433; }
 @media (max-height: 820px) {
-  .modal.album-modal { --disc: max(64px, calc((100dvh - 392px) / 4)); }
+  .modal.album-modal { --disc: max(60px, calc((100dvh - 466px) / 4)); }
   .album-grid { row-gap: 4px; }
   .album-card b { margin-top: 3px; font-size: 14px; }
   .album-stars { font-size: 12px; }
-  .album-hint { display: none; }
+  .album-hint { margin-top: 4px; font-size: 12px; }
 }
 /* Итог партии: открыт новый монстр. */
 .album-new { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; border: 2px solid #E9B949; border-radius: 16px; background: #FFF6DA; color: #4A2F12; font: 700 14px/1.25 var(--font-ui); text-align: left; }
+.daily-modal .album-new { width: min(100%, 340px); margin: 0 auto 10px; padding: 4px 12px; }
 .album-new:hover { background: #FFEFC0; }
 .album-new b { display: block; font-size: 17px; }
 

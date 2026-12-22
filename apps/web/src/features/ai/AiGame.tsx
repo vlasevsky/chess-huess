@@ -7,6 +7,7 @@ import { GameBoard } from '@/components/board/GameBoard';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene } from '@/features/review/hooks';
 import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
+import { useReviewStore } from '@/features/review/reviewStore';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { useProfile } from '@/features/profile/profileStore';
@@ -518,6 +519,7 @@ function AiResult() {
   const takebacks = useAiStore((s) => s.takebacks);
   const preset = useAiStore((s) => s.preset);
   const newMonster = useAiStore((s) => s.newMonster);
+  const brilliantMonster = useAiStore((s) => s.brilliantMonster);
   const canReview = useCanReview();
   const { title, detail } = aiResultText(result, endReason, me);
   const controlLabel = preset === 'none' ? 'без часов' : (presetById(preset)?.label ?? 'без часов');
@@ -525,6 +527,7 @@ function AiResult() {
   return (
     <ResultCard title={title} ribbon={title !== 'Поражение'} detail={detail} meta={meta}>
       {newMonster && <NewMonsterNote no={newMonster} />}
+      {brilliantMonster && <NewMonsterNote no={brilliantMonster} />}
       <ReviewButton />
       <AiAgainButtons primary={!canReview} />
       <ReviewNote />
@@ -588,6 +591,12 @@ function useAiReview() {
   const myAvatar = useProfile((s) => s.avatar);
   useReviewGame(phase === 'over', moves.map((m) => m.uci), result, endReason);
   useReviewScene();
+
+  // Разбор закончился: победа с «Блестящим» ходом игрока открывает Огонька (CHE-204).
+  const brilliant = useReviewStore((s) => (s.summary?.[me].classCounts.brilliant ?? 0) > 0);
+  useEffect(() => {
+    if (phase === 'over' && brilliant) useAiStore.getState().brilliantFound();
+  }, [phase, brilliant]);
 
   useEffect(() => {
     if (phase !== 'over' || !gameId || moves.length < 3 || result === '*') return;

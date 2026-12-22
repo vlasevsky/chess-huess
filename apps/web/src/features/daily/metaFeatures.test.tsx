@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ALBUM, monsterByNo, useAlbumStore } from '@/features/album/albumStore';
+import { monsterByNo, SECRET_MONSTERS, useAlbumStore } from '@/features/album/albumStore';
 import { BRAIN_PACKS, useBrainStore } from '@/features/shop/brainStore';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { LeftHud } from '@/components/layout/LeftHud';
 import { DailyBonusModal } from './DailyBonusModal';
-import { BONUS_MONSTERS, DAILY_BONUS_KEY, DAILY_REWARDS, localDateKey, useDailyBonusStore } from './dailyStore';
+import { DAILY_BONUS_KEY, DAILY_REWARDS, localDateKey, useDailyBonusStore } from './dailyStore';
 import { useDailyTasksStore } from '@/features/dailyTasks/dailyTasksStore';
 import { TASK_DIFFICULTIES } from '@/features/dailyTasks/puzzlesDb';
 import { useInventoryStore } from '@/features/inventory/inventoryStore';
@@ -82,28 +82,40 @@ describe('Мета-фичи: Дейли-бонус, Задачи дня, Инв�
   });
 
   it('День 7: +40 мозгов и новый монстр, окно остаётся и показывает его; скины не меняются', () => {
-    // Из 15 монстров бонуса не хватает одного: выпасть должен именно он.
-    const missing = BONUS_MONSTERS[3]!.no;
-    useAlbumStore.setState({ owned: BONUS_MONSTERS.map((m) => m.no).filter((no) => no !== missing) });
+    // Из секретных монстров не хватает одного: выпасть должен именно он.
+    const missing = SECRET_MONSTERS[3]!.no;
+    useAlbumStore.setState({ owned: SECRET_MONSTERS.map((m) => m.no).filter((no) => no !== missing) });
     useDailyBonusStore.setState({ streakDay: 7, open: true });
     render(<DailyBonusModal />);
     act(() => screen.getByRole('button', { name: 'ЗАБРАТЬ НАГРАДУ!' }).click());
     expect(useBrainStore.getState().balance).toBe(140);
     expect(useAlbumStore.getState().owned).toContain(missing);
-    expect(screen.getByRole('status').textContent).toContain(monsterByNo(missing)!.name);
+    expect(screen.getByRole('status').textContent).toBe('Начислено +40 мозгов!');
+    expect(screen.getByTestId('album-new').textContent).toContain(monsterByNo(missing)!.name);
+    expect(useAlbumStore.getState().unseen).toBe(true);
     expect(useInventoryStore.getState().ownedBoards).toEqual(['cyan']);
     expect(useDailyBonusStore.getState().streakDay).toBe(1);
     act(() => screen.getByRole('button', { name: 'ЗАКРЫТЬ' }).click());
     expect(screen.queryByTestId('daily-bonus-modal')).toBeNull();
   });
 
-  it('День 7: монстры за победы над ИИ не выпадают, при собранных 15 — только мозги', () => {
-    expect(BONUS_MONSTERS).toHaveLength(15);
-    expect(ALBUM.filter((m) => !BONUS_MONSTERS.includes(m)).map((m) => m.no).sort()).toEqual([4, 5, 6, 7, 8]);
-    const owned = BONUS_MONSTERS.map((m) => m.no);
+  it('День 7: плашка нового монстра закрывает бонус и ведёт в альбом', () => {
+    useDailyBonusStore.setState({ streakDay: 7, open: true });
+    render(<DailyBonusModal />);
+    act(() => screen.getByRole('button', { name: 'ЗАБРАТЬ НАГРАДУ!' }).click());
+    act(() => screen.getByTestId('album-new').click());
+    expect(useDailyBonusStore.getState().open).toBe(false);
+    expect(useAlbumStore.getState().open).toBe(true);
+  });
+
+  it('День 7: все секретные найдены — только мозги, монстра не обещает', () => {
+    const owned = SECRET_MONSTERS.map((m) => m.no);
     useAlbumStore.setState({ owned });
-    useDailyBonusStore.setState({ streakDay: 7 });
-    expect(useDailyBonusStore.getState().claimToday()).toBe('Начислено +40 мозгов!');
+    useDailyBonusStore.setState({ streakDay: 7, open: true });
+    render(<DailyBonusModal />);
+    expect(screen.queryByText(/МОНСТР/)).toBeNull();
+    act(() => void useDailyBonusStore.getState().claimToday());
+    expect(screen.getByRole('status').textContent).toBe('Начислено +40 мозгов!');
     expect(useBrainStore.getState().balance).toBe(140);
     expect(useAlbumStore.getState().owned).toEqual(owned);
     expect(useDailyBonusStore.getState().lastMonster).toBeNull();

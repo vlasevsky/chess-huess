@@ -13,6 +13,7 @@ vi.mock('@/features/ai/engine', () => ({
 
 import { AiGame, MAX_THINK_MS } from '@/features/ai/AiGame';
 import { useAiStore } from '@/features/ai/aiStore';
+import { useAlbumStore } from '@/features/album/albumStore';
 import { setReviewAnalyzer, useReviewStore } from './reviewStore';
 import { scholarAnalysis, scholarGame } from './testing';
 
@@ -53,6 +54,19 @@ async function playScholar() {
 }
 
 describe('Game Review против ИИ', () => {
+  it.each([
+    ['свой «Блестящий» ход в победе открывает Огонька', 6, true],
+    ['«Блестящий» ход соперника — нет', 5, false],
+  ])('%s', async (_, index, opened) => {
+    useAlbumStore.setState({ owned: [1], unseen: false });
+    const analysis = scholarAnalysis();
+    analysis.moves[index]!.classification = 'brilliant';
+    analyze.mockResolvedValueOnce(analysis);
+    await playScholar();
+    expect(useAlbumStore.getState().owned.includes(18)).toBe(opened);
+    expect(screen.getAllByTestId('album-new')).toHaveLength(opened ? 2 : 1); // Бро за победу над Хитрецом — всегда
+  });
+
   it('мат → итог с «Разобрать партию», разбор уже в фоне → экран разбора', async () => {
     await playScholar();
     expect(useAiStore.getState().phase).toBe('over');

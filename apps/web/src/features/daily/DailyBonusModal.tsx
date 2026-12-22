@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { trapFocus } from '@/components/ui/focusTrap';
-import { monsterImage } from '@/features/album/albumStore';
+import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
+import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { playCoinSound } from '@/features/sound/sounds';
 import {
   DAILY_REWARDS,
@@ -20,6 +21,8 @@ export function DailyBonusModal() {
   const lastClaimDate = useDailyBonusStore((s) => s.lastClaimDate);
   const lastRewardText = useDailyBonusStore((s) => s.lastRewardText);
   const lastMonster = useDailyBonusStore((s) => s.lastMonster);
+  // Все секретные найдены — 7-й день даёт только мозги, монстра не обещаем.
+  const monsterLeft = useAlbumStore((s) => hasSecretMonster(s.owned));
   const setOpen = useDailyBonusStore((s) => s.setOpen);
   const claimToday = useDailyBonusStore((s) => s.claimToday);
 
@@ -98,10 +101,10 @@ export function DailyBonusModal() {
 
         {lastRewardText && claimedToday && (
           <div className="shop-toast daily-toast" role="status">
-            {lastMonster && <img src={monsterImage(lastMonster)} alt="" draggable={false} />}
             {lastRewardText}
           </div>
         )}
+        {lastMonster && claimedToday && <NewMonsterNote no={lastMonster} onOpen={() => setOpen(false)} />}
 
         <div className="daily-grid">
           {DAILY_REWARDS.map((r) => {
@@ -119,7 +122,7 @@ export function DailyBonusModal() {
                 <div className="daily-card-body">
                   {!r.isGrand && <img src={r.image} alt="" draggable={false} />}
                   <b className="daily-card-val">{r.label}</b>
-                  {r.isGrand && (
+                  {r.isGrand && (monsterLeft || (isPast && lastMonster !== null)) && (
                     <b className="daily-card-val">
                       МОНСТР
                       <br />В АЛЬБОМ!
