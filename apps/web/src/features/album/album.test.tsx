@@ -63,6 +63,8 @@ describe('Альбом монстров (CHE-171)', () => {
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('10');
     expect(screen.getByRole('img', { name: 'Собрано: 2 / 20 • Осталось найти: 18' })).toBeTruthy();
     expect(screen.getAllByAltText('Ещё не найден')).toHaveLength(18);
+    const header = document.querySelector('.album-head img')!.getAttribute('src')!;
+    expect(existsSync(join(process.cwd(), 'public', header))).toBe(true);
     expect(screen.getByTestId('album-8').querySelector('img')!.getAttribute('src')).toBe(monsterImage(8));
     fireEvent.keyDown(screen.getByTestId('album-modal'), { key: 'Escape' });
     expect(screen.queryByTestId('album-modal')).toBeNull();
