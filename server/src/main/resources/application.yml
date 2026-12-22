@@ -54,6 +54,23 @@ app:
     search-offline-timeout: 15s
     # Разница рейтингов соперников: сначала до 100, каждые 5 с шире на 25, не больше 300.
     window: { start: 100, step: 25, every: 5s, max: 300 }
+    # ИИ-игроки, когда живого соперника нет. Числа из документа «Боты».
+    ai:
+      enabled: ${RATED_AI_ENABLED:true}
+      search-mean: 13500ms
+      search-deviation: 4s
+      search-min: 4s
+      search-max: 30s
+      top-rating: 2200
+      top-search: 60s
+      windows: 50, 100, 150
+      recent-opponents: 20
+      recent-at-least: 5
+      rest: 60s
+      min-deviation: 60
+      max-deviation: 120
+      anchor-keep: 0.85
+      anchor-max: 80
 
 management:
   endpoints:

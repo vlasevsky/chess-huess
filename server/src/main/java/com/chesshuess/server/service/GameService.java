@@ -11,6 +11,7 @@ import com.chesshuess.server.config.RatedProperties;
 import com.chesshuess.server.domain.Game;
 import com.chesshuess.server.domain.GameMove;
 import com.chesshuess.server.domain.User;
+import com.chesshuess.server.repository.AiPlayerRepository;
 import com.chesshuess.server.repository.GameMoveRepository;
 import com.chesshuess.server.repository.GameRepository;
 import com.chesshuess.server.repository.UserRepository;
@@ -56,13 +57,14 @@ public class GameService {
     private final RatingService ratings;
     private final RatedProperties rated;
     private final SearchService searches;
+    private final AiPlayerRepository ai;
     private final GameEvents events;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public GameService(GameRepository games, GameMoveRepository moves, UserRepository users,
                        GameAccessService access, RatingService ratings, RatedProperties rated,
-                       SearchService searches, GameEvents events, Clock clock) {
+                       SearchService searches, AiPlayerRepository ai, GameEvents events, Clock clock) {
         this.games = games;
         this.moves = moves;
         this.users = users;
@@ -70,6 +72,7 @@ public class GameService {
         this.ratings = ratings;
         this.rated = rated;
         this.searches = searches;
+        this.ai = ai;
         this.events = events;
         this.clock = clock;
     }
@@ -382,6 +385,9 @@ public class GameService {
                     throw noRematchOffer();
                 }
                 g.declineRematch(now);
+                if (users.findById(userId).orElseThrow().isAi()) {
+                    ai.addRefusal(g.playerOf(pending), userId, now);
+                }
                 events.publish(gameId, new GameEventDto.RematchDeclined(me));
             }
             case "cancel" -> {
@@ -398,6 +404,13 @@ public class GameService {
 
     /** Согласие на реванш: новая active-партия в той же транзакции, её id — в старой. */
     private void startRematch(Game old, String offeredBy, Instant now) {
+        UUID busy = !old.isRated() ? null : searches.busyOne(old.getWhiteId(), old.getBlackId()).orElse(null);
+        if (busy != null) {
+            // Пока реванш ждал ответа, игрок начал другую рейтинговую партию.
+            old.declineRematch(now);
+            events.publish(old.getId(), new GameEventDto.RematchDeclined(old.colorOf(busy)));
+            return;
+        }
         Game next = games.save(Game.rematchOf(old, old.playerOf(offeredBy), now));
         old.startRematch(next.getId(), now);
         leaveQueue(next);

@@ -16,7 +16,7 @@ import org.springframework.stereotype.Repository;
 public class SearchRepository {
 
     private static final String SELECT = """
-            select s.player_id, s.time_initial_sec, s.time_increment_sec, s.started_at, u.rating
+            select s.player_id, s.time_initial_sec, s.time_increment_sec, s.started_at, s.ai_after, u.rating
             from match_searches s join users u on u.id = s.player_id
             """;
 
@@ -39,11 +39,12 @@ public class SearchRepository {
     /** false — поиск уже идёт, он не изменился. */
     public boolean add(MatchSearch s) {
         return db.sql("""
-                        insert into match_searches (player_id, time_initial_sec, time_increment_sec, started_at)
-                        values (:id, :initial, :increment, :started) on conflict do nothing
+                        insert into match_searches (player_id, time_initial_sec, time_increment_sec, started_at, ai_after)
+                        values (:id, :initial, :increment, :started, :ai) on conflict do nothing
                         """)
                 .param("id", s.playerId()).param("initial", s.timeInitialSec())
                 .param("increment", s.timeIncrementSec()).param("started", Timestamp.from(s.startedAt()))
+                .param("ai", Timestamp.from(s.aiAfter()))
                 .update() > 0;
     }
 
@@ -60,6 +61,7 @@ public class SearchRepository {
 
     private static MatchSearch search(ResultSet rs, int row) throws SQLException {
         return new MatchSearch(rs.getObject("player_id", UUID.class), rs.getInt("time_initial_sec"),
-                rs.getInt("time_increment_sec"), rs.getTimestamp("started_at").toInstant(), rs.getInt("rating"));
+                rs.getInt("time_increment_sec"), rs.getTimestamp("started_at").toInstant(),
+                rs.getTimestamp("ai_after").toInstant(), rs.getInt("rating"));
     }
 }

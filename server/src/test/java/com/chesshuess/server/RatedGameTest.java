@@ -32,6 +32,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** contract §3 «Рейтинговая игра»: как конец партии меняет рейтинг. Время двигает тест. */
 @Import(ClockApiTest.FakeClockConfig.class)
 @TestPropertySource(properties = {"app.clock.timer-enabled=false", "app.rated.enabled=true",
+        "app.rated.ai.enabled=false",
         ClockApiTest.NO_CHALLENGE_TIMER})
 class RatedGameTest extends IntegrationTest {
 

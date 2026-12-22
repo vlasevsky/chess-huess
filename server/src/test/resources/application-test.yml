@@ -1,3 +1,7 @@
+# У каждого набора тестов свой контекст со своим пулом, а PostgreSQL принимает 100 соединений на всех.
+spring:
+  datasource:
+    hikari: { maximum-pool-size: 6, minimum-idle: 0, idle-timeout: 10000 }
 app:
   jwt:
     secret: test-secret-only-for-tests-0123456789abcdef
