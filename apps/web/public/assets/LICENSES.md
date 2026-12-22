@@ -4,7 +4,8 @@
 |---|---|---|---|
 | `theme/master-hall/*.webp` | Сгенерировано командой в Google Gemini (Nano Banana), 2026-12-17; исходники в общей папке проекта `art/v1-draft/` | Команда chess-huess | Собственные ассеты проекта |
 | `theme/master-hall/bg-sky.webp`, `skins/bg-light.png` | Картинка из вложения Linear CHE-170 (2026-12-22), превью — её фрагмент | Команда chess-huess | Собственные ассеты проекта |
-| `skins/**` | Арт команды из вложений Linear CHE-164, CHE-165, CHE-166 (2026-12-22); исходники в общей папке проекта `art/skins-src/` | Команда chess-huess | Собственные ассеты проекта |
+| `skins/boards/**`, `skins/pieces/**` и их превью | Вырезаны из арта команды во вложениях Linear CHE-172 (2026-12-22); исходники в общей папке проекта `art/skins-v2-src/`. Стеклянный шар коня «Пришельцев» дорисован кодом | Команда chess-huess | Собственные ассеты проекта |
+| `skins/backgrounds/**` и их превью | Арт команды из вложений Linear CHE-166 (2026-12-22); исходники в общей папке проекта `art/skins-src/` | Команда chess-huess | Собственные ассеты проекта |
 | `pieces/cburnett/*.svg` | [lichess-org/lila `public/piece/cburnett`](https://github.com/lichess-org/lila/tree/master/public/piece/cburnett), оригинал — Wikimedia Commons (Chess_*45.svg) | [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett) | GPLv2+ (lila). На Wikimedia Commons те же файлы под тройной лицензией GFDL / BSD / GPL — берём BSD |
 
 Перед релизом v1.0 сверить лицензию сета cburnett на странице файла Wikimedia Commons (из песочницы Commons недоступен) и указать автора на странице `/about`.

@@ -72,7 +72,7 @@ export const CBURNETT: PieceSet = {
   src: (color, kind) => `/assets/pieces/cburnett/${color}${kind.toUpperCase()}.svg`,
 };
 
-/** Купленные доски из Инвентаря (CHE-164). Отступ сетки у каждой свой — `--frame-inset` в globals.css. */
+/** Купленные доски из Инвентаря (CHE-164, арт CHE-172). Отступ сетки у каждой свой — `--frame-inset` в globals.css. */
 const SKIN_BOARDS: Partial<Record<BoardSkinId, BoardLayer>> = {
   classic: skinBoard('classic'),
   magic: skinBoard('magic'),
@@ -80,22 +80,22 @@ const SKIN_BOARDS: Partial<Record<BoardSkinId, BoardLayer>> = {
 };
 
 export function boardArtUrl(id: BoardSkinId): string {
-  return `/assets/skins/boards/${id}.webp?v=1`;
+  return `/assets/skins/boards/${id}.webp?v=2`;
 }
 
 function skinBoard(id: BoardSkinId): BoardLayer {
   return { ...MASTER_HALL_BOARD, id, art: boardArtUrl(id) };
 }
 
-/** Купленные наборы фигур из Инвентаря (CHE-165). */
+/** Купленные наборы фигур из Инвентаря (CHE-165, арт CHE-172). */
 const SKIN_PIECES: Partial<Record<PieceSkinId, PieceSet>> = {
   workers: skinPieces('workers'),
-  slimes: skinPieces('slimes'),
-  dino: skinPieces('dino'),
+  aliens: skinPieces('aliens'),
+  dragons: skinPieces('dragons'),
 };
 
 function skinPieces(id: PieceSkinId): PieceSet {
-  return { id, animated: true, src: (color, kind) => `/assets/skins/pieces/${id}/${color}${kind.toUpperCase()}.png?v=1` };
+  return { id, animated: true, src: (color, kind) => `/assets/skins/pieces/${id}/${color}${kind.toUpperCase()}.png?v=2` };
 }
 
 export const PIECE_SETS = {

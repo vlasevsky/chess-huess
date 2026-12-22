@@ -4,7 +4,7 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PlateMaterial } from '@/components/game/Material';
 import { ColorPicker } from '@/features/home/pickers';
-import { BG_SKINS, BOARD_SKINS, PIECE_SKINS, useInventoryStore } from '@/features/inventory/inventoryStore';
+import { BG_SKINS, BOARD_SKINS, INVENTORY_KEY, PIECE_SKINS, useInventoryStore } from '@/features/inventory/inventoryStore';
 import { BoardBackground, bgArtUrl } from './BoardBackground';
 import { GameBoard } from './GameBoard';
 import { useBoardStore } from './game/boardStore';
@@ -35,13 +35,21 @@ describe('скины Инвентаря (CHE-164…166)', () => {
       </>,
     );
     expect(container.querySelector('.cb-art')).toBeNull();
-    act(() => useInventoryStore.setState({ board: 'magic', pieces: 'dino', background: 'space' }));
+    act(() => useInventoryStore.setState({ board: 'magic', pieces: 'dragons', background: 'space' }));
     expect(container.querySelector('.cb-art')).toHaveAttribute('src', boardArtUrl('magic'));
     expect(container.querySelector('.board-bg')).toHaveAttribute('data-bg-skin', 'space');
-    expect(container.querySelector('[data-piece="wk"] image')).toHaveAttribute('href', '/assets/skins/pieces/dino/wK.png?v=1');
+    expect(container.querySelector('[data-piece="wk"] image')).toHaveAttribute('href', '/assets/skins/pieces/dragons/wK.png?v=2');
     act(() => useInventoryStore.setState({ board: 'cyan', pieces: 'fluffy' }));
     expect(container.querySelector('.cb-art')).toBeNull();
     expect(container.querySelector('[data-piece="wk"] image')).toBeNull();
+  });
+
+  it('купленные раньше «Слаймы» и «Дино» становятся «Пришельцами» и «Дракошами» (CHE-172)', async () => {
+    const state = { board: 'cyan', pieces: 'dino', background: 'light', ownedBoards: ['cyan'], ownedPieces: ['fluffy', 'slimes', 'dino'], ownedBackgrounds: ['light'] };
+    localStorage.setItem(INVENTORY_KEY, JSON.stringify({ state, version: 2 }));
+    await act(async () => useInventoryStore.persist.rehydrate());
+    expect(useInventoryStore.getState()).toMatchObject({ pieces: 'dragons', ownedPieces: ['fluffy', 'aliens', 'dragons'] });
+    act(() => useInventoryStore.setState({ ownedPieces: ['fluffy'] }));
   });
 
   it('базовый фон — небо с облаками, купленный фон его заменяет (CHE-170)', () => {
@@ -56,7 +64,7 @@ describe('скины Инвентаря (CHE-164…166)', () => {
   });
 
   it('набор фигур виден во взятых, в выборе цвета и в меню превращения', () => {
-    act(() => useInventoryStore.setState({ pieces: 'slimes' }));
+    act(() => useInventoryStore.setState({ pieces: 'aliens' }));
     const { container } = render(
       <>
         <PlateMaterial color="w" material={{ captured: { w: ['q'], b: [] }, advantage: { w: 9, b: 0 } }} />
@@ -64,10 +72,10 @@ describe('скины Инвентаря (CHE-164…166)', () => {
         <GameBoard />
       </>,
     );
-    expect(container.querySelector('.play-captured img')).toHaveAttribute('src', '/assets/skins/pieces/slimes/bQ.png?v=1');
-    expect(container.querySelector('.segment img')).toHaveAttribute('src', '/assets/skins/pieces/slimes/wK.png?v=1');
+    expect(container.querySelector('.play-captured img')).toHaveAttribute('src', '/assets/skins/pieces/aliens/bQ.png?v=2');
+    expect(container.querySelector('.segment img')).toHaveAttribute('src', '/assets/skins/pieces/aliens/wK.png?v=2');
     act(() => void useBoardStore.getState().askPromotion({ from: 'e7', to: 'e8', color: 'w' }));
-    expect(screen.getByRole('button', { name: 'Конь' }).querySelector('img')).toHaveAttribute('src', '/assets/skins/pieces/slimes/wN.png?v=1');
+    expect(screen.getByRole('button', { name: 'Конь' }).querySelector('img')).toHaveAttribute('src', '/assets/skins/pieces/aliens/wN.png?v=2');
     act(() => useBoardStore.getState().answerPromotion(null));
   });
 });
