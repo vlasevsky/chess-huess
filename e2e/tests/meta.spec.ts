@@ -90,10 +90,10 @@ for (const [width, height] of [[390, 844], [1024, 768], [1240, 900]] as const) {
 test('скины: арт доски, фигур и фона загружается на главной, в партии и в задачах', async ({ page }) => {
   await page.addInitScript(() => {
     const state = {
-      board: 'magic', pieces: 'dino', background: 'space',
-      ownedBoards: ['cyan', 'magic'], ownedPieces: ['fluffy', 'dino'], ownedBackgrounds: ['light', 'space'],
+      board: 'magic', pieces: 'dragons', background: 'space',
+      ownedBoards: ['cyan', 'magic'], ownedPieces: ['fluffy', 'dragons'], ownedBackgrounds: ['light', 'space'],
     };
-    localStorage.setItem('chess.inventory', JSON.stringify({ state, version: 2 }));
+    localStorage.setItem('chess.inventory', JSON.stringify({ state, version: 3 }));
   });
   const broken: string[] = [];
   page.on('response', (r) => {
@@ -107,7 +107,7 @@ test('скины: арт доски, фигур и фона загружаетс
     // Сетка ввода совпадает с нарисованными клетками: a8 начинается сразу за рамкой картинки.
     const art = (await page.locator('.cb-art').boundingBox())!;
     const a8 = (await page.locator('[data-square=a8]').boundingBox())!;
-    expect((a8.x - art.x) / art.width).toBeCloseTo(0.0502, 2);
+    expect((a8.x - art.x) / art.width).toBeCloseTo(0.0193, 2);
   }
   expect(broken).toEqual([]);
 });

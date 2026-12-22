@@ -6,7 +6,7 @@ import { useBrainStore } from '@/features/shop/brainStore';
 import { syncAcrossTabs } from '@/features/shop/syncTabs';
 
 export type BoardSkinId = 'cyan' | 'classic' | 'magic' | 'factory';
-export type PieceSkinId = 'fluffy' | 'workers' | 'slimes' | 'dino';
+export type PieceSkinId = 'fluffy' | 'workers' | 'aliens' | 'dragons';
 export type BgSkinId = 'light' | 'lab' | 'space' | 'castle';
 
 export type SkinCategory = 'board' | 'pieces' | 'background';
@@ -20,16 +20,16 @@ export interface SkinItem<T extends string = string> {
 
 export const BOARD_SKINS: readonly SkinItem<BoardSkinId>[] = [
   { id: 'cyan', name: 'Бирюзовая', price: 0, previewImg: '/assets/skins/board-cyan.png' },
-  { id: 'classic', name: 'Классическая', price: 150, previewImg: '/assets/skins/board-classic.png?v=2' },
-  { id: 'magic', name: 'Магическая', price: 300, previewImg: '/assets/skins/board-magic.png?v=2' },
-  { id: 'factory', name: 'Заводская', price: 500, previewImg: '/assets/skins/board-factory.png?v=2' },
+  { id: 'classic', name: 'Классическая', price: 150, previewImg: '/assets/skins/board-classic.png?v=3' },
+  { id: 'magic', name: 'Магическая', price: 300, previewImg: '/assets/skins/board-magic.png?v=3' },
+  { id: 'factory', name: 'Заводская', price: 500, previewImg: '/assets/skins/board-factory.png?v=3' },
 ];
 
 export const PIECE_SKINS: readonly SkinItem<PieceSkinId>[] = [
   { id: 'fluffy', name: 'Пушистики', price: 0, previewImg: '/assets/skins/pieces-fluffy.png' },
-  { id: 'workers', name: 'Работяги', price: 250, previewImg: '/assets/skins/pieces-workers.png?v=2' },
-  { id: 'slimes', name: 'Слаймы', price: 500, previewImg: '/assets/skins/pieces-slimes.png?v=2' },
-  { id: 'dino', name: 'Дино', price: 800, previewImg: '/assets/skins/pieces-dino.png?v=2' },
+  { id: 'workers', name: 'Работяги', price: 250, previewImg: '/assets/skins/pieces-workers.png?v=3' },
+  { id: 'aliens', name: 'Пришельцы', price: 500, previewImg: '/assets/skins/pieces-aliens.png' },
+  { id: 'dragons', name: 'Дракоши', price: 800, previewImg: '/assets/skins/pieces-dragons.png' },
 ];
 
 export const BG_SKINS: readonly SkinItem<BgSkinId>[] = [
@@ -40,6 +40,10 @@ export const BG_SKINS: readonly SkinItem<BgSkinId>[] = [
 ];
 
 export const INVENTORY_KEY = 'chess.inventory';
+
+/** Наборы, которые сменил новый арт (CHE-172): купленный старый набор становится новым на том же месте. */
+const REPLACED_PIECES: Record<string, PieceSkinId> = { slimes: 'aliens', dino: 'dragons' };
+const currentPieces = (id: string): PieceSkinId => REPLACED_PIECES[id] ?? (id as PieceSkinId);
 
 interface InventoryState {
   board: BoardSkinId;
@@ -137,15 +141,15 @@ export const useInventoryStore = create<InventoryState>()(
     }),
     {
       name: INVENTORY_KEY,
-      version: 2,
+      version: 3,
       migrate: (persisted) => {
         const s = (persisted as Partial<InventoryState>) ?? {};
         return {
           board: s.board ?? 'cyan',
-          pieces: s.pieces ?? 'fluffy',
+          pieces: currentPieces(s.pieces ?? 'fluffy'),
           background: s.background ?? 'light',
           ownedBoards: Array.isArray(s.ownedBoards) && s.ownedBoards.length ? s.ownedBoards : ['cyan'],
-          ownedPieces: Array.isArray(s.ownedPieces) && s.ownedPieces.length ? s.ownedPieces : ['fluffy'],
+          ownedPieces: Array.isArray(s.ownedPieces) && s.ownedPieces.length ? s.ownedPieces.map(currentPieces) : ['fluffy'],
           ownedBackgrounds: Array.isArray(s.ownedBackgrounds) && s.ownedBackgrounds.length ? s.ownedBackgrounds : ['light'],
         };
       },
