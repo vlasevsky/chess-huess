@@ -3,7 +3,13 @@ import Link from 'next/link';
 import { BoardBackground } from '@/components/board/BoardBackground';
 import { FriendNotices } from '@/components/friends/FriendNotices';
 import { SITE_NAME, SITE_SLOGAN } from '@/features/about/brand';
-import { ENGINE_LICENSE, STOCKFISH_JS_VERSION, STOCKFISH_VERSION } from '@/features/about/engineLicense';
+import {
+  ENGINE_LICENSE,
+  SERVER_STOCKFISH_VERSION,
+  STOCKFISH_JS_VERSION,
+  STOCKFISH_VERSION,
+} from '@/features/about/engineLicense';
+import { RatedOnly } from '@/features/rated/RatedOnly';
 
 export const metadata: Metadata = {
   title: 'О проекте',
@@ -36,6 +42,16 @@ export default function AboutPage() {
             запускается прямо в браузере отдельным файлом, мы его не меняем. Он распространяется по лицензии GNU GPL
             версии 3.
           </p>
+          <RatedOnly>
+            <p>
+              За ИИ-игроков в рейтинговых партиях играет Stockfish {SERVER_STOCKFISH_VERSION} на нашем сервере, тоже
+              отдельной программой без изменений:{' '}
+              <a href={ENGINE_LICENSE.serverStockfishSource} target="_blank" rel="noopener noreferrer">
+                его исходники
+              </a>
+              .
+            </p>
+          </RatedOnly>
           <ul className="about-links">
             <li>
               <a href={ENGINE_LICENSE.stockfishSource} target="_blank" rel="noopener noreferrer">

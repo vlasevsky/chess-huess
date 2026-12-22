@@ -71,6 +71,10 @@ app:
       max-deviation: 120
       anchor-keep: 0.85
       anchor-max: 80
+  # Stockfish для ИИ-игроков: путь к программе. Пусто — тестовый движок, силы якоря он не даёт.
+  ai-engine:
+    path: ${AI_ENGINE_PATH:}
+    timeout: 5s
   # Как ИИ-игрок ведёт партию. Числа из документа «Боты», подстраиваются по метрикам.
   ai-behavior:
     timer-enabled: true

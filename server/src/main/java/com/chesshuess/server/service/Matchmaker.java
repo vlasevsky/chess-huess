@@ -1,5 +1,6 @@
 package com.chesshuess.server.service;
 
+import com.chesshuess.server.ai.ChessEngine;
 import com.chesshuess.server.config.RatedProperties;
 import com.chesshuess.server.domain.MatchSearch;
 import com.chesshuess.server.domain.SearchOutcome;
@@ -37,6 +38,7 @@ public class Matchmaker {
     private final SearchRepository searches;
     private final SearchService service;
     private final OnlinePlayers online;
+    private final ChessEngine engine;
     private final RatedProperties props;
     private final Clock clock;
     /** Когда ищущего последний раз видели на сайте. В памяти: после рестарта у всех снова есть время вернуться. */
@@ -44,10 +46,11 @@ public class Matchmaker {
     private Instant lastNoAiWarning = Instant.EPOCH;
 
     public Matchmaker(SearchRepository searches, SearchService service, OnlinePlayers online,
-                      RatedProperties props, Clock clock) {
+                      ChessEngine engine, RatedProperties props, Clock clock) {
         this.searches = searches;
         this.service = service;
         this.online = online;
+        this.engine = engine;
         this.props = props;
         this.clock = clock;
     }
@@ -85,8 +88,12 @@ public class Matchmaker {
             }
         }
         if (props.ai().enabled()) {
-            waiting.stream().filter(s -> !taken.contains(s.playerId()) && !now.isBefore(s.aiAfter()))
-                    .forEach(s -> matchAi(s, now));
+            List<MatchSearch> due = waiting.stream()
+                    .filter(s -> !taken.contains(s.playerId()) && !now.isBefore(s.aiAfter())).toList();
+            // Движок не отвечает: ИИ-игрок сел бы за доску и не ходил. Поиск живого продолжается.
+            if (!due.isEmpty() && engine.available()) {
+                due.forEach(s -> matchAi(s, now));
+            }
         }
     }
 
