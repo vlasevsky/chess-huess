@@ -4,7 +4,7 @@ import { AI_LEVEL_NAMES, type Color, type Eval } from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
-import { monsterByNo, monsterImage, useAlbumStore } from '@/features/album/albumStore';
+import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene } from '@/features/review/hooks';
 import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
 import { useBoardStore } from '@/components/board/game/boardStore';
@@ -529,26 +529,6 @@ function AiResult() {
       <AiAgainButtons primary={!canReview} />
       <ReviewNote />
     </ResultCard>
-  );
-}
-
-/** Первая победа над уровнем открыла монстра: показываем его и ведём в альбом. */
-function NewMonsterNote({ no }: { no: number }) {
-  const monster = monsterByNo(no);
-  if (!monster) return null;
-  return (
-    <button
-      type="button"
-      className="album-new"
-      data-testid="album-new"
-      onClick={() => useAlbumStore.getState().setOpen(true)}
-    >
-      <img src={monsterImage(no)} alt="" width={52} height={52} draggable={false} />
-      <span>
-        Новый монстр в альбоме
-        <b>{monster.name}</b>
-      </span>
-    </button>
   );
 }
 

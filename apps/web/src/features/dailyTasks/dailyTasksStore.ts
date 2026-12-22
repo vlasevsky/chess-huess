@@ -2,7 +2,7 @@
 
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { localDateKey } from '@/features/daily/dailyStore';
+import { localDateKey, unlockBonusMonster } from '@/features/daily/dailyStore';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { TASK_DIFFICULTIES, type TaskDifficulty } from './puzzlesDb';
 import { syncAcrossTabs } from '@/features/shop/syncTabs';
@@ -18,6 +18,8 @@ interface DailyTasksState {
   solved: boolean;
   /** Использована ли единственная подсказка сегодня. */
   hintUsed: boolean;
+  /** Монстр, открытый решением сегодняшней сложной задачи. */
+  lastMonster: number | null;
   /** Открыта ли модалка выбора задачи. */
   modalOpen: boolean;
 
@@ -35,6 +37,7 @@ export const useDailyTasksStore = create<DailyTasksState>()(
       chosenDifficulty: null,
       solved: false,
       hintUsed: false,
+      lastMonster: null,
       modalOpen: false,
 
       setModalOpen: (modalOpen) => set({ modalOpen }),
@@ -55,7 +58,7 @@ export const useDailyTasksStore = create<DailyTasksState>()(
           return false;
         }
         if (s.date !== today) {
-          set({ date: today, chosenDifficulty: diff, solved: false, hintUsed: false });
+          set({ date: today, chosenDifficulty: diff, solved: false, hintUsed: false, lastMonster: null });
         } else if (!s.chosenDifficulty) {
           set({ chosenDifficulty: diff });
         }
@@ -77,7 +80,8 @@ export const useDailyTasksStore = create<DailyTasksState>()(
         const meta = TASK_DIFFICULTIES.find((d) => d.id === s.chosenDifficulty);
         const reward = meta?.reward ?? 5;
         useBrainStore.getState().addBrains(reward);
-        set({ solved: true });
+        const monster = s.chosenDifficulty === 'hard' ? unlockBonusMonster() : null;
+        set({ solved: true, lastMonster: monster?.no ?? null });
         return reward;
       },
     }),

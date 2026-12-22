@@ -99,7 +99,7 @@ export function AlbumModal() {
             );
           })}
         </ul>
-        <p className="album-hint">Монстров дают победы над ИИ и 7-й день ежедневного бонуса.</p>
+        <p className="album-hint">Монстров дают победы над ИИ, 7-й день ежедневного бонуса и сложная задача дня.</p>
       </div>
     </div>,
     document.body,
