@@ -14,3 +14,6 @@ app:
   # База общая для всех контекстов: подбор по таймеру трогал бы поиски чужих тестов.
   rated:
     timer-enabled: false
+  ai-behavior:
+    timer-enabled: false
+    engine-threads: 0

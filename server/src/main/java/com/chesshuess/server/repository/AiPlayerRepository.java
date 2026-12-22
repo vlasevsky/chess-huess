@@ -1,8 +1,12 @@
 package com.chesshuess.server.repository;
 
+import com.chesshuess.server.domain.AiGame;
 import com.chesshuess.server.domain.AiPlayer;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -67,6 +71,45 @@ public class AiPlayerRepository {
                         """.formatted(order.sql))
                 .param("me", playerId).param("from", from).param("to", to).param("recent", recent)
                 .param("rested", Timestamp.from(restedSince)).query(UUID.class).optional();
+    }
+
+    /** Партии ИИ-игроков: идущие и законченные позже {@code finishedSince}. */
+    public List<AiGame> games(Instant finishedSince) {
+        return db.sql("""
+                        select g.id, g.status, g.result, g.white_id, g.black_id, g.initial_fen, g.current_fen,
+                               g.time_initial_sec, g.clock_w_ms, g.clock_b_ms, g.clock_running_since, g.draw_offer_by,
+                               g.rematch_offer_by, g.rematch_game_id, u.id as ai_id, u.rating,
+                               coalesce(m.ply, 0) as ply, coalesce(m.created_at, g.created_at) as turn_since
+                        from games g
+                        join users u on u.id in (g.white_id, g.black_id) and u.is_ai
+                        left join lateral (select ply, created_at from moves where game_id = g.id
+                                           order by ply desc limit 1) m on true
+                        where g.rated and (g.status = 'active' or g.finished_at > :since)
+                        """)
+                .param("since", Timestamp.from(finishedSince)).query(AiPlayerRepository::game).list();
+    }
+
+    /** Когда сервер последний раз вёл партии ИИ-игроков. */
+    public Optional<Instant> heartbeat() {
+        return db.sql("select at from ai_heartbeat").query(Timestamp.class).optional().map(Timestamp::toInstant);
+    }
+
+    public void beat(Instant now) {
+        db.sql("insert into ai_heartbeat (at) values (:now) on conflict (id) do update set at = excluded.at")
+                .param("now", Timestamp.from(now)).update();
+    }
+
+    private static AiGame game(ResultSet rs, int row) throws SQLException {
+        UUID aiId = rs.getObject("ai_id", UUID.class);
+        boolean white = aiId.equals(rs.getObject("white_id", UUID.class));
+        Timestamp running = rs.getTimestamp("clock_running_since");
+        return new AiGame(rs.getObject("id", UUID.class), aiId, white ? "w" : "b", rs.getInt("rating"),
+                rs.getString("status"), rs.getString("result"), rs.getString("initial_fen"),
+                rs.getString("current_fen").split(" ")[1], rs.getInt("ply"),
+                rs.getTimestamp("turn_since").toInstant(), rs.getInt("time_initial_sec") * 1000L,
+                rs.getLong(white ? "clock_w_ms" : "clock_b_ms"), rs.getLong(white ? "clock_b_ms" : "clock_w_ms"),
+                running == null ? null : running.toInstant(), rs.getString("draw_offer_by"),
+                rs.getString("rematch_offer_by"), rs.getObject("rematch_game_id", UUID.class));
     }
 
     public void addRefusal(UUID playerId, UUID aiId, Instant now) {
