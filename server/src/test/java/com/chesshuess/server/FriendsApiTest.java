@@ -353,6 +353,123 @@ class FriendsApiTest extends IntegrationTest {
         expect(get(stranger, "/api/v1/players/" + a.id() + "/games?limit=0"), 400, "invalid_params");
     }
 
+    // ── приватность и удаление аккаунта ──
+
+    @Test
+    void privacySettingsAreReadChangedAndValidated() throws Exception {
+        Player a = account();
+        assertThat(ok(get(a, "/api/v1/me/privacy")).toString())
+                .isEqualTo("{\"history\":\"friends\",\"friendRequests\":\"all\"}");
+        assertThat(ok(privacy(a, "{\"history\":\"nobody\"}")).toString())
+                .isEqualTo("{\"history\":\"nobody\",\"friendRequests\":\"all\"}");
+        assertThat(ok(privacy(a, "{\"friendRequests\":\"nobody\"}")).toString())
+                .isEqualTo("{\"history\":\"nobody\",\"friendRequests\":\"nobody\"}");
+        assertThat(ok(get(a, "/api/v1/me/privacy")).path("history").asText()).isEqualTo("nobody");
+
+        for (String bad : List.of("{\"history\":\"foes\"}", "{\"friendRequests\":\"friends\"}",
+                "{\"history\":null}", "{\"other\":1}", "[]")) {
+            expect(privacy(a, bad), 400, "invalid_params");
+        }
+        Player guest = guest();
+        expect(get(guest, "/api/v1/me/privacy"), 403, "forbidden");
+        expect(privacy(guest, "{\"history\":\"all\"}"), 403, "forbidden");
+        expect(delete(guest), 403, "forbidden");
+    }
+
+    @Test
+    void privacySettingsWorkForOthers() throws Exception {
+        Player a = account();
+        Player friend = friendOf(a);
+        Player stranger = account();
+        ok(send(friend, MockMvcRequestBuilders.post("/api/v1/games/" + game(a, friend) + "/resign"), ""));
+        visible(a, friend, true);
+        visible(a, stranger, false);
+        ok(privacy(a, "{\"history\":\"all\"}"));
+        visible(a, stranger, true);
+        ok(privacy(a, "{\"history\":\"nobody\",\"friendRequests\":\"nobody\"}"));
+        visible(a, friend, false);
+        assertThat(ok(get(stranger, "/api/v1/players/" + a.id())).path("requestsOpen").asBoolean()).isFalse();
+        expect(act(stranger, a, "request"), 409, "requests_closed");
+    }
+
+    @Test
+    void deletedAccountLeavesNothingButOpponentsGames() throws Exception {
+        Player a = account();
+        Player friend = friendOf(a);
+        Player asks = account();
+        ok(act(asks, a, "request"));
+        String email = jdbc.queryForObject("select email from users where id = ?::uuid", String.class, a.id());
+
+        // Законченная партия с просьбой о реванше, идущая партия, приглашение, партия с ИИ, вызов.
+        String finished = game(a, friend);
+        ok(send(friend, MockMvcRequestBuilders.post("/api/v1/games/" + finished + "/resign"), ""));
+        ok(send(friend, MockMvcRequestBuilders.post("/api/v1/games/" + finished + "/rematch"),
+                "{\"action\":\"offer\"}"));
+        String active = game(a, friend);
+        String waiting = ok(send(a, MockMvcRequestBuilders.post("/api/v1/games"),
+                "{\"mode\":\"online\",\"color\":\"w\"}")).path("id").asText();
+        String ai = uuid();
+        ok(send(a, MockMvcRequestBuilders.put("/api/v1/games/" + ai), """
+                {"aiLevel":1,"color":"w","timeControl":null,"moves":["f2f3","e7e5","g2g4","d8h4"],
+                 "result":"0-1","endReason":"checkmate","finishedAt":"%s"}""".formatted(java.time.Instant.now())));
+        ok(challenge(friend, a, "w", "null"));
+
+        delete(a).andExpect(status().isNoContent());
+
+        // Токен больше не действует, войти нельзя, почта свободна.
+        get(a, "/api/v1/me").andExpect(status().isUnauthorized());
+        expect(mvc.perform(MockMvcRequestBuilders.post("/api/v1/auth/login").header("X-Real-IP", "del-" + a.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"password\":\"secret123\"}".formatted(email))), 401, "invalid_credentials");
+        assertThat(account(email.substring(0, email.indexOf('@'))).id()).isNotEqualTo(a.id());
+        assertThat(jdbc.queryForObject("""
+                select count(*) from users where id = ?::uuid and email is null and password_hash is null
+                  and google_sub is null and is_guest and display_name = 'Удалённый игрок'""", Integer.class, a.id()))
+                .isOne();
+        assertThat(jdbc.queryForObject("select count(*) from refresh_tokens where user_id = ?::uuid", Integer.class,
+                a.id())).isZero();
+
+        // Друзья, заявки и вызовы исчезли, страницы нет.
+        assertThat(players(state(friend), "friends")).isEmpty();
+        assertThat(state(friend).path("challenges")).isEmpty();
+        assertThat(players(state(asks), "outgoing")).isEmpty();
+        expect(get(friend, "/api/v1/players/" + a.id()), 404, "not_found");
+        expect(act(friend, a, "request"), 404, "not_found");
+        assertThat(cards(ok(get(friend, "/api/v1/players?q=" + a.username())))).doesNotContain(a.id());
+
+        // Партии остались у соперника без имени, идущая считается сданной, реванш закрыт.
+        JsonNode mine = ok(get(friend, "/api/v1/me/games")).path("items");
+        assertThat(mine).hasSize(2);
+        for (JsonNode g : mine) {
+            assertThat(g.path("white").path("displayName").asText()).isEqualTo("Удалённый игрок");
+            assertThat(g.path("white").path("isGuest").asBoolean()).isTrue();
+            assertThat(g.path("rematchDeclined").asBoolean()).isTrue();
+            assertThat(g.path("rematchOfferBy").isNull()).isTrue();
+        }
+        JsonNode resigned = ok(get(friend, "/api/v1/games/" + active)).path("game");
+        assertThat(resigned.path("result").asText()).isEqualTo("0-1");
+        assertThat(resigned.path("endReason").asText()).isEqualTo("resign");
+        assertThat(jdbc.queryForObject("select status from games where id = ?::uuid", String.class, waiting))
+                .isEqualTo("aborted");
+        assertThat(jdbc.queryForObject("select count(*) from games where id = ?::uuid", Integer.class, ai)).isZero();
+    }
+
+    /** Идущая партия по вызову: a — белые, ход сделан. */
+    private String game(Player a, Player b) throws Exception {
+        String id = ok(answer(b, ok(challenge(a, b, "w", "null")).path("id").asText(), "accept"))
+                .path("gameId").asText();
+        ok(send(a, MockMvcRequestBuilders.post("/api/v1/games/" + id + "/moves"), "{\"uci\":\"e2e4\",\"ply\":1}"));
+        return id;
+    }
+
+    private ResultActions privacy(Player p, String body) throws Exception {
+        return send(p, MockMvcRequestBuilders.patch("/api/v1/me/privacy"), body);
+    }
+
+    private ResultActions delete(Player p) throws Exception {
+        return send(p, MockMvcRequestBuilders.delete("/api/v1/me"), "");
+    }
+
     private void visible(Player owner, Player viewer, boolean yes) throws Exception {
         String url = "/api/v1/players/" + owner.id();
         String raw = get(viewer, url).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();

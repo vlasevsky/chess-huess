@@ -58,6 +58,10 @@ public class User {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    /** Аккаунт удалён: строка безымянна и нужна только партиям соперников. */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     protected User() {
     }
 
@@ -125,6 +129,28 @@ public class User {
         this.updatedAt = now;
     }
 
+    /** {@code null} — поле не трогаем. Значения уже проверены. */
+    public void updatePrivacy(String historyVisibility, String friendRequests, Instant now) {
+        if (historyVisibility != null) this.historyVisibility = historyVisibility;
+        if (friendRequests != null) this.friendRequests = friendRequests;
+        this.updatedAt = now;
+    }
+
+    /** Стирает всё личное. Для остальных это гость без профиля (contract §3 {@code DELETE /me}). */
+    public void anonymize(Instant now) {
+        this.email = null;
+        this.passwordHash = null;
+        this.googleSub = null;
+        this.avatarUrl = null;
+        this.username = "deleted_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        this.displayName = "Удалённый игрок";
+        this.avatar = (short) DEFAULT_AVATAR;
+        this.rating = DEFAULT_RATING;
+        this.guest = true;
+        this.deletedAt = now;
+        this.updatedAt = now;
+    }
+
     public UUID getId() { return id; }
     public String getEmail() { return email; }
     public String getPasswordHash() { return passwordHash; }
@@ -136,6 +162,7 @@ public class User {
     public String getAvatarUrl() { return avatarUrl; }
     public int getRating() { return rating; }
     public String getHistoryVisibility() { return historyVisibility; }
+    public String getFriendRequests() { return friendRequests; }
     public boolean acceptsFriendRequests() { return "all".equals(friendRequests); }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

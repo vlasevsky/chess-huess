@@ -126,6 +126,30 @@ public class FriendRepository {
                 .param("a", blocker).param("b", blocked).update() > 0;
     }
 
+    // ── удаление аккаунта ──
+
+    /** Все, у кого я в друзьях или заявках. О блокировках другие не знают. */
+    public List<UUID> linked(UUID userId) {
+        return db.sql("""
+                        select user_high from friendships where user_low = :id
+                        union select user_low from friendships where user_high = :id
+                        union select to_id from friend_requests where from_id = :id
+                        union select from_id from friend_requests where to_id = :id
+                        """)
+                .param("id", userId).query(UUID.class).list();
+    }
+
+    public void removeAllLinks(UUID userId) {
+        db.sql("delete from friendships where user_low = :id or user_high = :id").param("id", userId).update();
+        db.sql("delete from friend_requests where from_id = :id or to_id = :id").param("id", userId).update();
+        db.sql("delete from blocks where blocker_id = :id or blocked_id = :id").param("id", userId).update();
+    }
+
+    public List<Challenge> removeChallengesOf(UUID userId) {
+        return db.sql("delete from challenges where from_id = :id or to_id = :id returning *")
+                .param("id", userId).query(FriendRepository::challenge).list();
+    }
+
     // ── поиск и отношение ──
 
     /** Аккаунты, чей username начинается с {@code prefix}; без меня и тех, кто меня заблокировал. */

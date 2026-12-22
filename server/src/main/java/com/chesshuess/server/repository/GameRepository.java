@@ -9,6 +9,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -36,6 +37,38 @@ public interface GameRepository extends JpaRepository<Game, UUID>, JpaSpecificat
             order by g.deadlineAt
             """)
     List<UUID> findDueIds(@Param("now") Instant now);
+
+    /** Незаконченные онлайн-партии игрока. */
+    @Query("""
+            select g.id from Game g
+            where g.mode = 'online' and g.status in ('waiting', 'active')
+              and (g.whiteId = :userId or g.blackId = :userId)
+            order by g.id
+            """)
+    List<UUID> findUnfinishedIds(@Param("userId") UUID userId);
+
+    /** Законченные партии игрока, где кто-то ждёт ответа на реванш. */
+    @Query("""
+            select g.id from Game g
+            where g.mode = 'online' and g.status = 'finished' and g.rematchOfferBy is not null
+              and (g.whiteId = :userId or g.blackId = :userId)
+            order by g.id
+            """)
+    List<UUID> findRematchOfferIds(@Param("userId") UUID userId);
+
+    /** Предложить реванш в старых партиях удалённому игроку нельзя. */
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            update Game g set g.rematchDeclined = true
+            where g.mode = 'online' and g.status = 'finished' and g.rematchGameId is null
+              and g.rematchOfferBy is null and (g.whiteId = :userId or g.blackId = :userId)
+            """)
+    void closeRematches(@Param("userId") UUID userId);
+
+    /** Партии с ИИ видел только сам игрок. */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from Game g where g.mode = 'vs_ai' and (g.whiteId = :userId or g.blackId = :userId)")
+    void deleteVsAi(@Param("userId") UUID userId);
 
     /** Счёт игрока в одном режиме; поражения — всё остальное. */
     interface ModeScore {

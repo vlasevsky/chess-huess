@@ -605,7 +605,6 @@ export interface ApiEndpoints {
     res: { gameId: UUID | null };
     errors: 'not_found' | 'forbidden';
   };
-  /** Приватность и удаление аккаунта сервер реализует в CHE-152. */
   'GET /me/privacy': { req: void; res: PrivacySettings; errors: 'forbidden' };
   'PATCH /me/privacy': { req: Partial<PrivacySettings>; res: PrivacySettings; errors: 'invalid_params' | 'forbidden' };
   'DELETE /me': { req: void; res: void; errors: 'forbidden' };
