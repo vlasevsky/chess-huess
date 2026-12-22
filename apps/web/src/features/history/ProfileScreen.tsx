@@ -6,12 +6,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
-import { Avatar } from '@/components/profile/Avatar';
 import { useIsClient } from '@/components/profile/GuestBadge';
+import { PlayerCard } from '@/components/profile/PlayerCard';
+import { ProfileTabs } from '@/components/profile/ProfileTabs';
 import { AlertIcon } from '@/components/ui/icons';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
-import { useProfile } from '@/features/profile/profileStore';
 import { NO_FILTER, withMoves, type HistoryFilter } from './entries';
 import { Filters, GameList, ListSkeleton, StatsTable } from './HistoryList';
 import { HistoryReview } from './HistoryReview';
@@ -57,6 +57,7 @@ export function ProfileScreen() {
       panel={
         <>
           <PanelBody>
+            <ProfileTabs current="games" />
             <PlayerCard />
             <StatsTable stats={client ? history.stats : null} failed={history.status === 'error'} />
             {guest && <GuestHint expired={session.status === 'expired'} />}
@@ -80,27 +81,6 @@ export function ProfileScreen() {
         </>
       }
     />
-  );
-}
-
-function PlayerCard() {
-  const name = useProfile((s) => s.displayName);
-  const avatar = useProfile((s) => s.avatar);
-  const client = useIsClient();
-  const session = useSession();
-  return (
-    <header className="player-card">
-      <Avatar id={client ? avatar : 1} size={60} />
-      <div className="player-who">
-        <h1 className="h2">{client ? name : 'Игрок'}</h1>
-        <p>
-          <span>{client && session.status === 'account' ? `@${session.profile.username}` : 'Гость'}</span>
-          <button type="button" className="link-btn" onClick={() => useAccountDialog.getState().openProfile()}>
-            Изменить
-          </button>
-        </p>
-      </div>
-    </header>
   );
 }
 

@@ -19,6 +19,7 @@ import {
   type Page,
   type PlayerCard,
   type PlayerStats,
+  type PrivacySettings,
   type PublicProfile,
   type RegisterRequest,
   type RematchAction,
@@ -295,6 +296,9 @@ export const api = {
   me: () => ensureAuth().then((t) => t.profile),
   fetchMe: () => request<Profile>('GET', '/me').then(rememberProfile),
   updateMe: (req: UpdateProfileRequest) => request<Profile>('PATCH', '/me', req).then(rememberProfile),
+  privacy: () => request<PrivacySettings>('GET', '/me/privacy'),
+  updatePrivacy: (req: Partial<PrivacySettings>) => request<PrivacySettings>('PATCH', '/me/privacy', req),
+  deleteMe: () => request<null>('DELETE', '/me'),
   linkGoogle: (idToken: string) => request<Profile>('POST', '/me/google', { idToken }).then(rememberProfile),
   createOnline: (color: Color | 'random', timeControl: TimeControl | null) =>
     request<Game>('POST', '/games', { mode: 'online', color, timeControl }),

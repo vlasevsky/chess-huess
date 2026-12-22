@@ -197,7 +197,7 @@ export function ProfileModal({ welcome = false, onClose }: { welcome?: boolean; 
               />
             )}
 
-            <AccountSection onLogout={onClose} />
+            <AccountSection onClose={onClose} />
 
             <fieldset className="group">
               <legend className="label">Игра</legend>

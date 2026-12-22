@@ -189,7 +189,7 @@ function NeedLogin() {
     <>
       <PanelBody>
         <h1 className="h2">Нужно войти</h1>
-        <p className="lede">Сессия закончилась. Войдите в аккаунт снова, и страница откроется.</p>
+        <p className="hint-text">Сессия закончилась. Войдите в аккаунт снова, и страница откроется.</p>
       </PanelBody>
       <PanelFoot>
         <button type="button" className="btn primary block" onClick={() => useAccountDialog.getState().openAuth('login')}>

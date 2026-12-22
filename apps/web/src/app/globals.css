@@ -2718,3 +2718,27 @@ button.back { border: 0; background: none; cursor: pointer; }
 .about-shell .fr-notice { border-radius: var(--radius-m); border: 1.5px solid #d2e0ec; }
 @keyframes fr-in { from { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .fr-notice { animation: none; } }
+
+/* ════════ Кабинет игрока (CHE-155) ════════ */
+.profile-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: -4px 0 2px; border-bottom: 1.5px solid #d2e0ec; }
+.profile-tabs a {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  margin-bottom: -1.5px;
+  border-bottom: 3px solid transparent;
+  color: var(--fg-muted);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: color var(--t-fast);
+}
+.profile-tabs a:hover { color: var(--fg); }
+.profile-tabs a[aria-current] { color: var(--fg); border-bottom-color: var(--gold); }
+.segment.two { grid-template-columns: 1fr 1fr; }
+.priv-note { display: flex; align-items: center; gap: 5px; margin: -4px 0 0; }
+.priv-note svg { flex: none; color: var(--ok); }
+.acc-more { align-self: flex-start; }
+.del-list { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: var(--radius-m); background: var(--surface-2); border: 1.5px solid #d2e0ec; }
+.del-list ul { margin: 4px 0 0; padding-left: 20px; color: var(--fg-muted); font-size: 15px; }
+.del-list p { margin: 0; font-size: 15px; }

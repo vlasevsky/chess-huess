@@ -9,6 +9,7 @@ import { RelationActions } from '@/components/friends/RelationActions';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { Avatar } from '@/components/profile/Avatar';
 import { useIsClient } from '@/components/profile/GuestBadge';
+import { ProfileTabs } from '@/components/profile/ProfileTabs';
 import { AlertIcon, CheckIcon, CopyIcon } from '@/components/ui/icons';
 import { TextField } from '@/components/ui/TextField';
 import { useAccountDialog } from '@/features/account/accountDialog';
@@ -42,6 +43,7 @@ function NeedAccount({ expired }: { expired: boolean }) {
   return (
     <>
       <PanelBody>
+        <ProfileTabs current="friends" />
         <h1 className="h2">Друзья</h1>
         <div className="acc-card">
           <div>
@@ -88,6 +90,7 @@ function FriendsPanel({ onPlay }: { onPlay: (p: PlayerInfo) => void }) {
   return (
     <>
       <PanelBody>
+        <ProfileTabs current="friends" />
         <h1 className="h2">Друзья</h1>
         <TextField
           label="Найти игрока"

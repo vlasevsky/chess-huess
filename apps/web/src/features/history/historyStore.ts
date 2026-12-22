@@ -163,3 +163,8 @@ export function recordHistoryGame(entry: Omit<HistoryEntry, 'playedAt' | 'openin
 export function clearHistory(): void {
   updateHistory((list) => list.filter((e) => e.owner !== undefined));
 }
+
+/** Аккаунт удалён: его партии, ждавшие отправки, больше никому не нужны. */
+export function dropHistoryOf(owner: UUID): void {
+  updateHistory((list) => list.filter((e) => e.owner !== owner));
+}

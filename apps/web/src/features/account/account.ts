@@ -1,4 +1,5 @@
 import type { LoginRequest, Profile, RegisterRequest, UpdateProfileRequest } from '@chess/contract';
+import { dropHistoryOf } from '@/features/history/historyStore';
 import { api, authApi } from '@/features/online/api';
 import { useOnlineStore } from '@/features/online/onlineStore';
 import { DEFAULT_AVATAR, randomGuestName } from '@/features/profile/profile';
@@ -65,6 +66,15 @@ export function logout(): void {
   useProfile.getState().setProfile({ displayName: randomGuestName(), avatar: DEFAULT_AVATAR });
   authApi.logout();
   reopenGame();
+}
+
+/** Удаляет аккаунт на сервере, потом его следы в браузере. Бросает при ошибке: аккаунт тогда на месте. */
+export async function deleteAccount(onDeleted: () => void): Promise<void> {
+  const { id } = await api.me();
+  await api.deleteMe();
+  onDeleted();
+  dropHistoryOf(id);
+  logout();
 }
 
 /** Ник и аватар, сохранённые в соседней вкладке (в т. ч. при входе и выходе), видны и здесь. */
