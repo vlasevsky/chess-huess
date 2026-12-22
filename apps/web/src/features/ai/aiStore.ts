@@ -1,6 +1,7 @@
 import { createGame, type ChessGame } from '@chess/chess-core';
 import { AI_LEVEL_NAMES, AI_LEVELS, type AiLevel, type Color, type EndReason, type GameResult } from '@chess/contract';
 import { create } from 'zustand';
+import { AI_LEVEL_MONSTER, useAlbumStore } from '@/features/album/albumStore';
 import { newGameId } from '@/features/game/gameId';
 import { saveLastGame } from '@/features/home/lastGame';
 import {
@@ -38,6 +39,8 @@ export interface AiState {
   moves: AiMove[];
   result: GameResult;
   endReason: EndReason | null;
+  /** Номер монстра, которого эта победа впервые открыла в альбоме (CHE-171). */
+  newMonster: number | null;
   /** ИИ считает ход. */
   thinking: boolean;
   /** Движок не ответил (не загрузился, упал) — показываем «Повторить». */
@@ -107,6 +110,7 @@ const initialGame = {
   result: '*' as GameResult,
   endReason: null as EndReason | null,
   thinking: false,
+  newMonster: null,
   engineError: false,
   attempt: 0,
   takebacks: 0,
@@ -167,7 +171,10 @@ function clearSaved() {
 export const useAiStore = create<AiState>((set, get) => {
   const finish = (result: GameResult, endReason: EndReason, now = Date.now()) => {
     const { level, me, clock, moves } = get();
+    const won = result === (me === 'w' ? '1-0' : '0-1');
+    const monster = AI_LEVEL_MONSTER[level];
     set({
+      newMonster: won && useAlbumStore.getState().unlock(monster) ? monster : null,
       phase: 'over',
       result,
       endReason,

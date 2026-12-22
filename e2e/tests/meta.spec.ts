@@ -87,6 +87,35 @@ for (const [width, height] of [[390, 844], [1024, 768], [1240, 900]] as const) {
   });
 }
 
+for (const [width, height] of [[1360, 900], [1440, 900], [1366, 768], [1920, 1080]] as const) {
+  test(`табличка альбома не закрывает доску на ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    const plaque = (await page.getByTestId('hud-album-btn').boundingBox())!;
+    const board = (await page.locator('.cb').boundingBox())!;
+    expect(plaque.x + plaque.width).toBeLessThanOrEqual(board.x);
+  });
+}
+
+test('альбом: победа над ИИ открывает монстра, он остаётся после перезагрузки', async ({ page }) => {
+  // Партия за ход до детского мата.
+  await page.addInitScript(() => {
+    if (localStorage.getItem('chess.album')) return;
+    const moves = ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6'];
+    localStorage.setItem('chess.ai', JSON.stringify({ v: 1, level: 1, colorChoice: 'w', me: 'w', moves }));
+  });
+  await page.goto('/ai');
+  await page.locator('[data-square=h5]').click();
+  await page.locator('[data-square=f7]').click();
+  await expect(page.getByTestId('album-new')).toContainText('Малыш');
+  await page.getByTestId('album-new').click();
+  await expect(page.getByRole('progressbar', { name: 'Прогресс коллекции' })).toHaveAttribute('aria-valuenow', '5');
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await page.getByTestId('hud-album-btn').click();
+  await expect(page.getByTestId('album-4')).not.toHaveClass(/locked/);
+});
+
 test('скины: арт доски, фигур и фона загружается на главной, в партии и в задачах', async ({ page }) => {
   await page.addInitScript(() => {
     const state = {
