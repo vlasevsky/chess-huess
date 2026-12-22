@@ -71,6 +71,34 @@ app:
       max-deviation: 120
       anchor-keep: 0.85
       anchor-max: 80
+  # Как ИИ-игрок ведёт партию. Числа из документа «Боты», подстраиваются по метрикам.
+  ai-behavior:
+    timer-enabled: true
+    tick-ms: 100
+    engine-threads: 2
+    resume-within: 60s
+    thinking:
+      first-move: { min: 2s, max: 8s }
+      book: { min: 500ms, max: 2s }
+      book-moves-min: 6
+      book-moves-max: 10
+      obvious: { min: 300ms, max: 1s }
+      share-of-clock: 0.0333
+      random-min: 0.5
+      random-max: 2
+      hurry-below: 0.1
+      hurry: { min: 200ms, max: 1500ms }
+    resign: { eval: -8, moves: 5, chance: 0.1, weak-rating: 1000, opponent-clock: 15s }
+    draw:
+      offer-after-move: 40
+      offer-eval: 0.3
+      offer-chance: 0.2
+      accept-eval: 0.5
+      accept-after-move: 10
+      answer: { min: 1s, max: 4s }
+    rematch: { chance: 0.5, chance-after-win: 0.6, chance-after-loss: 0.35, answer: { min: 2s, max: 6s } }
+    disconnect: { chance: 0.03, gone-chance: 0.005, away: { min: 5s, max: 25s }, after-move: 5, before-move: 35, min-clock: 30s }
+    reactions: { chance: 0.1, max: 2, strong-move: 2, delay: { min: 1s, max: 3s } }
 
 management:
   endpoints:
