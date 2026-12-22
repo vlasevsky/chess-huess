@@ -98,7 +98,7 @@ export function AlbumModal() {
             );
           })}
         </ul>
-        <p className="album-hint">Победи соперника-ИИ, и его монстр появится в альбоме.</p>
+        <p className="album-hint">Монстров дают победы над ИИ и 7-й день ежедневного бонуса.</p>
       </div>
     </div>,
     document.body,

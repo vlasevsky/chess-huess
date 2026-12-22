@@ -44,7 +44,7 @@ describe('/tasks', () => {
     click(uci!.slice(0, 2));
     click(uci!.slice(2, 4));
     expect(screen.getByText('Задача дня выполнена!')).toBeTruthy();
-    expect(useBrainStore.getState().balance).toBe(115);
+    expect(useBrainStore.getState().balance).toBe(105);
     expect(useDailyTasksStore.getState().markSolved()).toBe(0);
   });
 

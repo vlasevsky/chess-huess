@@ -10,11 +10,11 @@ test('бонус дня: закрытие начисляет один раз, п
   await page.goto('/');
   await page.getByTestId('hud-daily-btn').click();
   await page.keyboard.press('Escape');
-  await expect(balance(page)).toHaveText('110');
+  await expect(balance(page)).toHaveText('105');
   await page.reload();
   await page.getByTestId('hud-daily-btn').click();
   await page.getByTestId('daily-bonus-modal').getByRole('button', { name: 'ЗАКРЫТЬ', exact: true }).click();
-  await expect(balance(page)).toHaveText('110');
+  await expect(balance(page)).toHaveText('105');
 });
 
 test('бонус дня: вторая открытая вкладка не выдаёт награду ещё раз', async ({ page, context }) => {
@@ -24,10 +24,26 @@ test('бонус дня: вторая открытая вкладка не вы�
   await second.getByTestId('hud-daily-btn').click();
   await page.getByTestId('hud-daily-btn').click();
   await page.keyboard.press('Escape');
-  await expect(balance(second)).toHaveText('110');
+  await expect(balance(second)).toHaveText('105');
   await second.keyboard.press('Escape');
   await expect(second.getByTestId('daily-bonus-modal')).toHaveCount(0);
-  await expect(balance(second)).toHaveText('110');
+  await expect(balance(second)).toHaveText('105');
+});
+
+test('бонус дня: 7-й день даёт 40 мозгов и монстра в альбом', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('chess.dailyBonus'))
+      localStorage.setItem('chess.dailyBonus', JSON.stringify({ state: { streakDay: 7, lastClaimDate: null }, version: 1 }));
+  });
+  await page.goto('/');
+  await page.getByTestId('hud-daily-btn').click();
+  const modal = page.getByTestId('daily-bonus-modal');
+  await modal.getByRole('button', { name: 'ЗАБРАТЬ НАГРАДУ!' }).click();
+  await expect(modal.getByRole('status')).toContainText('+40 мозгов и монстр');
+  await expect(balance(page)).toHaveText('140');
+  await modal.getByRole('button', { name: 'ЗАКРЫТЬ', exact: true }).click();
+  await page.getByTestId('hud-album-btn').click();
+  await expect(page.locator('.album-card:not(.locked)')).toHaveCount(1);
 });
 
 test('задача дня: одна сложность в сутки, прямая ссылка просит выбрать', async ({ page }) => {

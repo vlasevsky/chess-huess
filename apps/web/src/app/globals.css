@@ -3061,9 +3061,13 @@ button.back { border: 0; background: none; cursor: pointer; }
 .daily-grand-art { position: absolute; left: 50%; top: 50%; width: 104%; height: 113%; transform: translate(-50%, -49%); }
 .daily-card.grand .daily-card-head, .daily-secret { position: relative; background: none; color: #5B3410; }
 .daily-card.grand .daily-card-head { margin: 0; padding: 1px 0 0; font-size: 17px; }
-.daily-card.grand .daily-card-body { position: relative; justify-content: flex-end; padding: 0 8px 7px; }
-.daily-card.grand .daily-card-val { font-size: 18px; text-shadow: 0 0 3px #3B1573, 0 2px 0 #3B1573, 1px 0 0 #3B1573, -1px 0 0 #3B1573; }
-.daily-secret { font: 900 14px/1 var(--font-ui); margin-bottom: -2px; }
+/* Подписи под двумя половинами арта: мозги слева, альбом справа. */
+.daily-card.grand .daily-card-body { position: relative; display: grid; grid-template-columns: 1fr 1fr; align-items: end; justify-items: center; gap: 0; padding: 0 5% 11px; }
+.daily-card.grand .daily-card-val { font-size: 17px; line-height: 1.05; text-shadow: 0 0 3px #3B1573, 0 2px 0 #3B1573, 1px 0 0 #3B1573, -1px 0 0 #3B1573; }
+.daily-toast { display: flex; align-items: center; justify-content: center; gap: 10px; width: fit-content; margin: -18px auto 8px; padding: 2px 18px; line-height: 1.25; text-wrap: balance; }
+.daily-toast img { height: 34px; }
+.daily-secret { font: 900 14px/1 var(--font-ui); margin-bottom: -6px; }
+.daily-card.grand .daily-badge-today { left: -14px; padding-right: 15px; font-size: 11px; }
 .daily-card.grand.today .daily-grand-art { filter: drop-shadow(0 0 9px rgba(255, 205, 80, 0.95)); }
 .daily-card.claimed > :not(.daily-check) { opacity: 0.6; }
 .daily-check {
@@ -3083,7 +3087,8 @@ button.back { border: 0; background: none; cursor: pointer; }
   display: grid;
   place-items: center;
 }
-.daily-card.grand .daily-check { bottom: auto; top: 38%; }
+/* Галочка под плюсом арта, между подписями. */
+.daily-card.grand .daily-check { bottom: auto; top: 68%; }
 /* Кнопка сидит на нижней рамке, таймер под окном. */
 .daily-modal .meta-foot { margin: 24px 0 -58px; gap: 8px; }
 .daily-cta {
@@ -3505,11 +3510,13 @@ button.back { border: 0; background: none; cursor: pointer; }
   .daily-card-val { font-size: 13px; }
   .daily-card.grand { height: auto; aspect-ratio: 1.95; }
   .daily-grand-art { width: 102%; height: auto; }
-  .daily-card.grand .daily-card-head { font-size: 14px; padding-top: 0; }
+  .daily-card.grand .daily-card-head { font-size: 14px; padding-top: 4px; }
   .daily-card.grand .daily-card-val { font-size: 14px; }
-  .daily-secret { font-size: 12px; margin-bottom: 1px; }
+  .daily-secret { font-size: 12px; margin-bottom: -2px; }
+  .daily-toast { margin: -6px auto 8px; padding: 2px 12px; font-size: 14px; }
   .daily-check { width: 36px; height: 19px; margin-left: -18px; bottom: -12px; font-size: 13px; }
   .daily-cta { min-width: 0; min-height: 52px; font-size: 18px; }
   .daily-modal .meta-foot { margin: 18px 0 -52px; }
   .tasks-grid, .inv-grid { grid-template-columns: 1fr; }
+  .shop-pack .btn.primary { padding-inline: 4px; font-size: 16px; }
 }
