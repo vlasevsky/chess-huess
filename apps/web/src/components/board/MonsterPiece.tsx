@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from 'react';
 import type { PieceColor, PieceKind } from './game/boardState';
+import { ArtFace } from './ArtFace';
 import { useSkinnedTheme } from './theme';
 
 export type PieceAnimState = 'idle' | 'selected' | 'threatened' | 'triumph' | 'excited' | 'check' | 'mate' | 'vanishing';
@@ -63,19 +64,22 @@ export function MonsterPiece({
   const triumph = state === 'triumph';
   const excited = state === 'excited';
   const dead = state === 'mate';
+  /** Предвкушение: фигуру взяли в руку — зрачки шире, взгляд вверх. */
+  const keen = state === 'selected';
 
   const style = {
     '--blink-delay': `${blinkDelay}s`,
     '--blink-dur': `${blinkDuration}s`,
   } as CSSProperties;
 
-  // Арт купленного набора: лицо уже нарисовано, эмоции показывают движение, пот и искры.
+  // Арт купленного набора: в покое лицо художника, на эмоциях поверх него рисуется ArtFace (CHE-173).
   if (pieceSkin.id !== 'master-hall') {
     return (
       <svg className={`mp-svg mp-art mp-${kind} mp-state-${state}`} viewBox="0 0 100 100" style={style} aria-hidden>
         <ellipse cx="50" cy="93" rx="27" ry="4.5" fill="rgba(26, 36, 56, 0.2)" />
         <g className="mp-body">
           <image href={pieceSkin.src(color, kind)} x="0" y="0" width="100" height="100" />
+          <ArtFace set={pieceSkin.id} color={color} kind={kind} state={state} />
         </g>
         <Sweat panicking={panicking} threatened={threatened} />
         {(triumph || excited) && (
@@ -129,7 +133,7 @@ export function MonsterPiece({
     const oneEye = (cx: number, rad: number) => (
       <g key={cx}>
         <circle cx={cx} cy={cy} r={rad} fill={eyeWhite} stroke={stroke} strokeWidth="2" />
-        <circle cx={cx + (panicking || threatened ? 0 : 0.7)} cy={cy + (panicking || threatened ? 0.5 : 0)} r={rad * (panicking ? 0.36 : threatened ? 0.38 : 0.48)} fill={pupil} />
+        <circle cx={cx + (panicking || threatened ? 0 : 0.7)} cy={cy + (panicking || threatened ? 0.5 : keen ? -rad * 0.2 : 0)} r={rad * (panicking ? 0.36 : threatened ? 0.38 : keen ? 0.62 : 0.48)} fill={pupil} />
         <circle cx={cx + 1.4} cy={cy - 1.3} r={rad * 0.2} fill="#FFFFFF" />
         {threatened && <line x1={cx - rad} y1={cy - rad * 0.35} x2={cx + rad} y2={cy - rad * 0.35} stroke={stroke} strokeWidth="2" />}
       </g>
