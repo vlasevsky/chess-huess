@@ -23,12 +23,15 @@ import org.springframework.stereotype.Component;
 /**
  * Подбор соперника для рейтинговой партии. Раз в {@code app.rated.matching-interval-ms} снимает поиски
  * тех, кто ушёл с сайта, и сводит остальных: ближайший по рейтингу с тем же контролем времени внутри
- * окна, окно растёт с ожиданием. Каждая пара — своя транзакция ({@link SearchService#match}).
+ * окна, окно растёт с ожиданием. Кто не нашёл живого за своё время поиска, играет с ИИ-игроком.
+ * Каждая пара — своя транзакция ({@link SearchService#match}).
  */
 @Component
 public class Matchmaker {
 
     private static final Logger log = LoggerFactory.getLogger(Matchmaker.class);
+
+    private static final Duration NO_AI_WARNING_EVERY = Duration.ofMinutes(1);
 
     private final SearchRepository searches;
     private final SearchService service;
@@ -37,6 +40,7 @@ public class Matchmaker {
     private final Clock clock;
     /** Когда ищущего последний раз видели на сайте. В памяти: после рестарта у всех снова есть время вернуться. */
     private final Map<UUID, Instant> lastSeen = new HashMap<>();
+    private Instant lastNoAiWarning = Instant.EPOCH;
 
     public Matchmaker(SearchRepository searches, SearchService service, OnlinePlayers online,
                       RatedProperties props, Clock clock) {
@@ -78,6 +82,23 @@ public class Matchmaker {
                     break;
                 }
             }
+        }
+        if (props.ai().enabled()) {
+            waiting.stream().filter(s -> !taken.contains(s.playerId()) && !now.isBefore(s.aiAfter()))
+                    .forEach(s -> matchAi(s, now));
+        }
+    }
+
+    /** Время поиска живого вышло. Свободного ИИ-игрока нет — поиск продолжается, а мы узнаём об этом из лога. */
+    private void matchAi(MatchSearch s, Instant now) {
+        try {
+            if (service.matchAi(s) == SearchService.AiMatch.NO_FREE_AI
+                    && Duration.between(lastNoAiWarning, now).compareTo(NO_AI_WARNING_EVERY) >= 0) {
+                lastNoAiWarning = now;
+                log.warn("ai-pool-empty: no free AI player near rating {}, the search goes on", s.rating());
+            }
+        } catch (RuntimeException e) {
+            log.warn("Could not start a rated game with an AI player for {}", s.playerId(), e);
         }
     }
 
