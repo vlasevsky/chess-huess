@@ -64,6 +64,11 @@ jobs:
       # Профиль local: dev-ключ JWT; база и CORS (http://localhost:3000) — по умолчанию.
       - name: Запуск сервера
         working-directory: server
+        # Рейтинговая игра включена, ИИ-игрок приходит ровно через 10 секунд поиска (rated.spec.ts).
+        env:
+          RATED_ENABLED: "true"
+          APP_RATED_AI_SEARCHMEAN: 10s
+          APP_RATED_AI_SEARCHDEVIATION: 0s
         run: |
           nohup java -jar build/libs/*.jar --spring.profiles.active=local > "$RUNNER_TEMP/server.log" 2>&1 &
       - uses: pnpm/action-setup@v4
