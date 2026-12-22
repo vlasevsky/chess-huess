@@ -35,7 +35,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
  * Контекст тот же, что у {@link ClockApiTest}: время двигает тест, фоновый таймер выключен.
  */
 @Import(ClockApiTest.FakeClockConfig.class)
-@TestPropertySource(properties = "app.clock.timer-enabled=false")
+@TestPropertySource(properties = {"app.clock.timer-enabled=false", ClockApiTest.NO_CHALLENGE_TIMER})
 class RematchApiTest extends IntegrationTest {
 
     static final String START_FEN = Game.START_FEN;

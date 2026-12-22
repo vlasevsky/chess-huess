@@ -43,6 +43,12 @@ app:
     friend-request-per-player: { max: 30, window: 1h }
     challenge-per-player: { max: 30, window: 10m }
     player-search-per-player: { max: 60, window: 1m }
+  # Рейтинговая игра. Выключена, пока не готов весь режим (CHE-203).
+  rated:
+    enabled: ${RATED_ENABLED:false}
+    # Чем короче период, тем быстрее падает точность без игры. 112 ч: от 60 до 110 примерно за год.
+    rd-period: 112h
+    min-deviation: 45
 
 management:
   endpoints:

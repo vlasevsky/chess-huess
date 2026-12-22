@@ -52,6 +52,7 @@ public class AccountService {
 
     @Transactional
     public void delete(UUID userId) {
+        gameService.lockUnfinished(userId);
         // Ждём чужие заявки и ответы на вызовы: после удаления новых связей не появится.
         friends.lockPair(userId, userId);
         User me = account(userId);
@@ -65,6 +66,7 @@ public class AccountService {
         me.anonymize(now);
         users.saveAndFlush(me);
         gameService.leaveAll(userId);
+        me.resetRating(); // только теперь: соперникам засчитан настоящий рейтинг
         games.deleteVsAi(userId);
 
         challenges.forEach(c -> events.challengeClosed(c, "cancelled", null));

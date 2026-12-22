@@ -7,6 +7,7 @@ import com.chesshuess.server.api.dto.GameResponses;
 import com.chesshuess.server.api.dto.MoveDto;
 import com.chesshuess.server.api.dto.PlayerInfoDto;
 import com.chesshuess.server.api.dto.TimeControlDto;
+import com.chesshuess.server.config.RatedProperties;
 import com.chesshuess.server.domain.Game;
 import com.chesshuess.server.domain.GameMove;
 import com.chesshuess.server.domain.User;
@@ -52,16 +53,21 @@ public class GameService {
     private final GameMoveRepository moves;
     private final UserRepository users;
     private final GameAccessService access;
+    private final RatingService ratings;
+    private final RatedProperties rated;
     private final GameEvents events;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public GameService(GameRepository games, GameMoveRepository moves, UserRepository users,
-                       GameAccessService access, GameEvents events, Clock clock) {
+                       GameAccessService access, RatingService ratings, RatedProperties rated,
+                       GameEvents events, Clock clock) {
         this.games = games;
         this.moves = moves;
         this.users = users;
         this.access = access;
+        this.ratings = ratings;
+        this.rated = rated;
         this.events = events;
         this.clock = clock;
     }
@@ -188,7 +194,7 @@ public class GameService {
         GameMove m = moves.save(
                 new GameMove(gameId, ply, applied.san(), applied.uci(), applied.fenAfter(), clockMs, now));
         if (applied.status().over()) {
-            g.finish(applied.status().result(), applied.status().reason(), now);
+            finish(g, applied.status().result(), applied.status().reason(), now);
         }
         GameDto out = dto(g);
         MoveDto moveDto = MoveDto.from(m);
@@ -206,7 +212,7 @@ public class GameService {
         if (settle(g, now) || !"active".equals(g.getStatus())) {
             throw gameOver();
         }
-        g.finish("w".equals(g.colorOf(userId)) ? "0-1" : "1-0", "resign", now);
+        finish(g, "w".equals(g.colorOf(userId)) ? "0-1" : "1-0", "resign", now);
         GameDto out = dto(g);
         events.publish(gameId, new GameEventDto.GameOver(out));
         return out;
@@ -228,14 +234,14 @@ public class GameService {
                     events.publish(gameId, new GameEventDto.DrawOffer(me));
                 } else if (!pending.equals(me)) {
                     // встречное предложение = согласие
-                    g.finish("1/2-1/2", "agreement", now);
+                    finish(g, "1/2-1/2", "agreement", now);
                 }
             }
             case "accept" -> {
                 if (pending == null || pending.equals(me)) {
                     throw noOffer();
                 }
-                g.finish("1/2-1/2", "agreement", now);
+                finish(g, "1/2-1/2", "agreement", now);
             }
             case "decline" -> {
                 if (pending == null || pending.equals(me)) {
@@ -264,6 +270,9 @@ public class GameService {
         Instant now = ServerTime.now(clock);
         if (settle(g, now) || !"active".equals(g.getStatus())) {
             throw gameOver();
+        }
+        if (g.isRated()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "forbidden", "No takebacks in rated games");
         }
         String me = g.colorOf(userId);
         String pending = g.getTakebackOfferBy();
@@ -343,6 +352,9 @@ public class GameService {
             }
             return dto(g);
         }
+        if (g.isRated() && !rated.enabled() && ("offer".equals(action) || "accept".equals(action))) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "forbidden", "Rated games are turned off");
+        }
         switch (action) {
             case "offer" -> {
                 if (g.isRematchDeclined()) {
@@ -389,6 +401,15 @@ public class GameService {
     }
 
     /**
+     * Блокирует незаконченные партии игрока. Удаление аккаунта зовёт это до блокировки самого игрока:
+     * конец рейтинговой партии берёт строки в том же порядке, сначала партию, потом игроков.
+     */
+    @Transactional
+    public void lockUnfinished(UUID userId) {
+        games.findUnfinishedIds(userId).forEach(games::findForUpdate);
+    }
+
+    /**
      * Игрок удаляет аккаунт: приглашения отменяются, идущие партии считаются сданными,
      * на реванш рассчитывать больше не с кем. Вызывать внутри транзакции удаления.
      */
@@ -403,7 +424,7 @@ public class GameService {
             if ("waiting".equals(g.getStatus())) {
                 g.abort(now);
             } else {
-                g.finish("w".equals(g.colorOf(userId)) ? "0-1" : "1-0", "resign", now);
+                finish(g, "w".equals(g.colorOf(userId)) ? "0-1" : "1-0", "resign", now);
             }
             events.publish(id, new GameEventDto.GameOver(dto(g)));
         }
@@ -439,10 +460,16 @@ public class GameService {
                 return false;
             }
             case ABORT -> g.abort(now);
-            case FLAG -> g.flag(ChessRules.canMate(g.getCurrentFen(), Game.opposite(g.sideToMove())), now);
+            case FLAG -> ratings.finish(g, () -> g.flag(
+                    ChessRules.canMate(g.getCurrentFen(), Game.opposite(g.sideToMove())), now), now);
         }
         events.publish(g.getId(), new GameEventDto.GameOver(dto(g)));
         return true;
+    }
+
+    /** Конец партии и пересчёт рейтинга в одной транзакции. */
+    private void finish(Game g, String result, String endReason, Instant now) {
+        ratings.finish(g, () -> g.finish(result, endReason, now), now);
     }
 
     /** Участник онлайн-партии с цветом, иначе not_found / forbidden. */

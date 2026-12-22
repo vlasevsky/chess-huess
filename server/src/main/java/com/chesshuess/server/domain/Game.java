@@ -117,6 +117,23 @@ public class Game {
     @Column(name = "finished_at")
     private Instant finishedAt;
 
+    /** online: партия на рейтинг (contract §3 «Рейтинговая игра»). */
+    @Column(nullable = false, updatable = false)
+    private boolean rated;
+
+    /** Рейтинг сторон до и после; есть только у законченной рейтинговой партии. */
+    @Column(name = "white_rating_before")
+    private Integer whiteRatingBefore;
+
+    @Column(name = "white_rating_after")
+    private Integer whiteRatingAfter;
+
+    @Column(name = "black_rating_before")
+    private Integer blackRatingBefore;
+
+    @Column(name = "black_rating_after")
+    private Integer blackRatingAfter;
+
     protected Game() {
     }
 
@@ -149,11 +166,21 @@ public class Game {
 
     /**
      * Партия-реванш законченной онлайн-партии (contract §3 «Реванш»): сразу active, тот же
-     * timeControl, цвета поменяны, без кода приглашения, стартовая позиция, часы полные и стоят,
+     * timeControl и рейтинговость, цвета поменяны, без кода приглашения, стартовая позиция, часы полные и стоят,
      * 30 с на первый ход белых от createdAt. {@code createdBy} — кто предложил реванш.
      */
     public static Game rematchOf(Game old, UUID createdBy, Instant now) {
-        return started(UUID.randomUUID(), createdBy, old.blackId, old.whiteId, old.timeInitialSec, old.timeIncrementSec, now);
+        Game g = started(UUID.randomUUID(), createdBy, old.blackId, old.whiteId, old.timeInitialSec,
+                old.timeIncrementSec, now);
+        g.rated = old.rated;
+        return g;
+    }
+
+    /** Рейтинговая партия, соперники подобраны сервером. */
+    public static Game rated(UUID whiteId, UUID blackId, int initialSec, int incrementSec, Instant now) {
+        Game g = started(UUID.randomUUID(), whiteId, whiteId, blackId, initialSec, incrementSec, now);
+        g.rated = true;
+        return g;
     }
 
     /**
@@ -400,6 +427,13 @@ public class Game {
         this.updatedAt = now;
     }
 
+    public void setRatingChange(int whiteBefore, int whiteAfter, int blackBefore, int blackAfter) {
+        this.whiteRatingBefore = whiteBefore;
+        this.whiteRatingAfter = whiteAfter;
+        this.blackRatingBefore = blackBefore;
+        this.blackRatingAfter = blackAfter;
+    }
+
     public boolean isParticipant(UUID userId) {
         return userId != null
                 && (userId.equals(createdBy) || userId.equals(whiteId) || userId.equals(blackId));
@@ -432,4 +466,9 @@ public class Game {
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public Instant getFinishedAt() { return finishedAt; }
+    public boolean isRated() { return rated; }
+    public Integer getWhiteRatingBefore() { return whiteRatingBefore; }
+    public Integer getWhiteRatingAfter() { return whiteRatingAfter; }
+    public Integer getBlackRatingBefore() { return blackRatingBefore; }
+    public Integer getBlackRatingAfter() { return blackRatingAfter; }
 }

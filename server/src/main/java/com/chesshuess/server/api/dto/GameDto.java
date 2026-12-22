@@ -32,7 +32,9 @@ public record GameDto(
         Instant clockRunningSince,
         Instant createdAt,
         Instant updatedAt,
-        Instant finishedAt) {
+        Instant finishedAt,
+        boolean rated,
+        RatingChangesDto ratingChange) {
 
     /** {@code players} — пользователи партии по id (может не содержать null-игроков). */
     public static GameDto from(Game g, Map<UUID, User> players) {
@@ -47,13 +49,15 @@ public record GameDto(
                 g.getInviteCode(), g.getDrawOfferBy(), g.getTakebackOfferBy(),
                 g.getRematchOfferBy(), g.isRematchDeclined(), g.getRematchGameId(),
                 g.getClockWMs() == null ? null : new ClockDto(g.getClockWMs(), g.getClockBMs()),
-                g.getClockRunningSince(), g.getCreatedAt(), g.getUpdatedAt(), g.getFinishedAt());
+                g.getClockRunningSince(), g.getCreatedAt(), g.getUpdatedAt(), g.getFinishedAt(),
+                g.isRated(), RatingChangesDto.of(g));
     }
 
     /** Партия в чужой истории (contract §3 «Чужой профиль и приватность»): без кода приглашения. */
     public GameDto withoutInviteCode() {
         return new GameDto(id, mode, status, whiteId, blackId, white, black, aiLevel, timeControl, initialFen,
                 currentFen, pgn, result, endReason, null, drawOfferBy, takebackOfferBy, rematchOfferBy,
-                rematchDeclined, rematchGameId, clock, clockRunningSince, createdAt, updatedAt, finishedAt);
+                rematchDeclined, rematchGameId, clock, clockRunningSince, createdAt, updatedAt, finishedAt,
+                rated, ratingChange);
     }
 }
