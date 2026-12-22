@@ -410,7 +410,11 @@ class FriendsApiTest extends IntegrationTest {
     }
 
     private JsonNode ok(ResultActions r) throws Exception {
-        return json.readTree(r.andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        var result = r.andReturn();
+        String body = result.getResponse().getContentAsString();
+        assertThat(result.getResponse().getStatus()).as("%s: %s", result.getRequest().getRequestURI(), body)
+                .isEqualTo(200);
+        return json.readTree(body);
     }
 
     private static void expect(ResultActions r, int http, String code) throws Exception {
