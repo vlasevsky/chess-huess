@@ -22,6 +22,7 @@ const INK: Record<ArtSet, Record<PieceColor, string>> = {
   dragons: { w: '#2B1A10', b: '#10231A' },
   workers: { w: '#1D2947', b: '#0F1730' },
   aliens: { w: '#1F1A5A', b: '#10224A' },
+  album: { w: '#2A2A49', b: '#232342' },
 };
 
 /** Лицо, которому нечего закрывать: очки работяг, конус, иллюминатор ракеты. */

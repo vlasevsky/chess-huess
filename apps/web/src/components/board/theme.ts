@@ -77,6 +77,7 @@ const SKIN_BOARDS: Partial<Record<BoardSkinId, BoardLayer>> = {
   classic: skinBoard('classic'),
   magic: skinBoard('magic'),
   factory: skinBoard('factory'),
+  stickers: skinBoard('stickers'),
 };
 
 export function boardArtUrl(id: BoardSkinId): string {
@@ -92,6 +93,7 @@ const SKIN_PIECES: Partial<Record<PieceSkinId, PieceSet>> = {
   workers: skinPieces('workers'),
   aliens: skinPieces('aliens'),
   dragons: skinPieces('dragons'),
+  album: skinPieces('album'),
 };
 
 function skinPieces(id: PieceSkinId): PieceSet {
