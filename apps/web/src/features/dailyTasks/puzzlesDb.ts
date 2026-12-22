@@ -32,7 +32,7 @@ export const TASK_DIFFICULTIES: readonly TaskDifficultyMeta[] = [
     id: 'easy',
     label: 'ЛЁГКАЯ',
     stars: 1,
-    subtitle: 'Один точный ход',
+    subtitle: 'Для разминки',
     reward: 5,
     avatar: '/assets/theme/monsters/task-easy.png?v=3',
     rewardImg: '/assets/theme/monsters/brain-icon.png',
@@ -65,11 +65,10 @@ export function isMatePuzzle(p: DailyPuzzle): boolean {
   return g.status().reason === 'checkmate';
 }
 
-/** Что найти: «Мат в 3 хода» или «Найди выигрыш». Число ходов до перевеса не говорим: это часть загадки. */
+/** Что найти. Число ходов не говорим нигде: это часть загадки. */
 export function goalText(p: DailyPuzzle): string {
-  if (!isMatePuzzle(p)) return 'Найди выигрыш';
-  const n = (p.solution.length + 1) / 2;
-  return `Мат в ${n} ${n === 1 ? 'ход' : n < 5 ? 'хода' : 'ходов'}`;
+  const who = p.side === 'w' ? 'белых' : 'чёрных';
+  return isMatePuzzle(p) ? `Поставь мат за ${who}` : `Найди сильнейшее продолжение за ${who}`;
 }
 
 /**
