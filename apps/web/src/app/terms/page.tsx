@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ContactLink, LegalPage } from '@/features/about/LegalPage';
+import { RatedOnly } from '@/features/rated/RatedOnly';
 
 export const metadata: Metadata = {
   title: 'Условия использования',
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Условия использования" updated="21 декабря 2026 года">
+    <LegalPage title="Условия использования" updated="22 декабря 2026 года">
       <p>
         Chess-Huess — сайт для игры в шахматы против ИИ, с другом по ссылке и вдвоём на одном экране. Пользуясь сайтом,
         вы соглашаетесь с этими условиями. Если они вам не подходят, пожалуйста, не пользуйтесь сайтом.
@@ -28,6 +29,15 @@ export default function TermsPage() {
         Ссылка-приглашение открывает место в партии тому, кто перейдёт по ней первым,
         поэтому отправляйте её только своему сопернику.
       </p>
+
+      <RatedOnly>
+        <h2>Рейтинговые партии</h2>
+        <p>
+          В рейтинговом режиме соперником может быть ИИ-игрок клуба, если живого соперника с близким рейтингом сейчас
+          нет. Партии с ИИ-игроками идут на рейтинг так же, как с людьми. Кнопка «Проверка хода» в рейтинговых партиях
+          разрешена, другие шахматные программы — нет.
+        </p>
+      </RatedOnly>
 
       <h2>Мозги</h2>
       <p>
