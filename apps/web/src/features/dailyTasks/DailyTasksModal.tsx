@@ -89,7 +89,7 @@ export function DailyTasksModal() {
                     </span>
                   ))}
                 </div>
-                <img className="task-avatar" src={d.avatar} alt="" width={84} height={84} draggable={false} />
+                <img className="task-avatar" src={d.avatar} alt="" width={96} height={86} draggable={false} />
                 <p className="task-desc">{d.subtitle}</p>
                 <div className="task-reward">
                   <img src={d.rewardImg} alt="" width={46} height={46} draggable={false} />
@@ -112,10 +112,6 @@ export function DailyTasksModal() {
               </div>
             );
           })}
-        </div>
-
-        <div className="meta-foot">
-          <span className="meta-timer">Обновляется каждый день в 00:00 · 1 задача в сутки</span>
         </div>
       </div>
     </div>,

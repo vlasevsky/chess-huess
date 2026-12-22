@@ -68,7 +68,7 @@ export function LeftHud({ inMatch = false }: { inMatch?: boolean }) {
               data-testid="hud-daily-btn"
               onClick={() => setDailyOpen(true)}
             >
-              <img src="/assets/theme/monsters/icon-daily.png" alt="" width={44} height={44} draggable={false} />
+              <img src="/assets/theme/monsters/icon-daily.png?v=2" alt="" width={64} height={64} draggable={false} />
               <span className="hud-icon-lbl">Бонус</span>
               {bonusAvailable && <span className="hud-dot" aria-label="Доступна награда" />}
             </button>
@@ -81,7 +81,7 @@ export function LeftHud({ inMatch = false }: { inMatch?: boolean }) {
               data-testid="hud-tasks-btn"
               onClick={() => setTasksOpen(true)}
             >
-              <img src="/assets/theme/monsters/icon-tasks.png" alt="" width={44} height={44} draggable={false} />
+              <img src="/assets/theme/monsters/icon-tasks.png?v=2" alt="" width={64} height={64} draggable={false} />
               <span className="hud-icon-lbl">Задачи</span>
               {taskAvailable && <span className="hud-dot" aria-label="Доступна задача" />}
             </button>
@@ -94,7 +94,7 @@ export function LeftHud({ inMatch = false }: { inMatch?: boolean }) {
               data-testid="hud-inventory-btn"
               onClick={() => setInventoryOpen(true)}
             >
-              <img src="/assets/theme/monsters/icon-inventory.png" alt="" width={44} height={44} draggable={false} />
+              <img src="/assets/theme/monsters/icon-inventory.png?v=2" alt="" width={64} height={64} draggable={false} />
               <span className="hud-icon-lbl">Скины</span>
             </button>
           </nav>

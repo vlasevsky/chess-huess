@@ -14,29 +14,28 @@ export interface SkinItem<T extends string = string> {
   id: T;
   name: string;
   price: number;
-  previewBg: string;
-  previewAccent: string;
+  previewImg: string;
 }
 
 export const BOARD_SKINS: readonly SkinItem<BoardSkinId>[] = [
-  { id: 'cyan', name: 'Бирюзовая', price: 0, previewBg: '#FFFFFF', previewAccent: '#38C9E0' },
-  { id: 'classic', name: 'Классическая', price: 150, previewBg: '#F0D9B5', previewAccent: '#B58863' },
-  { id: 'magic', name: 'Магическая', price: 300, previewBg: '#EAE2FF', previewAccent: '#7C4DFF' },
-  { id: 'factory', name: 'Заводская', price: 500, previewBg: '#DCE3EA', previewAccent: '#526071' },
+  { id: 'cyan', name: 'Бирюзовая', price: 0, previewImg: '/assets/skins/board-cyan.png' },
+  { id: 'classic', name: 'Классическая', price: 150, previewImg: '/assets/skins/board-classic.png' },
+  { id: 'magic', name: 'Магическая', price: 300, previewImg: '/assets/skins/board-magic.png' },
+  { id: 'factory', name: 'Заводская', price: 500, previewImg: '/assets/skins/board-factory.png' },
 ];
 
 export const PIECE_SKINS: readonly SkinItem<PieceSkinId>[] = [
-  { id: 'fluffy', name: 'Пушистики', price: 0, previewBg: '#FFFFFF', previewAccent: '#7C4DFF' },
-  { id: 'workers', name: 'Работяги', price: 250, previewBg: '#FFF4CC', previewAccent: '#F59E0B' },
-  { id: 'slimes', name: 'Слаймы', price: 500, previewBg: '#DCFCE7', previewAccent: '#10B981' },
-  { id: 'dino', name: 'Дино', price: 800, previewBg: '#FFE4E6', previewAccent: '#EF4444' },
+  { id: 'fluffy', name: 'Пушистики', price: 0, previewImg: '/assets/skins/pieces-fluffy.png' },
+  { id: 'workers', name: 'Работяги', price: 250, previewImg: '/assets/skins/pieces-workers.png' },
+  { id: 'slimes', name: 'Слаймы', price: 500, previewImg: '/assets/skins/pieces-slimes.png' },
+  { id: 'dino', name: 'Дино', price: 800, previewImg: '/assets/skins/pieces-dino.png' },
 ];
 
 export const BG_SKINS: readonly SkinItem<BgSkinId>[] = [
-  { id: 'light', name: 'Светлый', price: 0, previewBg: '#F5FAFD', previewAccent: '#48CBE2' },
-  { id: 'lab', name: 'Лаборатория', price: 200, previewBg: '#DFF7F2', previewAccent: '#22C55E' },
-  { id: 'space', name: 'Космос', price: 450, previewBg: '#1B1942', previewAccent: '#8B5CF6' },
-  { id: 'castle', name: 'Замок', price: 1000, previewBg: '#3A2A24', previewAccent: '#F59E0B' },
+  { id: 'light', name: 'Светлый', price: 0, previewImg: '/assets/skins/bg-light.png' },
+  { id: 'lab', name: 'Лаборатория', price: 200, previewImg: '/assets/skins/bg-lab.png' },
+  { id: 'space', name: 'Космос', price: 450, previewImg: '/assets/skins/bg-space.png' },
+  { id: 'castle', name: 'Замок', price: 1000, previewImg: '/assets/skins/bg-castle.png' },
 ];
 
 export const INVENTORY_KEY = 'chess.inventory';

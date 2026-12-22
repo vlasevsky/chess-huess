@@ -33,7 +33,7 @@ export const TASK_DIFFICULTIES: readonly TaskDifficultyMeta[] = [
     subtitle: 'Мат в 1 ход',
     reward: 15,
     mateIn: 1,
-    avatar: '/assets/avatars/ai-1.png',
+    avatar: '/assets/theme/monsters/task-easy.png',
     rewardImg: '/assets/theme/monsters/brain-icon.png',
   },
   {
@@ -44,7 +44,7 @@ export const TASK_DIFFICULTIES: readonly TaskDifficultyMeta[] = [
     reward: 50,
     mateIn: 2,
     recommended: true,
-    avatar: '/assets/avatars/ai-3.png',
+    avatar: '/assets/theme/monsters/task-medium.png',
     rewardImg: '/assets/theme/monsters/brain-medium.png',
   },
   {
@@ -54,7 +54,7 @@ export const TASK_DIFFICULTIES: readonly TaskDifficultyMeta[] = [
     subtitle: 'Мат в 3 хода — сложный этюд',
     reward: 150,
     mateIn: 3,
-    avatar: '/assets/avatars/ai-5.png',
+    avatar: '/assets/theme/monsters/task-hard.png',
     rewardImg: '/assets/theme/monsters/brain-mega.png',
   },
 ];
