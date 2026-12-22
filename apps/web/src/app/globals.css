@@ -967,8 +967,16 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .offer p { margin: 0; font-weight: 700; }
 .offer .row .btn { min-height: 38px; font-size: 15px; }
 .actions { display: grid; grid-template-columns: 1fr 1fr 42px; gap: 8px; }
-.actions:has(> :nth-child(4)) { grid-template-columns: repeat(3, minmax(0, 1fr)) 42px; }
+/* Колонка не уже своего текста: «Отменить» длиннее соседей (CHE-177). */
+.actions:has(> :nth-child(4)) { grid-template-columns: repeat(3, minmax(max-content, 1fr)) 42px; gap: 6px; }
 .actions:has(> :nth-child(4)) .btn { font-size: 14px; padding-inline: 6px; gap: 4px; }
+/* «Предложено» длиннее «Ничья»: место ему уступают значки соседей. */
+.actions:has(> .offered) .btn:not(:last-child) svg { display: none; }
+@media (max-width: 380px) {
+  .actions:has(> :nth-child(4)) .btn { padding-inline: 3px; }
+  .actions:has(> :nth-child(4)) .btn:not(:last-child) svg { display: none; }
+  .actions:has(> .offered) .btn { font-size: 12px; }
+}
 .actions.two { grid-template-columns: 1fr 42px; }
 .actions .btn { min-width: 0; padding-inline: 10px; }
 
@@ -1875,7 +1883,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 }
 
 /* Компактные кнопки действий партии (4 кнопки в ряд без вылезания текста). */
-.actions .btn { padding: 6px 8px; font-size: 14px; gap: 5px; }
+.actions .btn { padding: 6px 8px; font-size: 14px; gap: 5px; white-space: nowrap; }
 
 /* Графический бейдж проверки хода на доске. */
 .rate-badge.rate-badge-img { background: transparent; border: 0; box-shadow: none; padding: 0; }
