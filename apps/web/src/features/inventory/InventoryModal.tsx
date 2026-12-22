@@ -75,15 +75,13 @@ export function InventoryModal() {
           const active = selectedId === item.id;
           return (
             <div key={item.id} className={`inv-item${active ? ' active' : ''}`} data-testid={`inv-${category}-${item.id}`}>
-              <div
-                className={`inv-thumb inv-thumb-${category}`}
-                style={{
-                  background:
-                    category === 'board'
-                      ? `repeating-conic-gradient(${item.previewBg} 0% 25%, ${item.previewAccent} 0% 50%) 50% / 16px 16px`
-                      : `linear-gradient(135deg, ${item.previewBg} 0%, ${item.previewAccent} 100%)`,
-                }}
-                aria-hidden
+              <img
+                className="inv-thumb"
+                src={item.previewImg}
+                alt=""
+                width={60}
+                height={60}
+                draggable={false}
               />
               <div className="inv-meta">
                 <b className="inv-name">{item.name}</b>

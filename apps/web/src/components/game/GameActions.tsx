@@ -72,7 +72,7 @@ export function ConfirmDialog({
           </>
         )}
         {art ? (
-          <img className="confirm-art" src={art} alt="" width={132} height={132} draggable={false} />
+          <img className="confirm-art" src={art} alt="" width={210} height={160} draggable={false} />
         ) : (
           icon && (
             <span className="confirm-icon" aria-hidden>
@@ -133,7 +133,7 @@ export function ResignButton({
           title="Вы уверены, что хотите сдаться?"
           detail={detail}
           ribbon="СДАТЬСЯ?"
-          art="/assets/theme/monsters/surrender-pawn.png"
+          art="/assets/theme/monsters/surrender-pawn.png?v=2"
           danger
           onYes={() => {
             setOpen(false);
