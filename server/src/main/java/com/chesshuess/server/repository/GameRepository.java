@@ -47,6 +47,21 @@ public interface GameRepository extends JpaRepository<Game, UUID>, JpaSpecificat
             """)
     List<UUID> findUnfinishedIds(@Param("userId") UUID userId);
 
+    /** Идущие рейтинговые партии игрока, новые сверху. */
+    @Query("""
+            select g.id from Game g
+            where g.rated = true and g.status = 'active' and (g.whiteId = :userId or g.blackId = :userId)
+            order by g.createdAt desc
+            """)
+    List<UUID> findActiveRatedIds(@Param("userId") UUID userId);
+
+    /** На сколько рейтинговых партий белыми больше, чем чёрными; отменённые не в счёт. */
+    @Query("""
+            select coalesce(sum(case when g.whiteId = :userId then 1 else -1 end), 0) from Game g
+            where g.rated = true and g.status <> 'aborted' and (g.whiteId = :userId or g.blackId = :userId)
+            """)
+    long whiteSurplus(@Param("userId") UUID userId);
+
     /** Законченные партии игрока, где кто-то ждёт ответа на реванш. */
     @Query("""
             select g.id from Game g

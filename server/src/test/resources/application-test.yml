@@ -7,3 +7,6 @@ app:
   # Все тесты идут с одного адреса; сами лимиты проверяет AccountApiTest со своим X-Real-IP.
   rate-limit:
     guest-per-ip: { max: 100000, window: 1h }
+  # База общая для всех контекстов: подбор по таймеру трогал бы поиски чужих тестов.
+  rated:
+    timer-enabled: false

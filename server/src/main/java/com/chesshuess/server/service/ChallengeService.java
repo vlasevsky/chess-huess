@@ -30,6 +30,7 @@ public class ChallengeService {
     private final FriendService friendService;
     private final GameRepository games;
     private final UserRepository users;
+    private final SearchService searches;
     private final PlayerEvents events;
     private final RateLimiter limiter;
     private final RateLimitProperties limits;
@@ -37,12 +38,13 @@ public class ChallengeService {
     private final SecureRandom random = new SecureRandom();
 
     public ChallengeService(FriendRepository friends, FriendService friendService, GameRepository games,
-                            UserRepository users, PlayerEvents events, RateLimiter limiter,
-                            RateLimitProperties limits, Clock clock) {
+                            UserRepository users, SearchService searches, PlayerEvents events,
+                            RateLimiter limiter, RateLimitProperties limits, Clock clock) {
         this.friends = friends;
         this.friendService = friendService;
         this.games = games;
         this.users = users;
+        this.searches = searches;
         this.events = events;
         this.limiter = limiter;
         this.limits = limits;
@@ -106,6 +108,7 @@ public class ChallengeService {
         // Оба садятся играть: остальные отправленные ими вызовы больше не действуют.
         friends.removeChallengesSentBy(c.fromId(), c.toId())
                 .forEach(x -> events.challengeClosed(x, "cancelled", null));
+        searches.drop(List.of(c.fromId(), c.toId()));
         return new FriendDtos.ChallengeResult(g.getId());
     }
 

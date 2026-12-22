@@ -55,6 +55,11 @@ public class OnlinePlayers {
         return online.contains(playerId);
     }
 
+    /** Подписка есть прямо сейчас, без отсрочки. */
+    public synchronized boolean isSubscribed(UUID playerId) {
+        return subs.containsValue(playerId);
+    }
+
     public void subscribed(String sessionId, String subId, UUID playerId) {
         boolean came;
         synchronized (this) {

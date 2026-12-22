@@ -55,19 +55,21 @@ public class GameService {
     private final GameAccessService access;
     private final RatingService ratings;
     private final RatedProperties rated;
+    private final SearchService searches;
     private final GameEvents events;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public GameService(GameRepository games, GameMoveRepository moves, UserRepository users,
                        GameAccessService access, RatingService ratings, RatedProperties rated,
-                       GameEvents events, Clock clock) {
+                       SearchService searches, GameEvents events, Clock clock) {
         this.games = games;
         this.moves = moves;
         this.users = users;
         this.access = access;
         this.ratings = ratings;
         this.rated = rated;
+        this.searches = searches;
         this.events = events;
         this.clock = clock;
     }
@@ -146,6 +148,7 @@ public class GameService {
             throw new ApiException(HttpStatus.CONFLICT, "already_full", "Game already has two players");
         }
         g.join(userId, now);
+        leaveQueue(g);
         GameDto out = dto(g);
         events.publish(gameId, new GameEventDto.Joined(out));
         return out;
@@ -397,6 +400,7 @@ public class GameService {
     private void startRematch(Game old, String offeredBy, Instant now) {
         Game next = games.save(Game.rematchOf(old, old.playerOf(offeredBy), now));
         old.startRematch(next.getId(), now);
+        leaveQueue(next);
         events.publish(old.getId(), new GameEventDto.Rematch(next.getId()));
     }
 
@@ -465,6 +469,11 @@ public class GameService {
         }
         events.publish(g.getId(), new GameEventDto.GameOver(dto(g)));
         return true;
+    }
+
+    /** Партия началась: искать ещё одного соперника её игрокам незачем. */
+    private void leaveQueue(Game g) {
+        searches.drop(List.of(g.getWhiteId(), g.getBlackId()));
     }
 
     /** Конец партии и пересчёт рейтинга в одной транзакции. */
