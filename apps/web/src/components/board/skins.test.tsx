@@ -8,7 +8,7 @@ import { BG_SKINS, BOARD_SKINS, PIECE_SKINS, useInventoryStore } from '@/feature
 import { BoardBackground, bgArtUrl } from './BoardBackground';
 import { GameBoard } from './GameBoard';
 import { useBoardStore } from './game/boardStore';
-import { boardArtUrl } from './theme';
+import { MASTER_HALL_BACKGROUND, MASTER_HALL_BACKGROUND_ART, boardArtUrl } from './theme';
 
 const file = (url: string) => join(process.cwd(), 'public', url.split('?')[0]!);
 
@@ -42,6 +42,17 @@ describe('скины Инвентаря (CHE-164…166)', () => {
     act(() => useInventoryStore.setState({ board: 'cyan', pieces: 'fluffy' }));
     expect(container.querySelector('.cb-art')).toBeNull();
     expect(container.querySelector('[data-piece="wk"] image')).toBeNull();
+  });
+
+  it('базовый фон — небо с облаками, купленный фон его заменяет (CHE-170)', () => {
+    expect(existsSync(file(MASTER_HALL_BACKGROUND_ART))).toBe(true);
+    expect(MASTER_HALL_BACKGROUND.css).toContain(MASTER_HALL_BACKGROUND_ART);
+    const { container } = render(<BoardBackground />);
+    const style = () => container.querySelector('.board-bg')!.getAttribute('style');
+    expect(style()).toContain(MASTER_HALL_BACKGROUND_ART);
+    act(() => useInventoryStore.setState({ background: 'castle' }));
+    expect(style()).toContain(bgArtUrl('castle'));
+    expect(style()).not.toContain(MASTER_HALL_BACKGROUND_ART);
   });
 
   it('набор фигур виден во взятых, в выборе цвета и в меню превращения', () => {
