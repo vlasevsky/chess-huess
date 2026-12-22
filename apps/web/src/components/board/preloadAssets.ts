@@ -20,6 +20,7 @@ export function preloadThemeAssets(theme: BoardTheme): void {
   for (const c of COLORS) {
     for (const k of KINDS) preloadImage(theme.pieces.src(c, k));
   }
+  if (theme.board.art) preloadImage(theme.board.art);
   if (theme.board.frame) preloadImage(theme.board.frame);
   preloadImage(theme.board.light);
   preloadImage(theme.board.dark);

@@ -86,3 +86,28 @@ for (const [width, height] of [[390, 844], [1024, 768], [1240, 900]] as const) {
     expect(nav.x + nav.width).toBeLessThanOrEqual(width);
   });
 }
+
+test('скины: арт доски, фигур и фона загружается на главной, в партии и в задачах', async ({ page }) => {
+  await page.addInitScript(() => {
+    const state = {
+      board: 'magic', pieces: 'dino', background: 'space',
+      ownedBoards: ['cyan', 'magic'], ownedPieces: ['fluffy', 'dino'], ownedBackgrounds: ['light', 'space'],
+    };
+    localStorage.setItem('chess.inventory', JSON.stringify({ state, version: 2 }));
+  });
+  const broken: string[] = [];
+  page.on('response', (r) => {
+    if (r.url().includes('/assets/skins/') && r.status() >= 400) broken.push(r.url());
+  });
+  for (const path of ['/', '/local', '/tasks']) {
+    await page.goto(path);
+    await expect(page.locator('.cb-art')).toHaveJSProperty('complete', true);
+    expect(await page.locator('.cb-art').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+    await expect(page.locator('.cb-piece image')).toHaveCount(32);
+    // Сетка ввода совпадает с нарисованными клетками: a8 начинается сразу за рамкой картинки.
+    const art = (await page.locator('.cb-art').boundingBox())!;
+    const a8 = (await page.locator('[data-square=a8]').boundingBox())!;
+    expect((a8.x - art.x) / art.width).toBeCloseTo(0.0502, 2);
+  }
+  expect(broken).toEqual([]);
+});

@@ -2,6 +2,9 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { bgArtUrl } from '@/components/board/BoardBackground';
+import { preloadImage } from '@/components/board/preloadAssets';
+import { boardArtUrl } from '@/components/board/theme';
 import { trapFocus } from '@/components/ui/focusTrap';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { playCoinSound } from '@/features/sound/sounds';
@@ -45,6 +48,13 @@ export function InventoryModal() {
     const back = document.activeElement as HTMLElement | null;
     dialogRef.current?.focus();
     return () => back?.focus?.();
+  }, [open]);
+
+  // Арт досок и фонов грузим при открытии, чтобы скин применялся сразу, без пустого кадра.
+  useEffect(() => {
+    if (!open) return;
+    for (const b of BOARD_SKINS) if (b.id !== 'cyan') preloadImage(boardArtUrl(b.id));
+    for (const b of BG_SKINS) if (b.id !== 'light') preloadImage(bgArtUrl(b.id));
   }, [open]);
 
   if (!open) return null;

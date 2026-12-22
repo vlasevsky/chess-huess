@@ -68,6 +68,7 @@ button { cursor: pointer; }
 /* ════════ Доска: слои «доска» и «фигуры» (CHE-38, CHE-116, CHE-115) ════════ */
 .cb {
   --side: var(--board);
+  --inset: var(--frame-inset);
   position: relative;
   width: var(--side);
   height: var(--side);
@@ -3294,24 +3295,29 @@ button.back { border: 0; background: none; cursor: pointer; }
 .inv-btn.choose { background: #38BDF8; color: #ffffff; }
 .inv-btn.buy { background: linear-gradient(180deg, #FDE047 0%, #F59E0B 100%); color: #232B3D; }
 
-/* ════════ Живые CSS-скины из Инвентаря (Доски + рамки) ════════ */
-:root[data-board-skin='classic'] .cb { background: #8B5A2B !important; border-color: #4A2E14 !important; }
-:root[data-board-skin='classic'] .cb-sq.light { background-color: #F3DEC0 !important; }
-:root[data-board-skin='classic'] .cb-sq.dark { background-color: #B58863 !important; }
-:root[data-board-skin='classic'] .cb-grid { border-color: #5C3A1E !important; }
+/* ════════ Скины досок из Инвентаря (CHE-164): рамка и клетки — одна картинка под сеткой ════════ */
+/* Отступ сетки от края картинки. Им же пользуются затемнение, итог партии и слой разбора. */
+:root[data-board-skin='classic'] { --frame-inset: 8.72%; --skin-sq-light: #f1dcae; --skin-sq-dark: #a9662f; }
+:root[data-board-skin='magic'] { --frame-inset: 5.02%; --skin-sq-light: #cfb0ee; --skin-sq-dark: #6c3cb4; }
+:root[data-board-skin='factory'] { --frame-inset: 8.07%; --skin-sq-light: #c0cdd7; --skin-sq-dark: #54606b; }
+.cb-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(var(--shadow-board)); }
+.cb.cb-skinned { background: none; border: 0; border-radius: 0; box-shadow: none; }
+.cb-skinned .cb-grid { border: 0; border-radius: 0; box-shadow: none; }
+.cb-skinned .cb-sq.light, .cb-skinned .cb-sq.dark { background-color: transparent; }
+/* Координата на плашке цвета клетки: не тонет в заклёпках и уголках рамки. */
+.cb-skinned .cb-c-rank, .cb-skinned .cb-c-file { padding: 0.12em 0.32em 0.16em; border-radius: 0.35em; }
+.cb-skinned .cb-c-rank { top: 4%; left: 4%; }
+.cb-skinned .cb-c-file { bottom: 4%; right: 4%; }
+.cb-skinned .cb-sq.light :is(.cb-c-rank, .cb-c-file) { background: var(--skin-sq-light); }
+.cb-skinned .cb-sq.dark :is(.cb-c-rank, .cb-c-file) { background: var(--skin-sq-dark); }
+/* Подсказки ходов: тёмная руна на светлой клетке, светлая на тёмной. */
+.cb-skinned .cb-sq.light { --sq-hint: rgba(35, 43, 61, 0.5); }
+.cb-skinned .cb-sq.dark { --sq-hint: rgba(255, 255, 255, 0.72); }
+/* Светлый контур: чёрные фигуры не сливаются с тёмными клетками арта. */
+.cb-skinned .cb-piece[data-piece^='b'] .mp-svg { filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 1px rgba(255, 255, 255, 0.8)); }
 
-:root[data-board-skin='magic'] .cb { background: #5B21B6 !important; border-color: #2E1065 !important; }
-:root[data-board-skin='magic'] .cb-sq.light { background-color: #F1EAFF !important; }
-:root[data-board-skin='magic'] .cb-sq.dark { background-color: #8B5CF6 !important; }
-:root[data-board-skin='magic'] .cb-grid { border-color: #4C1D95 !important; }
-
-:root[data-board-skin='factory'] .cb {
-  background: repeating-linear-gradient(-45deg, #FACC15 0 12px, #1E293B 12px 24px) !important;
-  border-color: #1E293B !important;
-}
-:root[data-board-skin='factory'] .cb-sq.light { background-color: #CBD5E1 !important; }
-:root[data-board-skin='factory'] .cb-sq.dark { background-color: #475569 !important; }
-:root[data-board-skin='factory'] .cb-grid { border-color: #1E293B !important; }
+/* Мат: высокая фигура купленного набора ложится внутри своей клетки, а не на соседнюю. */
+.mp-art.mp-state-mate .mp-body { transform-origin: 50px 50px; transform: translateY(16px) rotate(78deg) scale(0.94); }
 
 /* ════════ Мультяшная модалка «Сдаться?» ════════ */
 .surrender-modal {
