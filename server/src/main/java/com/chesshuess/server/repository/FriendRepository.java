@@ -152,11 +152,11 @@ public class FriendRepository {
 
     // ── поиск и отношение ──
 
-    /** Аккаунты, чей username начинается с {@code prefix}; без меня и тех, кто меня заблокировал. */
+    /** Аккаунты, чей username начинается с {@code prefix}; без меня, ИИ-игроков и тех, кто меня заблокировал. */
     public List<UUID> search(UUID me, String prefix, int limit) {
         return db.sql("""
                         select u.id from users u
-                        where not u.is_guest and lower(u.username) like :like and u.id <> :me
+                        where not u.is_guest and not u.is_ai and lower(u.username) like :like and u.id <> :me
                           and not exists (select 1 from blocks b where b.blocker_id = u.id and b.blocked_id = :me)
                         order by lower(u.username) = :prefix desc, lower(u.username)
                         limit :limit

@@ -39,6 +39,10 @@ public class User {
     @Column(name = "is_guest", nullable = false)
     private boolean guest;
 
+    /** ИИ-игрок клуба. Признак внутренний: в API не отдаётся, людьми таких игроков не считаем. */
+    @Column(name = "is_ai", nullable = false, updatable = false)
+    private boolean ai;
+
     @Column(name = "display_name", nullable = false)
     private String displayName;
 
@@ -199,11 +203,13 @@ public class User {
     public String getGoogleSub() { return googleSub; }
     public String getUsername() { return username; }
     public boolean isGuest() { return guest; }
+    public boolean isAi() { return ai; }
     public String getDisplayName() { return displayName; }
     public int getAvatar() { return avatar; }
     public String getAvatarUrl() { return avatarUrl; }
     public int getRating() { return rating; }
-    public boolean isRatingProvisional() { return ratedGames < PROVISIONAL_GAMES; }
+    /** Сила ИИ-игрока замерена заранее, уточнять её не нужно. */
+    public boolean isRatingProvisional() { return !ai && ratedGames < PROVISIONAL_GAMES; }
     public int getRatedGames() { return ratedGames; }
     public Instant getLastRatedAt() { return lastRatedAt; }
     public String getHistoryVisibility() { return historyVisibility; }
