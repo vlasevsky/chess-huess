@@ -1,13 +1,21 @@
 import type { Profile, UpdateProfileRequest } from '@chess/contract';
 import { api, currentAuth } from '@/features/online/api';
+import { serverAvatar } from './profile';
 import { getProfile, useProfile } from './profileStore';
+
+/** Профиль с сервера → на устройство. Монстр, которого сервер не знает, остаётся, пока аватар не сменили в другом месте. */
+export function adoptServer({ displayName, avatar }: Pick<Profile, 'displayName' | 'avatar'>): void {
+  const local = getProfile().avatar;
+  useProfile.getState().setProfile({ displayName, avatar: serverAvatar(local) === avatar ? local : avatar });
+}
 
 /** Поля, которые на сервере отличаются от локального профиля. */
 export function profileDiff(server: Pick<Profile, 'displayName' | 'avatar'> | null | undefined): UpdateProfileRequest {
   const local = getProfile();
   const diff: UpdateProfileRequest = {};
   if (server?.displayName !== local.displayName) diff.displayName = local.displayName;
-  if (server?.avatar !== local.avatar) diff.avatar = local.avatar;
+  const avatar = serverAvatar(local.avatar);
+  if (server?.avatar !== avatar) diff.avatar = avatar;
   return diff;
 }
 
@@ -31,10 +39,10 @@ async function run(): Promise<void> {
     const me = await api.me();
     if (!me.isGuest) {
       if (loadedFor === me.id) return;
-      const { displayName, avatar } = await api.fetchMe();
+      const fresh = await api.fetchMe();
       if (currentAuth()?.profile.id !== me.id) return; // пока летел ответ, игрок вышел
       loadedFor = me.id;
-      useProfile.getState().setProfile({ displayName, avatar });
+      adoptServer(fresh);
       return;
     }
     const diff = profileDiff(me);

@@ -20,7 +20,7 @@ describe('плашки онлайн-партии', () => {
   it('соперник — ник и аватар из PlayerInfo', () => {
     render(<Plate info={opponent} color="b" presence="online" active={false} pos="top" />);
     expect(screen.getByText('Ночная Сова')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Аватар: Умник' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Аватар: Кепка' })).toBeInTheDocument();
     expect(screen.queryByText('guest_o')).not.toBeInTheDocument();
   });
 
@@ -28,7 +28,7 @@ describe('плашки онлайн-партии', () => {
     useProfile.getState().setProfile({ displayName: 'Страж ворот', avatar: 1 });
     render(<Plate info={{ ...opponent, displayName: 'старое' }} color="w" presence="online" active pos="bottom" you />);
     expect(screen.getByText('Страж ворот')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Аватар: Искрик' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Аватар: Рожок' })).toBeInTheDocument();
   });
 
   it('сервер без displayName/avatar — «Соперник» и нейтральный кружок', () => {

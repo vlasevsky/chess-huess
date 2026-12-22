@@ -1,5 +1,5 @@
 import { createGame, openingTimeline, START_FEN } from '@chess/chess-core';
-import type { AiLevel, AvatarId, Color, EndReason, FEN, GameResult, TimeControl, UCI, UUID } from '@chess/contract';
+import type { AiLevel, Color, EndReason, FEN, GameResult, TimeControl, UCI, UUID } from '@chess/contract';
 import { getSession } from '@/features/online/api';
 
 export const HISTORY_KEY = 'chess.history.v1';
@@ -7,7 +7,7 @@ const MAX_HISTORY = 50;
 
 export interface HistoryPlayer {
   name: string;
-  avatar: AvatarId | { aiLevel: AiLevel };
+  avatar: number | { aiLevel: AiLevel };
 }
 
 /**

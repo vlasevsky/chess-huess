@@ -1,6 +1,6 @@
 'use client';
 
-import type { AiLevel, AvatarId, Color } from '@chess/contract';
+import type { AiLevel, Color } from '@chess/contract';
 import { MOVE_BADGE, type Material } from '@chess/chess-core';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useSkinnedTheme } from '@/components/board/theme';
@@ -34,7 +34,7 @@ export function PlayerPlate({
   children,
 }: {
   /** Аватарка, 'ai' — портрет уровня ИИ, null — пустое гнездо. */
-  avatar: AvatarId | 'ai' | null | undefined;
+  avatar: number | 'ai' | null | undefined;
   aiLevel?: AiLevel;
   name: string;
   tag?: string;

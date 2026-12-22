@@ -4,7 +4,7 @@ import { api, authApi } from '@/features/online/api';
 import { useOnlineStore } from '@/features/online/onlineStore';
 import { DEFAULT_AVATAR, randomGuestName } from '@/features/profile/profile';
 import { PROFILE_KEY, useProfile } from '@/features/profile/profileStore';
-import { inProfileQueue, profileDiff } from '@/features/profile/sync';
+import { adoptServer, inProfileQueue, profileDiff } from '@/features/profile/sync';
 
 /**
  * Вход, регистрация и выход вместе с локальным профилем (контракт §3, «Источник истины»):
@@ -58,7 +58,7 @@ export async function signInWithGoogle(idToken: string): Promise<boolean> {
 
 /** Профиль аккаунта: сначала сервер, потом устройство. Бросает при ошибке. */
 export async function saveAccount(req: UpdateProfileRequest): Promise<void> {
-  if (Object.keys(req).length > 0) adopt(await api.updateMe(req));
+  if (Object.keys(req).length > 0) adoptServer(await api.updateMe(req));
 }
 
 /** Выход, а при истёкшей сессии — «продолжить гостем»: на устройстве начинает новый игрок. */

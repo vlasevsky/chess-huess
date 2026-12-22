@@ -26,7 +26,8 @@ function winVsAi(level: (typeof AI_LEVELS)[number]) {
 
 describe('Альбом монстров (CHE-171)', () => {
   it('20 монстров с номерами 1–20, у каждого есть картинка', () => {
-    expect(ALBUM.map((m) => m.no).sort((a, b) => a - b)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    // Порядок карточек — по номеру (CHE-181).
+    expect(ALBUM.map((m) => m.no)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     for (const m of ALBUM) expect(existsSync(join(process.cwd(), 'public', monsterImage(m.no))), m.name).toBe(true);
   });
 
@@ -44,6 +45,13 @@ describe('Альбом монстров (CHE-171)', () => {
     winVsAi(5);
     expect(useAlbumStore.getState().owned).toEqual([5, 8]);
     expect(JSON.parse(localStorage.getItem(ALBUM_KEY)!).state.owned).toEqual([5, 8]);
+  });
+
+  it('Рожок открыт сразу, старые коллекции его получают и ничего не теряют (CHE-181)', async () => {
+    expect(useAlbumStore.getInitialState().owned).toEqual([1]);
+    localStorage.setItem(ALBUM_KEY, JSON.stringify({ state: { owned: [5, 8], unseen: true }, version: 1 }));
+    await useAlbumStore.persist.rehydrate();
+    expect(useAlbumStore.getState()).toMatchObject({ owned: [1, 5, 8], unseen: true });
   });
 
   it('поражение монстра не даёт', () => {

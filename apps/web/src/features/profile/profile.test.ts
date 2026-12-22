@@ -1,3 +1,4 @@
+import { useAlbumStore } from '@/features/album/albumStore';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cleanName, nameError, randomGuestName } from './profile';
 import { PROFILE_KEY, useProfile } from './profileStore';
@@ -37,8 +38,16 @@ describe('профиль в localStorage', () => {
 
   it('битые значения из localStorage не принимаются', async () => {
     useProfile.setState({ displayName: 'Игрок #321', avatar: 1 });
-    localStorage.setItem(PROFILE_KEY, JSON.stringify({ state: { displayName: '', avatar: 7 }, version: 1 }));
+    localStorage.setItem(PROFILE_KEY, JSON.stringify({ state: { displayName: '', avatar: 21 }, version: 1 }));
     await useProfile.persist.rehydrate();
     expect(useProfile.getState()).toMatchObject({ displayName: 'Игрок #321', avatar: 1 });
+  });
+
+  it('аватар, выбранный до CHE-181, остаётся и открыт в альбоме без точки «новый»', async () => {
+    useAlbumStore.setState({ owned: [1], unseen: false });
+    localStorage.setItem(PROFILE_KEY, JSON.stringify({ state: { displayName: 'Маг', avatar: 2 }, version: 1 }));
+    await useProfile.persist.rehydrate();
+    expect(useProfile.getState().avatar).toBe(2);
+    expect(useAlbumStore.getState()).toMatchObject({ owned: [1, 2], unseen: false });
   });
 });

@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/features/profile/sync', () => ({ syncProfile: vi.fn(() => Promise.resolve()) }));
 
+import { useAlbumStore } from '@/features/album/albumStore';
 import { syncProfile } from '@/features/profile/sync';
 import { useProfile } from '@/features/profile/profileStore';
 import { DEFAULT_SETTINGS, SETTINGS_KEY, useSettings } from '@/features/settings/settingsStore';
@@ -18,6 +19,7 @@ describe('модалка профиля', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.mocked(syncProfile).mockClear();
+    useAlbumStore.setState({ owned: [1, 2] });
     useProfile.getState().setProfile({ displayName: 'Игрок #482', avatar: 1 });
     useSettings.setState(DEFAULT_SETTINGS);
   });
@@ -25,13 +27,13 @@ describe('модалка профиля', () => {
   it('плашка гостя показывает ник и аватар', () => {
     render(<GuestBadge />);
     expect(screen.getByRole('button', { name: 'Профиль: Игрок #482' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Аватар: Искрик' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Аватар: Рожок' })).toBeInTheDocument();
   });
 
   it('«Сохранить» пишет ник, аватар и настройки в localStorage и отправляет профиль на сервер', () => {
     open();
     fireEvent.change(screen.getByLabelText('Ник'), { target: { value: ' Ночная Сова ' } });
-    fireEvent.click(screen.getByRole('radio', { name: /Шустрик/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Сквиш' }));
     fireEvent.click(screen.getByLabelText('Показывать доступные ходы'));
     fireEvent.click(screen.getByLabelText('Сразу превращать пешку в ферзя'));
     const premoves = screen.getByRole('switch', { name: 'Предходы' });
@@ -53,6 +55,19 @@ describe('модалка профиля', () => {
     });
     expect(syncProfile).toHaveBeenCalledWith({ createGuest: false });
     expect(screen.getByRole('button', { name: 'Профиль: Ночная Сова' })).toBeInTheDocument();
+  });
+
+  it('на аватарку можно поставить только монстров, открытых в альбоме', () => {
+    useAlbumStore.setState({ owned: [1] });
+    open();
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+    expect(screen.getByRole('radio', { name: 'Рожок' })).toBeChecked();
+    act(() => void useAlbumStore.getState().unlock(8));
+    fireEvent.click(screen.getByRole('radio', { name: 'Король' }));
+    expect(screen.getByText(/соперникам показываем Рожка/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+    expect(useProfile.getState().avatar).toBe(8);
+    expect(screen.getByRole('img', { name: 'Аватар: Король' })).toBeInTheDocument();
   });
 
   it('«Отмена» и Esc ничего не меняют', () => {

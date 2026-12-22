@@ -2,7 +2,7 @@
 
 // Общие части экрана разбора и карточки итогов (CHE-45).
 import { MOVE_BADGE, TITLES, type MoveRate, type TitleId } from '@chess/chess-core';
-import type { AiLevel, AvatarId, Color, MoveClass } from '@chess/contract';
+import type { AiLevel, Color, MoveClass } from '@chess/contract';
 import { useMemo, useRef, type PointerEvent } from 'react';
 import { squareToView } from '@/components/board/game/coords';
 import { AiAvatar, Avatar } from '@/components/profile/Avatar';
@@ -12,7 +12,7 @@ import { useReviewStore } from './reviewStore';
 /** Игрок на разборе и карточке: имя, аватарка ('ai' / { aiLevel } — портрет ИИ) и статус присутствия в дуэли. */
 export interface ReviewPlayer {
   name: string;
-  avatar: AvatarId | 'ai' | { aiLevel: AiLevel } | null | undefined;
+  avatar: number | 'ai' | { aiLevel: AiLevel } | null | undefined;
   /** Онлайн-разбор (CHE-117): «смотрит разбор» / «ждёт реванша» / «ушёл». */
   status?: string | null;
 }

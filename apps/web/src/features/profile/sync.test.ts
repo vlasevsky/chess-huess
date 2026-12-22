@@ -8,7 +8,7 @@ vi.mock('@/features/online/api', () => ({
 
 import { api, currentAuth } from '@/features/online/api';
 import { useProfile } from './profileStore';
-import { profileDiff, syncProfile } from './sync';
+import { adoptServer, profileDiff, syncProfile } from './sync';
 
 const server: Profile = {
   id: 'u1',
@@ -34,6 +34,20 @@ describe('синхронизация профиля с сервером (PATCH /
     expect(profileDiff({ displayName: 'Плут', avatar: 3 })).toEqual({});
     await syncProfile();
     expect(api.updateMe).toHaveBeenCalledWith({ displayName: 'Плут', avatar: 3 });
+  });
+
+  it('монстр, которого сервер не знает: на сервер идёт Рожок, ник не теряется', async () => {
+    useProfile.getState().setProfile({ displayName: 'Плут', avatar: 8 });
+    expect(profileDiff({ displayName: 'Игрок', avatar: 2 })).toEqual({ displayName: 'Плут', avatar: 1 });
+    expect(profileDiff({ displayName: 'Плут', avatar: 1 })).toEqual({});
+  });
+
+  it('ответ сервера не сбрасывает такого монстра, но аватар, сменённый на другом устройстве, берётся', () => {
+    useProfile.getState().setProfile({ displayName: 'Плут', avatar: 8 });
+    adoptServer({ displayName: 'Сова', avatar: 1 });
+    expect(useProfile.getState()).toMatchObject({ displayName: 'Сова', avatar: 8 });
+    adoptServer({ displayName: 'Сова', avatar: 3 });
+    expect(useProfile.getState().avatar).toBe(3);
   });
 
   it('ничего не шлёт, если сервер уже знает профиль', async () => {

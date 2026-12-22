@@ -43,7 +43,7 @@ test('бонус дня: 7-й день даёт 40 мозгов и монстр�
   await expect(balance(page)).toHaveText('140');
   await modal.getByRole('button', { name: 'ЗАКРЫТЬ', exact: true }).click();
   await page.getByTestId('hud-album-btn').click();
-  await expect(page.locator('.album-card:not(.locked)')).toHaveCount(1);
+  await expect(page.locator('.album-card:not(.locked)')).toHaveCount(2); // Рожок открыт сразу
 });
 
 test('задача дня: одна сложность в сутки, прямая ссылка просит выбрать', async ({ page }) => {
@@ -125,7 +125,7 @@ test('альбом: победа над ИИ открывает монстра, 
   await page.locator('[data-square=f7]').click();
   await expect(page.getByTestId('album-new')).toContainText('Малыш');
   await page.getByTestId('album-new').click();
-  await expect(page.getByRole('progressbar', { name: 'Прогресс коллекции' })).toHaveAttribute('aria-valuenow', '5');
+  await expect(page.getByRole('progressbar', { name: 'Прогресс коллекции' })).toHaveAttribute('aria-valuenow', '10');
   await page.keyboard.press('Escape');
   await page.reload();
   await page.getByTestId('hud-album-btn').click();
