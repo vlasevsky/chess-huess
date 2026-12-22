@@ -68,9 +68,15 @@ export function DailyBonusModal() {
           if (e.key === 'Tab') trapFocus(e, dialogRef.current);
         }}
       >
-        <div className="meta-ribbon" id={titleId}>
-          <span>ЕЖЕДНЕВНЫЙ БОНУС</span>
-        </div>
+        <img
+          className="meta-header-img"
+          src="/assets/theme/monsters/header-daily.png"
+          alt="Ежедневный бонус"
+          draggable={false}
+        />
+        <h2 className="visually-hidden" id={titleId}>
+          Ежедневный бонус
+        </h2>
         <button
           type="button"
           className="meta-close"
@@ -79,8 +85,6 @@ export function DailyBonusModal() {
         >
           ✕
         </button>
-
-        <p className="meta-sub">ЗАХОДИ КАЖДЫЙ ДЕНЬ И ПОЛУЧАЙ НАГРАДЫ!</p>
 
         {lastRewardText && claimedToday && (
           <div className="shop-toast" role="status">

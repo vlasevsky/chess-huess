@@ -14,7 +14,13 @@ import {
   type SkinItem,
 } from './inventoryStore';
 
-/** Модалка «Инвентарь»: 3 колонки (Доски, Фигуры, Фоны) с покупкой за Мозги и мгновенным выбором. */
+const CATEGORY_ACCUSATIVE: Record<SkinCategory, string> = {
+  board: 'ДОСКУ',
+  pieces: 'НАБОР ФИГУР',
+  background: 'ФОН',
+};
+
+/** Модалка «Инвентарь»: 3 колонки (Доски, Фигуры, Фоны) + поп-ап «ВЫ УВЕРЕНЫ?» перед покупкой за Мозги. */
 export function InventoryModal() {
   const open = useInventoryStore((s) => s.open);
   const setOpen = useInventoryStore((s) => s.setOpen);
@@ -29,7 +35,9 @@ export function InventoryModal() {
   const setShopOpen = useBrainStore((s) => s.setShopOpen);
 
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmBuy, setConfirmBuy] = useState<{ category: SkinCategory; item: SkinItem } | null>(null);
   const titleId = useId();
+  const confirmTitleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -41,15 +49,33 @@ export function InventoryModal() {
 
   if (!open) return null;
 
-  const handleSelect = (category: SkinCategory, item: SkinItem) => {
+  const isOwned = (category: SkinCategory, id: string) =>
+    category === 'board'
+      ? ownedBoards.includes(id as typeof board)
+      : category === 'pieces'
+        ? ownedPieces.includes(id as typeof pieces)
+        : ownedBackgrounds.includes(id as typeof background);
+
+  const handleClickItem = (category: SkinCategory, item: SkinItem) => {
+    if (isOwned(category, item.id) || item.price === 0) {
+      buyAndEquip(category, item.id);
+      return;
+    }
+    setConfirmBuy({ category, item });
+  };
+
+  const handleConfirmPurchase = () => {
+    if (!confirmBuy) return;
+    const { category, item } = confirmBuy;
     const res = buyAndEquip(category, item.id);
+    setConfirmBuy(null);
     if (res === 'need_brains') {
       setNotice(`Не хватает мозгов (нужно ${item.price}, у вас ${brains}). Открываем магазин…`);
       window.setTimeout(() => {
         setNotice(null);
         setOpen(false);
         setShopOpen(true);
-      }, 900);
+      }, 950);
       return;
     }
     if (res === 'ok') {
@@ -75,14 +101,7 @@ export function InventoryModal() {
           const active = selectedId === item.id;
           return (
             <div key={item.id} className={`inv-item${active ? ' active' : ''}`} data-testid={`inv-${category}-${item.id}`}>
-              <img
-                className="inv-thumb"
-                src={item.previewImg}
-                alt=""
-                width={60}
-                height={60}
-                draggable={false}
-              />
+              <img className="inv-thumb" src={item.previewImg} alt="" width={54} height={54} draggable={false} />
               <div className="inv-meta">
                 <b className="inv-name">{item.name}</b>
                 {active ? (
@@ -90,11 +109,11 @@ export function InventoryModal() {
                     ✓ ВЫБРАНО
                   </button>
                 ) : owned ? (
-                  <button type="button" className="inv-btn choose" onClick={() => handleSelect(category, item)}>
+                  <button type="button" className="inv-btn choose" onClick={() => handleClickItem(category, item)}>
                     ВЫБРАТЬ
                   </button>
                 ) : (
-                  <button type="button" className="inv-btn buy" onClick={() => handleSelect(category, item)}>
+                  <button type="button" className="inv-btn buy" onClick={() => handleClickItem(category, item)}>
                     <img src="/assets/theme/monsters/brain-icon.png" alt="" width={16} height={16} draggable={false} />
                     {item.price}
                   </button>
@@ -108,50 +127,116 @@ export function InventoryModal() {
   );
 
   return createPortal(
-    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && setOpen(false)}>
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="modal meta-modal inv-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        data-testid="inventory-modal"
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            setOpen(false);
-          }
-          if (e.key === 'Tab') trapFocus(e, dialogRef.current);
-        }}
-      >
-        <div className="meta-ribbon" id={titleId}>
-          <span>ИНВЕНТАРЬ</span>
-        </div>
-        <button type="button" className="meta-close" aria-label="Закрыть" onClick={() => setOpen(false)}>
-          ✕
-        </button>
-
-        <p className="meta-sub">ВЫБЕРИ СТИЛЬ ДОСКИ, ФИГУР И ФОНА!</p>
-
-        {notice && (
-          <div className="shop-toast" role="status">
-            {notice}
-          </div>
-        )}
-
-        <div className="inv-grid">
-          {renderColumn('board', 'ДОСКИ', 'inv-col-board', BOARD_SKINS, board, ownedBoards)}
-          {renderColumn('pieces', 'ФИГУРЫ', 'inv-col-pieces', PIECE_SKINS, pieces, ownedPieces)}
-          {renderColumn('background', 'ФОНЫ', 'inv-col-bg', BG_SKINS, background, ownedBackgrounds)}
-        </div>
-
-        <div className="meta-foot">
-          <button type="button" className="btn primary meta-cta" onClick={() => setOpen(false)}>
-            СОХРАНИТЬ
+    <div
+      className="scrim modal-backdrop"
+      onPointerDown={(e) => {
+        if (e.target === e.currentTarget) {
+          if (confirmBuy) setConfirmBuy(null);
+          else setOpen(false);
+        }
+      }}
+    >
+      {confirmBuy ? (
+        <div
+          ref={dialogRef}
+          tabIndex={-1}
+          className="modal meta-modal buy-confirm-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={confirmTitleId}
+          data-testid="inventory-buy-confirm"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              setConfirmBuy(null);
+            }
+            if (e.key === 'Tab') trapFocus(e, dialogRef.current);
+          }}
+        >
+          <img
+            className="meta-header-img"
+            src="/assets/theme/monsters/header-confirm.png"
+            alt="Вы уверены?"
+            draggable={false}
+          />
+          <h2 className="visually-hidden" id={confirmTitleId}>
+            Вы уверены?
+          </h2>
+          <button type="button" className="meta-close" aria-label="Закрыть" onClick={() => setConfirmBuy(null)}>
+            ✕
           </button>
+
+          <p className="buy-confirm-q">
+            КУПИТЬ {CATEGORY_ACCUSATIVE[confirmBuy.category]} «{confirmBuy.item.name.toUpperCase()}»?
+          </p>
+
+          <div className="buy-confirm-card">
+            <img src={confirmBuy.item.previewImg} alt="" width={128} height={128} draggable={false} />
+            <b className="buy-confirm-name">{confirmBuy.item.name}</b>
+            <span className="buy-confirm-price">
+              <img src="/assets/theme/monsters/brain-icon.png" alt="" width={22} height={22} draggable={false} />
+              {confirmBuy.item.price}
+            </span>
+          </div>
+
+          <div className="buy-confirm-acts">
+            <button type="button" className="btn buy-yes-btn" onClick={handleConfirmPurchase}>
+              ✓ ДА
+            </button>
+            <button type="button" className="btn buy-no-btn" onClick={() => setConfirmBuy(null)}>
+              ✕ НЕТ
+            </button>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div
+          ref={dialogRef}
+          tabIndex={-1}
+          className="modal meta-modal inv-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          data-testid="inventory-modal"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              setOpen(false);
+            }
+            if (e.key === 'Tab') trapFocus(e, dialogRef.current);
+          }}
+        >
+          <img
+            className="meta-header-img"
+            src="/assets/theme/monsters/header-inventory.png"
+            alt="Инвентарь"
+            draggable={false}
+          />
+          <h2 className="visually-hidden" id={titleId}>
+            Инвентарь
+          </h2>
+          <button type="button" className="meta-close" aria-label="Закрыть" onClick={() => setOpen(false)}>
+            ✕
+          </button>
+
+          {notice && (
+            <div className="shop-toast" role="status">
+              {notice}
+            </div>
+          )}
+
+          <div className="inv-grid">
+            {renderColumn('board', 'ДОСКИ', 'inv-col-board', BOARD_SKINS, board, ownedBoards)}
+            {renderColumn('pieces', 'ФИГУРЫ', 'inv-col-pieces', PIECE_SKINS, pieces, ownedPieces)}
+            {renderColumn('background', 'ФОНЫ', 'inv-col-bg', BG_SKINS, background, ownedBackgrounds)}
+          </div>
+
+          <div className="meta-foot inv-foot">
+            <button type="button" className="btn primary meta-cta" onClick={() => setOpen(false)}>
+              СОХРАНИТЬ
+            </button>
+          </div>
+        </div>
+      )}
     </div>,
     document.body,
   );

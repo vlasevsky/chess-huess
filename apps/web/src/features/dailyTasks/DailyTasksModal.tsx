@@ -55,20 +55,26 @@ export function DailyTasksModal() {
           if (e.key === 'Tab') trapFocus(e, dialogRef.current);
         }}
       >
-        <div className="meta-ribbon" id={titleId}>
-          <span>ЕЖЕДНЕВНАЯ ЗАДАЧА</span>
-        </div>
+        <img
+          className="meta-header-img"
+          src="/assets/theme/monsters/header-tasks.png"
+          alt="Ежедневная задача"
+          draggable={false}
+        />
+        <h2 className="visually-hidden" id={titleId}>
+          Ежедневная задача
+        </h2>
         <button type="button" className="meta-close" aria-label="Закрыть" onClick={() => setOpen(false)}>
           ✕
         </button>
 
-        <p className="meta-sub">
-          {solved
-            ? 'ЗАДАЧА ДНЯ УЖЕ РЕШЕНА! ЗАХОДИ ЗАВТРА В 00:00.'
-            : chosenDifficulty
-              ? 'ТЫ ВЫБРАЛ ЗАДАЧУ НА СЕГОДНЯ — ПРОДОЛЖАЙ И ЗАБИРАЙ МОЗГИ!'
-              : 'ВЫБЕРИ ОДНУ СЛОЖНОСТЬ НА СЕГОДНЯ И НАЧНИ ИГРУ!'}
-        </p>
+        {(solved || chosenDifficulty) && (
+          <p className="meta-sub">
+            {solved
+              ? 'ЗАДАЧА ДНЯ УЖЕ РЕШЕНА! ЗАХОДИ ЗАВТРА В 00:00.'
+              : 'ТЫ ВЫБРАЛ ЗАДАЧУ НА СЕГОДНЯ — ПРОДОЛЖАЙ И ЗАБИРАЙ МОЗГИ!'}
+          </p>
+        )}
 
         <div className="tasks-grid">
           {TASK_DIFFICULTIES.map((d) => {

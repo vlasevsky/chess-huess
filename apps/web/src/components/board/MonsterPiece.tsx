@@ -1,6 +1,7 @@
 'use client';
 
 import type { CSSProperties } from 'react';
+import { useInventoryStore } from '@/features/inventory/inventoryStore';
 import type { PieceColor, PieceKind } from './game/boardState';
 
 export type PieceAnimState = 'idle' | 'selected' | 'threatened' | 'triumph' | 'excited' | 'check' | 'mate' | 'vanishing';
@@ -34,14 +35,31 @@ export function MonsterPiece({
   const blinkDuration = 4.6 + (h % 5) * 0.65; // 4.6s .. 7.2s
   const pawnMood = h % 4;
 
+  const pieceSkin = useInventoryStore((s) => s.pieces);
   const isW = color === 'w';
-  const fill = isW ? '#FFFFFF' : '#7B52DC';
-  const shade = isW ? '#DCEFF8' : '#5833B5';
-  const hi = isW ? '#FFFFFF' : '#A685F6';
+  const palette =
+    pieceSkin === 'workers'
+      ? isW
+        ? { fill: '#D9F99D', shade: '#A3E635', hi: '#F7FEE7', accent: '#F59E0B' }
+        : { fill: '#FB923C', shade: '#EA580C', hi: '#FED7AA', accent: '#3B82F6' }
+      : pieceSkin === 'slimes'
+        ? isW
+          ? { fill: '#99F6E4', shade: '#2DD4BF', hi: '#F0FDFA', accent: '#06B6D4' }
+          : { fill: '#D8B4FE', shade: '#9333EA', hi: '#FAF5FF', accent: '#F472B6' }
+        : pieceSkin === 'dino'
+          ? isW
+            ? { fill: '#86EFAC', shade: '#22C55E', hi: '#DCFCE7', accent: '#FACC15' }
+            : { fill: '#38BDF8', shade: '#0284C7', hi: '#E0F2FE', accent: '#FB7185' }
+          : isW
+            ? { fill: '#FFFFFF', shade: '#DCEFF8', hi: '#FFFFFF', accent: '#F8C63D' }
+            : { fill: '#7B52DC', shade: '#5833B5', hi: '#A685F6', accent: '#43D4EC' };
+  const fill = palette.fill;
+  const shade = palette.shade;
+  const hi = palette.hi;
   const stroke = '#232B3D';
   const eyeWhite = '#FFFFFF';
   const pupil = '#1F2638';
-  const accent = isW ? '#F8C63D' : '#43D4EC';
+  const accent = palette.accent;
   const panicking = state === 'check' || state === 'vanishing';
   const threatened = state === 'threatened';
   const triumph = state === 'triumph';
@@ -243,6 +261,25 @@ export function MonsterPiece({
               <path d="M41,65 Q50,71 59,65" fill="none" stroke={stroke} strokeWidth="2.8" strokeLinecap="round" />
             )}
           </>
+        )}
+        {/* Аксессуар скина фигур: каска Работяг / пузырьки Слаймов / гребень Дино */}
+        {pieceSkin === 'workers' && (
+          <g className="mp-skin-hat" aria-hidden>
+            <path d="M31,24 C31,11 69,11 69,24 Z" fill="#FACC15" stroke={stroke} strokeWidth="2.8" strokeLinejoin="round" />
+            <rect x="26" y="22" width="48" height="6" rx="3" fill="#EAB308" stroke={stroke} strokeWidth="2.6" />
+          </g>
+        )}
+        {pieceSkin === 'slimes' && (
+          <g className="mp-skin-slime" aria-hidden>
+            <circle cx="33" cy="64" r="3.5" fill="#FFFFFF" opacity="0.72" />
+            <circle cx="67" cy="70" r="2.6" fill="#FFFFFF" opacity="0.65" />
+            <circle cx="38" cy="74" r="2" fill="#FFFFFF" opacity="0.6" />
+          </g>
+        )}
+        {pieceSkin === 'dino' && (
+          <g className="mp-skin-dino" aria-hidden>
+            <path d="M22,42 L13,47 L22,52 Z M20,56 L11,61 L20,66 Z" fill={accent} stroke={stroke} strokeWidth="2.4" strokeLinejoin="round" />
+          </g>
         )}
       </g>
 

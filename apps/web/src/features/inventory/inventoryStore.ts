@@ -136,7 +136,18 @@ export const useInventoryStore = create<InventoryState>()(
     }),
     {
       name: INVENTORY_KEY,
-      version: 1,
+      version: 2,
+      migrate: (persisted) => {
+        const s = (persisted as Partial<InventoryState>) ?? {};
+        return {
+          board: s.board ?? 'cyan',
+          pieces: s.pieces ?? 'fluffy',
+          background: s.background ?? 'light',
+          ownedBoards: Array.isArray(s.ownedBoards) && s.ownedBoards.length ? s.ownedBoards : ['cyan'],
+          ownedPieces: Array.isArray(s.ownedPieces) && s.ownedPieces.length ? s.ownedPieces : ['fluffy'],
+          ownedBackgrounds: Array.isArray(s.ownedBackgrounds) && s.ownedBackgrounds.length ? s.ownedBackgrounds : ['light'],
+        };
+      },
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({
         board: s.board,
