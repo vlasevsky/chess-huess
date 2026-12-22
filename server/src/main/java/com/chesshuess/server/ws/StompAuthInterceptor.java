@@ -3,7 +3,10 @@ package com.chesshuess.server.ws;
 import com.chesshuess.server.api.dto.GameEventDto;
 import com.chesshuess.server.domain.Game;
 import com.chesshuess.server.repository.GameRepository;
+import com.chesshuess.server.repository.UserRepository;
 import com.chesshuess.server.service.GameEvents;
+import com.chesshuess.server.service.OnlinePlayers;
+import com.chesshuess.server.service.PlayerEvents;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
@@ -30,7 +33,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * CONNECT — проверка JWT из заголовка Authorization; SUBSCRIBE — только участник партии
- * и только на /topic/games/{id}; SEND принимается только как сигнал активности
+ * на /topic/games/{id} или сам игрок с аккаунтом на свой /topic/players/{id}; SEND принимается только как сигнал активности
  * {@code /app/games/{id}/activity} и до брокера не доходит (остальные SEND молча отбрасываются,
  * ходы идут через REST). После обработки брокером сообщает {@link PresenceTracker} о подписках,
  * чтобы новый подписчик сам получил событие presence.
@@ -39,6 +42,7 @@ import org.springframework.stereotype.Component;
 public class StompAuthInterceptor implements ExecutorChannelInterceptor {
 
     private static final Pattern GAME_TOPIC = Pattern.compile("^/topic/games/([0-9a-fA-F-]{36})$");
+    private static final String PLAYER_HEADER = "chess.playerId";
     private static final Pattern ACTIVITY = Pattern.compile("^/app/games/([0-9a-fA-F-]{36})/activity$");
     private static final Pattern REACTION = Pattern.compile("^/app/games/([0-9a-fA-F-]{36})/reaction$");
     private static final Set<String> REACTION_CODES = Set.of("gl", "nice", "sorry", "noob", "gg");
@@ -46,16 +50,21 @@ public class StompAuthInterceptor implements ExecutorChannelInterceptor {
 
     private final JwtDecoder jwt;
     private final GameRepository games;
+    private final UserRepository users;
     private final PresenceTracker presence;
+    private final OnlinePlayers onlinePlayers;
     private final GameEvents events;
     private final ObjectMapper json;
     private final ConcurrentHashMap<String, Long> lastReactionAt = new ConcurrentHashMap<>();
 
-    public StompAuthInterceptor(JwtDecoder jwt, GameRepository games, PresenceTracker presence,
+    public StompAuthInterceptor(JwtDecoder jwt, GameRepository games, UserRepository users,
+                                PresenceTracker presence, OnlinePlayers onlinePlayers,
                                 @Lazy GameEvents events, ObjectMapper json) {
         this.jwt = jwt;
         this.games = games;
+        this.users = users;
         this.presence = presence;
+        this.onlinePlayers = onlinePlayers;
         this.events = events;
         this.json = json;
     }
@@ -77,6 +86,13 @@ public class StompAuthInterceptor implements ExecutorChannelInterceptor {
             case CONNECT -> acc.setUser(new UserPrincipal(authenticate(acc)));
             case SUBSCRIBE -> {
                 UUID userId = userId(acc);
+                if (PlayerEvents.topic(userId).equals(acc.getDestination())) {
+                    if (users.findById(userId).filter(u -> !u.isGuest()).isEmpty()) {
+                        throw new MessageDeliveryException("forbidden");
+                    }
+                    acc.setHeader(PLAYER_HEADER, userId);
+                    return message;
+                }
                 Game g = gameFromTopic(acc.getDestination())
                         .filter(x -> x.colorOf(userId) != null)
                         .orElseThrow(() -> new MessageDeliveryException("not_found"));
@@ -105,6 +121,10 @@ public class StompAuthInterceptor implements ExecutorChannelInterceptor {
             return;
         }
         if (acc.getCommand() == StompCommand.SUBSCRIBE) {
+            if (acc.getHeader(PLAYER_HEADER) instanceof UUID playerId) {
+                onlinePlayers.subscribed(acc.getSessionId(), acc.getSubscriptionId(), playerId);
+                return;
+            }
             Object game = acc.getHeader(PresenceTracker.GAME_HEADER);
             Object color = acc.getHeader(PresenceTracker.COLOR_HEADER);
             if (game instanceof UUID gameId && color instanceof String c) {
@@ -112,6 +132,7 @@ public class StompAuthInterceptor implements ExecutorChannelInterceptor {
             }
         } else if (acc.getCommand() == StompCommand.UNSUBSCRIBE) {
             presence.unsubscribed(acc.getSessionId(), acc.getSubscriptionId());
+            onlinePlayers.unsubscribed(acc.getSessionId(), acc.getSubscriptionId());
         }
     }
 

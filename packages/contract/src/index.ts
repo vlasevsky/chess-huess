@@ -1,12 +1,12 @@
 /**
- * Общие типы проекта. Источник истины — docs/contract.md (v0.9), §1–4.
+ * Общие типы проекта. Источник истины — docs/contract.md (v0.10), §1–4.
  * Любое изменение — отдельным PR с префиксом `contract:` (см. AGENTS.md).
  *
  * Перечисления заданы как `as const`-массивы: из них выводятся типы,
  * а сами массивы пригодны для рантайм-проверок (валидация ответов API, UI-списки).
  */
 
-export const CONTRACT_VERSION = '0.9' as const;
+export const CONTRACT_VERSION = '0.10' as const;
 
 // ───────────────────────── §1. Базовые типы ─────────────────────────
 
@@ -281,6 +281,16 @@ export const API_ERROR_CODES = [
   'google_unavailable',
   /** HTTP 429 с заголовком `Retry-After` (секунды). */
   'too_many_requests',
+  /** Друзья: заявки нет (отозвана, отклонена или её не было). */
+  'no_request',
+  /** Игрок не принимает заявки в друзья. */
+  'requests_closed',
+  /** Предел друзей или неотвеченных своих заявок. */
+  'friend_limit',
+  /** Вызвать на партию можно только друга. */
+  'not_friends',
+  /** Между игроками уже есть вызов, мой или встречный. */
+  'challenge_exists',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -449,6 +459,72 @@ export interface PlayerStats {
   online: ScoreLine;
   vsAi: ScoreLine;
 }
+
+/** Кто этот игрок мне: `outgoing` — я отправил заявку, `incoming` — он мне, `blocked` — я его заблокировал. */
+export const FRIEND_RELATIONS = ['self', 'none', 'friend', 'incoming', 'outgoing', 'blocked'] as const;
+export type FriendRelation = (typeof FRIEND_RELATIONS)[number];
+export const FRIEND_ACTIONS = ['request', 'accept', 'decline', 'cancel', 'remove', 'block', 'unblock'] as const;
+export type FriendAction = (typeof FRIEND_ACTIONS)[number];
+export const CHALLENGE_ACTIONS = ['accept', 'decline', 'cancel'] as const;
+export type ChallengeAction = (typeof CHALLENGE_ACTIONS)[number];
+export const CHALLENGE_CLOSE_REASONS = ['accepted', 'declined', 'cancelled', 'expired'] as const;
+export type ChallengeCloseReason = (typeof CHALLENGE_CLOSE_REASONS)[number];
+/** Сколько действует вызов на партию. */
+export const CHALLENGE_TTL_MS = 5 * 60_000;
+export const PLAYER_SEARCH_MIN_LENGTH = 3;
+
+export interface PlayerCard {
+  player: PlayerInfo;
+  relation: FriendRelation;
+}
+export interface PublicProfile extends PlayerCard {
+  /** Принимает заявки в друзья. */
+  requestsOpen: boolean;
+  /** `null` — игрок скрыл историю и счёт. */
+  stats: PlayerStats | null;
+}
+export interface Friend {
+  player: PlayerInfo;
+  online: boolean;
+  since: ISODate;
+}
+export interface FriendRequest {
+  player: PlayerInfo;
+  createdAt: ISODate;
+}
+export interface Challenge {
+  id: UUID;
+  from: PlayerInfo;
+  to: PlayerInfo;
+  /** Цвет вызвавшего. */
+  color: Color | 'random';
+  timeControl: TimeControl | null;
+  createdAt: ISODate;
+  expiresAt: ISODate;
+}
+export interface FriendsState {
+  friends: Friend[];
+  incoming: FriendRequest[];
+  outgoing: FriendRequest[];
+  blocked: PlayerInfo[];
+  /** И мои, и мне; только действующие. */
+  challenges: Challenge[];
+}
+export interface CreateChallengeRequest {
+  playerId: UUID;
+  color: Color | 'random';
+  timeControl: TimeControl | null;
+}
+
+export const HISTORY_VISIBILITIES = ['all', 'friends', 'nobody'] as const;
+export type HistoryVisibility = (typeof HISTORY_VISIBILITIES)[number];
+export const FRIEND_REQUEST_POLICIES = ['all', 'nobody'] as const;
+export type FriendRequestPolicy = (typeof FRIEND_REQUEST_POLICIES)[number];
+export interface PrivacySettings {
+  history: HistoryVisibility;
+  friendRequests: FriendRequestPolicy;
+}
+
 export interface Page<T> {
   items: T[];
   nextCursor: string | null;
@@ -502,6 +578,36 @@ export interface ApiEndpoints {
   'GET /games/{id}': { req: void; res: GameWithMoves; errors: 'not_found' };
   'GET /me/games': { req: ListGamesQuery; res: Page<Game>; errors: 'invalid_params' };
   'GET /me/stats': { req: void; res: PlayerStats; errors: never };
+  'GET /players': {
+    req: { q: string };
+    res: { items: PlayerCard[] };
+    errors: 'invalid_params' | 'forbidden' | 'too_many_requests';
+  };
+  'GET /players/{id}': { req: void; res: PublicProfile; errors: 'not_found' };
+  'GET /players/{id}/games': {
+    req: ListGamesQuery;
+    res: Page<Game>;
+    errors: 'not_found' | 'forbidden' | 'invalid_params';
+  };
+  'GET /me/friends': { req: void; res: FriendsState; errors: 'forbidden' };
+  'POST /me/friends/{playerId}': {
+    req: { action: FriendAction };
+    res: FriendsState;
+    errors: 'not_found' | 'forbidden' | 'no_request' | 'requests_closed' | 'friend_limit' | 'too_many_requests';
+  };
+  'POST /me/challenges': {
+    req: CreateChallengeRequest;
+    res: Challenge;
+    errors: 'not_friends' | 'challenge_exists' | 'invalid_params' | 'forbidden' | 'too_many_requests';
+  };
+  'POST /me/challenges/{id}': {
+    req: { action: ChallengeAction };
+    res: { gameId: UUID | null };
+    errors: 'not_found' | 'forbidden';
+  };
+  'GET /me/privacy': { req: void; res: PrivacySettings; errors: 'forbidden' };
+  'PATCH /me/privacy': { req: Partial<PrivacySettings>; res: PrivacySettings; errors: 'invalid_params' | 'forbidden' };
+  'DELETE /me': { req: void; res: void; errors: 'forbidden' };
   /** Оба зарезервированы на v1.0.5+: в v1.0 сервер их не реализует (разбор считается у каждого клиента). */
   'PUT /games/{id}/analysis': { req: Analysis; res: Analysis; errors: 'not_found' };
   'GET /games/{id}/analysis': { req: void; res: Analysis; errors: 'not_found' };
@@ -555,3 +661,17 @@ export type GameEvent = (
 ) & { serverNow: ISODate };
 
 export type GameEventType = GameEvent['type'];
+
+/** Личный канал игрока: подписаться может только он сам и только с аккаунтом. */
+export const playerTopic = (playerId: UUID): string => `/topic/players/${playerId}`;
+/** Страница игрока, она же ссылка «добавь меня». */
+export const playerPath = (playerId: UUID): string => `/player/${playerId}`;
+
+export type PlayerEvent = (
+  /** Изменились друзья, заявки, блокировки или вызовы: перечитать `GET /me/friends`. */
+  | { type: 'friends_changed' }
+  | { type: 'friend_online'; playerId: UUID; online: boolean }
+  /** Уходит обоим; `playerId` — второй игрок, `gameId` — только у `accepted`. */
+  | { type: 'challenge_closed'; challengeId: UUID; playerId: UUID; reason: ChallengeCloseReason; gameId: UUID | null }
+) & { serverNow: ISODate };
+export type PlayerEventType = PlayerEvent['type'];

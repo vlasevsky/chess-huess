@@ -22,7 +22,7 @@ apps/web ──uses──> packages/chess-core ──> chess.js, Stockfish WASM 
 
 ## Веб (`apps/web/src`)
 - `app/` — маршруты Next.js.
-- `features/<feature>/` — экран + стор + API фичи: `home`, `online`, `ai`, `local`, `profile`, `settings`, `about`, общий `game` (превращение, предходы: логика `premove.ts`, связка с доской `premoveBoard.ts`); позже `review`.
+- `features/<feature>/` — экран + стор + API фичи: `home`, `online`, `friends`, `ai`, `local`, `profile`, `settings`, `about`, общий `game` (превращение, предходы: логика `premove.ts`, связка с доской `premoveBoard.ts`); позже `review`.
 - `components/layout/` — `AppShell`, одна раскладка всех экранов: слева сцена (фон, доска, плашки, оверлей итога, баннер), справа панель.
 - `components/game/`, `components/profile/`, `components/ui/` — общие элементы партии (`Match`, плашки, часы, список ходов, итог), кнопки партии, меню превращения, аватар и модалка профиля, иконки.
 - `styles/tokens.css` — дизайн-токены темы (ведёт UX/UI); `app/globals.css` — стили на токенах.

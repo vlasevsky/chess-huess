@@ -1,4 +1,4 @@
-import type { PlayerStats, UUID } from '@chess/contract';
+import type { Game, ListGamesQuery, Page, PlayerStats, UUID } from '@chess/contract';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useSession } from '@/features/account/useSession';
 import { api } from '@/features/online/api';
@@ -39,6 +39,15 @@ export interface History {
 
 const NONE: ReadonlySet<string> = new Set();
 
+/** Откуда брать партии и счёт: свои или другого игрока. */
+interface Source {
+  list: (query: ListGamesQuery) => Promise<Page<Game>>;
+  stats: () => Promise<PlayerStats>;
+  /** Свои: в браузере могут лежать копии этих партий. */
+  own: boolean;
+}
+const OWN: Source = { list: api.listGames, stats: api.stats, own: true };
+
 const queryOf = (f: HistoryFilter) => ({
   mode: f.mode === 'all' ? undefined : f.mode,
   result: f.result === 'all' ? undefined : f.result,
@@ -50,7 +59,7 @@ export function useHistory(filter: HistoryFilter): History {
   const account = session.status === 'account' ? session.profile.id : null;
   const local = useSyncExternalStore(subscribeHistory, getHistorySnapshot, getServerHistorySnapshot);
   const transfer = useTransfer((s) => s.status);
-  const server = useServerHistory(account, filter, transfer === 'running');
+  const server = useServerHistory(account, filter, OWN, transfer === 'running');
 
   return useMemo(() => {
     if (!account) {
@@ -88,7 +97,21 @@ export function useHistory(filter: HistoryFilter): History {
   }, [account, local, filter, server, transfer]);
 }
 
-function useServerHistory(account: UUID | null, filter: HistoryFilter, transferring: boolean) {
+/** История другого игрока; `null` — ещё неизвестно, показывает ли он её. */
+export function usePlayerHistory(playerId: UUID | null, stats: PlayerStats | null, filter: HistoryFilter) {
+  const source = useMemo<Source>(
+    () => ({
+      list: (query) => api.playerGames(playerId ?? '', query),
+      stats: () => Promise.resolve(stats ?? EMPTY_STATS),
+      own: false,
+    }),
+    [playerId, stats],
+  );
+  const { items, ...rest } = useServerHistory(playerId, filter, source, false);
+  return { ...rest, entries: items };
+}
+
+function useServerHistory(account: UUID | null, filter: HistoryFilter, source: Source, transferring: boolean) {
   const key = `${account}|${filter.mode}|${filter.result}`;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [stats, setStats] = useState<{ account: UUID; value: PlayerStats; sent: ReadonlySet<string> } | null>(null);
@@ -102,8 +125,8 @@ function useServerHistory(account: UUID | null, filter: HistoryFilter, transferr
     latest.current = key;
     if (!account || transferring) return;
     let stale = false;
-    const sent = new Set(readHistory().filter((e) => e.sent && e.owner === account).map((e) => e.id));
-    Promise.all([api.listGames(queryOf(filter)), api.stats()]).then(
+    const sent = new Set(source.own ? readHistory().filter((e) => e.sent && e.owner === account).map((e) => e.id) : []);
+    Promise.all([source.list(queryOf(filter)), source.stats()]).then(
       ([page, value]) => {
         if (stale) return;
         setLoaded({ key, items: page.items.map((g) => fromGame(g, account)), cursor: page.nextCursor });
@@ -122,7 +145,7 @@ function useServerHistory(account: UUID | null, filter: HistoryFilter, transferr
     return () => {
       stale = true;
     };
-  }, [account, filter, key, transferring, attempt]);
+  }, [account, filter, key, source, transferring, attempt]);
 
   const current = loaded?.key === key ? loaded : null;
   const cursor = current?.cursor ?? null;
@@ -130,7 +153,7 @@ function useServerHistory(account: UUID | null, filter: HistoryFilter, transferr
   const loadMore = useCallback(() => {
     if (!account || !cursor) return;
     setMore('loading');
-    api.listGames({ ...queryOf(filter), cursor }).then(
+    source.list({ ...queryOf(filter), cursor }).then(
       (page) => {
         if (latest.current !== key) return;
         setLoaded((l) => {
@@ -146,7 +169,7 @@ function useServerHistory(account: UUID | null, filter: HistoryFilter, transferr
         setMore('error');
       },
     );
-  }, [account, cursor, filter, key]);
+  }, [account, cursor, filter, key, source]);
 
   const retry = useCallback(() => {
     setFailed(null);

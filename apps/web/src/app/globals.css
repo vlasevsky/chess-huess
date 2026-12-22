@@ -2646,3 +2646,119 @@ h3.label { margin-top: 0; }
 .hist-transfer > * { flex: none; }
 .hist-more { display: flex; justify-content: center; padding: 6px 0; font-size: 14px; color: var(--fg-muted); }
 .hist-more > span { display: inline-flex; align-items: center; gap: 10px; }
+
+/* ════════ Друзья и вызовы (CHE-151) ════════ */
+/* Четыре кнопки в шапке: сжиматься может только название. */
+.panel-head { gap: 8px; }
+.panel-head .brand { min-width: 0; white-space: nowrap; }
+.head-actions { flex: none; gap: 5px; }
+.head-actions > * { flex: none; }
+@media (max-width: 1360px) { .panel-head .brand { gap: 6px; font-size: 18px; } }
+button.back { border: 0; background: none; cursor: pointer; }
+.player-who p:has(.fr-status) { justify-content: flex-start; }
+.friends-link { position: relative; }
+.badge-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--color-danger-text);
+  border: 1.5px solid #ffffff;
+  color: #ffffff;
+  font: 800 11px/1 var(--font-ui);
+  font-variant-numeric: var(--num);
+}
+
+.fr-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 10px;
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  border: 1.5px solid #d2e0ec;
+}
+.fr-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; border-radius: var(--radius-s); }
+.fr-who:hover b { color: var(--gold-lo); }
+.fr-who .avatar { flex: none; width: 44px; height: 44px; }
+.fr-row.ask { flex-wrap: wrap; }
+.fr-row.ask .fr-who { flex-basis: 100%; }
+.fr-row.ask .fr-acts { flex: 1; }
+.fr-row.ask .fr-acts .btn { flex: 1; }
+.fr-row.ask .fr-acts .err { max-width: none; text-align: left; }
+/* Главная кнопка строки: золото как у .btn.primary, но без полос и размера на всю панель. */
+.btn.fr-yes:not(.primary):not(.danger):not(.ghost):not(:disabled) {
+  border: 2px solid #232b3d;
+  background: linear-gradient(180deg, #ffe366 0%, #f8c63d 100%);
+  box-shadow: 0 2px 0 #232b3d;
+}
+.btn.fr-yes:not(.primary):hover:not(:disabled) { background: linear-gradient(180deg, #ffeb7a 0%, #ffd04f 100%); }
+.fr-status { display: inline-flex; align-items: center; gap: 6px; }
+.fr-status .presence:not(.online) { background: #b4c4d2; }
+.fr-acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.fr-acts .btn { min-height: 38px; padding: 6px 12px; font-size: 15px; }
+.fr-acts .err { flex-basis: 100%; margin: 0; max-width: 170px; font-size: 13px; text-align: right; }
+.fr-acts.full { flex-direction: column; flex-wrap: nowrap; gap: 10px; }
+.fr-acts.full .btn { min-height: 48px; font-size: 18px; }
+.fr-acts.full .err { max-width: none; text-align: center; }
+.fr-skels { display: flex; flex-direction: column; gap: 8px; }
+.fr-skels .fr-row { min-height: 62px; }
+.fr-login { text-align: center; }
+.fr-sent { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font-size: 15px; }
+.fr-sent svg { flex: none; color: var(--ok); }
+
+/* Уведомления стоят в потоке панели и видны поверх карточки итога. */
+.fr-notices { position: relative; z-index: 11; flex: none; display: flex; flex-direction: column; }
+.fr-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  background: var(--surface-3);
+  border-bottom: 1.5px solid rgba(35, 43, 61, 0.12);
+  animation: fr-in var(--t-base) var(--ease-out);
+}
+.fr-notice.in { background: linear-gradient(180deg, #fff9e0 0%, #fff3c4 100%); }
+.fr-notice.closed { background: var(--surface-2); }
+.fr-notice .avatar { flex: none; width: 44px; height: 44px; }
+.fr-notice-main { flex: 1; min-width: 0; }
+.fr-notice-main b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+.fr-notice p { margin: 2px 0 0; font-size: 14px; color: var(--fg-muted); }
+.fr-left { margin-left: 8px; font-weight: 700; font-variant-numeric: var(--num); color: var(--fg); }
+.fr-notice .btn { min-height: 38px; padding: 6px 14px; font-size: 15px; }
+.fr-notice > .row { flex-basis: 100%; }
+.about-shell .fr-notice > .row { flex: none; }
+.fr-notice > .fr-notice-note, .fr-notice > .err { flex-basis: 100%; margin: 0; }
+.about-shell .fr-notice { border-radius: var(--radius-m); border: 1.5px solid #d2e0ec; }
+@keyframes fr-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .fr-notice { animation: none; } }
+
+/* ════════ Кабинет игрока (CHE-155) ════════ */
+.profile-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: -4px 0 2px; border-bottom: 1.5px solid #d2e0ec; }
+.profile-tabs a {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  margin-bottom: -1.5px;
+  border-bottom: 3px solid transparent;
+  color: var(--fg-muted);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: color var(--t-fast);
+}
+.profile-tabs a:hover { color: var(--fg); }
+.profile-tabs a[aria-current] { color: var(--fg); border-bottom-color: var(--gold); }
+.segment.two { grid-template-columns: 1fr 1fr; }
+.priv-note { display: flex; align-items: center; gap: 5px; margin: -4px 0 0; }
+.priv-note svg { flex: none; color: var(--ok); }
+.acc-more { align-self: flex-start; }
+.del-list { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: var(--radius-m); background: var(--surface-2); border: 1.5px solid #d2e0ec; }
+.del-list ul { margin: 4px 0 0; padding-left: 20px; color: var(--fg-muted); font-size: 15px; }
+.del-list p { margin: 0; font-size: 15px; }

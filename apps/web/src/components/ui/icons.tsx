@@ -57,6 +57,22 @@ export const DuoIcon = ({ size = 26 }: P) => (
     <path d="M2 20.5h20" />
   </Svg>
 );
+/** Друзья: двое рядом. */
+export const FriendsIcon = ({ size = 18 }: P) => (
+  <Svg size={size} width={2}>
+    <circle cx="9" cy="8" r="3.4" />
+    <path d="M2.8 19.5c.5-3.4 3-5.3 6.2-5.3s5.7 1.9 6.2 5.3" />
+    <path d="M15.5 4.9a3.4 3.4 0 0 1 0 6.2" />
+    <path d="M17.8 14.6c1.9.7 3.1 2.4 3.4 4.9" />
+  </Svg>
+);
+export const AddFriendIcon = ({ size = 18 }: P) => (
+  <Svg size={size} width={2}>
+    <circle cx="10" cy="8" r="3.4" />
+    <path d="M3.8 19.5c.5-3.4 3-5.3 6.2-5.3 1.5 0 2.8.4 3.9 1.2" />
+    <path d="M18.5 13.5v7M15 17h7" />
+  </Svg>
+);
 export const CopyIcon = ({ size = 18 }: P) => (
   <Svg size={size} width={2}>
     <rect x="9" y="9" width="11" height="11" rx="2" />

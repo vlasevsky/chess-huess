@@ -49,4 +49,11 @@ public record GameDto(
                 g.getClockWMs() == null ? null : new ClockDto(g.getClockWMs(), g.getClockBMs()),
                 g.getClockRunningSince(), g.getCreatedAt(), g.getUpdatedAt(), g.getFinishedAt());
     }
+
+    /** Партия в чужой истории (contract §3 «Чужой профиль и приватность»): без кода приглашения. */
+    public GameDto withoutInviteCode() {
+        return new GameDto(id, mode, status, whiteId, blackId, white, black, aiLevel, timeControl, initialFen,
+                currentFen, pgn, result, endReason, null, drawOfferBy, takebackOfferBy, rematchOfferBy,
+                rematchDeclined, rematchGameId, clock, clockRunningSince, createdAt, updatedAt, finishedAt);
+    }
 }

@@ -4,6 +4,8 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BoardBackground } from '@/components/board/BoardBackground';
 import { PanelPeekingMonster } from '@/components/board/PeekingMonsters';
+import { FriendNotices } from '@/components/friends/FriendNotices';
+import { FriendsLink } from '@/components/friends/FriendsLink';
 import { GuestBadge } from '@/components/profile/GuestBadge';
 import { useSettings } from '@/features/settings/settingsStore';
 import { BrainCounter } from '@/features/shop/BrainShopModal';
@@ -58,6 +60,7 @@ export function AppShell({
       <aside className="panel" aria-label={panelLabel}>
         <PanelPeekingMonster />
         <PanelHead />
+        <FriendNotices />
         {panel}
         {overlay && <div className="panel-over-layer">{overlay}</div>}
       </aside>
@@ -75,6 +78,7 @@ export function PanelHead() {
         Chess-Huess
       </Link>
       <div className="head-actions">
+        <FriendsLink />
         <Link className="sound-btn" href="/profile" aria-label="История и статистика" title="История и статистика">
           <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <circle cx="12" cy="12" r="9" />

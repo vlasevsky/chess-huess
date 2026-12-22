@@ -124,6 +124,17 @@ export function playChessSound(kind: ChessSoundKind): void {
   }
 }
 
+/** Друг зовёт на партию: «тук-тук-динь». */
+export function playChallengeSound(): void {
+  if (!useSettings.getState().sound) return;
+  const ctx = getContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  playBouncyTone(ctx, now, [440, 660, 554], 0.1, 0.18, 'triangle', 0);
+  playBouncyTone(ctx, now, [554, 830, 659], 0.1, 0.18, 'triangle', 0.13);
+  playBouncyTone(ctx, now, [880, 1109], 0.28, 0.16, 'sine', 0.27);
+}
+
 /** Игривый звук «дзинь-дзинь!» при получении мозгов в магазине. */
 export function playCoinSound(): void {
   if (!useSettings.getState().sound) return;

@@ -13,7 +13,7 @@ import { ReviewBoardLayer, ReviewPanel } from '@/features/review/Review';
 import { useReviewStore } from '@/features/review/reviewStore';
 import type { HistoryEntry } from './historyStore';
 
-function useHistoryReviewPlates(entry: HistoryEntry) {
+function useHistoryReviewPlates(entry: HistoryEntry, own: boolean) {
   const fen = useReviewFen(entry.initialFen);
   const material = useMaterial(fen, entry.initialFen);
   const oppColor: Color = entry.me === 'w' ? 'b' : 'w';
@@ -40,7 +40,7 @@ function useHistoryReviewPlates(entry: HistoryEntry) {
         avatar={myAvatar}
         aiLevel={myAiLevel}
         name={mine.name}
-        tag="вы"
+        tag={own ? 'вы' : undefined}
         active={false}
         color={entry.me}
         material={material}
@@ -51,7 +51,7 @@ function useHistoryReviewPlates(entry: HistoryEntry) {
 }
 
 /** Разбор партии из истории на той же доске. */
-export function HistoryReview({ entry, onBack }: { entry: HistoryEntry; onBack: () => void }) {
+export function HistoryReview({ entry, own = true, onBack }: { entry: HistoryEntry; /** `false` — партия из чужого профиля. */ own?: boolean; onBack: () => void }) {
   useReviewScene();
 
   useEffect(() => {
@@ -64,7 +64,7 @@ export function HistoryReview({ entry, onBack }: { entry: HistoryEntry; onBack: 
     };
   }, [entry]);
 
-  const plates = useHistoryReviewPlates(entry);
+  const plates = useHistoryReviewPlates(entry, own);
 
   return (
     <AppShell

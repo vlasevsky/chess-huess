@@ -5,6 +5,9 @@ import {
   AI_LEVEL_NAMES,
   AI_LEVELS,
   AVATAR_IDS,
+  CHALLENGE_ACTIONS,
+  CHALLENGE_CLOSE_REASONS,
+  CHALLENGE_TTL_MS,
   DISPLAY_NAME_MAX_LENGTH,
   FIRST_MOVE_TIMEOUT_MS,
   IDLE_AFTER_MS,
@@ -30,7 +33,14 @@ import {
   PLAYER_OUTCOMES,
   REMATCH_ACTIONS,
   SAVED_GAME_MAX_PLIES,
+  FRIEND_ACTIONS,
+  FRIEND_RELATIONS,
+  FRIEND_REQUEST_POLICIES,
+  HISTORY_VISIBILITIES,
+  PLAYER_SEARCH_MIN_LENGTH,
   gameTopic,
+  playerPath,
+  playerTopic,
   invitePath,
   type Analysis,
   type ApiEndpoints,
@@ -38,7 +48,9 @@ import {
   type Game,
   type GameEvent,
   type OpeningInfo,
+  type PlayerEventType,
   type PlayerInfo,
+  type PublicProfile,
   type PlayerStats,
   type PresenceStatus,
   type Profile,
@@ -65,6 +77,12 @@ describe('перечисления совпадают с docs/contract.md', () =
     ['MoveClass', MOVE_CLASSES],
     ['PresenceStatus', PRESENCE_STATUSES],
     ['PlayerOutcome', PLAYER_OUTCOMES],
+    ['FriendRelation', FRIEND_RELATIONS],
+    ['FriendAction', FRIEND_ACTIONS],
+    ['ChallengeAction', CHALLENGE_ACTIONS],
+    ['ChallengeCloseReason', CHALLENGE_CLOSE_REASONS],
+    ['HistoryVisibility', HISTORY_VISIBILITIES],
+    ['FriendRequestPolicy', FRIEND_REQUEST_POLICIES],
   ] as const)('%s', (name, values) => {
     expect([...values]).toEqual(unionFromDoc(name));
   });
@@ -162,6 +180,16 @@ describe('перечисления совпадают с docs/contract.md', () =
       'GET /games/{id}',
       'GET /me/games',
       'GET /me/stats',
+      'GET /players',
+      'GET /players/{id}',
+      'GET /players/{id}/games',
+      'GET /me/friends',
+      'POST /me/friends/{playerId}',
+      'POST /me/challenges',
+      'POST /me/challenges/{id}',
+      'GET /me/privacy',
+      'PATCH /me/privacy',
+      'DELETE /me',
       'PUT /games/{id}/analysis',
       'GET /games/{id}/analysis',
     ];
@@ -184,6 +212,29 @@ describe('перечисления совпадают с docs/contract.md', () =
       'rematch',
     ];
     expect(ours).toEqual(types);
+  });
+});
+
+describe('друзья и вызовы', () => {
+  it('события личного канала', () => {
+    const block = doc.split('type PlayerEvent = (')[1]!.split(') & {')[0]!;
+    const types = [...block.matchAll(/type: '([a-z_]+)'/g)].map((m) => m[1]);
+    const ours: PlayerEventType[] = ['friends_changed', 'friend_online', 'challenge_closed'];
+    expect(ours).toEqual(types);
+  });
+
+  it('адреса и сроки из документа', () => {
+    expect(playerTopic('p1')).toBe('/topic/players/p1');
+    expect(playerPath('p1')).toBe('/player/p1');
+    expect(doc).toContain('`/topic/players/{playerId}`');
+    expect(doc).toContain('`/player/{id}`');
+    expect(doc).toContain(`Действует ${CHALLENGE_TTL_MS / 60_000} минут`);
+    expect(doc).toContain(`от ${PLAYER_SEARCH_MIN_LENGTH} до 20 символов`);
+  });
+
+  it('чужой профиль не раскрывает почту', () => {
+    expectTypeOf<PublicProfile>().not.toHaveProperty('email');
+    expectTypeOf<PublicProfile['player']>().toEqualTypeOf<PlayerInfo>();
   });
 });
 

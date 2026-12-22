@@ -389,6 +389,35 @@ public class GameService {
     }
 
     /**
+     * Игрок удаляет аккаунт: приглашения отменяются, идущие партии считаются сданными,
+     * на реванш рассчитывать больше не с кем. Вызывать внутри транзакции удаления.
+     */
+    @Transactional
+    public void leaveAll(UUID userId) {
+        for (UUID id : games.findUnfinishedIds(userId)) {
+            Game g = games.findForUpdate(id).orElseThrow();
+            Instant now = ServerTime.now(clock);
+            if (settle(g, now) || g.isOver()) {
+                continue;
+            }
+            if ("waiting".equals(g.getStatus())) {
+                g.abort(now);
+            } else {
+                g.finish("w".equals(g.colorOf(userId)) ? "0-1" : "1-0", "resign", now);
+            }
+            events.publish(id, new GameEventDto.GameOver(dto(g)));
+        }
+        for (UUID id : games.findRematchOfferIds(userId)) {
+            Game g = games.findForUpdate(id).orElseThrow();
+            if (g.getRematchOfferBy() != null) {
+                g.declineRematch(ServerTime.now(clock));
+                events.publish(id, new GameEventDto.RematchDeclined(g.colorOf(userId)));
+            }
+        }
+        games.closeRematches(userId);
+    }
+
+    /**
      * Заканчивает партию, если её срок истёк (для {@code GameClockSweeper}).
      *
      * @return true, если партия закончилась сейчас

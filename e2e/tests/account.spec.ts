@@ -55,3 +55,43 @@ test('гость создаёт аккаунт, выходит и входит �
   await other.reload();
   await expect(other.getByRole('button', { name: 'Профиль: Ночная Сова' })).toBeVisible();
 });
+
+test('сбой обновления сессии не превращает игрока в гостя', async ({ page }) => {
+  const id = `keep_${Date.now().toString(36)}`;
+  const res = await page.request.post(`${process.env.E2E_API_URL}/auth/register`, {
+    data: { email: `${id}@example.com`, password: 'secret123', username: id },
+  });
+  const auth = await res.json();
+  // Access-токен просрочен, refresh-токен живой.
+  auth.accessToken = `h.${Buffer.from(JSON.stringify({ exp: 1 })).toString('base64url')}.s`;
+  await page.addInitScript((value) => {
+    if (!localStorage.getItem('chess.auth')) localStorage.setItem('chess.auth', value);
+  }, JSON.stringify(auth));
+  const guests: string[] = [];
+  page.on('request', (r) => r.url().endsWith('/auth/guest') && guests.push(r.url()));
+
+  // Сервер не отвечает на обновление: игрок остаётся в аккаунте.
+  await page.route('**/api/v1/auth/refresh', (r) => r.fulfill({ status: 503, body: 'bad gateway' }));
+  await page.goto('/profile', { waitUntil: 'networkidle' });
+  await expect(page.getByText(`@${id}`)).toBeVisible();
+  await expect(page.getByText('Не удалось загрузить историю')).toBeVisible();
+
+  // Сервер вернулся: та же сессия продолжается без входа.
+  await page.unroute('**/api/v1/auth/refresh');
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.getByText('Сыгранных партий пока нет')).toBeVisible();
+  await expect(page.getByText(`@${id}`)).toBeVisible();
+
+  // Сессию отозвали: зовём войти, гостя сами не создаём.
+  await page.route('**/api/v1/auth/refresh', (r) =>
+    r.fulfill({ status: 401, contentType: 'application/json', body: '{"error":{"code":"invalid_token","message":""}}' }),
+  );
+  await page.evaluate(() => {
+    const a = JSON.parse(localStorage.getItem('chess.auth')!);
+    a.accessToken = `h.${btoa(JSON.stringify({ exp: 1 }))}.s`;
+    localStorage.setItem('chess.auth', JSON.stringify(a));
+  });
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.getByText('Сессия закончилась')).toBeVisible();
+  expect(guests).toEqual([]);
+});

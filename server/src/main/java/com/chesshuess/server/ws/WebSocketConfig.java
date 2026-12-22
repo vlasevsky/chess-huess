@@ -18,7 +18,7 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 
 /**
  * STOMP поверх WebSocket на /ws (contract §4). Клиенты подписываются на /topic/games/{id}
- * и шлют сигнал активности в /app/games/{id}/activity; ходы идут через REST.
+ * и на свой личный канал /topic/players/{id}, шлют сигнал активности в /app/games/{id}/activity; ходы идут через REST.
  * Аутентификация и разбор SEND — в {@link StompAuthInterceptor}.
  */
 @Configuration

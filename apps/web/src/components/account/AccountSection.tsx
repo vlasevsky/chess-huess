@@ -1,6 +1,7 @@
 'use client';
 
 import type { Profile } from '@chess/contract';
+import Link from 'next/link';
 import { useState } from 'react';
 import { CheckIcon } from '@/components/ui/icons';
 import { logout, useAccountLocked } from '@/features/account/account';
@@ -12,13 +13,13 @@ import { api } from '@/features/online/api';
 import { GoogleButton } from './GoogleButton';
 
 /** Раздел «Аккаунт» в модалке профиля: гостя зовёт войти, игроку показывает почту, способы входа и выход. */
-export function AccountSection({ onLogout }: { onLogout: () => void }) {
+export function AccountSection({ onClose }: { onClose: () => void }) {
   const session = useSession();
   const locked = useAccountLocked();
   const { openAuth } = useAccountDialog.getState();
   const leave = () => {
     logout();
-    onLogout();
+    onClose();
   };
 
   return (
@@ -33,6 +34,9 @@ export function AccountSection({ onLogout }: { onLogout: () => void }) {
               Выйти
             </button>
           </div>
+          <Link className="link-btn acc-more" href="/profile/account" onClick={onClose}>
+            Приватность и удаление аккаунта
+          </Link>
         </div>
       ) : (
         <div className="acc-card">

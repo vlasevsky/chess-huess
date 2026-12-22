@@ -17,6 +17,7 @@ import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview }
 import type { ReviewPlayer } from '@/features/review/parts';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
+import { AddOpponent } from '@/components/friends/AddOpponent';
 import { Avatar } from '@/components/profile/Avatar';
 import { useProfile } from '@/features/profile/profileStore';
 import { useMaterial } from '@/components/game/Material';
@@ -767,6 +768,7 @@ function OnlineResult({ color }: { color: Color | null }) {
       <ResultCard title={title} ribbon={ribbon} detail={detail} meta={movesMeta(plies, timeControlText(game.timeControl))}>
         <ReviewButton />
         <OnlineRematchRow primary={!canReview} />
+        {color && <AddOpponent player={color === 'w' ? game.black : game.white} />}
         <ReviewNote />
       </ResultCard>
     );
