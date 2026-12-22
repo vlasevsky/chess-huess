@@ -1,12 +1,12 @@
 /**
- * Общие типы проекта. Источник истины — docs/contract.md (v0.10), §1–4.
+ * Общие типы проекта. Источник истины — docs/contract.md (v0.11), §1–4.
  * Любое изменение — отдельным PR с префиксом `contract:` (см. AGENTS.md).
  *
  * Перечисления заданы как `as const`-массивы: из них выводятся типы,
  * а сами массивы пригодны для рантайм-проверок (валидация ответов API, UI-списки).
  */
 
-export const CONTRACT_VERSION = '0.10' as const;
+export const CONTRACT_VERSION = '0.11' as const;
 
 // ───────────────────────── §1. Базовые типы ─────────────────────────
 
@@ -63,6 +63,13 @@ export const TIME_CONTROL_PRESETS = [
 /** Подпись пресета: `{ initialSec: 180, incrementSec: 2 }` → `'3+2'`. */
 export const timeControlLabel = (tc: TimeControl): string => `${tc.initialSec / 60}+${tc.incrementSec}`;
 
+/** Контроли рейтинговой игры: у каждого своя очередь поиска. */
+export const RATED_TIME_CONTROLS = [
+  { initialSec: 180, incrementSec: 2 },
+  { initialSec: 300, incrementSec: 0 },
+  { initialSec: 600, incrementSec: 0 },
+] as const satisfies readonly TimeControl[];
+
 export const AI_LEVELS = [1, 2, 3, 4, 5] as const;
 export type AiLevel = (typeof AI_LEVELS)[number];
 /** Имена уровней ИИ (UX/UI §3.1). Параметры движка — `AI_LEVEL_PARAMS` в `chess-core`. */
@@ -104,8 +111,10 @@ export interface Profile {
   avatar: AvatarId;
   /** Задел под загруженные аватары, в v1.0 всегда null. */
   avatarUrl: string | null;
-  /** По умолчанию 1200. */
+  /** Glicko-2, по умолчанию 1200. Меняют только рейтинговые партии. */
   rating: number;
+  /** Калибровка: рейтинговых партий меньше `RATING_PROVISIONAL_GAMES`, в UI рейтинг с «?». Нет поля = false. */
+  ratingProvisional?: boolean;
   createdAt: ISODate;
   /** null у гостя. Видит только сам игрок: в `PlayerInfo` почты нет. */
   email: string | null;
@@ -123,7 +132,18 @@ export interface PlayerInfo {
   displayName: string;
   avatar: AvatarId;
   rating: number;
+  /** Калибровка: рейтинговых партий меньше `RATING_PROVISIONAL_GAMES`, в UI рейтинг с «?». Нет поля = false. */
+  ratingProvisional?: boolean;
   isGuest: boolean;
+}
+
+/** Сколько первых рейтинговых партий идёт калибровка. */
+export const RATING_PROVISIONAL_GAMES = 10;
+
+/** Рейтинг до и после партии, целые числа. */
+export interface RatingChange {
+  before: number;
+  after: number;
 }
 
 export interface Game {
@@ -170,6 +190,10 @@ export interface Game {
   updatedAt: ISODate;
   /** Когда партия закончилась; null, пока не `finished`. */
   finishedAt: ISODate | null;
+  /** Партия на рейтинг (только `online`). Нет поля = false. */
+  rated?: boolean;
+  /** Только у `finished` на рейтинг, иначе null. */
+  ratingChange?: { w: RatingChange; b: RatingChange } | null;
 }
 
 export interface Move {
@@ -291,6 +315,8 @@ export const API_ERROR_CODES = [
   'not_friends',
   /** Между игроками уже есть вызов, мой или встречный. */
   'challenge_exists',
+  /** HTTP 403: рейтинговый режим выключен на сервере. */
+  'rated_disabled',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -525,6 +551,28 @@ export interface PrivacySettings {
   friendRequests: FriendRequestPolicy;
 }
 
+/** Настройки сервера для веба, доступны без токена. */
+export interface AppConfig {
+  /** Рейтинговый режим включён. */
+  rated: boolean;
+}
+/** Сколько поиск живёт без подписки на личный канал. */
+export const SEARCH_OFFLINE_TIMEOUT_MS = 15_000;
+export interface StartSearchRequest {
+  /** Один из `RATED_TIME_CONTROLS`. */
+  timeControl: TimeControl;
+}
+export interface MatchSearch {
+  timeControl: TimeControl;
+  startedAt: ISODate;
+}
+/** Поиск соперника для рейтинговой игры: на игрока один, все вкладки видят тот же. */
+export interface SearchState {
+  search: MatchSearch | null;
+  /** Моя идущая рейтинговая партия: соперник найден. */
+  gameId: UUID | null;
+}
+
 export interface Page<T> {
   items: T[];
   nextCursor: string | null;
@@ -608,6 +656,14 @@ export interface ApiEndpoints {
   'GET /me/privacy': { req: void; res: PrivacySettings; errors: 'forbidden' };
   'PATCH /me/privacy': { req: Partial<PrivacySettings>; res: PrivacySettings; errors: 'invalid_params' | 'forbidden' };
   'DELETE /me': { req: void; res: void; errors: 'forbidden' };
+  'GET /config': { req: void; res: AppConfig; errors: never };
+  'GET /me/search': { req: void; res: SearchState; errors: 'forbidden' };
+  'POST /me/search': {
+    req: StartSearchRequest;
+    res: SearchState;
+    errors: 'invalid_params' | 'forbidden' | 'rated_disabled';
+  };
+  'DELETE /me/search': { req: void; res: SearchState; errors: 'forbidden' };
   /** Оба зарезервированы на v1.0.5+: в v1.0 сервер их не реализует (разбор считается у каждого клиента). */
   'PUT /games/{id}/analysis': { req: Analysis; res: Analysis; errors: 'not_found' };
   'GET /games/{id}/analysis': { req: void; res: Analysis; errors: 'not_found' };
@@ -635,7 +691,7 @@ export type GameEvent = (
   | {
       type: 'move';
       move: Move;
-      game: Pick<Game, 'currentFen' | 'status' | 'result' | 'endReason' | 'clock' | 'clockRunningSince'>;
+      game: Pick<Game, 'currentFen' | 'status' | 'result' | 'endReason' | 'clock' | 'clockRunningSince' | 'ratingChange'>;
     }
   | { type: 'joined'; game: Game }
   | { type: 'draw_offer'; by: Color }
@@ -673,5 +729,9 @@ export type PlayerEvent = (
   | { type: 'friend_online'; playerId: UUID; online: boolean }
   /** Уходит обоим; `playerId` — второй игрок, `gameId` — только у `accepted`. */
   | { type: 'challenge_closed'; challengeId: UUID; playerId: UUID; reason: ChallengeCloseReason; gameId: UUID | null }
+  /** Поиск соперника начат или снят: перечитать `GET /me/search`. */
+  | { type: 'search_changed' }
+  /** Соперник найден: переход на `/play/{gameId}`. */
+  | { type: 'match_found'; gameId: UUID }
 ) & { serverNow: ISODate };
 export type PlayerEventType = PlayerEvent['type'];

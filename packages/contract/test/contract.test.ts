@@ -16,6 +16,9 @@ import {
   PRESENCE_STATUSES,
   SERVER_NOW_HEADER,
   TIME_CONTROL_PRESETS,
+  RATED_TIME_CONTROLS,
+  RATING_PROVISIONAL_GAMES,
+  SEARCH_OFFLINE_TIMEOUT_MS,
   gameActivityDestination,
   isValidDisplayName,
   timeControlLabel,
@@ -190,6 +193,10 @@ describe('перечисления совпадают с docs/contract.md', () =
       'GET /me/privacy',
       'PATCH /me/privacy',
       'DELETE /me',
+      'GET /config',
+      'GET /me/search',
+      'POST /me/search',
+      'DELETE /me/search',
       'PUT /games/{id}/analysis',
       'GET /games/{id}/analysis',
     ];
@@ -219,7 +226,7 @@ describe('друзья и вызовы', () => {
   it('события личного канала', () => {
     const block = doc.split('type PlayerEvent = (')[1]!.split(') & {')[0]!;
     const types = [...block.matchAll(/type: '([a-z_]+)'/g)].map((m) => m[1]);
-    const ours: PlayerEventType[] = ['friends_changed', 'friend_online', 'challenge_closed'];
+    const ours: PlayerEventType[] = ['friends_changed', 'friend_online', 'challenge_closed', 'search_changed', 'match_found'];
     expect(ours).toEqual(types);
   });
 
@@ -246,9 +253,9 @@ describe('типы', () => {
   it('событие move несёт срез партии с часами', () => {
     type MoveEvent = Extract<GameEvent, { type: 'move' }>;
     expectTypeOf<MoveEvent['game']>().toEqualTypeOf<
-      Pick<Game, 'currentFen' | 'status' | 'result' | 'endReason' | 'clock' | 'clockRunningSince'>
+      Pick<Game, 'currentFen' | 'status' | 'result' | 'endReason' | 'clock' | 'clockRunningSince' | 'ratingChange'>
     >();
-    expect(doc).toContain("'endReason' | 'clock' | 'clockRunningSince'>");
+    expect(doc).toContain("'endReason' | 'clock' | 'clockRunningSince' | 'ratingChange'>");
   });
 
   it('каждое событие несёт serverNow', () => {
@@ -308,6 +315,22 @@ describe('типы', () => {
       'interface PlayerStats { online: ScoreLine; vsAi: ScoreLine }',
     ])
       expect(doc).toContain(f);
+  });
+
+  it('рейтинговая игра: контроли, калибровка, срок поиска', () => {
+    for (const tc of RATED_TIME_CONTROLS) expect(TIME_CONTROL_PRESETS).toContainEqual(tc);
+    const line = doc.split('\n').find((l) => l.startsWith('- **Поиск:** `timeControl`'))!;
+    expect([...line.matchAll(/`(\d+\+\d+)`/g)].map((m) => m[1])).toEqual(RATED_TIME_CONTROLS.map(timeControlLabel));
+    expect(doc).toContain(`пока рейтинговых партий меньше ${RATING_PROVISIONAL_GAMES}`);
+    expect(doc).toContain(`дольше ${SEARCH_OFFLINE_TIMEOUT_MS / 1000} с`);
+  });
+
+  it('рейтинг: точность наружу не отдаётся, ИИ-игрок не помечен', () => {
+    expectTypeOf<PlayerInfo>().not.toHaveProperty('ratingDeviation');
+    expectTypeOf<PlayerInfo>().not.toHaveProperty('isBot');
+    expectTypeOf<Game['ratingChange']>().toEqualTypeOf<
+      { w: { before: number; after: number }; b: { before: number; after: number } } | null | undefined
+    >();
   });
 
   it('gameTopic', () => {
