@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useIsClient } from '@/components/profile/GuestBadge';
 import { AlbumModal } from '@/features/album/AlbumModal';
+import { AlbumRewardModal } from '@/features/album/AlbumRewardModal';
 import { useAlbumStore } from '@/features/album/albumStore';
 import { DailyBonusModal } from '@/features/daily/DailyBonusModal';
 import { localDateKey, useDailyBonusStore } from '@/features/daily/dailyStore';
@@ -126,6 +127,7 @@ export function LeftHud({ playing = false, hasPlates = false }: { playing?: bool
       <DailyTasksModal />
       <InventoryModal />
       <AlbumModal />
+      <AlbumRewardModal />
     </>
   );
 }

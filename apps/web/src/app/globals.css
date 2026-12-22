@@ -2606,6 +2606,8 @@ h3.label { margin-top: 0; }
 /* ════════ История и статистика (CHE-149) ════════ */
 .player-card { display: flex; align-items: center; gap: 14px; }
 .player-card .avatar { flex: none; width: 60px; height: 60px; }
+.player-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.album-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 6px; border: 2px solid #D9920F; border-radius: 999px; background: #FFF1C2; color: #4A2F12; font: 800 13px/1.2 var(--font-ui); white-space: nowrap; }
 .player-who { flex: 1; min-width: 0; }
 .player-who h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player-who p { display: flex; justify-content: space-between; gap: 12px; margin: 2px 0 0; font-size: 14px; color: var(--fg-muted); }
@@ -3349,9 +3351,19 @@ button.back { border: 0; background: none; cursor: pointer; }
 .album-head img { display: block; width: 100%; height: auto; }
 .album-head svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .album-head text { font: 800 31px/1 var(--font-ui); fill: #4A2F12; }
-.album-progress { position: relative; width: 230px; height: 20px; margin: 2px auto 10px; overflow: hidden; border: 2px solid #B9A98C; border-radius: 999px; background: #EFE7D6; }
-.album-progress i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #FFDB70 0%, #F2B632 100%); }
-.album-progress span { position: relative; display: block; text-align: center; font: 800 11px/16px var(--font-ui); color: #4A2F12; }
+.album-goal { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 14px; width: min(560px, 100%); margin: 4px auto 14px; padding-right: 18px; }
+.album-goal > b { flex: none; font: 800 13px/1 var(--font-ui); color: #4A2F12; }
+.album-track { position: relative; flex: 1; }
+.album-progress { height: 14px; overflow: hidden; border: 2px solid #B9A98C; border-radius: 999px; background: #EFE7D6; }
+.album-progress i { display: block; height: 100%; background: linear-gradient(180deg, #FFDB70 0%, #F2B632 100%); }
+/* Отметки наград на 25/50/75/100% (CHE-206): получена — яркая с галочкой, впереди — бледная. */
+.album-mark { position: absolute; top: 50%; width: 32px; height: 32px; padding: 0; transform: translate(-50%, -50%); border: 2px solid #B9A98C; border-radius: 50%; background: #FFFBF0; }
+.album-mark img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; filter: grayscale(0.4); opacity: 0.6; }
+.album-mark.got { border-color: #D9920F; background: #FFF1C2; }
+.album-mark.got img { filter: none; opacity: 1; }
+.album-mark i { position: absolute; right: -6px; bottom: -5px; display: grid; place-items: center; width: 17px; height: 17px; border: 2px solid #FFFBF0; border-radius: 50%; background: #1E9E4A; color: #ffffff; font: 900 10px/1 var(--font-ui); }
+.album-mark span { position: absolute; top: calc(100% + 8px); left: 50%; width: max-content; max-width: 210px; padding: 7px 11px; transform: translateX(-50%); border-radius: 10px; background: #3A2410; color: #FFF6DA; font: 700 13px/1.3 var(--font-ui); text-wrap: balance; visibility: hidden; opacity: 0; transition: opacity var(--t-fast); pointer-events: none; }
+.album-mark:is(:hover, :focus-visible, :focus) span { visibility: visible; opacity: 1; }
 .album-modal > .album-grid { flex-shrink: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #D9C49C transparent; }
 .album-grid { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 10px; margin: 0; padding: 0 0 4px; list-style: none; }
 .album-card { display: flex; flex-direction: column; align-items: center; color: #3A2410; }
@@ -3376,6 +3388,17 @@ button.back { border: 0; background: none; cursor: pointer; }
 .daily-modal .album-new { width: min(100%, 340px); margin: 0 auto 10px; padding: 4px 12px; }
 .album-new:hover { background: #FFEFC0; }
 .album-new b { display: block; font-size: 17px; }
+/* Окно «Награда альбома» (CHE-206). */
+.reward-modal { width: min(400px, calc(100vw - 32px)); padding: 44px 24px 22px; align-items: center; }
+.reward-modal .meta-ribbon { margin: 0; }
+.reward-why { margin: 0 0 12px; font: 800 15px/1.3 var(--font-ui); color: #475569; }
+.reward-art { height: min(190px, 30dvh); animation: modal-in var(--t-base) var(--ease-out); }
+.reward-art.skin { border: 3px solid #232B3D; border-radius: 22px; }
+.reward-title { margin-top: 14px; font: 900 21px/1.2 var(--font-ui); color: #1E293B; text-wrap: balance; }
+.reward-note { margin: 4px 0 18px; font: 700 14px/1.4 var(--font-ui); color: #475569; text-wrap: balance; }
+.reward-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; }
+.reward-acts .btn { flex: 1 1 100px; min-height: 48px; padding-inline: 10px; font-size: 16px; white-space: nowrap; }
+.reward-acts .btn.primary { flex: 1.6 1 auto; padding-inline: 16px; }
 
 /* ════════ Цельный арт модалки «СДАТЬСЯ?» с кликабельными зонами ════════ */
 .surrender-full-dialog {
@@ -3493,6 +3516,9 @@ button.back { border: 0; background: none; cursor: pointer; }
   .album-rings { display: none; }
   .album-modal .meta-close { top: -8px; right: -8px; }
   .album-head { width: 100%; max-width: 420px; }
+  .album-goal { gap: 10px; padding-right: 16px; }
+  .album-goal > b { font-size: 12px; }
+  .album-mark:last-child span { left: auto; right: -14px; transform: none; }
   .album-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 6px; }
   .album-card b { font-size: 13px; }
   .album-pic em { font-size: 11px; padding: 2px 7px; }

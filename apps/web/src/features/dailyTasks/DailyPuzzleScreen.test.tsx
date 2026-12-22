@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBoardStore } from '@/components/board/game/boardStore';
+import { ALBUM_REWARDS, useAlbumRewards } from '@/features/album/albumRewards';
 import { SECRET_MONSTERS, useAlbumStore } from '@/features/album/albumStore';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { DailyPuzzleScreen } from './DailyPuzzleScreen';
@@ -73,6 +74,8 @@ describe('/tasks', () => {
   it('собраны все секретные монстры: сложная задача даёт только мозги и монстра не обещает', () => {
     const all = SECRET_MONSTERS.map((m) => m.no);
     useAlbumStore.setState({ owned: all });
+    // Награды альбома за эти монстры получены раньше: здесь считаем только мозги за задачу.
+    useAlbumRewards.setState({ claimed: ALBUM_REWARDS.map((r) => r.count) });
     useDailyTasksStore.setState({ date: DAY, chosenDifficulty: 'hard' });
     render(<DailyPuzzleScreen />);
     expect(screen.queryByText(/и монстр в альбом/)).toBeNull();
