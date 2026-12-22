@@ -8,33 +8,34 @@ import java.util.List;
  * @param nodes сколько позиций смотрит движок
  * @param lines сколько ходов сравнивает
  * @param noise средняя ошибка оценки каждого хода в пешках
+ * @param rating замеренный рейтинг: от него отсчитаны якоря ИИ-игроков этой настройки
  */
-record StockfishLevel(int nodes, int lines, double noise) {
+public record StockfishLevel(int nodes, int lines, double noise, int rating) {
 
-    /** От 1 до 20. Предварительные: силу каждой измеряет калибровка (CHE-201). */
+    /** От 1 до 20. Рейтинги измерены 23 декабря 2026 года, как и чем — server/README.md, «Калибровка». */
     static final List<StockfishLevel> ALL = List.of(
-            new StockfishLevel(400, 40, 4.6),
-            new StockfishLevel(400, 40, 4.0),
-            new StockfishLevel(400, 40, 3.4),
-            new StockfishLevel(500, 40, 2.8),
-            new StockfishLevel(600, 40, 2.0),
-            new StockfishLevel(600, 40, 1.5),
-            new StockfishLevel(1000, 30, 1.0),
-            new StockfishLevel(1500, 30, 0.75),
-            new StockfishLevel(2200, 20, 0.6),
-            new StockfishLevel(2800, 20, 0.5),
-            new StockfishLevel(3400, 18, 0.45),
-            new StockfishLevel(4000, 15, 0.4),
-            new StockfishLevel(5000, 14, 0.35),
-            new StockfishLevel(6000, 12, 0.3),
-            new StockfishLevel(9000, 10, 0.23),
-            new StockfishLevel(10000, 10, 0.205),
-            new StockfishLevel(11500, 9, 0.185),
-            new StockfishLevel(13000, 8, 0.17),
-            new StockfishLevel(18000, 6, 0.12),
-            new StockfishLevel(25000, 5, 0.08));
+            new StockfishLevel(400, 40, 5.4, 589),
+            new StockfishLevel(400, 40, 4.6, 688),
+            new StockfishLevel(400, 40, 4.0, 756),
+            new StockfishLevel(400, 40, 3.4, 810),
+            new StockfishLevel(500, 40, 2.8, 850),
+            new StockfishLevel(600, 40, 2.0, 916),
+            new StockfishLevel(600, 40, 1.75, 1018),
+            new StockfishLevel(600, 40, 1.5, 1064),
+            new StockfishLevel(1000, 30, 1.0, 1165),
+            new StockfishLevel(1500, 30, 0.75, 1248),
+            new StockfishLevel(2200, 20, 0.6, 1364),
+            new StockfishLevel(3400, 18, 0.45, 1457),
+            new StockfishLevel(4000, 15, 0.4, 1547),
+            new StockfishLevel(6000, 12, 0.3, 1629),
+            new StockfishLevel(7500, 11, 0.265, 1717),
+            new StockfishLevel(9000, 10, 0.23, 1805),
+            new StockfishLevel(11500, 9, 0.185, 1879),
+            new StockfishLevel(13000, 8, 0.17, 1937),
+            new StockfishLevel(18000, 6, 0.12, 2112),
+            new StockfishLevel(25000, 5, 0.08, 2220));
 
-    static StockfishLevel of(int level) {
+    public static StockfishLevel of(int level) {
         return ALL.get(level - 1);
     }
 }

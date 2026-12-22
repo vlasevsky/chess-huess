@@ -19,6 +19,7 @@ import java.util.random.RandomGenerator;
 
 /**
  * Калибровка силы ИИ-игроков (CHE-201): {@code ./gradlew calibrate -Pengine=/usr/games/stockfish -Pgames=200}.
+ * {@code -Plevels=3,7} измеряет только эти настройки, рейтинги остальных берёт из {@link StockfishLevel}.
  *
  * <p>Настройки играют с соседними настройками и с тем же Stockfish в режиме {@code UCI_Elo}: его рейтинг известен
  * и держит всю шкалу. Рейтинги считаются разом по всем партиям, методом максимального правдоподобия.
@@ -29,10 +30,15 @@ public final class Calibration {
     private static final int[] KNOWN = {1350, 1500, 1650, 1800, 1950, 2100, 2250};
     private static final int MAX_PLIES = 300;
 
-    /** Участник: настройка ИИ-игрока или соперник с известным рейтингом. */
+    /**
+     * Участник.
+     *
+     * @param level настройка ИИ-игрока; null — Stockfish в режиме {@code UCI_Elo}
+     * @param elo   рейтинг; у измеряемой настройки 0
+     */
     private record Player(StockfishLevel level, int elo) {
         boolean known() {
-            return level == null;
+            return elo > 0;
         }
     }
 
@@ -46,7 +52,11 @@ public final class Calibration {
         String path = args[0];
         int games = Integer.parseInt(args[1]);
         List<Player> players = new ArrayList<>();
-        StockfishLevel.ALL.forEach(l -> players.add(new Player(l, 0)));
+        List<String> only = args.length < 3 || args[2].isBlank() ? List.of() : List.of(args[2].split(","));
+        for (int i = 0; i < StockfishLevel.ALL.size(); i++) {
+            StockfishLevel l = StockfishLevel.ALL.get(i);
+            players.add(new Player(l, only.isEmpty() || only.contains("" + (i + 1)) ? 0 : l.rating()));
+        }
         int levels = players.size();
         for (int elo : KNOWN) {
             players.add(new Player(null, elo));
@@ -60,11 +70,12 @@ public final class Calibration {
             }
             // Слабым настройкам соперник с известным рейтингом слишком силён: их держит цепочка соседей.
             for (int k = 0; i >= 6 && k < KNOWN.length; k++) {
-                if (Math.abs(KNOWN[k] - (600 + 80 * i)) <= 250) {
+                if (Math.abs(KNOWN[k] - players.get(i).level.rating()) <= 250) {
                     pairs.add(new Pair(i, levels + k));
                 }
             }
         }
+        pairs.removeIf(p -> players.get(p.a).known() && players.get(p.b).known());
         int[] perLevel = new int[levels];
         for (Pair p : pairs) {
             perLevel[p.a]++;
@@ -78,7 +89,9 @@ public final class Calibration {
             List<Future<List<Result>>> waiting = new ArrayList<>();
             for (Pair p : pairs) {
                 // Каждая настройка играет не меньше games партий, цвета поровну.
-                int need = Math.ceilDiv(games, Math.min(perLevel[p.a], p.b < levels ? perLevel[p.b] : perLevel[p.a]));
+                int need = Math.ceilDiv(games, players.get(p.a).known() ? perLevel[p.b]
+                        : p.b < levels && !players.get(p.b).known() ? Math.min(perLevel[p.a], perLevel[p.b])
+                        : perLevel[p.a]);
                 for (int from = 0; from < need; from += 10) {
                     int count = Math.min(10, need - from);
                     int first = from;
@@ -94,6 +107,9 @@ public final class Calibration {
         System.out.println("| Уровень | Позиций | Ходов | Ошибка, пешек | Рейтинг | ± | Партий |");
         System.out.println("| -- | -- | -- | -- | -- | -- | -- |");
         for (int i = 0; i < levels; i++) {
+            if (players.get(i).known()) {
+                continue;
+            }
             StockfishLevel l = players.get(i).level;
             int at = i;
             double info = results.stream().filter(r -> r.pair.a == at || r.pair.b == at).mapToDouble(r -> {
@@ -114,7 +130,7 @@ public final class Calibration {
     private static double[] fit(List<Player> players, List<Result> results) {
         double[] rating = new double[players.size()];
         for (int i = 0; i < rating.length; i++) {
-            rating[i] = players.get(i).known() ? players.get(i).elo : 600 + 80 * i;
+            rating[i] = players.get(i).known() ? players.get(i).elo : players.get(i).level.rating();
         }
         double k = Math.log(10) / 400;
         for (int round = 0; round < 5000; round++) {
@@ -177,7 +193,7 @@ public final class Calibration {
     }
 
     private static Mover mover(String path, Player p) throws IOException {
-        return p.known() ? new KnownElo(path, p.elo) : new Mover() {
+        return p.level == null ? new KnownElo(path, p.elo) : new Mover() {
             private final StockfishEngine engine =
                     new StockfishEngine(path, Duration.ofSeconds(10), RandomGenerator.getDefault());
 

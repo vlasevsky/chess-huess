@@ -1,6 +1,7 @@
 package com.chesshuess.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -8,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.chesshuess.server.ai.StockfishLevel;
 import com.jayway.jsonpath.JsonPath;
 import java.util.List;
 import java.util.Map;
@@ -32,12 +34,25 @@ class AiPlayersTest extends IntegrationTest {
     void poolHasThreeHundredPlayersSpreadByStrength() {
         String count = "select count(*) from ai_players where anchor between ? and ?";
         assertThat(jdbc.queryForObject(count, Integer.class, 600, 2200)).isEqualTo(300);
-        assertThat(jdbc.queryForObject(count, Integer.class, 600, 899)).isEqualTo(45);
-        assertThat(jdbc.queryForObject(count, Integer.class, 900, 1199)).isEqualTo(90);
-        assertThat(jdbc.queryForObject(count, Integer.class, 1200, 1499)).isEqualTo(90);
-        assertThat(jdbc.queryForObject(count, Integer.class, 1500, 1799)).isEqualTo(45);
-        assertThat(jdbc.queryForObject(count, Integer.class, 1800, 2200)).isEqualTo(30);
+        assertThat(jdbc.queryForObject(count, Integer.class, 600, 899)).isCloseTo(45, within(5));
+        assertThat(jdbc.queryForObject(count, Integer.class, 900, 1199)).isCloseTo(90, within(5));
+        assertThat(jdbc.queryForObject(count, Integer.class, 1200, 1499)).isCloseTo(90, within(5));
+        assertThat(jdbc.queryForObject(count, Integer.class, 1500, 1799)).isCloseTo(45, within(5));
+        assertThat(jdbc.queryForObject(count, Integer.class, 1800, 2200)).isCloseTo(30, within(5));
         assertThat(jdbc.queryForObject("select count(*) from users where is_ai", Integer.class)).isEqualTo(300);
+    }
+
+    /** Якорь обещает силу настройки движка: расходиться им нельзя (CHE-201). */
+    @Test
+    void anchorsFollowTheMeasuredStrength() {
+        List<Map<String, Object>> pool = jdbc.queryForList("select anchor, engine_level from ai_players");
+        assertThat(pool).allSatisfy(p -> {
+            int anchor = ((Number) p.get("anchor")).intValue();
+            assertThat(anchor % 10).isNotZero();
+            assertThat(anchor).isCloseTo(StockfishLevel.of(((Number) p.get("engine_level")).intValue()).rating(),
+                    within(25));
+        });
+        assertThat(pool).extracting(p -> p.get("engine_level")).contains(1, 20);
     }
 
     @Test
