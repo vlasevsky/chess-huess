@@ -15,13 +15,13 @@ export interface DailyReward {
 }
 
 export const DAILY_REWARDS: readonly DailyReward[] = [
-  { day: 1, brains: 10, label: '+10 МОЗГОВ', image: '/assets/theme/monsters/brain-icon.png' },
-  { day: 2, brains: 25, label: '+25 МОЗГОВ', image: '/assets/theme/monsters/brain-small.png' },
-  { day: 3, brains: 50, label: '+50 МОЗГОВ', image: '/assets/theme/monsters/brain-small.png' },
-  { day: 4, brains: 75, label: '+75 МОЗГОВ', image: '/assets/theme/monsters/brain-medium.png' },
-  { day: 5, brains: 100, label: '+100 МОЗГОВ', image: '/assets/theme/monsters/brain-medium.png' },
-  { day: 6, brains: 150, label: '+150 МОЗГОВ', image: '/assets/theme/monsters/brain-mega.png' },
-  { day: 7, brains: 300, isGrand: true, label: 'СЛУЧАЙНЫЙ РЕДКИЙ СКИН!', image: '/assets/theme/monsters/icon-daily.png' },
+  { day: 1, brains: 10, label: '+10 МОЗГОВ', image: '/assets/theme/daily/brain-1.webp' },
+  { day: 2, brains: 25, label: '+25 МОЗГОВ', image: '/assets/theme/daily/brain-2.webp' },
+  { day: 3, brains: 50, label: '+50 МОЗГОВ', image: '/assets/theme/daily/brain-3.webp' },
+  { day: 4, brains: 75, label: '+75 МОЗГОВ', image: '/assets/theme/daily/brain-4.webp' },
+  { day: 5, brains: 100, label: '+100 МОЗГОВ', image: '/assets/theme/daily/brain-5.webp' },
+  { day: 6, brains: 150, label: '+150 МОЗГОВ', image: '/assets/theme/daily/brain-6.webp' },
+  { day: 7, brains: 300, isGrand: true, label: 'СЛУЧАЙНЫЙ РЕДКИЙ СКИН!', image: '/assets/theme/daily/grand.webp' },
 ];
 
 export const DAILY_BONUS_KEY = 'chess.dailyBonus';

@@ -68,12 +68,20 @@ export function DailyBonusModal() {
           if (e.key === 'Tab') trapFocus(e, dialogRef.current);
         }}
       >
-        <img
-          className="meta-header-img"
-          src="/assets/theme/monsters/header-daily.png"
-          alt="Ежедневный бонус"
-          draggable={false}
-        />
+        <div className="daily-top" aria-hidden>
+          <Confetti />
+          <img className="daily-mon green" src="/assets/theme/daily/monster-green.webp" alt="" draggable={false} />
+          <img className="daily-mon blue" src="/assets/theme/daily/monster-blue.webp" alt="" draggable={false} />
+          <img className="daily-ribbon" src="/assets/theme/daily/ribbon.webp" alt="" draggable={false} />
+          <svg className="daily-slogan" viewBox="0 0 420 34">
+            <path id="daily-arc" d="M4,30 Q210,4 416,30" fill="none" />
+            <text textAnchor="middle">
+              <textPath href="#daily-arc" startOffset="50%">
+                ЗАХОДИ КАЖДЫЙ ДЕНЬ И ПОЛУЧАЙ НАГРАДЫ!
+              </textPath>
+            </text>
+          </svg>
+        </div>
         <h2 className="visually-hidden" id={titleId}>
           Ежедневный бонус
         </h2>
@@ -102,15 +110,14 @@ export function DailyBonusModal() {
                 className={`daily-card${r.isGrand ? ' grand' : ''}${isToday ? ' today' : ''}${isPast ? ' claimed' : ''}`}
                 data-testid={`daily-day-${r.day}`}
               >
-                <div className="daily-card-head">
-                  {r.isGrand ? 'ДЕНЬ 7 · ГЛАВНЫЙ ПРИЗ!' : `ДЕНЬ ${r.day}`}
-                </div>
+                {r.isGrand && <img className="daily-grand-art" src={r.image} alt="" draggable={false} />}
+                <div className="daily-card-head">{r.isGrand ? 'ДЕНЬ 7 • ГЛАВНЫЙ ПРИЗ!' : `ДЕНЬ ${r.day}`}</div>
                 {isToday && <span className="daily-badge-today">СЕГОДНЯ!</span>}
                 <div className="daily-card-body">
-                  <img src={r.image} alt="" draggable={false} />
+                  {!r.isGrand && <img src={r.image} alt="" draggable={false} />}
                   <b className="daily-card-val">{r.label}</b>
-                  {r.isGrand && <span className="daily-secret">СЕКРЕТНЫЙ ПРИЗ</span>}
                 </div>
+                {r.isGrand && <span className="daily-secret">СЕКРЕТНЫЙ ПРИЗ</span>}
                 {isPast && (
                   <span className="daily-check" aria-label="Получено">
                     ✓
@@ -124,7 +131,7 @@ export function DailyBonusModal() {
         <div className="meta-foot">
           <button
             type="button"
-            className="btn primary meta-cta"
+            className="daily-cta"
             // Главный приз случайный: после кнопки окно остаётся и показывает, какой скин открылся.
             onClick={() => claimAndClose(claimedToday || activeDay !== 7)}
           >
@@ -135,5 +142,17 @@ export function DailyBonusModal() {
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** Конфетти за лентой, как на макете CHE-174. */
+function Confetti() {
+  return (
+    <svg className="daily-confetti" viewBox="0 0 900 110">
+      <g fill="#8FCFC0"><circle cx="70" cy="16" r="5" /><path d="M186,14 l10,4 l5,14 l-9,-4 z M874,48 l12,-9 l5,5 l-11,10 z" /></g>
+      <g fill="#F2A0B5"><circle cx="232" cy="12" r="4" /><path d="M168,42 l17,5 l-2,6 l-17,-5 z M842,14 l12,-4 l-4,18 l-9,2 z" /></g>
+      <g fill="#F6C667"><circle cx="668" cy="14" r="4" /><path d="M12,70 l3,10 l10,3 l-10,3 l-3,10 l-3,-10 l-10,-3 l10,-3 z M806,8 l2,7 l7,2 l-7,2 l-2,7 l-2,-7 l-7,-2 l7,-2 z" /></g>
+      <g fill="#A9A3DB"><path d="M700,20 l9,-8 l3,4 l-10,13 z M884,74 l3,10 l10,3 l-10,3 l-3,10 l-3,-10 l-10,-3 l10,-3 z" /></g>
+    </svg>
   );
 }
