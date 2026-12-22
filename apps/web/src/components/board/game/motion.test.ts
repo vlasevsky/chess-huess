@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { arrivalMs, CAPTURE_FADE_MS, captureDelayMs, CHECK_PULSE_MS, DROP_SETTLE_MS, DUST_MS, LAND_MS, MATE_FADE_MS, MATE_FLASH_MS, moveDurationMs, MOVE_MAX_MS, MOVE_MIN_MS, QUAKE_MS, SPARK_MS } from './motion';
-import { boardSquares, squareToView, viewToSquare } from './coords';
+import { boardSquares, isLightSquare, squareToView, viewToSquare } from './coords';
 
 describe('motion', () => {
   it('длинный ход дольше короткого, всё в пределах 160–240 мс', () => {
@@ -38,6 +38,14 @@ describe('coords', () => {
     expect(boardSquares('w').at(-1)).toBe('h1');
     expect(boardSquares('b')[0]).toBe('h1');
     expect(boardSquares('b').at(-1)).toBe('a8');
+  });
+
+  it('a1 тёмная, ферзи на клетках своего цвета, соседние клетки разного цвета', () => {
+    for (const sq of ['a1', 'h8', 'd8', 'e1']) expect(isLightSquare(sq), sq).toBe(false);
+    for (const sq of ['h1', 'a8', 'd1', 'e8']) expect(isLightSquare(sq), sq).toBe(true);
+    // За любую сторону левая верхняя клетка светлая, правая нижняя тоже (h1 или a8).
+    for (const o of ['w', 'b'] as const)
+      boardSquares(o).forEach((sq, i) => expect(isLightSquare(sq), sq).toBe((Math.floor(i / 8) + (i % 8)) % 2 === 0));
   });
 
   it('viewToSquare обратна squareToView при любой ориентации', () => {
