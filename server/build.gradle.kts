@@ -58,5 +58,5 @@ tasks.register<JavaExec>("calibrate") {
     mainClass = "com.chesshuess.server.ai.Calibration"
     jvmArgs("-Dstdout.encoding=UTF-8")
     args(providers.gradleProperty("engine").getOrElse("/usr/games/stockfish"),
-        providers.gradleProperty("games").getOrElse("200"))
+        providers.gradleProperty("games").getOrElse("200"), providers.gradleProperty("levels").getOrElse(""))
 }

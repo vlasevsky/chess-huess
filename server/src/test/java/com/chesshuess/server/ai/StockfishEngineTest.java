@@ -55,10 +55,10 @@ class StockfishEngineTest {
                 echo 'info depth 2 seldepth 2 multipv 3 score mate -2 nodes 60 pv f2f3 e7e5'
                 echo 'bestmove e2e4 ponder e7e5'""";
         try (StockfishEngine engine = engine(script(answer))) {
-            Thought t = engine.think(START, new StockfishLevel(100, 3, 0), false);
+            Thought t = engine.think(START, new StockfishLevel(100, 3, 0, 0), false);
             assertThat(t).isEqualTo(new Thought("e2e4", 0.55, 1.4, false));
             List<String> weak = IntStream.range(0, 200)
-                    .mapToObj(i -> engine.think(START, new StockfishLevel(100, 3, 1), false).move()).toList();
+                    .mapToObj(i -> engine.think(START, new StockfishLevel(100, 3, 1, 0), false).move()).toList();
             assertThat(weak).contains("e2e4", "d2d4").doesNotContain("a2a3", "h2h3", "f2f3");
         }
     }

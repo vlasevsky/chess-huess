@@ -118,6 +118,15 @@ class MetricsTest extends IntegrationTest {
         assertThat(load.stream().mapToLong(r -> (Long) r.get("free")).sum()).isEqualTo(299);
     }
 
+    @Test
+    void aiStrength() throws Exception {
+        // Анна и Боб выиграли у него по две партии: он слабее их рейтинга.
+        Map<String, Object> level = run("ai_strength").getFirst();
+        assertThat(level).containsEntry("games", 4L);
+        assertThat(((Number) level.get("strength")).intValue()).isBetween(980, 1000); // 1332,5 − 338
+        assertThat(((Number) level.get("diff")).intValue()).isNegative();
+    }
+
     /** У каждого запроса есть описание и строка в README, и он выполняется. */
     @Test
     void everyQueryIsDescribed() throws Exception {
@@ -126,7 +135,7 @@ class MetricsTest extends IntegrationTest {
         try (Stream<Path> all = Files.list(Path.of("metrics"))) {
             all.filter(f -> f.toString().endsWith(".sql")).forEach(files::add);
         }
-        assertThat(files).hasSize(8);
+        assertThat(files).hasSize(9);
         for (Path f : files) {
             assertThat(Files.readString(f)).startsWith("-- ");
             assertThat(readme).contains("`" + f.getFileName() + "`");
