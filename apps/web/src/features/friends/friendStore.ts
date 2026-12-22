@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { api, errorCode } from '@/features/online/api';
 import { noteServerNow } from '@/features/online/clock';
 import { useOnlineStore } from '@/features/online/onlineStore';
-import { subscribePlayer } from '@/features/online/socket';
+import { subscribePlayer, type SocketStatus } from '@/features/online/socket';
 
 /**
  * Друзья, заявки и вызовы на всём сайте (контракт §3 «Друзья», §4 «Личный канал»). Источник истины — сервер:
@@ -246,14 +246,20 @@ export const useFriends = create<FriendsStore>((set, get) => {
   }
 });
 
+interface ChannelHandlers {
+  onEvent: (e: PlayerEvent) => void;
+  onStatus: (s: SocketStatus) => void;
+  onConnected: () => void;
+}
+
 /** Сколько ждём перед повтором, если список не загрузился при входе. */
 const RETRY_MS = [3_000, 10_000, 30_000, 60_000];
 
 /**
  * Личный канал аккаунта, пока открыт сайт. Канал открывается, только когда сервер отдал список: старый сервер
- * без друзей не нужно просить о подписке снова и снова.
+ * без друзей не нужно просить о подписке снова и снова. `also` — кому ещё нужен тот же канал (поиск соперника).
  */
-export function startFriends(playerId: UUID): () => void {
+export function startFriends(playerId: UUID, also?: ChannelHandlers): () => void {
   version++;
   reading = null;
   sent = readSent();
@@ -272,9 +278,15 @@ export function startFriends(playerId: UUID): () => void {
       return;
     }
     socket = subscribePlayer(playerId, {
-      onEvent: (e) => useFriends.getState().handleEvent(e),
-      onStatus: () => {},
-      onConnected: () => void useFriends.getState().refresh(),
+      onEvent: (e) => {
+        useFriends.getState().handleEvent(e);
+        also?.onEvent(e);
+      },
+      onStatus: (s) => also?.onStatus(s),
+      onConnected: () => {
+        void useFriends.getState().refresh();
+        also?.onConnected();
+      },
     });
   };
   void begin(0);

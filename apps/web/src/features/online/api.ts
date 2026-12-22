@@ -1,6 +1,7 @@
 import {
   SERVER_NOW_HEADER,
   type ApiError,
+  type AppConfig,
   type AuthTokens,
   type Challenge,
   type ChallengeAction,
@@ -24,6 +25,7 @@ import {
   type RegisterRequest,
   type RematchAction,
   type SaveGameRequest,
+  type SearchState,
   type TakebackAction,
   type TimeControl,
   type Profile,
@@ -292,6 +294,8 @@ function toSearch(query: ListGamesQuery): string {
 }
 
 export const api = {
+  /** Что включено на сервере; гостя ради этого не создаём. */
+  config: () => raw<AppConfig>('GET', '/config'),
   /** Профиль из последнего ответа сервера, без запроса. */
   me: () => ensureAuth().then((t) => t.profile),
   fetchMe: () => request<Profile>('GET', '/me').then(rememberProfile),
@@ -317,6 +321,9 @@ export const api = {
   challenge: (req: CreateChallengeRequest) => request<Challenge>('POST', '/me/challenges', req),
   answerChallenge: (id: string, action: ChallengeAction) =>
     request<{ gameId: string | null }>('POST', `/me/challenges/${id}`, { action }),
+  search: () => request<SearchState>('GET', '/me/search'),
+  startSearch: (timeControl: TimeControl) => request<SearchState>('POST', '/me/search', { timeControl }),
+  cancelSearch: () => request<SearchState>('DELETE', '/me/search'),
   getGame: (id: string) => request<GameWithMoves>('GET', `/games/${id}`),
   invite: (id: string, code: string) =>
     request<InvitePreview>('GET', `/games/${id}/invite?code=${encodeURIComponent(code)}`),

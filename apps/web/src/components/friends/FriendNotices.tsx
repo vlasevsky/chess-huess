@@ -9,6 +9,7 @@ import { useFriends, type Notice } from '@/features/friends/friendStore';
 import { timeControlText } from '@/features/online/clock';
 import { useOnlineStore } from '@/features/online/onlineStore';
 import { colorName } from '@/features/online/texts';
+import { SearchNotice } from './SearchNotice';
 import { useAction } from './useAction';
 import { useCountdown } from './useCountdown';
 
@@ -22,6 +23,7 @@ export function FriendNotices() {
   const playerId = useFriends((s) => s.playerId);
   return (
     <div className="fr-notices" aria-live="polite">
+      <SearchNotice />
       {notices.map((n) => (
         <ClosedNotice key={n.id} notice={n} />
       ))}

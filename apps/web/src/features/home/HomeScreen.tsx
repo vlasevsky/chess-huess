@@ -7,16 +7,21 @@ import { GameBoard } from '@/components/board/GameBoard';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { ConfirmDialog } from '@/components/game/GameActions';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
-import { AlertIcon, CloseIcon, LinkIcon, OrbIcon } from '@/components/ui/icons';
+import { AlertIcon, CloseIcon, LinkIcon, OrbIcon, TrophyIcon } from '@/components/ui/icons';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
 import { useAiStore } from '@/features/ai/aiStore';
 import { presetById } from '@/features/local/clock';
+import { api } from '@/features/online/api';
 import { createOnlineGame } from '@/features/online/createGame';
-import { useHome, type HomeMode } from './homeStore';
+import { ratingText } from '@/features/rated/rating';
+import { RATED_PRESETS, useRated } from '@/features/rated/ratedStore';
+import { SearchPanel } from '@/features/rated/SearchPanel';
+import { DEFAULT_HOME, useHome, type HomeMode } from './homeStore';
 import { ColorPicker, LevelPicker, TimePicker } from './pickers';
 import { clearSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot, subscribeSavedGames } from './savedGame';
 
+const RATED = { id: 'rated', icon: <TrophyIcon />, title: 'Рейтинговая игра', desc: 'Соперник вашего уровня' } as const;
 const MODES: { id: HomeMode; icon: React.ReactNode; title: string; desc: string }[] = [
   { id: 'ai', icon: <OrbIcon />, title: 'Против ИИ', desc: '5 уровней сложности' },
   { id: 'friend', icon: <LinkIcon />, title: 'С другом по ссылке', desc: 'Партия по ссылке-приглашению' },
@@ -34,7 +39,8 @@ export function HomeScreen() {
 
   useEffect(() => {
     void useHome.persist.rehydrate();
-    if (useHome.getState().mode !== 'ai' && useHome.getState().mode !== 'friend') {
+    void useRated.getState().loadConfig();
+    if (useHome.getState().mode === 'local') {
       useHome.getState().set({ mode: 'ai' });
     }
     const board = useBoardStore.getState();
@@ -51,7 +57,21 @@ export function HomeScreen() {
     }
   }, [saved]);
 
-  const mode: HomeMode = home.mode === 'friend' ? 'friend' : 'ai';
+  const rated = useRated((s) => s.enabled);
+  const search = useRated((s) => s.search);
+  const searchBusy = useRated((s) => s.busy);
+  const searchError = useRated((s) => s.error);
+  const interrupted = useRated((s) => s.interrupted);
+  const account = session.status === 'account' ? session.profile : null;
+  const modes = rated ? [RATED, ...MODES] : MODES;
+  const mode: HomeMode = home.mode === 'friend' || (home.mode === 'rated' && rated) ? home.mode : 'ai';
+  const ratedPreset = RATED_PRESETS.find((p) => p.id === home.ratedPreset) ?? RATED_PRESETS.find((p) => p.id === DEFAULT_HOME.ratedPreset)!;
+
+  // Рейтинг на экране — с сервера: в сохранённой сессии он мог остаться от прошлой партии.
+  const accountId = account?.id;
+  useEffect(() => {
+    if (rated && accountId) void api.fetchMe().catch(() => {});
+  }, [rated, accountId]);
   const orientation = saved[0]
     ? saved[0].me
     : (mode === 'ai' && home.aiColor === 'b') || (mode === 'friend' && home.friendColor === 'b')
@@ -67,7 +87,10 @@ export function HomeScreen() {
   };
 
   const start = async () => {
-    if (mode === 'ai') {
+    if (mode === 'rated') {
+      if (account) await useRated.getState().start(ratedPreset.timeControl!);
+      else useAccountDialog.getState().openAuth(session.status === 'expired' ? 'login' : 'register');
+    } else if (mode === 'ai') {
       if (saved.length > 0) {
         setConfirmOverwrite(true);
         return;
@@ -86,10 +109,21 @@ export function HomeScreen() {
   };
 
   const pick = (next: HomeMode) => {
-    if (busy) return;
+    if (busy || searchBusy) return;
     setError(null);
+    useRated.getState().clearError();
     home.set({ mode: next });
   };
+
+  if (search) {
+    return (
+      <AppShell
+        board={<GameBoard orientation={orientation} />}
+        panelLabel="Поиск соперника"
+        panel={<SearchPanel search={search} />}
+      />
+    );
+  }
 
   return (
     <AppShell
@@ -130,7 +164,7 @@ export function HomeScreen() {
               </div>
             )}
             <div className="modes" role="radiogroup" aria-label="Режим">
-              {MODES.map((m) => (
+              {modes.map((m) => (
                 <button
                   key={m.id}
                   type="button"
@@ -140,7 +174,7 @@ export function HomeScreen() {
                   aria-label={m.title}
                   aria-describedby={`mode-${m.id}-d`}
                   onClick={() => pick(m.id)}
-                  onKeyDown={(e) => arrowRadio(e, MODES.map((x) => x.id), mode, pick)}
+                  onKeyDown={(e) => arrowRadio(e, modes.map((x) => x.id), mode, pick)}
                   tabIndex={mode === m.id ? 0 : -1}
                 >
                   <span className="medal">{m.icon}</span>
@@ -154,6 +188,36 @@ export function HomeScreen() {
                 </button>
               ))}
             </div>
+            {mode === 'rated' && account && (
+              <>
+                <TimePicker
+                  value={ratedPreset.id}
+                  presets={RATED_PRESETS}
+                  onChange={(id) => home.set({ ratedPreset: id })}
+                  disabled={searchBusy}
+                />
+                <p className="hint-text">
+                  Ваш рейтинг: <b data-testid="my-rating">{ratingText(account)}</b>
+                </p>
+                {(searchError || interrupted) && (
+                  <div className="notice" role="alert">
+                    <AlertIcon />
+                    <div>
+                      <b>{searchError ? 'Не удалось начать поиск' : 'Поиск прервался'}</b>
+                      <p>{searchError ?? 'Попробуйте ещё раз.'}</p>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+            {mode === 'rated' && !account && (
+              <div className="acc-card" data-testid="need-account">
+                <div>
+                  <b>Нужен аккаунт</b>
+                  <p>В нём хранится рейтинг. Ваши партии сохранятся.</p>
+                </div>
+              </div>
+            )}
             {mode === 'ai' && (
               <>
                 <LevelPicker level={home.level} onChange={(level) => home.set({ level })} />
@@ -177,17 +241,25 @@ export function HomeScreen() {
             )}
           </PanelBody>
           <PanelFoot>
-            <button type="button" className="btn primary block" disabled={busy} aria-busy={busy} onClick={() => void start()}>
-              {busy && <span className="spin" aria-hidden />}
-              {mode !== 'friend'
-                ? 'Начать партию'
-                : busy
-                  ? 'Создаём ссылку…'
-                  : error
+            <button type="button" className="btn primary block" disabled={busy || searchBusy} aria-busy={busy || searchBusy} onClick={() => void start()}>
+              {(busy || searchBusy) && <span className="spin" aria-hidden />}
+              {mode === 'rated'
+                ? !account
+                  ? session.status === 'expired'
+                    ? 'Войти снова'
+                    : 'Создать аккаунт'
+                  : searchError
                     ? 'Попробовать ещё раз'
-                    : 'Создать ссылку'}
+                    : 'Найти соперника'
+                : mode !== 'friend'
+                  ? 'Начать партию'
+                  : busy
+                    ? 'Создаём ссылку…'
+                    : error
+                      ? 'Попробовать ещё раз'
+                      : 'Создать ссылку'}
             </button>
-            {session.status !== 'account' && (
+            {session.status !== 'account' && !(mode === 'rated' && session.status === 'expired') && (
               <p className="foot-note">
                 <button type="button" className="link-btn" onClick={() => useAccountDialog.getState().openAuth('login')}>
                   {session.status === 'expired' ? 'Войти снова' : 'Войти в аккаунт'}

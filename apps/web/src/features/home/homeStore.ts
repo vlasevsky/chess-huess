@@ -5,7 +5,7 @@ import { DEFAULT_LEVEL } from '@/features/ai/aiStore';
 import { DEFAULT_PRESET, type PresetId } from '@/features/local/clock';
 import type { ColorChoice } from './pickers';
 
-export type HomeMode = 'ai' | 'friend' | 'local';
+export type HomeMode = 'rated' | 'ai' | 'friend' | 'local';
 
 export interface HomeChoice {
   mode: HomeMode;
@@ -14,6 +14,7 @@ export interface HomeChoice {
   friendColor: ColorChoice;
   friendPreset: PresetId;
   localPreset: PresetId;
+  ratedPreset: PresetId;
 }
 
 /** localStorage: последний выбор на главной (режим, уровень, цвет, время) — docs/design/home.md. */
@@ -26,6 +27,7 @@ export const DEFAULT_HOME: HomeChoice = {
   friendColor: 'random',
   friendPreset: DEFAULT_PRESET,
   localPreset: DEFAULT_PRESET,
+  ratedPreset: DEFAULT_PRESET,
 };
 
 interface HomeState extends HomeChoice {
@@ -39,13 +41,14 @@ export const useHome = create<HomeState>()(
     storage: createJSONStorage(() => localStorage),
     // Читаем после гидрации (useEffect на главной), чтобы серверная разметка совпала с первой клиентской.
     skipHydration: true,
-    partialize: ({ mode, level, aiColor, friendColor, friendPreset, localPreset }) => ({
+    partialize: ({ mode, level, aiColor, friendColor, friendPreset, localPreset, ratedPreset }) => ({
       mode,
       level,
       aiColor,
       friendColor,
       friendPreset,
       localPreset,
+      ratedPreset,
     }),
   }),
 );
