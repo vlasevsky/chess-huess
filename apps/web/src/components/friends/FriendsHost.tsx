@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { useSession } from '@/features/account/useSession';
 import { startFriends, useFriends } from '@/features/friends/friendStore';
+import { api } from '@/features/online/api';
 import { useOnlineStore } from '@/features/online/onlineStore';
 import { startRated, useRated } from '@/features/rated/ratedStore';
 import { playChallengeSound } from '@/features/sound/sounds';
@@ -56,10 +57,17 @@ export function FriendsHost() {
   }, [ratedGame, router]);
 
   // Партия закончилась в этой вкладке: звать в неё больше некуда.
+  const rated = useRef<string | null>(null);
   useEffect(
     () =>
       useOnlineStore.subscribe((s) => {
-        if (s.phase === 'over' && s.game) useRated.getState().forgetGame(s.game.id);
+        if (s.phase !== 'over' || !s.game) return;
+        useRated.getState().forgetGame(s.game.id);
+        // Рейтинг в профиле этой вкладки ещё старый.
+        if (s.game.ratingChange && rated.current !== s.game.id) {
+          rated.current = s.game.id;
+          void api.fetchMe().catch(() => {});
+        }
       }),
     [],
   );

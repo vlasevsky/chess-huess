@@ -4,6 +4,7 @@ import type { Color } from '@chess/contract';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
+import { NewRatedGame } from '@/features/rated/NewRatedGame';
 import { myColor, useOnlineStore } from './onlineStore';
 import { linkRematchSeries } from './seriesStore';
 
@@ -103,6 +104,7 @@ export function useRematchRedirect(gameId: string) {
 export function OnlineRematchRow({ primary = false }: { primary?: boolean }) {
   const view = useRematchView();
   const busy = useOnlineStore((s) => s.rematchBusy);
+  const rated = useOnlineStore((s) => (s.game?.rated ? s.game.timeControl : null));
   const store = useOnlineStore.getState();
   if (view === 'wait') {
     return (
@@ -141,6 +143,7 @@ export function OnlineRematchRow({ primary = false }: { primary?: boolean }) {
     );
   }
   const can = view === 'idle';
+  const next = rated ? <NewRatedGame timeControl={rated} /> : <Link className="btn block" href="/play">Новая партия</Link>;
   return (
     <div className="row">
       <button
@@ -152,9 +155,7 @@ export function OnlineRematchRow({ primary = false }: { primary?: boolean }) {
       >
         Реванш
       </button>
-      <Link className="btn block" href="/play">
-        Новая партия
-      </Link>
+      {next}
     </div>
   );
 }

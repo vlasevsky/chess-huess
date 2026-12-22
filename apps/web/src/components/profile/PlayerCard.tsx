@@ -4,6 +4,8 @@ import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
 import { FULL_ALBUM, useAlbumRewards } from '@/features/album/albumRewards';
 import { useProfile } from '@/features/profile/profileStore';
+import { RatingLine } from '@/features/rated/RatingLine';
+import { useRatedEnabled } from '@/features/rated/useRatedEnabled';
 import { Avatar } from './Avatar';
 import { useIsClient } from './GuestBadge';
 
@@ -14,6 +16,7 @@ export function PlayerCard() {
   const client = useIsClient();
   const fullAlbum = useAlbumRewards((s) => s.claimed.includes(FULL_ALBUM));
   const session = useSession();
+  const rated = useRatedEnabled();
   return (
     <header className="player-card">
       <Avatar id={client ? avatar : 1} size={60} />
@@ -33,6 +36,7 @@ export function PlayerCard() {
             Изменить
           </button>
         </p>
+        {client && rated && session.status === 'account' && <RatingLine player={session.profile} />}
       </div>
     </header>
   );

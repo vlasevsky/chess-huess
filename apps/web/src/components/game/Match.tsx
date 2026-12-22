@@ -1,6 +1,6 @@
 'use client';
 
-import type { AiLevel, Color } from '@chess/contract';
+import type { AiLevel, Color, PlayerInfo } from '@chess/contract';
 import { MOVE_BADGE, type Material } from '@chess/chess-core';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useSkinnedTheme } from '@/components/board/theme';
@@ -23,6 +23,7 @@ export function PlayerPlate({
   avatar,
   aiLevel,
   name,
+  rating,
   tag,
   presence,
   active,
@@ -37,6 +38,8 @@ export function PlayerPlate({
   avatar: number | 'ai' | null | undefined;
   aiLevel?: AiLevel;
   name: string;
+  /** Только в рейтинговой партии (docs/design/rated.md). */
+  rating?: Pick<PlayerInfo, 'rating' | 'ratingProvisional'>;
   tag?: string;
   /** Точка «в сети» у онлайн-соперника. */
   presence?: 'online' | 'idle' | 'offline';
@@ -46,7 +49,7 @@ export function PlayerPlate({
   thinking?: boolean;
   testId?: string;
   pos: 'top' | 'bottom';
-  /** Дополнительная строка (присутствие текстом, рейтинг). */
+  /** Дополнительная строка (присутствие текстом). */
   children?: ReactNode;
 }) {
   return (
@@ -59,6 +62,18 @@ export function PlayerPlate({
       <div className="info">
         <div className="name">
           <span className="nm">{name}</span>
+          {rating && (
+            <span className="tag rating" data-testid="plate-rating">
+              <span className="visually-hidden">рейтинг </span>
+              {rating.rating}
+              {rating.ratingProvisional && (
+                <>
+                  <span aria-hidden>?</span>
+                  <span className="visually-hidden">, ещё уточняется</span>
+                </>
+              )}
+            </span>
+          )}
           {tag && <span className="tag">{tag}</span>}
           {presence && <span className={`presence ${presence}`} aria-hidden />}
         </div>
@@ -233,12 +248,15 @@ export function ResultCard({
   ribbon,
   detail,
   meta,
+  rating,
   children,
 }: {
   title: string;
   ribbon: boolean;
   detail?: string;
   meta?: string;
+  /** Новый рейтинг и изменение после рейтинговой партии. */
+  rating?: ReactNode;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -278,6 +296,7 @@ export function ResultCard({
           {meta && <small>{meta}</small>}
         </p>
       )}
+      {rating}
       <div className="acts">{children}</div>
     </div>
   );
