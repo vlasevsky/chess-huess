@@ -99,12 +99,21 @@ describe('/tasks', () => {
     vi.setSystemTime(new Date(2027, 0, day, 12, 0, 0));
     useDailyTasksStore.setState({ date: key(day), chosenDifficulty: 'easy' });
     render(<DailyPuzzleScreen />);
-    expect(screen.getByText(/Найди выигрыш/)).toBeTruthy();
+    expect(screen.getByText(/Найди сильнейшее продолжение за/)).toBeTruthy();
     const [uci] = getDailyPuzzle(key(day), 'easy').solution;
     click(uci!.slice(0, 2));
     click(uci!.slice(2, 4));
     expect(screen.getByTestId('puzzle-feedback').textContent).toContain('Решающий перевес!');
     expect(useBrainStore.getState().balance).toBe(105);
+  });
+
+  it('после решения начисление показано на экране один раз', () => {
+    useDailyTasksStore.setState({ date: DAY, chosenDifficulty: 'easy' });
+    const { container } = render(<DailyPuzzleScreen />);
+    const [uci] = getDailyPuzzle(DAY, 'easy').solution;
+    click(uci!.slice(0, 2));
+    click(uci!.slice(2, 4));
+    expect(container.textContent!.match(/\+5 мозгов/g)).toHaveLength(1);
   });
 
   it('в 00:00 открытый экран сбрасывается на выбор новой задачи', () => {

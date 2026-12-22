@@ -85,7 +85,6 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
   const [played, setPlayed] = useState<BoardMove[]>(() => (solved ? solutionMoves(puzzle) : []));
   const [feedback, setFeedback] = useState<{ kind: 'info' | 'error' | 'ok'; text: string } | null>(null);
   const [hintSquare, setHintSquare] = useState<string | null>(null);
-  const [rewardEarned, setRewardEarned] = useState<number | null>(null);
   const inputRef = useRef<InputState>(EMPTY_INPUT);
   const replyTimerRef = useRef<number | null>(null);
 
@@ -139,15 +138,8 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
         if (isMateNow || isFinalStep) {
           setStep(puzzle.solution.length);
           playChessSound(isMateNow ? 'mate' : 'capture');
-          const earned = markSolved();
-          if (earned > 0) {
-            setRewardEarned(earned);
-            playCoinSound();
-          }
-          setFeedback({
-            kind: 'ok',
-            text: `${isMateNow ? 'Мат!' : 'Решающий перевес!'} ${earned > 0 ? `Начислено +${earned} мозгов!` : 'Задача решена!'}`,
-          });
+          if (markSolved() > 0) playCoinSound();
+          setFeedback({ kind: 'ok', text: isMateNow ? 'Мат!' : 'Решающий перевес!' });
         } else {
           setStep(step + 1);
           playChessSound(mv.san.includes('x') ? 'capture' : 'check');
@@ -210,10 +202,9 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
     setFeedback(null);
   };
 
-  // Монстра обещаем, только пока есть кого дать; после решения — только если его дали.
-  const withMonster = difficulty === 'hard' && (isSolvedNow ? lastMonster !== null : monsterLeft);
+  // Монстра обещаем, только пока есть кого дать. После решения его показывает своя карточка.
+  const withMonster = difficulty === 'hard' && !isSolvedNow && monsterLeft;
   const mate = useMemo(() => isMatePuzzle(puzzle), [puzzle]);
-  const movesLeft = Math.max(0, Math.ceil((puzzle.solution.length - step) / 2));
 
   return (
     <AppShell
@@ -233,10 +224,8 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
             </div>
 
             <div className="puzzle-goal">
-              <b>
-                {puzzle.side === 'w' ? 'Ход белых' : 'Ход чёрных'} · {goalText(puzzle)}
-              </b>
-              <span>{isSolvedNow ? 'Задача дня выполнена!' : mate ? `Осталось ходов до мата: ${movesLeft}` : 'Другие ходы перевеса не дают'}</span>
+              <b>{goalText(puzzle)}</b>
+              <span>{isSolvedNow ? 'Задача дня выполнена!' : mate ? 'Соперник не сможет защититься' : 'Другие ходы перевеса не дают'}</span>
             </div>
 
             {isSolvedNow && puzzle.note && <p className="hint-text">{puzzle.note}</p>}
@@ -244,7 +233,7 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
             <div className="puzzle-reward-bar">
               <img src="/assets/theme/monsters/brain-icon.png" alt="" width={24} height={24} draggable={false} />
               <span>
-                Награда: <b>
+                {isSolvedNow ? 'Начислено' : 'Награда'}: <b>
                   +{meta.reward} мозгов{withMonster && ' и монстр в альбом'}
                 </b>
               </span>
@@ -257,12 +246,6 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
                 data-testid="puzzle-feedback"
               >
                 {feedback.text}
-              </div>
-            )}
-
-            {rewardEarned && (
-              <div className="shop-toast" role="status">
-                +{rewardEarned} мозгов добавлено на баланс!
               </div>
             )}
 

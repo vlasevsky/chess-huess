@@ -56,7 +56,7 @@ test('задача дня: одна сложность в сутки, пряма
   );
   expect(sizes).toEqual(['300x248', '300x248', '300x248']);
   await page.getByTestId('task-card-hard').getByRole('link', { name: 'НАЧАТЬ' }).click();
-  await expect(page.locator('.puzzle-goal')).toContainText(/Мат в \d|Найди выигрыш/);
+  await expect(page.locator('.puzzle-goal')).toContainText(/Поставь мат за|Найди сильнейшее продолжение за/);
   await page.getByTestId('hud-tasks-btn').click();
   await expect(page.getByTestId('task-card-easy').getByRole('button')).toBeDisabled();
   await expect(page.getByTestId('task-card-medium').getByRole('button')).toBeDisabled();
