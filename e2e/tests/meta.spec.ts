@@ -49,14 +49,14 @@ test('бонус дня: 7-й день даёт 40 мозгов и монстр�
 test('задача дня: одна сложность в сутки, прямая ссылка просит выбрать', async ({ page }) => {
   await page.goto('/tasks');
   await page.getByRole('button', { name: 'Выбрать задачу' }).click();
-  await expect(page.getByTestId('task-card-hard').getByText('Мат в 3 хода', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('task-card-hard').getByText('Реально сложно', { exact: true })).toBeVisible();
   // Монстры на карточках одного размера (CHE-168): у файлов общее полотно.
   const sizes = await page.locator('.task-avatar').evaluateAll((els) =>
     Promise.all((els as HTMLImageElement[]).map(async (i) => (await i.decode(), `${i.naturalWidth}x${i.naturalHeight}`))),
   );
   expect(sizes).toEqual(['300x248', '300x248', '300x248']);
   await page.getByTestId('task-card-hard').getByRole('link', { name: 'НАЧАТЬ' }).click();
-  await expect(page.getByText('Осталось ходов до мата: 3')).toBeVisible();
+  await expect(page.locator('.puzzle-goal')).toContainText(/Мат в \d|Найди выигрыш/);
   await page.getByTestId('hud-tasks-btn').click();
   await expect(page.getByTestId('task-card-easy').getByRole('button')).toBeDisabled();
   await expect(page.getByTestId('task-card-medium').getByRole('button')).toBeDisabled();
