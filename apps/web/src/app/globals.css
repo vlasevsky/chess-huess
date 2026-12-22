@@ -2206,7 +2206,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .turn-orb { background: #e6f7fb; border: 2px solid #232b3d; box-shadow: none; }
 .review { background: linear-gradient(180deg, #fff9e0 0%, #ffefc0 100%); border: 2px solid #232b3d; color: #1f2638; }
 .review:hover:not(:disabled) { background: linear-gradient(180deg, #fff4c2 0%, #ffe699 100%); }
-.review .cnt { color: #506078; }
+.review .cnt { color: inherit; }
 .offer { background: #f4fbfe; border: 1.5px solid #26b5ce; }
 .sound-btn, .guest { background: #f2f8fc; border: 1.5px solid #c5d6e4; color: #1f2638; }
 .sound-btn:hover, .guest:hover { background: #e4f4fb; border-color: #26b5ce; }

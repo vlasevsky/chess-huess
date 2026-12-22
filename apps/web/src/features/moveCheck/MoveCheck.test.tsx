@@ -14,6 +14,7 @@ import { AiGame, MAX_THINK_MS } from '@/features/ai/AiGame';
 import { useAiStore } from '@/features/ai/aiStore';
 import { LocalGame } from '@/features/local/LocalGame';
 import { useLocalStore } from '@/features/local/localStore';
+import { useBrainStore } from '@/features/shop/brainStore';
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/settingsStore';
 import { badgeVisible, colorOfPly, lastPlyOf } from './MoveCheck';
 import { checkKey, setCheckEngineFactory } from './moveCheckStore';
@@ -23,6 +24,7 @@ let consoleSpy: ReturnType<typeof vi.spyOn>[] = [];
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
+  useBrainStore.setState({ balance: 100, shopOpen: false });
   useSettings.getState().setSettings(DEFAULT_SETTINGS);
   bestMove.mockReset();
   setCheckEngineFactory(() => fakeEngine());
@@ -51,7 +53,7 @@ function everything(): string {
 }
 
 describe('«Проверка хода» против ИИ', () => {
-  it('до хода выключена; после — «Проверить ход 1» (мозг) → бейдж над клеткой → «Проверено»', async () => {
+  it('до хода выключена; после — «Проверить ход» бесплатно → бейдж над клеткой → «Проверено»', async () => {
     bestMove.mockResolvedValue('e7e5');
     render(<AiGame />);
     click('Начать партию');
@@ -62,7 +64,7 @@ describe('«Проверка хода» против ИИ', () => {
     square('e4');
     // Доступна сразу после хода, пока ИИ думает.
     expect(reviewButton()).toBeEnabled();
-    expect(reviewButton()).toHaveTextContent('Проверить ход1');
+    expect(reviewButton()).toHaveTextContent('Проверить ходБесплатно');
     await flush(); // ИИ ответил e5 — окно проверки ещё открыто
 
     click(/Проверить ход/);
@@ -78,6 +80,7 @@ describe('«Проверка хода» против ИИ', () => {
     expect(reviewButton()).toBeDisabled();
     expect(reviewButton()).toHaveTextContent('Проверить ходПроверено');
     expect(screen.getByTestId('move-check-verdict')).toHaveTextContent('Оценка хода: ! Отличный');
+    expect(screen.getByText('Следующая проверка: 1 мозг.')).toBeInTheDocument();
 
     // Лучший ход движка не утекает: ни в DOM, ни в aria, ни в localStorage, ни в консоль.
     const dom = everything();
@@ -86,7 +89,7 @@ describe('«Проверка хода» против ИИ', () => {
       for (let i = 0; i < localStorage.length; i++) expect(localStorage.getItem(localStorage.key(i)!)).not.toContain(secret);
     }
     for (const s of consoleSpy) expect(s).not.toHaveBeenCalled();
-    expect(JSON.parse(localStorage.getItem(checkKey(useAiStore.getState().gameId, 'w'))!)).toEqual({ v: 1, ply: 0, cls: 'excellent' });
+    expect(JSON.parse(localStorage.getItem(checkKey(useAiStore.getState().gameId, 'w'))!)).toMatchObject({ v: 1, ply: 0, cls: 'excellent' });
 
     // Мой следующий ход убирает бейдж на доске; новый ход можно снова проверить за 1 мозг, а бейдж в списке ходов живёт до конца партии (CHE-92).
     bestMove.mockResolvedValue('b8c6');
@@ -113,7 +116,7 @@ describe('«Проверка хода» против ИИ', () => {
     await flush();
     expect(screen.getByRole('alert')).toHaveTextContent('Не удалось проверить, попробуйте ещё раз.');
     expect(reviewButton()).toBeEnabled();
-    expect(reviewButton()).toHaveTextContent('Проверить ход1');
+    expect(reviewButton()).toHaveTextContent('Проверить ходБесплатно');
     expect(document.querySelector('.rate-badge')).toBeNull();
 
     setCheckEngineFactory(() => fakeEngine());
@@ -142,8 +145,50 @@ describe('«Проверка хода» против ИИ', () => {
   });
 });
 
+describe('цена проверки (CHE-182)', () => {
+  const playAndCheck = async (from: string, to: string) => {
+    square(from);
+    square(to);
+    await flush();
+    click(/Проверить ход/);
+    await flush();
+  };
+
+  it('без мозгов: первая бесплатная, дальше видно, сколько нужно и сколько есть, нажатие открывает магазин', async () => {
+    useBrainStore.setState({ balance: 0 });
+    bestMove.mockResolvedValueOnce('e7e5').mockResolvedValueOnce('b8c6');
+    render(<AiGame />);
+    click('Начать партию');
+    await playAndCheck('e2', 'e4');
+    expect(reviewButton()).toHaveTextContent('Проверено');
+
+    square('g1');
+    square('f3');
+    await flush();
+    expect(reviewButton()).toHaveAccessibleName(/Цена в мозгах:\s*1$/);
+    expect(reviewButton()).toHaveAccessibleDescription('Нужно 1\u00a0мозг, у вас 0. Нажмите, чтобы пополнить.');
+    click(/Проверить ход/);
+    expect(useBrainStore.getState().shopOpen).toBe(true);
+    expect(reviewButton()).toHaveTextContent('Проверить ход1');
+  });
+
+  it('после отмены другой ход на том же месте не считается проверенным', async () => {
+    bestMove.mockResolvedValue('e7e5');
+    render(<AiGame />);
+    click('Начать партию');
+    await playAndCheck('e2', 'e4');
+    act(() => void useAiStore.getState().takeback());
+    square('d2');
+    square('d4');
+    await flush();
+    expect(reviewButton()).toHaveTextContent('Проверить ход1');
+    expect(document.querySelector('.rate-badge')).toBeNull();
+    expect(screen.queryByTestId('move-badge-1')).toBeNull();
+  });
+});
+
 describe('«Проверка хода» на одном экране', () => {
-  it('до первого хода выключена; у каждой стороны своя 1/1, проверяется последний ход', async () => {
+  it('до первого хода выключена; у каждой стороны своя бесплатная, проверяется последний ход', async () => {
     render(<LocalGame />);
     click('Начать партию');
     expect(reviewButton()).toBeDisabled();
@@ -156,13 +201,14 @@ describe('«Проверка хода» на одном экране', () => {
     expect(document.querySelector('[data-mark-square="e4"]')).not.toBeNull();
     expect(reviewButton()).toHaveTextContent('Проверено');
 
-    // Ход чёрных — можно проверить за 1 мозг.
+    // Ход чёрных — у них своя бесплатная проверка.
     square('e7');
     square('e5');
     expect(reviewButton()).toBeEnabled();
-    expect(reviewButton()).toHaveTextContent('Проверить ход1');
+    expect(reviewButton()).toHaveTextContent('Проверить ходБесплатно');
     click(/Проверить ход/);
     await flush();
+    expect(screen.getByText('Следующая проверка чёрных: 1 мозг.')).toBeInTheDocument();
     expect(document.querySelectorAll('.rate-badge')).toHaveLength(2);
     const id = useLocalStore.getState().gameId;
     expect(localStorage.getItem(checkKey(id, 'w'))).not.toBeNull();

@@ -7,7 +7,7 @@ import { useBoardStore, type BoardMark } from '@/components/board/game/boardStor
 import { LensIcon } from '@/components/ui/icons';
 import { useReviewStore } from '@/features/review/reviewStore';
 import { useBrainStore } from '@/features/shop/brainStore';
-import { CHECK_COST_BRAINS, useMoveCheck, type CheckSlot } from './moveCheckStore';
+import { checkPrice, moveKey, useMoveCheck, type CheckSlot } from './moveCheckStore';
 
 /** Ход партии: проверке нужен только UCI. */
 export interface CheckableMove {
@@ -33,6 +33,11 @@ export function badgeVisible(ply: number, plies: number): boolean {
   return ply < plies && plies <= ply + 2;
 }
 
+const plural = new Intl.PluralRules('ru');
+const BRAINS: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'мозг', few: 'мозга' };
+/** «1 мозг», «3 мозга», «10 мозгов». */
+const brainsText = (n: number) => `${n}\u00a0${BRAINS[plural.select(n)] ?? 'мозгов'}`;
+
 const BOTH: readonly Color[] = ['w', 'b'];
 
 /**
@@ -50,6 +55,17 @@ export function useMoveCheckGame(
   useEffect(() => {
     useMoveCheck.getState().bind(gameId);
   }, [gameId]);
+
+  // Какие ходы сейчас в партии: после отмены оценка отменённого хода не должна перейти на новый.
+  useEffect(() => {
+    const g = createGame(initialFen);
+    const line = moves.map((m) => {
+      const key = moveKey(g.fen(), m.uci);
+      g.move(m.uci);
+      return key;
+    });
+    useMoveCheck.getState().setLine(line);
+  }, [gameId, moves, initialFen]);
 
   const boundId = useMoveCheck((s) => s.gameId);
   const w = useMoveCheck((s) => s.slots.w.result);
@@ -111,12 +127,15 @@ export function MoveCheckSlot({
   moves,
   initialFen = START_FEN,
   waitText = 'Станет доступна после вашего хода.',
+  shared = false,
 }: {
   side: Color | null;
   moves: readonly CheckableMove[];
   initialFen?: FEN;
   /** Подпись, пока проверять нечего. */
   waitText?: string;
+  /** Играют вдвоём на одном экране: цена у каждой стороны своя, подпись называет сторону. */
+  shared?: boolean;
 }) {
   const gameId = useMoveCheck((s) => s.gameId);
   const slot: CheckSlot | null = useMoveCheck((s) => (side ? s.slots[side] : null));
@@ -132,7 +151,8 @@ export function MoveCheckSlot({
   const checkedThisPly = slot?.result?.ply === ply && ply >= 0;
   const checking = slot?.checking === true;
   const failed = !checkedThisPly && !checking && slot?.failedPly === ply && ply >= 0;
-  const canAfford = brains >= CHECK_COST_BRAINS;
+  const price = checkPrice(slot?.checks.length ?? 0);
+  const canAfford = brains >= price;
   const ready = !!gameId && !!side && ply >= 0 && fenBefore !== null && !checkedThisPly && !checking;
 
   const onClick = () => {
@@ -147,11 +167,13 @@ export function MoveCheckSlot({
   const usedBadge = slot?.result && badgeVisible(slot.result.ply, moves.length) ? MOVE_BADGE[slot.result.cls] : null;
   const note = failed
     ? 'Не удалось проверить, попробуйте ещё раз.'
-    : !canAfford && ply >= 0
-      ? 'Не хватает мозгов — нажмите, чтобы пополнить.'
-      : ply < 0
-        ? waitText
-        : null;
+    : ply < 0
+      ? waitText
+      : checkedThisPly
+        ? `Следующая проверка${shared ? (side === 'w' ? ' белых' : ' чёрных') : ''}: ${brainsText(price)}.`
+        : !canAfford
+          ? `Нужно ${brainsText(price)}, у вас ${brains}. Нажмите, чтобы пополнить.`
+          : null;
 
   return (
     <div className="review-slot">
@@ -170,10 +192,12 @@ export function MoveCheckSlot({
         <span className="cnt review-brain-cost">
           {checkedThisPly ? (
             'Проверено'
+          ) : price === 0 ? (
+            'Бесплатно'
           ) : (
             <>
-              <img src="/assets/theme/monsters/brain-icon.png" alt="" width={18} height={18} draggable={false} />
-              {CHECK_COST_BRAINS}
+              <img src="/assets/theme/monsters/brain-icon.png" alt="Цена в мозгах:" width={18} height={18} draggable={false} />
+              {price}
             </>
           )}
         </span>
