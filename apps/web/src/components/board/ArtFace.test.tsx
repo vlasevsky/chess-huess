@@ -30,7 +30,7 @@ describe('эмоции купленных наборов (CHE-173)', () => {
 
   it('файлы заплаток лица лежат на месте', () => {
     const urls = SETS.flatMap((s) => (['w', 'b'] as const).flatMap((c) => KINDS.map((k) => facePatchUrl(s, c, k)))).filter((u) => u !== null);
-    expect(urls.length).toBe(30);
+    expect(urls.length).toBe(42);
     expect(urls.filter((u) => !existsSync(join(process.cwd(), 'public', u.split('?')[0]!)))).toEqual([]);
   });
 });

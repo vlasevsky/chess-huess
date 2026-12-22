@@ -8,6 +8,7 @@
 | `theme/daily/**` | Вырезаны из макета команды во вложениях Linear CHE-174 и CHE-179 (2026-12-22); исходники `art/skins-v2-src/daily-bonus.png` и `daily-bonus-v2.jpg` | Команда chess-huess | Собственные ассеты проекта |
 | `avatars/monsters/**` | Монстры из `theme/album/` без рамки и номера (CHE-181) | Команда chess-huess | Собственные ассеты проекта |
 | `theme/album/**` | Вырезаны из макетов команды во вложениях Linear CHE-171 (2026-12-22); исходники `art/skins-v2-src/album-*` | Команда chess-huess | Собственные ассеты проекта |
+| `skins/boards/stickers.webp`, `skins/pieces/album/**`, `skins/backgrounds/album.webp` и их превью | Вырезаны из арта команды во вложениях Linear CHE-207 (2026-12-22); исходники в общей папке проекта `art/skins-album-src/` | Команда chess-huess | Собственные ассеты проекта |
 | `skins/backgrounds/**` и их превью | Арт команды из вложений Linear CHE-166 (2026-12-22); исходники в общей папке проекта `art/skins-src/` | Команда chess-huess | Собственные ассеты проекта |
 | `pieces/cburnett/*.svg` | [lichess-org/lila `public/piece/cburnett`](https://github.com/lichess-org/lila/tree/master/public/piece/cburnett), оригинал — Wikimedia Commons (Chess_*45.svg) | [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett) | GPLv2+ (lila). На Wikimedia Commons те же файлы под тройной лицензией GFDL / BSD / GPL — берём BSD |
 

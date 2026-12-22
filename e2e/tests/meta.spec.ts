@@ -76,7 +76,7 @@ test('инвентарь: влезает в 1280×720, покупка через
     expect(box.y + box.height).toBeLessThanOrEqual(720);
   }
   // Вторая строка карточек видна целиком, прокручивать не нужно (CHE-205).
-  for (const [tab, last] of [['ФИГУРЫ', 'inv-pieces-dragons'], ['ФОНЫ', 'inv-background-castle'], ['ДОСКИ', 'inv-board-factory']] as const) {
+  for (const [tab, last] of [['ФИГУРЫ', 'inv-pieces-album'], ['ФОНЫ', 'inv-background-album'], ['ДОСКИ', 'inv-board-stickers']] as const) {
     await page.getByRole('tab', { name: tab }).click();
     await expect(page.getByTestId(last)).toBeInViewport({ ratio: 1 });
   }

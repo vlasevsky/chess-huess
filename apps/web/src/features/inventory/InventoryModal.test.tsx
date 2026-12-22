@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { InventoryModal, SkinCard } from './InventoryModal';
-import { BG_SKINS, BOARD_SKINS, PIECE_SKINS, useInventoryStore } from './inventoryStore';
+import { BG_SKINS, BOARD_SKINS, INVENTORY_KEY, PIECE_SKINS, useInventoryStore } from './inventoryStore';
 
 beforeEach(() => {
   localStorage.clear();
@@ -50,6 +50,28 @@ describe('Инвентарь с вкладками (CHE-205)', () => {
     expect(tab('ФОНЫ').getAttribute('aria-selected')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'ВЫБРАТЬ' }));
     expect(useInventoryStore.getState().background).toBe('light');
+  });
+
+  it('награды альбома закрыты замком, не покупаются, а выданные надеваются и сохраняются (CHE-207)', () => {
+    render(<InventoryModal />);
+    const store = () => useInventoryStore.getState();
+    for (const [name, category, id, count] of [['ДОСКИ', 'board', 'stickers', 10], ['ФИГУРЫ', 'pieces', 'album', 20], ['ФОНЫ', 'background', 'album', 15]] as const) {
+      fireEvent.click(tab(name));
+      expect((screen.getByRole('button', { name: `АЛЬБОМ: ${count} МОНСТРОВ` }) as HTMLButtonElement).disabled).toBe(true);
+      const before = store()[category];
+      expect(store().buyAndEquip(category, id)).toBe('locked');
+      expect(store()[category]).toBe(before);
+      act(() => {
+        store().grant(category, id);
+        store().grant(category, id);
+      });
+      expect(store()[category]).toBe(before);
+      fireEvent.click(screen.getByTestId(`inv-${category}-${id}`).querySelector('button')!);
+      expect(store()[category]).toBe(id);
+    }
+    const saved = JSON.parse(localStorage.getItem(INVENTORY_KEY)!).state;
+    expect(saved).toMatchObject({ board: 'stickers', pieces: 'album', background: 'album', ownedBoards: ['cyan', 'stickers'] });
+    expect(useBrainStore.getState().balance).toBe(200);
   });
 
   it.each([
