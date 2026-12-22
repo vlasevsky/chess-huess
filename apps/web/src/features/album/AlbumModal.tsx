@@ -3,9 +3,9 @@
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { trapFocus } from '@/components/ui/focusTrap';
-import { ALBUM, monsterImage, useAlbumStore } from './albumStore';
+import { ALBUM, monsterImage, silhouetteImage, useAlbumStore, type AlbumMonster } from './albumStore';
 
-/** Модалка «Альбом коллекции монстров» (CHE-171): 20 карточек, не полученные закрыты вопросом. */
+/** Модалка «Альбом коллекции монстров» (CHE-171): 20 карточек, у закрытых открытых написано условие, секретные — силуэт и «???» (CHE-204). */
 export function AlbumModal() {
   const open = useAlbumStore((s) => s.open);
   const owned = useAlbumStore((s) => s.owned);
@@ -81,30 +81,31 @@ export function AlbumModal() {
         <ul className="album-grid">
           {ALBUM.map((m) => {
             const has = owned.includes(m.no);
+            const secret = !has && !m.how;
             return (
               <li key={m.no} className={`album-card${has ? '' : ' locked'}`} data-testid={`album-${m.no}`}>
                 <span className="album-pic">
-                  <img
-                    src={has ? monsterImage(m.no) : '/assets/theme/album/locked.webp'}
-                    alt={has ? '' : 'Ещё не найден'}
-                    draggable={false}
-                  />
+                  <img src={cardImage(m, has)} alt={has ? '' : 'Ещё не найден'} draggable={false} />
                   {!has && <em>#{String(m.no).padStart(2, '0')}</em>}
                 </span>
-                <b>{m.name}</b>
+                {secret ? <b aria-label="Секретный монстр">???</b> : <b>{m.name}</b>}
                 <span className="album-stars" role="img" aria-label={`Редкость: ${m.stars} из 3`}>
                   {'★'.repeat(m.stars)}
                 </span>
+                {!has && m.how && <span className="album-how">{m.how}</span>}
               </li>
             );
           })}
         </ul>
-        <p className="album-hint">Монстров дают победы над ИИ, 7-й день ежедневного бонуса и сложная задача дня.</p>
+        <p className="album-hint">Секретные монстры прячутся в ежедневном бонусе и сложных задачах</p>
       </div>
     </div>,
     document.body,
   );
 }
+
+const cardImage = (m: AlbumMonster, has: boolean): string =>
+  has ? monsterImage(m.no) : m.how ? '/assets/theme/album/locked.webp' : silhouetteImage(m.no);
 
 /** Звёздочки и конфетти по полям страницы, как на макете. */
 function Sparkles() {

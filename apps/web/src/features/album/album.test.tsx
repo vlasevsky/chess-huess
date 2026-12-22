@@ -5,7 +5,7 @@ import { AI_LEVELS } from '@chess/contract';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LeftHud } from '@/components/layout/LeftHud';
 import { useAiStore } from '@/features/ai/aiStore';
-import { AI_LEVEL_MONSTER, ALBUM, ALBUM_KEY, monsterImage, useAlbumStore } from './albumStore';
+import { AI_LEVEL_MONSTER, ALBUM, ALBUM_KEY, monsterImage, SECRET_MONSTERS, silhouetteImage, unlockSecretMonster, useAlbumStore } from './albumStore';
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -52,6 +52,51 @@ describe('Альбом монстров (CHE-171)', () => {
     localStorage.setItem(ALBUM_KEY, JSON.stringify({ state: { owned: [5, 8], unseen: true }, version: 1 }));
     await useAlbumStore.persist.rehydrate();
     expect(useAlbumStore.getState()).toMatchObject({ owned: [1, 5, 8], unseen: true });
+  });
+
+  it('7 открытых с условием, 12 секретных с силуэтом, Рожок стартовый (CHE-204)', () => {
+    expect(ALBUM.filter((m) => m.how).map((m) => m.no)).toEqual([4, 5, 6, 7, 8, 10, 18]);
+    expect(SECRET_MONSTERS.map((m) => m.name).sort()).toEqual(
+      ['Кепка', 'Слизняк', 'Грибок', 'Пончик', 'Сквиш', 'Клык', 'Няша', 'Ворчун', 'Спарк', 'Капитан', 'Космо', 'Астро'].sort(),
+    );
+    for (const m of SECRET_MONSTERS) expect(existsSync(join(process.cwd(), 'public', silhouetteImage(m.no))), m.name).toBe(true);
+  });
+
+  it('секретный монстр не повторяется: 12 наград — 12 разных, дальше ничего', () => {
+    const got = Array.from({ length: 12 }, () => unlockSecretMonster()?.no);
+    expect(new Set(got)).toEqual(new Set(SECRET_MONSTERS.map((m) => m.no)));
+    expect(unlockSecretMonster()).toBeNull();
+    expect(useAlbumStore.getState().owned).toHaveLength(12);
+  });
+
+  it('Огонёк: победа с «Блестящим» ходом открывает его один раз, поражение и идущая партия — нет', () => {
+    const found = () => useAiStore.getState().brilliantFound();
+    useAiStore.getState().setColorChoice('w');
+    useAiStore.getState().start();
+    found();
+    useAiStore.getState().resign();
+    found();
+    expect(useAlbumStore.getState().owned).toEqual([]);
+    winVsAi(1);
+    found();
+    expect(useAiStore.getState().brilliantMonster).toBe(18);
+    expect(useAlbumStore.getState().owned).toEqual([4, 18]);
+    winVsAi(1);
+    found();
+    expect(useAiStore.getState().brilliantMonster).toBeNull();
+  });
+
+  it('закрытые карточки: открытый монстр показывает условие, секретный — силуэт и «???»', () => {
+    useAlbumStore.setState({ owned: [1, 4], open: true });
+    render(<LeftHud />);
+    expect(screen.getByTestId('album-10').textContent).toContain('Ушастик');
+    expect(screen.getByTestId('album-10').textContent).toContain('Сыграй с другом по ссылке');
+    expect(screen.getByTestId('album-4').textContent).not.toContain('Победи Пупсика');
+    const secret = screen.getByTestId('album-3');
+    expect(secret.textContent).toContain('???');
+    expect(secret.textContent).not.toContain('Кепка');
+    expect(secret.querySelector('img')!.getAttribute('src')).toBe(silhouetteImage(3));
+    expect(screen.getByText('Секретные монстры прячутся в ежедневном бонусе и сложных задачах')).toBeTruthy();
   });
 
   it('поражение монстра не даёт', () => {

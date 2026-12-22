@@ -18,6 +18,7 @@ import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview }
 import type { ReviewPlayer } from '@/features/review/parts';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
+import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { AddOpponent } from '@/components/friends/AddOpponent';
 import { Avatar } from '@/components/profile/Avatar';
 import { useProfile } from '@/features/profile/profileStore';
@@ -482,6 +483,11 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
   const player = (c: Color): PlayerInfo | null => (c === 'w' ? game.white : game.black);
   const turn: Color = moves.length % 2 === 0 ? 'w' : 'b';
   const over = phase === 'over';
+  // Ушастик (CHE-204): партия с другом по ссылке сыграна до конца, оба сделали хотя бы ход.
+  const playedWithFriend = over && color !== null && game.status === 'finished' && !game.rated && moves.length >= 2;
+  useEffect(() => {
+    if (playedWithFriend) useOnlineStore.getState().playedWithFriend();
+  }, [playedWithFriend]);
   // Game Review (CHE-45): каждый игрок считает разбор у себя (контракт §5, «Детерминизм разбора»).
   useReviewGame(over && game.status === 'finished', moves.map((m) => m.uci), game.result, game.endReason, game.initialFen);
   useReviewScene();
@@ -757,6 +763,7 @@ function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }
 
 /** Карточка итога поверх доски: лента у победы и ничьей, у поражения и отмены — без ленты. */
 function OnlineResult({ color }: { color: Color | null }) {
+  const newMonster = useOnlineStore((s) => s.newMonster);
   const game = useOnlineStore((s) => s.game)!;
   const plies = useOnlineStore((s) => s.moves.length);
   const { title, detail } = resultText(game, color);
@@ -769,6 +776,7 @@ function OnlineResult({ color }: { color: Color | null }) {
     // Короткая партия без разбора — главной становится «Реванш».
     return (
       <ResultCard title={title} ribbon={ribbon} detail={detail} meta={movesMeta(plies, timeControlText(game.timeControl))}>
+        {newMonster && <NewMonsterNote no={newMonster} />}
         <ReviewButton />
         <OnlineRematchRow primary={!canReview} />
         {color && <AddOpponent player={color === 'w' ? game.black : game.white} />}

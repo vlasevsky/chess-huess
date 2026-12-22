@@ -39,7 +39,8 @@ test('бонус дня: 7-й день даёт 40 мозгов и монстр�
   await page.getByTestId('hud-daily-btn').click();
   const modal = page.getByTestId('daily-bonus-modal');
   await modal.getByRole('button', { name: 'ЗАБРАТЬ НАГРАДУ!' }).click();
-  await expect(modal.getByRole('status')).toContainText('+40 мозгов и монстр');
+  await expect(modal.getByRole('status')).toContainText('+40 мозгов');
+  await expect(modal.getByTestId('album-new')).toBeVisible();
   await expect(balance(page)).toHaveText('140');
   await modal.getByRole('button', { name: 'ЗАКРЫТЬ', exact: true }).click();
   await page.getByTestId('hud-album-btn').click();

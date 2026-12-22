@@ -12,6 +12,7 @@ import type {
   TakebackAction,
 } from '@chess/contract';
 import { create } from 'zustand';
+import { FRIEND_MONSTER, useAlbumStore } from '@/features/album/albumStore';
 import { syncProfile } from '@/features/profile/sync';
 import { api, ApiRequestError } from './api';
 import { noteServerNow } from './clock';
@@ -63,7 +64,11 @@ export interface OnlineState {
   rematchDeclinedBy: Color | null;
   /** Последняя быстрая реакция от каждой стороны (исчезает через ~3.5 с). */
   reactions: { w: { code: ReactionId; at: number } | null; b: { code: ReactionId; at: number } | null };
+  /** Монстр, которого эта партия впервые открыла в альбоме (CHE-204). */
+  newMonster: number | null;
 
+  /** Партия с другом сыграна: открыть Ушастика. */
+  playedWithFriend: () => void;
   open: (gameId: string, code: string | null) => Promise<void>;
   clearReaction: (by: Color, at: number) => void;
   join: () => Promise<void>;
@@ -95,6 +100,7 @@ const initial = {
   socket: 'connecting' as SocketStatus,
   busy: false,
   sending: false,
+  newMonster: null as number | null,
   rematchBusy: false,
   takebackBusy: false,
   takebackOfferAt: null as number | null,
@@ -132,6 +138,10 @@ const bumpVersion = () => ++stateVersion;
 
 export const useOnlineStore = create<OnlineState>((set, get) => ({
   ...initial,
+
+  playedWithFriend: () => {
+    if (useAlbumStore.getState().unlock(FRIEND_MONSTER)) set({ newMonster: FRIEND_MONSTER });
+  },
 
   open: async (gameId, code) => {
     bumpVersion();

@@ -1,8 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBoardStore } from '@/components/board/game/boardStore';
-import { useAlbumStore } from '@/features/album/albumStore';
-import { BONUS_MONSTERS } from '@/features/daily/dailyStore';
+import { SECRET_MONSTERS, useAlbumStore } from '@/features/album/albumStore';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { DailyPuzzleScreen } from './DailyPuzzleScreen';
 import { useDailyTasksStore } from './dailyTasksStore';
@@ -58,7 +57,7 @@ describe('/tasks', () => {
     expect(useDailyTasksStore.getState().markSolved()).toBe(0);
   });
 
-  it('сложная задача один раз даёт монстра из тех, что не дают победы над ИИ', () => {
+  it('сложная задача один раз даёт секретного монстра', () => {
     useDailyTasksStore.setState({ date: DAY, chosenDifficulty: 'hard' });
     render(<DailyPuzzleScreen />);
     expect(screen.getByText(/и монстр в альбом/)).toBeTruthy();
@@ -66,13 +65,13 @@ describe('/tasks', () => {
     act(() => void useDailyTasksStore.getState().markSolved());
     const { owned } = useAlbumStore.getState();
     expect(owned).toHaveLength(1);
-    expect(BONUS_MONSTERS.map((m) => m.no)).toContain(owned[0]);
+    expect(SECRET_MONSTERS.map((m) => m.no)).toContain(owned[0]);
     expect(screen.getByTestId('album-new')).toBeTruthy();
     expect(useBrainStore.getState().balance).toBe(120);
   });
 
-  it('собраны все монстры бонуса: сложная задача даёт только мозги и монстра не обещает', () => {
-    const all = BONUS_MONSTERS.map((m) => m.no);
+  it('собраны все секретные монстры: сложная задача даёт только мозги и монстра не обещает', () => {
+    const all = SECRET_MONSTERS.map((m) => m.no);
     useAlbumStore.setState({ owned: all });
     useDailyTasksStore.setState({ date: DAY, chosenDifficulty: 'hard' });
     render(<DailyPuzzleScreen />);

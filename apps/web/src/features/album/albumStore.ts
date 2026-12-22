@@ -11,6 +11,8 @@ export interface AlbumMonster {
   name: string;
   /** Редкость: 1–3 звезды. */
   stars: 1 | 2 | 3;
+  /** Открытый монстр: условие для закрытой карточки. Нет — монстр секретный (кроме стартового). */
+  how?: string;
 }
 
 /** 20 монстров по порядку номеров (CHE-181). Номер нарисован на карточке и лежит в сохранениях: не менять. */
@@ -18,13 +20,13 @@ export const ALBUM: readonly AlbumMonster[] = [
   { no: 1, name: 'Рожок', stars: 1 },
   { no: 2, name: 'Сквиш', stars: 2 },
   { no: 3, name: 'Кепка', stars: 1 },
-  { no: 4, name: 'Малыш', stars: 1 },
-  { no: 5, name: 'Знайка', stars: 2 },
-  { no: 6, name: 'Бро', stars: 2 },
-  { no: 7, name: 'Профи', stars: 2 },
-  { no: 8, name: 'Король', stars: 3 },
+  { no: 4, name: 'Малыш', stars: 1, how: 'Победи Пупсика' },
+  { no: 5, name: 'Знайка', stars: 2, how: 'Победи Знайку' },
+  { no: 6, name: 'Бро', stars: 2, how: 'Победи Хитреца' },
+  { no: 7, name: 'Профи', stars: 2, how: 'Победи Профессора' },
+  { no: 8, name: 'Король', stars: 3, how: 'Победи Мегамозга' },
   { no: 9, name: 'Ворчун', stars: 3 },
-  { no: 10, name: 'Ушастик', stars: 2 },
+  { no: 10, name: 'Ушастик', stars: 2, how: 'Сыграй с другом по ссылке' },
   { no: 11, name: 'Слизняк', stars: 1 },
   { no: 12, name: 'Спарк', stars: 3 },
   { no: 13, name: 'Капитан', stars: 3 },
@@ -32,7 +34,7 @@ export const ALBUM: readonly AlbumMonster[] = [
   { no: 15, name: 'Клык', stars: 2 },
   { no: 16, name: 'Няша', stars: 2 },
   { no: 17, name: 'Космо', stars: 3 },
-  { no: 18, name: 'Огонёк', stars: 3 },
+  { no: 18, name: 'Огонёк', stars: 3, how: 'Победи ИИ с «Блестящим» ходом' },
   { no: 19, name: 'Пончик', stars: 1 },
   { no: 20, name: 'Астро', stars: 3 },
 ];
@@ -43,9 +45,23 @@ export const AI_LEVEL_MONSTER: Record<AiLevel, number> = { 1: 4, 2: 5, 3: 6, 4: 
 /** Рожок открыт у всех с самого начала: он же аватар по умолчанию (CHE-181). */
 export const FIRST_MONSTER = 1;
 
+/** Ушастик: сыгранная партия с другом по ссылке. */
+export const FRIEND_MONSTER = 10;
+
+/** Огонёк: победа над ИИ, в которой разбор нашёл у игрока «Блестящий» ход. */
+export const BRILLIANT_MONSTER = 18;
+
+/** Секретные монстры (CHE-204): их дают 7-й день бонуса и сложная задача дня. */
+export const SECRET_MONSTERS: readonly AlbumMonster[] = ALBUM.filter((m) => m.no !== FIRST_MONSTER && !m.how);
+
+/** Остались ли ненайденные секретные монстры. */
+export const hasSecretMonster = (owned: readonly number[]): boolean => SECRET_MONSTERS.some((m) => !owned.includes(m.no));
+
 export const ALBUM_KEY = 'chess.album';
 
 export const monsterImage = (no: number): string => `/assets/theme/album/m${String(no).padStart(2, '0')}.webp`;
+/** Силуэт секретного монстра на закрытой карточке. */
+export const silhouetteImage = (no: number): string => `/assets/theme/album/s${String(no).padStart(2, '0')}.webp`;
 export const monsterByNo = (no: number): AlbumMonster | undefined => ALBUM.find((m) => m.no === no);
 
 interface AlbumState {
@@ -93,3 +109,11 @@ export const useAlbumStore = create<AlbumState>()(
 );
 
 syncAcrossTabs(useAlbumStore);
+
+/** Открывает случайного ещё не найденного секретного монстра. `null` — все уже в альбоме. */
+export function unlockSecretMonster(): AlbumMonster | null {
+  const { owned, unlock } = useAlbumStore.getState();
+  const locked = SECRET_MONSTERS.filter((m) => !owned.includes(m.no));
+  const pick = locked[Math.floor(Math.random() * locked.length)];
+  return pick && unlock(pick.no) ? pick : null;
+}

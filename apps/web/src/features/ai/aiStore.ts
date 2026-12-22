@@ -1,7 +1,7 @@
 import { createGame, type ChessGame } from '@chess/chess-core';
 import { AI_LEVEL_NAMES, AI_LEVELS, type AiLevel, type Color, type EndReason, type GameResult } from '@chess/contract';
 import { create } from 'zustand';
-import { AI_LEVEL_MONSTER, useAlbumStore } from '@/features/album/albumStore';
+import { AI_LEVEL_MONSTER, BRILLIANT_MONSTER, useAlbumStore } from '@/features/album/albumStore';
 import { newGameId } from '@/features/game/gameId';
 import { saveLastGame } from '@/features/home/lastGame';
 import {
@@ -41,6 +41,8 @@ export interface AiState {
   endReason: EndReason | null;
   /** Номер монстра, которого эта победа впервые открыла в альбоме (CHE-171). */
   newMonster: number | null;
+  /** Огонёк: разбор этой победы нашёл «Блестящий» ход игрока, и монстр открылся впервые (CHE-204). */
+  brilliantMonster: number | null;
   /** ИИ считает ход. */
   thinking: boolean;
   /** Движок не ответил (не загрузился, упал) — показываем «Повторить». */
@@ -68,6 +70,8 @@ export interface AiState {
   save: (now?: number) => void;
   /** Отмена хода (CHE-106): 1 полуход, если думает ИИ, или 2 полухода, если очередь игрока. */
   takeback: () => boolean;
+  /** Разбор закончен и нашёл «Блестящий» ход игрока: за победу открывает Огонька. */
+  brilliantFound: () => void;
   /** Ничья по согласию с ИИ (CHE-112). */
   agreeDraw: () => void;
   /** Зафиксировать отказ ИИ от ничьей на текущем полуходе (CHE-112). */
@@ -111,6 +115,7 @@ const initialGame = {
   endReason: null as EndReason | null,
   thinking: false,
   newMonster: null,
+  brilliantMonster: null,
   engineError: false,
   attempt: 0,
   takebacks: 0,
@@ -211,6 +216,12 @@ export const useAiStore = create<AiState>((set, get) => {
     colorChoice: 'w',
     preset: 'none',
     loaded: false,
+
+    brilliantFound: () => {
+      const { phase, result, me } = get();
+      if (phase !== 'over' || result !== (me === 'w' ? '1-0' : '0-1')) return;
+      if (useAlbumStore.getState().unlock(BRILLIANT_MONSTER)) set({ brilliantMonster: BRILLIANT_MONSTER });
+    },
 
     setLevel: (level) => {
       if (isLevel(level)) set({ level });

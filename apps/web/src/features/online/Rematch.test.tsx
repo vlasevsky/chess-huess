@@ -24,6 +24,7 @@ vi.mock('./socket', () => ({
 }));
 
 import { setReviewAnalyzer } from '@/features/review/reviewStore';
+import { useAlbumStore } from '@/features/album/albumStore';
 import { api } from './api';
 import { OnlineGame } from './OnlineGame';
 
@@ -67,6 +68,31 @@ beforeEach(() => {
   setReviewAnalyzer(() => new Promise(() => {}));
 });
 afterEach(() => setReviewAnalyzer(null));
+
+describe('Ушастик за партию с другом (CHE-204)', () => {
+  beforeEach(() => useAlbumStore.setState({ owned: [1], unseen: false, open: false }));
+
+  it('сыгранная партия открывает его один раз и показывает плашку, исход не важен', async () => {
+    await open(game({ result: '0-1' }));
+    expect(within(card()).getByTestId('album-new')).toHaveTextContent('Ушастик');
+    expect(useAlbumStore.getState()).toMatchObject({ owned: [1, 10], unseen: true });
+  });
+
+  it('уже есть — плашки нет', async () => {
+    useAlbumStore.setState({ owned: [1, 10] });
+    await open();
+    expect(screen.queryByTestId('album-new')).toBeNull();
+  });
+
+  it.each([
+    ['без ходов', game(), []],
+    ['рейтинговая', game({ rated: true }), MOVES],
+    ['отменённая', game({ status: 'aborted' }), MOVES],
+  ])('%s партия не считается', async (_, g, moves) => {
+    await open(g, moves);
+    expect(useAlbumStore.getState().owned).toEqual([1]);
+  });
+});
 
 describe('онлайн-реванш на карточке итога и в разборе', () => {
   it('«Реванш» → offer → «Ждём ответа соперника…» → «Отменить» → cancel', async () => {

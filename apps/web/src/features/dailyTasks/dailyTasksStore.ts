@@ -2,7 +2,8 @@
 
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { localDateKey, unlockBonusMonster } from '@/features/daily/dailyStore';
+import { unlockSecretMonster } from '@/features/album/albumStore';
+import { localDateKey } from '@/features/daily/dailyStore';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { TASK_DIFFICULTIES, type TaskDifficulty } from './puzzlesDb';
 import { syncAcrossTabs } from '@/features/shop/syncTabs';
@@ -80,7 +81,7 @@ export const useDailyTasksStore = create<DailyTasksState>()(
         const meta = TASK_DIFFICULTIES.find((d) => d.id === s.chosenDifficulty);
         const reward = meta?.reward ?? 5;
         useBrainStore.getState().addBrains(reward);
-        const monster = s.chosenDifficulty === 'hard' ? unlockBonusMonster() : null;
+        const monster = s.chosenDifficulty === 'hard' ? unlockSecretMonster() : null;
         set({ solved: true, lastMonster: monster?.no ?? null });
         return reward;
       },
