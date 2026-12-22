@@ -91,6 +91,8 @@ interface BoardState {
   playMove: (move: BoardMove) => void;
   /** Мгновенно поставить позицию после списка ходов от начальной (восстановление партии или просмотр истории). */
   loadMoves: (moves: readonly BoardMove[], opts?: { keepPremove?: boolean }) => void;
+  /** Мгновенно поставить произвольную позицию по FEN (например, для ежедневных задач) и применить ходы. */
+  loadFen: (fen: string, moves?: readonly BoardMove[]) => void;
   setInput: (input: BoardInput) => void;
   setHeld: (held: BoardState['held']) => void;
   setOnSquare: (handler: ((square: string) => void) | null) => void;
@@ -217,6 +219,41 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       lastSan: last?.[1] ?? null,
       lastMove: last ? [last[0].slice(0, 2), last[0].slice(2, 4)] : null,
       ...(last ? flags(moves.length - 1, last[1]) : {}),
+    });
+  },
+
+  loadFen: (fen, moves = []) => {
+    settlePromotion(null);
+    const generation = get().generation + 1;
+    const rows = fen.split(' ')[0]?.split('/') ?? [];
+    let pieces: BoardPiece[] = [];
+    let seq = 0;
+    for (let r = 0; r < rows.length; r++) {
+      let col = 0;
+      for (const ch of rows[r]!) {
+        const n = Number(ch);
+        if (n >= 1 && n <= 8) {
+          col += n;
+        } else {
+          const color: PieceColor = ch === ch.toUpperCase() ? 'w' : 'b';
+          const kind = ch.toLowerCase() as BoardPiece['kind'];
+          const square = `${String.fromCharCode(97 + col)}${8 - r}`;
+          pieces.push({ id: `${generation}-${color}${kind}-${seq++}`, color, kind, square });
+          col += 1;
+        }
+      }
+    }
+    for (const [uci] of moves) pieces = applyUci(pieces, uci).pieces;
+    const last = moves.at(-1);
+    const startBlack = fen.split(' ')[1] === 'b';
+    const lastPly = moves.length - 1 + (startBlack ? 1 : 0);
+    set({
+      ...fresh(generation),
+      ply: moves.length,
+      pieces,
+      lastSan: last?.[1] ?? null,
+      lastMove: last ? [last[0].slice(0, 2), last[0].slice(2, 4)] : null,
+      ...(last ? flags(lastPly, last[1]) : {}),
     });
   },
 

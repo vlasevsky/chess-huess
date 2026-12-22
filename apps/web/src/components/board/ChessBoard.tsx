@@ -321,7 +321,7 @@ function Marks() {
             >
               {m.cls ? (
                 <>
-                  <img src={`/assets/badges/${m.cls}.png`} alt="" draggable={false} />
+                  <img src={`/assets/badges/${m.cls}.png?v=2`} alt="" draggable={false} />
                   <b className="visually-hidden" aria-hidden>
                     {m.mark}
                   </b>

@@ -176,7 +176,7 @@ export function MoveList({
             title={badge.label}
             data-testid={`move-badge-${ply}`}
           >
-            <img src={`/assets/badges/${checked.cls}.png`} alt="" draggable={false} />
+            <img src={`/assets/badges/${checked.cls}.png?v=2`} alt="" draggable={false} />
             <span className="visually-hidden">{badge.mark}</span>
           </span>
         )}

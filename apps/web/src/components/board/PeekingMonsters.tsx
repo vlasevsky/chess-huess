@@ -51,26 +51,34 @@ export function BoardPeekingMonsters() {
         />
       </svg>
 
-      {/* Фиолетовая лапа слева рамки */}
+      {/* Фиолетовая пушистая лапа, обхватывающая левый край рамки пальцами */}
       <svg
         className={`peek-monster peek-left${excited ? ' excited' : ''}`}
-        viewBox="0 0 48 96"
+        viewBox="0 0 64 104"
         aria-hidden
       >
+        {/* Пушистая кисть снаружи рамки */}
         <path
-          d="M46,18 C32,14 20,16 14,26 C8,36 10,58 16,74 C22,86 36,86 46,80 Z"
+          d="M36,18 C22,14 10,20 8,32 C5,44 6,62 12,76 C18,88 28,90 38,84 L38,18 Z"
           fill="#8A5CE6"
           stroke="#232B3D"
           strokeWidth="3.2"
           strokeLinejoin="round"
         />
-        {/* Когти-пальцы на краю рамки */}
+        {/* Пушистый мех на запястье */}
         <path
-          d="M34,26 L44,24 M32,42 L44,41 M33,58 L44,58 M35,72 L44,72"
-          stroke="#232B3D"
-          strokeWidth="3"
+          d="M14,34 L20,38 L13,44 M12,56 L19,58 L14,65"
+          fill="none"
+          stroke="#693BC7"
+          strokeWidth="2.4"
           strokeLinecap="round"
+          strokeLinejoin="round"
         />
+        {/* Четыре округлых пальца, обхватывающих край рамки поверх неё */}
+        <rect x="30" y="18" width="26" height="14" rx="7" fill="#9D74F0" stroke="#232B3D" strokeWidth="3" />
+        <rect x="32" y="34" width="28" height="15" rx="7.5" fill="#9D74F0" stroke="#232B3D" strokeWidth="3" />
+        <rect x="32" y="51" width="27" height="15" rx="7.5" fill="#9D74F0" stroke="#232B3D" strokeWidth="3" />
+        <rect x="29" y="68" width="24" height="14" rx="7" fill="#9D74F0" stroke="#232B3D" strokeWidth="3" />
       </svg>
     </>
   );

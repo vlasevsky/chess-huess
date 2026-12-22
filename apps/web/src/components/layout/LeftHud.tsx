@@ -1,0 +1,109 @@
+'use client';
+
+import { useEffect } from 'react';
+import { useIsClient } from '@/components/profile/GuestBadge';
+import { DailyBonusModal } from '@/features/daily/DailyBonusModal';
+import { localDateKey, useDailyBonusStore } from '@/features/daily/dailyStore';
+import { DailyTasksModal } from '@/features/dailyTasks/DailyTasksModal';
+import { useDailyTasksStore } from '@/features/dailyTasks/dailyTasksStore';
+import { applySkinsToDocument, useInventoryStore } from '@/features/inventory/inventoryStore';
+import { InventoryModal } from '@/features/inventory/InventoryModal';
+import { BrainCounter } from '@/features/shop/BrainShopModal';
+
+let autoOpenedDailyForDate: string | null = null;
+
+/**
+ * Левая вертикальная панель мета-игр:
+ * - Счётчик Мозгов (всегда виден, открывает магазин);
+ * - Когда не идёт партия (`!inMatch`): вертикально под ним 3 кнопки — Ежедневный бонус, Ежедневные задачи, Инвентарь.
+ * - При первом входе за день автоматически открывает Ежедневный бонус (в реальном браузере, не мешая автотестам).
+ */
+export function LeftHud({ inMatch = false }: { inMatch?: boolean }) {
+  const client = useIsClient();
+  const lastClaimDate = useDailyBonusStore((s) => s.lastClaimDate);
+  const setDailyOpen = useDailyBonusStore((s) => s.setOpen);
+
+  const taskDate = useDailyTasksStore((s) => s.date);
+  const taskSolved = useDailyTasksStore((s) => s.solved);
+  const setTasksOpen = useDailyTasksStore((s) => s.setModalOpen);
+
+  const boardSkin = useInventoryStore((s) => s.board);
+  const pieceSkin = useInventoryStore((s) => s.pieces);
+  const bgSkin = useInventoryStore((s) => s.background);
+  const setInventoryOpen = useInventoryStore((s) => s.setOpen);
+
+  const today = client ? localDateKey() : '';
+  const bonusAvailable = client && lastClaimDate !== today;
+  const taskAvailable = client && !(taskDate === today && taskSolved);
+
+  // Синхронизируем выбранные скины с document.documentElement для мгновенного CSS-применения.
+  useEffect(() => {
+    applySkinsToDocument({ board: boardSkin, pieces: pieceSkin, background: bgSkin });
+  }, [boardSkin, pieceSkin, bgSkin]);
+
+  // Авто-открытие дейли-бонуса при первом входе за сутки (только в живом браузере и не во время партии).
+  useEffect(() => {
+    if (!client || inMatch) return;
+    if (process.env.NODE_ENV === 'test') return;
+    if (typeof navigator !== 'undefined' && navigator.webdriver) return;
+    const key = localDateKey();
+    if (autoOpenedDailyForDate === key) return;
+    if (useDailyBonusStore.getState().lastClaimDate !== key) {
+      autoOpenedDailyForDate = key;
+      useDailyBonusStore.getState().setOpen(true);
+    }
+  }, [client, inMatch]);
+
+  return (
+    <>
+      <div className="left-hud">
+        <BrainCounter />
+        {!inMatch && (
+          <nav className="left-hud-nav" aria-label="Бонусы, задачи и инвентарь">
+            <button
+              type="button"
+              className="hud-icon-btn"
+              title="Ежедневный бонус"
+              aria-label="Ежедневный бонус"
+              data-testid="hud-daily-btn"
+              onClick={() => setDailyOpen(true)}
+            >
+              <img src="/assets/theme/monsters/icon-daily.png" alt="" width={44} height={44} draggable={false} />
+              <span className="hud-icon-lbl">Бонус</span>
+              {bonusAvailable && <span className="hud-dot" aria-label="Доступна награда" />}
+            </button>
+
+            <button
+              type="button"
+              className="hud-icon-btn"
+              title="Ежедневная задача"
+              aria-label="Ежедневная задача"
+              data-testid="hud-tasks-btn"
+              onClick={() => setTasksOpen(true)}
+            >
+              <img src="/assets/theme/monsters/icon-tasks.png" alt="" width={44} height={44} draggable={false} />
+              <span className="hud-icon-lbl">Задачи</span>
+              {taskAvailable && <span className="hud-dot" aria-label="Доступна задача" />}
+            </button>
+
+            <button
+              type="button"
+              className="hud-icon-btn"
+              title="Инвентарь и скины"
+              aria-label="Инвентарь"
+              data-testid="hud-inventory-btn"
+              onClick={() => setInventoryOpen(true)}
+            >
+              <img src="/assets/theme/monsters/icon-inventory.png" alt="" width={44} height={44} draggable={false} />
+              <span className="hud-icon-lbl">Скины</span>
+            </button>
+          </nav>
+        )}
+      </div>
+
+      <DailyBonusModal />
+      <DailyTasksModal />
+      <InventoryModal />
+    </>
+  );
+}

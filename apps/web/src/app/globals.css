@@ -2301,11 +2301,12 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   animation: none;
 }
 .peek-left {
-  left: -26px;
+  left: -24px;
   bottom: 13%;
-  width: 32px;
-  height: 64px;
-  transform: translateX(5px);
+  width: 44px;
+  height: 72px;
+  z-index: 3;
+  transform: translateX(3px);
   animation: peek-bob-left 6s ease-in-out infinite;
 }
 .peek-left.excited {
@@ -2412,11 +2413,17 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .review-brain-cost img { width: 18px; height: 18px; object-fit: contain; }
 
 /* ════════ Валюта «Мозги» слева сверху и модалка магазина (3 пака) ════════ */
-.brain-pill {
+.left-hud {
   position: fixed;
   top: 16px;
   left: 16px;
   z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.brain-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -2762,3 +2769,439 @@ button.back { border: 0; background: none; cursor: pointer; }
 .del-list { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: var(--radius-m); background: var(--surface-2); border: 1.5px solid #d2e0ec; }
 .del-list ul { margin: 4px 0 0; padding-left: 20px; color: var(--fg-muted); font-size: 15px; }
 .del-list p { margin: 0; font-size: 15px; }
+
+/* ════════ Левая вертикальная панель мета-игр (Бонус / Задачи / Инвентарь) ════════ */
+.left-hud-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hud-icon-btn {
+  position: relative;
+  width: 68px;
+  padding: 7px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  border-radius: 18px;
+  border: 2.5px solid #232B3D;
+  background: #ffffff;
+  color: #1F2638;
+  font: 800 12px/1 var(--font-ui);
+  box-shadow: 0 4px 0 rgba(31, 38, 56, 0.16);
+  transition: transform var(--t-fast), background-color var(--t-fast), box-shadow var(--t-fast);
+}
+.hud-icon-btn:hover {
+  background: #fff9e0;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 rgba(31, 38, 56, 0.18);
+}
+.hud-icon-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 2px 0 rgba(31, 38, 56, 0.16);
+}
+.hud-icon-btn img { width: 42px; height: 42px; object-fit: contain; }
+.hud-icon-lbl { font-size: 11px; letter-spacing: 0.01em; }
+.hud-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #EF4444;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+/* ════════ Общая мультяшная обёртка модалок (Дейли / Задачи / Инвентарь / Сдаться) ════════ */
+.meta-modal {
+  position: relative;
+  overflow: visible;
+  padding: 46px 24px 22px;
+  border: 3px solid #232B3D;
+  border-radius: 26px;
+  background: linear-gradient(180deg, #ffffff 0%, #f5fbff 100%);
+  box-shadow: 0 18px 42px rgba(20, 32, 54, 0.26);
+  text-align: center;
+}
+.meta-ribbon {
+  position: absolute;
+  top: -24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 30px;
+  border-radius: 16px;
+  border: 3px solid #232B3D;
+  background: linear-gradient(180deg, #4FD5EA 0%, #27AEC7 100%);
+  box-shadow: 0 5px 0 rgba(35, 43, 61, 0.25);
+  white-space: nowrap;
+}
+.meta-ribbon span {
+  font: 900 22px/1 var(--font-display);
+  letter-spacing: 0.04em;
+  color: #FFE45C;
+  text-shadow: 0 2px 0 #232B3D, 1px 0 0 #232B3D, -1px 0 0 #232B3D, 0 -1px 0 #232B3D;
+}
+.meta-close {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 3px solid #232B3D;
+  background: linear-gradient(180deg, #FF6B6B 0%, #DC2626 100%);
+  color: #ffffff;
+  font: 900 18px/1 var(--font-ui);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 0 rgba(35, 43, 61, 0.28);
+}
+.meta-close:hover { transform: scale(1.06); }
+.meta-sub {
+  margin: 0 0 16px;
+  font: 800 13px/1.3 var(--font-ui);
+  letter-spacing: 0.03em;
+  color: #475569;
+}
+.meta-foot {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.meta-cta {
+  min-width: 220px;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 900;
+  border-radius: 999px;
+}
+.meta-timer {
+  font-size: 13px;
+  font-weight: 700;
+  color: #64748B;
+}
+
+/* ════════ Ежедневный бонус (7 дней) ════════ */
+.daily-modal { width: min(720px, calc(100vw - 32px)); }
+.daily-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.daily-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  border: 2.5px solid #CBD5E1;
+  background: #ffffff;
+  overflow: hidden;
+  padding-bottom: 12px;
+}
+.daily-card.today {
+  border-color: #F59E0B;
+  background: linear-gradient(180deg, #FFFCE8 0%, #FFF7C2 100%);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+}
+.daily-card.claimed {
+  opacity: 0.78;
+}
+.daily-card.grand {
+  grid-column: span 2;
+  border-color: #F59E0B;
+  background: linear-gradient(135deg, #6D28D9 0%, #9333EA 55%, #4C1D95 100%);
+  color: #ffffff;
+}
+.daily-card-head {
+  padding: 6px 8px;
+  background: #E2EEF7;
+  font: 900 13px/1.1 var(--font-display);
+  color: #1E293B;
+}
+.daily-card.today .daily-card-head { background: #FDE68A; }
+.daily-card.grand .daily-card-head {
+  background: linear-gradient(180deg, #FDE047 0%, #F59E0B 100%);
+  color: #232B3D;
+}
+.daily-badge-today {
+  position: absolute;
+  top: 28px;
+  left: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #F59E0B;
+  color: #ffffff;
+  font: 900 10px/1.2 var(--font-ui);
+}
+.daily-card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 8px 4px;
+}
+.daily-card-body img { width: 58px; height: 58px; object-fit: contain; }
+.daily-card-val { font: 900 14px/1.2 var(--font-ui); }
+.daily-secret {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(254, 240, 138, 0.22);
+  border: 1px solid #FDE047;
+  font: 800 11px/1.2 var(--font-ui);
+  color: #FEF08A;
+}
+.daily-check {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #22C55E;
+  border: 2px solid #232B3D;
+  color: #ffffff;
+  font: 900 13px/1 var(--font-ui);
+  display: grid;
+  place-items: center;
+}
+
+/* ════════ Ежедневные задачи (модалка выбора + экран решения) ════════ */
+.tasks-modal { width: min(760px, calc(100vw - 32px)); }
+.tasks-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+.task-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 14px 16px;
+  border-radius: 22px;
+  border: 2.5px solid #CBD5E1;
+  background: #ffffff;
+}
+.task-easy { background: linear-gradient(180deg, #DCFCE7 0%, #F0FDF4 100%); border-color: #4ADE80; }
+.task-medium { background: linear-gradient(180deg, #EDE9FE 0%, #F5F3FF 100%); border-color: #F59E0B; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22); }
+.task-hard { background: linear-gradient(180deg, #FFEDD5 0%, #FFF7ED 100%); border-color: #FB923C; }
+.task-card.locked { opacity: 0.52; filter: grayscale(0.4); }
+.task-rec {
+  position: absolute;
+  top: -12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 2px solid #232B3D;
+  background: #FDE047;
+  color: #232B3D;
+  font: 900 11px/1.1 var(--font-ui);
+}
+.task-pill {
+  display: inline-block;
+  padding: 5px 16px;
+  border-radius: 999px;
+  border: 2px solid #232B3D;
+  color: #ffffff;
+  font: 900 14px/1.1 var(--font-display);
+  letter-spacing: 0.04em;
+}
+.task-pill-easy { background: #22C55E; }
+.task-pill-medium { background: #7C3AED; }
+.task-pill-hard { background: #EF4444; }
+.task-stars { display: flex; gap: 3px; font-size: 20px; line-height: 1; }
+.task-stars .star { color: #CBD5E1; }
+.task-stars .star.on { color: #F59E0B; text-shadow: 0 1px 0 #232B3D; }
+.task-avatar { border-radius: 50%; }
+.task-desc { margin: 0; font: 700 14px/1.3 var(--font-ui); color: #334155; min-height: 36px; }
+.task-reward { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.task-reward b { font: 900 15px/1.1 var(--font-ui); color: #1E293B; }
+.task-cta {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 999px;
+  border: 2.5px solid #232B3D;
+  color: #ffffff;
+  font: 900 15px/1 var(--font-display);
+  letter-spacing: 0.03em;
+  box-shadow: 0 4px 0 rgba(35, 43, 61, 0.25);
+}
+.task-cta:disabled { opacity: 0.6; cursor: not-allowed; }
+.task-cta-easy { background: linear-gradient(180deg, #4ADE80 0%, #16A34A 100%); }
+.task-cta-medium { background: linear-gradient(180deg, #FDE047 0%, #F59E0B 100%); color: #232B3D; }
+.task-cta-hard { background: linear-gradient(180deg, #F87171 0%, #DC2626 100%); }
+
+.puzzle-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.puzzle-goal {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #F1F8FC;
+  border: 1.5px solid #CBE0EE;
+  margin-bottom: 12px;
+}
+.puzzle-goal b { font-size: 16px; color: #1E293B; }
+.puzzle-goal span { font-size: 14px; color: #475569; }
+.puzzle-reward-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #FFFCE8;
+  border: 1.5px solid #FCD34D;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+.puzzle-feedback {
+  padding: 10px 14px;
+  border-radius: 14px;
+  font: 700 14px/1.35 var(--font-ui);
+  margin-bottom: 12px;
+}
+.puzzle-feedback.info { background: #E0F2FE; color: #0369A1; border: 1.5px solid #7DD3FC; }
+.puzzle-feedback.error { background: #FEE2E2; color: #B91C1C; border: 1.5px solid #FCA5A5; }
+.puzzle-feedback.ok { background: #DCFCE7; color: #15803D; border: 1.5px solid #86EFAC; }
+.puzzle-actions { display: flex; flex-direction: column; gap: 8px; }
+
+/* ════════ Инвентарь (3 колонки: Доски / Фигуры / Фоны) ════════ */
+.inv-modal { width: min(820px, calc(100vw - 32px)); }
+.inv-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  text-align: left;
+}
+.inv-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 12px 12px;
+  border-radius: 20px;
+  border: 2.5px solid #CBD5E1;
+}
+.inv-col-board { background: #ECFDF5; border-color: #6EE7B7; }
+.inv-col-pieces { background: #F5F3FF; border-color: #C4B5FD; }
+.inv-col-bg { background: #FFF7ED; border-color: #FDBA74; }
+.inv-col-pill {
+  align-self: center;
+  padding: 5px 16px;
+  border-radius: 999px;
+  border: 2px solid #232B3D;
+  color: #ffffff;
+  font: 900 14px/1 var(--font-display);
+}
+.inv-col-board .inv-col-pill { background: #22C55E; }
+.inv-col-pieces .inv-col-pill { background: #7C3AED; }
+.inv-col-bg .inv-col-pill { background: #F97316; }
+.inv-list { display: flex; flex-direction: column; gap: 8px; }
+.inv-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 2px solid #E2E8F0;
+}
+.inv-item.active { border-color: #22C55E; box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2); }
+.inv-thumb {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  border: 2px solid #232B3D;
+}
+.inv-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.inv-name { font: 800 14px/1.1 var(--font-ui); color: #1E293B; }
+.inv-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 2px solid #232B3D;
+  font: 900 12px/1 var(--font-ui);
+}
+.inv-btn.selected { background: #22C55E; color: #ffffff; cursor: default; }
+.inv-btn.choose { background: #38BDF8; color: #ffffff; }
+.inv-btn.buy { background: linear-gradient(180deg, #FDE047 0%, #F59E0B 100%); color: #232B3D; }
+
+/* ════════ Живые CSS-скины из Инвентаря (Доски / Фоны / Фигуры) ════════ */
+:root[data-board-skin='classic'] .cb-sq.light { background: #F3DEC0 !important; }
+:root[data-board-skin='classic'] .cb-sq.dark { background: #B58863 !important; }
+:root[data-board-skin='classic'] .cb-grid { border-color: #7C5434 !important; }
+
+:root[data-board-skin='magic'] .cb-sq.light { background: #F1EAFF !important; }
+:root[data-board-skin='magic'] .cb-sq.dark { background: #8B5CF6 !important; }
+:root[data-board-skin='magic'] .cb-grid { border-color: #4C1D95 !important; }
+
+:root[data-board-skin='factory'] .cb-sq.light { background: #E2E8F0 !important; }
+:root[data-board-skin='factory'] .cb-sq.dark { background: #64748B !important; }
+:root[data-board-skin='factory'] .cb-grid { border-color: #F59E0B !important; }
+
+:root[data-bg-skin='lab'] .board-bg {
+  background: radial-gradient(circle at 20% 25%, rgba(34, 197, 94, 0.22) 0%, transparent 45%), radial-gradient(circle at 80% 75%, rgba(56, 201, 224, 0.24) 0%, transparent 48%), linear-gradient(160deg, #E6FBF4 0%, #D1F2EB 100%) !important;
+}
+:root[data-bg-skin='space'] .board-bg {
+  background: radial-gradient(circle at 22% 22%, rgba(139, 92, 246, 0.35) 0%, transparent 40%), radial-gradient(circle at 78% 72%, rgba(56, 189, 248, 0.25) 0%, transparent 45%), linear-gradient(160deg, #0F172A 0%, #1E1B4B 55%, #312E81 100%) !important;
+}
+:root[data-bg-skin='castle'] .board-bg {
+  background: radial-gradient(circle at 50% 20%, rgba(245, 158, 11, 0.28) 0%, transparent 48%), linear-gradient(160deg, #29201B 0%, #3E2E26 55%, #1E1714 100%) !important;
+}
+
+:root[data-piece-skin='workers'] .mp-svg { filter: sepia(0.28) saturate(1.45) hue-rotate(-14deg); }
+:root[data-piece-skin='slimes'] .mp-svg { filter: saturate(1.5) hue-rotate(85deg) drop-shadow(0 3px 4px rgba(16, 185, 129, 0.32)); }
+:root[data-piece-skin='dino'] .mp-svg { filter: saturate(1.6) hue-rotate(-55deg) contrast(1.06); }
+
+/* ════════ Мультяшная модалка «Сдаться?» ════════ */
+.surrender-modal {
+  width: min(460px, calc(100vw - 32px));
+  padding-top: 44px;
+}
+.confirm-art {
+  width: 132px;
+  height: 132px;
+  object-fit: contain;
+  margin: 0 auto 4px;
+  display: block;
+}
+.surrender-modal .confirm-acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 16px;
+}
+.btn.confirm-yes-danger {
+  border: 2.5px solid #232B3D;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #F87171 0%, #DC2626 100%);
+  color: #ffffff;
+  font: 900 17px/1 var(--font-display);
+  box-shadow: 0 4px 0 rgba(153, 27, 27, 0.45);
+}
+.btn.confirm-no-safe {
+  border: 2.5px solid #232B3D;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #86EFAC 0%, #22C55E 100%);
+  color: #ffffff;
+  font: 900 17px/1 var(--font-display);
+  box-shadow: 0 4px 0 rgba(21, 128, 61, 0.45);
+}
+
+@media (max-width: 780px) {
+  .daily-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tasks-grid, .inv-grid { grid-template-columns: 1fr; }
+}
