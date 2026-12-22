@@ -8,7 +8,7 @@
   Статичный прототип Match (docs/design/match.md). Состояние: ?state=
     my-turn     — онлайн, мой ход, выбрана фигура, видны доступные ходы (по умолчанию)
     opp-turn    — я сходил, ждём соперника; «Проверить ход» активна (M3)
-    reviewed    — проверка хода показана: бейдж над клеткой, кнопка «Использовано (1/1)» (M3)
+    reviewed    — проверка хода показана: бейдж над клеткой, кнопка «Проверено» (M3)
     check       — мне шах
     low-time    — у меня < 30 с: часы красные и пульсируют
     promotion   — превращение пешки: меню над клеткой
@@ -195,10 +195,10 @@
 
   let review = '';
   if (mode !== 'local' && !ST.over) {
-    if (ST.review === 'used') review = `<button class="review future" data-future="M3" disabled><span class="lbl">${ICON.lens}Использовано</span><span class="cnt">1/1</span></button>
-      <p class="review-note">Полный разбор откроется после партии.</p>`;
+    if (ST.review === 'used') review = `<button class="review future" data-future="M3" disabled><span class="lbl">${ICON.lens}Проверить ход</span><span class="cnt">Проверено</span></button>
+      <p class="review-note">Следующая проверка: 1 мозг.</p>`;
     else review = `<button class="review future" data-future="M3" ${ST.review === 'ready' ? '' : 'disabled'} title="${ST.review === 'ready' ? '' : 'Доступна после вашего хода'}">
-      <span class="lbl">${ICON.lens}Проверить ход</span><span class="cnt">1/1 бесплатно</span></button>${ST.review === 'ready' ? '' : '<p class="review-note">Станет доступна после вашего хода.</p>'}`;
+      <span class="lbl">${ICON.lens}Проверить ход</span><span class="cnt">Бесплатно</span></button>${ST.review === 'ready' ? '' : '<p class="review-note">Станет доступна после вашего хода.</p>'}`;
   }
   let offer = '';
   if (ST.offer) offer = `<div class="offer" role="alert"><p><b>${OPP.name}</b> предлагает ничью.</p>

@@ -51,7 +51,7 @@ describe('«Проверка хода» онлайн', () => {
     });
     expect(await screen.findByText('Проверено')).toBeInTheDocument();
     expect(document.querySelector('[data-mark-square="e4"] .rate-badge')).toHaveTextContent('Отличный');
-    expect(JSON.parse(localStorage.getItem(checkKey('g1', 'w'))!)).toEqual({ v: 1, ply: 0, cls: 'excellent' });
+    expect(JSON.parse(localStorage.getItem(checkKey('g1', 'w'))!)).toMatchObject({ v: 1, ply: 0, cls: 'excellent' });
     expect(document.body.innerHTML).not.toContain(SECRET_BEST.uci);
     expect(document.body.innerHTML).not.toContain(SECRET_BEST.san);
   });

@@ -318,6 +318,7 @@ function LocalPanel() {
             side={moves.length > 0 ? colorOfPly(moves.length - 1) : null}
             moves={moves}
             waitText="Станет доступна после первого хода."
+            shared
           />
         )}
       </PanelBody>
