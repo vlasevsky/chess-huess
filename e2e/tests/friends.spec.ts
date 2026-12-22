@@ -83,3 +83,38 @@ test('заявка по ссылке, вызов, партия и отказ', a
   await expect(sova.getByTestId('challenge-closed')).toContainText('Вызов отклонён');
   await expect(incoming(barsuk)).toHaveCount(0);
 });
+
+test('приватность и удаление аккаунта глазами друга', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const run = Date.now().toString(36);
+  const lisa = await newPlayer(browser, 'Лиса', `lisa_${run}`);
+  const volk = await newPlayer(browser, 'Волк', `volk_${run}`);
+  await lisa.goto('/friends', { waitUntil: 'networkidle' });
+  const lisaPage = await link(lisa).inputValue();
+  await volk.goto(lisaPage, { waitUntil: 'networkidle' });
+  await volk.getByRole('button', { name: 'Добавить в друзья: Лиса' }).click();
+  await lisa.getByRole('button', { name: 'Принять заявку: Волк' }).click();
+  await expect(volk.getByTestId('stats')).toBeVisible();
+
+  // Лиса закрывает историю: другу её больше не видно.
+  await lisa.getByRole('navigation', { name: 'Кабинет игрока' }).getByRole('link', { name: 'Аккаунт' }).click();
+  await lisa.getByRole('radiogroup', { name: 'Кто видит мои партии и счёт' }).getByText('Никто').click();
+  await expect(lisa.getByText('Сохранено')).toBeVisible();
+  await lisa.reload({ waitUntil: 'networkidle' });
+  await expect(lisa.getByRole('radiogroup', { name: 'Кто видит мои партии и счёт' }).getByLabel('Никто')).toBeChecked();
+  await volk.reload({ waitUntil: 'networkidle' });
+  await expect(volk.getByText('История скрыта')).toBeVisible();
+
+  // Удаление: без имени кнопка закрыта, потом Лиса — гость, а у Волка пустой список и нет её страницы.
+  await volk.goto('/friends', { waitUntil: 'networkidle' });
+  await expect(volk.getByTestId('player-row')).toHaveCount(1);
+  await lisa.getByRole('button', { name: 'Удалить…' }).click();
+  const confirm = lisa.getByRole('button', { name: 'Удалить навсегда' });
+  await expect(confirm).toBeDisabled();
+  await lisa.getByLabel('Для удаления введите своё имя').fill(`lisa_${run}`);
+  await confirm.click();
+  await expect(lisa.getByRole('heading', { name: 'Аккаунт удалён' })).toBeVisible();
+  await expect(volk.getByText('Пока никого')).toBeVisible();
+  await volk.goto(lisaPage, { waitUntil: 'networkidle' });
+  await expect(volk.getByRole('heading', { name: 'Игрока нет' })).toBeVisible();
+});
