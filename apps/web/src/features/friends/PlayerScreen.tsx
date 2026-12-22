@@ -19,6 +19,8 @@ import { HistoryReview } from '@/features/history/HistoryReview';
 import type { HistoryEntry } from '@/features/history/historyStore';
 import { usePlayerHistory } from '@/features/history/useHistory';
 import { api, errorCode } from '@/features/online/api';
+import { RatingLine } from '@/features/rated/RatingLine';
+import { useRatedEnabled } from '@/features/rated/useRatedEnabled';
 import { ChallengeSetup, OnlineStatus } from './ChallengeSetup';
 import { friendError } from './errors';
 import { relationOf, useFriends } from './friendStore';
@@ -94,6 +96,7 @@ function Profile({
   const friend = useFriends((s) => s.data.friends.find((f) => f.player.id === player.id));
   const history = usePlayerHistory(stats ? player.id : null, stats, filter);
   const self = relation === 'self';
+  const rated = useRatedEnabled();
   return (
     <>
       <PanelBody>
@@ -109,6 +112,7 @@ function Profile({
               <span>@{player.username}</span>
               {friend && <OnlineStatus online={friend.online} />}
             </p>
+            {rated && <RatingLine player={player} />}
           </div>
         </header>
         {self && <p className="hint-text">Так вашу страницу видят друзья.</p>}

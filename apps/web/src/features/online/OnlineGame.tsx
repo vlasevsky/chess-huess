@@ -30,6 +30,8 @@ import { useResultShown, useResultView } from '@/components/game/resultView';
 import { AlertIcon, BackIcon, CheckIcon, CopyIcon, HourglassIcon, ShareIcon } from '@/components/ui/icons';
 import { choosePromotion } from '@/features/game/promotion';
 import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
+import { NewRatedGame } from '@/features/rated/NewRatedGame';
+import { RatingResult } from '@/features/rated/RatingChange';
 import { useSettings } from '@/features/settings/settingsStore';
 import { LOW_TIME_MS } from '@/features/local/clock';
 import { onlineRemaining, serverNow, timeControlText } from './clock';
@@ -540,10 +542,10 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
           )
         )
       }
-      top={<Plate info={player(opp)} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={reviewOpen ? null : clockOf(opp)} running={running && turn === opp} material={material} />}
+      top={<Plate info={player(opp)} rated={game.rated} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={reviewOpen ? null : clockOf(opp)} running={running && turn === opp} material={material} />}
       bottom={
         <>
-          <Plate info={player(me)} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={reviewOpen ? null : myMs} running={running && turn === me} material={material} />
+          <Plate info={player(me)} rated={game.rated} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={reviewOpen ? null : myMs} running={running && turn === me} material={material} />
           {!over && !reviewOpen && color && <ReactionBar onReact={onReact} />}
         </>
       }
@@ -669,7 +671,7 @@ function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }
   const resultClosed = useResultView((s) => s.closed) && over;
   const check = !over && color !== null && checked === turn && turn === me;
   const series = color ? getSeriesScore(game.id) : null;
-  const controlBase = `С другом по ссылке · ${timeControlText(game.timeControl)}`;
+  const controlBase = `${game.rated ? 'Рейтинговая' : 'С другом по ссылке'} · ${timeControlText(game.timeControl)}`;
   const control = series ? `${controlBase} · Серия ${formatSeriesScore(series.me, series.opp)}` : controlBase;
 
   useEffect(() => {
@@ -732,14 +734,16 @@ function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }
       <PanelFoot>
         {!over && color ? (
           <div className="actions">
-            <button
-              type="button"
-              className="btn"
-              disabled={!canTakeback}
-              onClick={() => void store.takeback('offer')}
-            >
-              Отменить
-            </button>
+            {!game.rated && (
+              <button
+                type="button"
+                className="btn"
+                disabled={!canTakeback}
+                onClick={() => void store.takeback('offer')}
+              >
+                Отменить
+              </button>
+            )}
             {/* До первых ходов обеих сторон ничья не нужна, а её предложение сдвинуло бы `updatedAt` — срок белых. */}
             {moves.length >= 2 && (
               <OfferDrawButton offer={offerByMe ? 'mine' : offerByOpp ? 'theirs' : null} onOffer={() => void store.draw('offer')} />
@@ -775,7 +779,21 @@ function OnlineResult({ color }: { color: Color | null }) {
     // Законченная партия: «Разобрать партию» (если есть разбор), ряд реванша, строка о разборе.
     // Короткая партия без разбора — главной становится «Реванш».
     return (
-      <ResultCard title={title} ribbon={ribbon} detail={detail} meta={movesMeta(plies, timeControlText(game.timeControl))}>
+      <ResultCard
+        title={title}
+        ribbon={ribbon}
+        detail={detail}
+        meta={movesMeta(plies, timeControlText(game.timeControl))}
+        rating={
+          color &&
+          game.ratingChange && (
+            <RatingResult
+              change={game.ratingChange[color]}
+              provisional={(color === 'w' ? game.white : game.black)?.ratingProvisional ?? false}
+            />
+          )
+        }
+      >
         {newMonster && <NewMonsterNote no={newMonster} />}
         <ReviewButton />
         <OnlineRematchRow primary={!canReview} />
@@ -785,10 +803,19 @@ function OnlineResult({ color }: { color: Color | null }) {
     );
   }
   return (
-    <ResultCard title={inviteGone ? 'Приглашение закрыто' : title} ribbon={ribbon} detail={detail}>
-      <Link className="btn primary block" href="/play">
-        {inviteGone ? 'Создать новую ссылку' : 'Новая партия'}
-      </Link>
+    <ResultCard
+      title={inviteGone ? 'Приглашение закрыто' : title}
+      ribbon={ribbon}
+      detail={detail}
+      meta={game.rated ? 'Рейтинг не изменился' : undefined}
+    >
+      {game.rated && color && game.timeControl ? (
+        <NewRatedGame timeControl={game.timeControl} primary />
+      ) : (
+        <Link className="btn primary block" href="/play">
+          {inviteGone ? 'Создать новую ссылку' : 'Новая партия'}
+        </Link>
+      )}
       <Link className="btn block" href="/">
         На главную
       </Link>
@@ -833,6 +860,7 @@ export function Plate({
   active,
   pos,
   you = false,
+  rated = false,
   ms = null,
   running = false,
   material,
@@ -843,6 +871,8 @@ export function Plate({
   active: boolean;
   pos: 'top' | 'bottom';
   you?: boolean;
+  /** Рейтинговая партия: рейтинг после ника. */
+  rated?: boolean;
   /** Остаток часов, мс; `null` — без лимита, часы скрыты. */
   ms?: number | null;
   /** Часы идут. */
@@ -858,6 +888,7 @@ export function Plate({
       <PlayerPlate
         avatar={you ? myAvatar : info?.avatar}
         name={name}
+        rating={rated && info ? info : undefined}
         tag={you ? 'Вы' : undefined}
         presence={you ? undefined : presence}
         active={active}

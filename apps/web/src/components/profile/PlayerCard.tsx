@@ -3,6 +3,8 @@
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
 import { useProfile } from '@/features/profile/profileStore';
+import { RatingLine } from '@/features/rated/RatingLine';
+import { useRatedEnabled } from '@/features/rated/useRatedEnabled';
 import { Avatar } from './Avatar';
 import { useIsClient } from './GuestBadge';
 
@@ -12,6 +14,7 @@ export function PlayerCard() {
   const avatar = useProfile((s) => s.avatar);
   const client = useIsClient();
   const session = useSession();
+  const rated = useRatedEnabled();
   return (
     <header className="player-card">
       <Avatar id={client ? avatar : 1} size={60} />
@@ -23,6 +26,7 @@ export function PlayerCard() {
             Изменить
           </button>
         </p>
+        {client && rated && session.status === 'account' && <RatingLine player={session.profile} />}
       </div>
     </header>
   );

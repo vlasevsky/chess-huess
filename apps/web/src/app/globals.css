@@ -766,6 +766,14 @@ fieldset.group > legend.label { margin-bottom: 8px; }
 .chips.time { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.9fr); }
 .chips.even { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .elapsed { font-variant-numeric: tabular-nums; }
+.plate .tag.rating { font-variant-numeric: var(--num); }
+.rating-line b { color: var(--fg); font-variant-numeric: var(--num); }
+.rating-result { margin-top: 10px; text-align: center; }
+.rating-result p { margin: 0; font: 800 30px/1.1 var(--font-display); color: var(--fg); font-variant-numeric: var(--num); }
+.rating-result p span:last-child { font-size: 18px; }
+.rating-result .up { color: #157a4a; }
+.rating-result .down { color: #b3261e; }
+.rating-result small { display: block; margin-top: 4px; font-size: 14px; color: var(--fg-muted); }
 .chip {
   position: relative;
   min-height: 36px;
