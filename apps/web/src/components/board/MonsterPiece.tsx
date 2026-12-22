@@ -1,8 +1,8 @@
 'use client';
 
 import type { CSSProperties } from 'react';
-import { useInventoryStore } from '@/features/inventory/inventoryStore';
 import type { PieceColor, PieceKind } from './game/boardState';
+import { useSkinnedTheme } from './theme';
 
 export type PieceAnimState = 'idle' | 'selected' | 'threatened' | 'triumph' | 'excited' | 'check' | 'mate' | 'vanishing';
 
@@ -13,6 +13,17 @@ function hashId(id: string): number {
     h = (h * 31 + id.charCodeAt(i)) | 0;
   }
   return Math.abs(h);
+}
+
+/** Капли пота при шахе или когда фигура под боем. */
+function Sweat({ panicking, threatened }: { panicking: boolean; threatened: boolean }) {
+  if (!panicking && !threatened) return null;
+  return (
+    <g className="mp-sweat" fill="#46D6EE" stroke="#232B3D" strokeWidth="1.8">
+      <path d="M22,30 Q26,37 22,42 Q18,37 22,30 Z" />
+      {panicking && <path d="M78,26 Q82,33 78,38 Q74,33 78,26 Z" />}
+    </g>
+  );
 }
 
 /**
@@ -35,24 +46,11 @@ export function MonsterPiece({
   const blinkDuration = 4.6 + (h % 5) * 0.65; // 4.6s .. 7.2s
   const pawnMood = h % 4;
 
-  const pieceSkin = useInventoryStore((s) => s.pieces);
+  const pieceSkin = useSkinnedTheme().pieces;
   const isW = color === 'w';
-  const palette =
-    pieceSkin === 'workers'
-      ? isW
-        ? { fill: '#D9F99D', shade: '#A3E635', hi: '#F7FEE7', accent: '#F59E0B' }
-        : { fill: '#FB923C', shade: '#EA580C', hi: '#FED7AA', accent: '#3B82F6' }
-      : pieceSkin === 'slimes'
-        ? isW
-          ? { fill: '#99F6E4', shade: '#2DD4BF', hi: '#F0FDFA', accent: '#06B6D4' }
-          : { fill: '#D8B4FE', shade: '#9333EA', hi: '#FAF5FF', accent: '#F472B6' }
-        : pieceSkin === 'dino'
-          ? isW
-            ? { fill: '#86EFAC', shade: '#22C55E', hi: '#DCFCE7', accent: '#FACC15' }
-            : { fill: '#38BDF8', shade: '#0284C7', hi: '#E0F2FE', accent: '#FB7185' }
-          : isW
-            ? { fill: '#FFFFFF', shade: '#DCEFF8', hi: '#FFFFFF', accent: '#F8C63D' }
-            : { fill: '#7B52DC', shade: '#5833B5', hi: '#A685F6', accent: '#43D4EC' };
+  const palette = isW
+    ? { fill: '#FFFFFF', shade: '#DCEFF8', hi: '#FFFFFF', accent: '#F8C63D' }
+    : { fill: '#7B52DC', shade: '#5833B5', hi: '#A685F6', accent: '#43D4EC' };
   const fill = palette.fill;
   const shade = palette.shade;
   const hi = palette.hi;
@@ -70,6 +68,25 @@ export function MonsterPiece({
     '--blink-delay': `${blinkDelay}s`,
     '--blink-dur': `${blinkDuration}s`,
   } as CSSProperties;
+
+  // Арт купленного набора: лицо уже нарисовано, эмоции показывают движение, пот и искры.
+  if (pieceSkin.id !== 'master-hall') {
+    return (
+      <svg className={`mp-svg mp-art mp-${kind} mp-state-${state}`} viewBox="0 0 100 100" style={style} aria-hidden>
+        <ellipse cx="50" cy="93" rx="27" ry="4.5" fill="rgba(26, 36, 56, 0.2)" />
+        <g className="mp-body">
+          <image href={pieceSkin.src(color, kind)} x="0" y="0" width="100" height="100" />
+        </g>
+        <Sweat panicking={panicking} threatened={threatened} />
+        {(triumph || excited) && (
+          <g className="mp-eyes-star" fill="#FFD93D" stroke={stroke} strokeWidth="1.6" strokeLinejoin="round">
+            <path d="M14,14 L17,21 L24,24 L17,27 L14,34 L11,27 L4,24 L11,21 Z" />
+            <path d="M86,8 L88.5,14 L95,16.5 L88.5,19 L86,25 L83.5,19 L77,16.5 L83.5,14 Z" />
+          </g>
+        )}
+      </svg>
+    );
+  }
 
   const renderEyes = (cx1: number, cx2: number | null, cy: number, r = 4.6) => {
     if (dead) {
@@ -262,34 +279,9 @@ export function MonsterPiece({
             )}
           </>
         )}
-        {/* Аксессуар скина фигур: каска Работяг / пузырьки Слаймов / гребень Дино */}
-        {pieceSkin === 'workers' && (
-          <g className="mp-skin-hat" aria-hidden>
-            <path d="M31,24 C31,11 69,11 69,24 Z" fill="#FACC15" stroke={stroke} strokeWidth="2.8" strokeLinejoin="round" />
-            <rect x="26" y="22" width="48" height="6" rx="3" fill="#EAB308" stroke={stroke} strokeWidth="2.6" />
-          </g>
-        )}
-        {pieceSkin === 'slimes' && (
-          <g className="mp-skin-slime" aria-hidden>
-            <circle cx="33" cy="64" r="3.5" fill="#FFFFFF" opacity="0.72" />
-            <circle cx="67" cy="70" r="2.6" fill="#FFFFFF" opacity="0.65" />
-            <circle cx="38" cy="74" r="2" fill="#FFFFFF" opacity="0.6" />
-          </g>
-        )}
-        {pieceSkin === 'dino' && (
-          <g className="mp-skin-dino" aria-hidden>
-            <path d="M22,42 L13,47 L22,52 Z M20,56 L11,61 L20,66 Z" fill={accent} stroke={stroke} strokeWidth="2.4" strokeLinejoin="round" />
-          </g>
-        )}
       </g>
 
-      {/* Капли пота при шахе или когда фигура под боем! */}
-      {(panicking || threatened) && (
-        <g className="mp-sweat">
-          <path d="M22,30 Q26,37 22,42 Q18,37 22,30 Z" fill="#46D6EE" stroke={stroke} strokeWidth="1.8" />
-          {panicking && <path d="M78,26 Q82,33 78,38 Q74,33 78,26 Z" fill="#46D6EE" stroke={stroke} strokeWidth="1.8" />}
-        </g>
-      )}
+      <Sweat panicking={panicking} threatened={threatened} />
     </svg>
   );
 }

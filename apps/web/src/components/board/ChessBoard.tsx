@@ -12,7 +12,7 @@ import { arrivalMs, CAPTURE_FADE_MS, captureDelayMs } from './game/motion';
 import { MoveFx, useMoveFx } from './MoveFx';
 import { MonsterPiece, type PieceAnimState } from './MonsterPiece';
 import { BoardPeekingMonsters } from './PeekingMonsters';
-import { useBoardTheme, type BoardLayer, type PieceSet } from './theme';
+import { useSkinnedTheme, type BoardLayer, type PieceSet } from './theme';
 
 export { boardSquares };
 
@@ -40,7 +40,7 @@ function setCursor(cursor: string) {
  * прерываемо, в покое ничего не анимируется). Перетаскивание — указатель на всём окне.
  */
 export function ChessBoard() {
-  const theme = useBoardTheme((s) => s.theme);
+  const theme = useSkinnedTheme();
   const orientation = useBoardStore((s) => s.orientation);
   const ply = useBoardStore((s) => s.ply);
   const interactive = useBoardStore((s) => s.onSquare !== null);
@@ -159,17 +159,19 @@ export function ChessBoard() {
     if (pressSquare(square, { pointerId: e.pointerId, x: e.clientX, y: e.clientY })) setCursor('grabbing');
   };
 
-  const style = { '--inset': `${theme.board.inset}%`, '--coord': theme.board.coords } as CSSProperties;
+  const style = { '--coord': theme.board.coords } as CSSProperties;
 
   return (
     <div
       ref={rootRef}
-      className={`cb${interactive ? ' interactive' : ''}`}
+      className={`cb${interactive ? ' interactive' : ''}${theme.board.art ? ' cb-skinned' : ''}`}
+      data-board={theme.board.id}
       style={style}
       data-orientation={orientation}
       onContextMenu={onContextMenu}
     >
       <BoardPeekingMonsters />
+      {theme.board.art && <img className="cb-art" src={theme.board.art} alt="" draggable={false} />}
       <Squares layer={theme.board} gridRef={gridRef} onPointerDown={onPointerDown} circles={activeCircles} />
       {theme.board.frame && <img className="cb-frame" src={theme.board.frame} alt="" draggable={false} />}
       {theme.board.frame && <Coords orientation={orientation} />}
@@ -427,7 +429,7 @@ function Pieces({ set }: { set: PieceSet }) {
   const live = useBoardStore((s) => s.live);
   const held = useBoardStore((s) => s.held);
   const promotionOpen = useBoardStore((s) => s.promotion !== null);
-  const animated = set.id === 'master-hall';
+  const animated = set.animated ?? false;
 
   const threatened = useMemo(() => (animated ? computeThreatenedSquares(pieces) : new Set<string>()), [animated, pieces]);
   const [triumphDonePly, setTriumphDonePly] = useState(-1);

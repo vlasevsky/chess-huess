@@ -20,23 +20,23 @@ export interface SkinItem<T extends string = string> {
 
 export const BOARD_SKINS: readonly SkinItem<BoardSkinId>[] = [
   { id: 'cyan', name: 'Бирюзовая', price: 0, previewImg: '/assets/skins/board-cyan.png' },
-  { id: 'classic', name: 'Классическая', price: 150, previewImg: '/assets/skins/board-classic.png' },
-  { id: 'magic', name: 'Магическая', price: 300, previewImg: '/assets/skins/board-magic.png' },
-  { id: 'factory', name: 'Заводская', price: 500, previewImg: '/assets/skins/board-factory.png' },
+  { id: 'classic', name: 'Классическая', price: 150, previewImg: '/assets/skins/board-classic.png?v=2' },
+  { id: 'magic', name: 'Магическая', price: 300, previewImg: '/assets/skins/board-magic.png?v=2' },
+  { id: 'factory', name: 'Заводская', price: 500, previewImg: '/assets/skins/board-factory.png?v=2' },
 ];
 
 export const PIECE_SKINS: readonly SkinItem<PieceSkinId>[] = [
   { id: 'fluffy', name: 'Пушистики', price: 0, previewImg: '/assets/skins/pieces-fluffy.png' },
-  { id: 'workers', name: 'Работяги', price: 250, previewImg: '/assets/skins/pieces-workers.png' },
-  { id: 'slimes', name: 'Слаймы', price: 500, previewImg: '/assets/skins/pieces-slimes.png' },
-  { id: 'dino', name: 'Дино', price: 800, previewImg: '/assets/skins/pieces-dino.png' },
+  { id: 'workers', name: 'Работяги', price: 250, previewImg: '/assets/skins/pieces-workers.png?v=2' },
+  { id: 'slimes', name: 'Слаймы', price: 500, previewImg: '/assets/skins/pieces-slimes.png?v=2' },
+  { id: 'dino', name: 'Дино', price: 800, previewImg: '/assets/skins/pieces-dino.png?v=2' },
 ];
 
 export const BG_SKINS: readonly SkinItem<BgSkinId>[] = [
   { id: 'light', name: 'Светлый', price: 0, previewImg: '/assets/skins/bg-light.png' },
-  { id: 'lab', name: 'Лаборатория', price: 200, previewImg: '/assets/skins/bg-lab.png' },
-  { id: 'space', name: 'Космос', price: 450, previewImg: '/assets/skins/bg-space.png' },
-  { id: 'castle', name: 'Замок', price: 1000, previewImg: '/assets/skins/bg-castle.png' },
+  { id: 'lab', name: 'Лаборатория', price: 200, previewImg: '/assets/skins/bg-lab.png?v=2' },
+  { id: 'space', name: 'Космос', price: 450, previewImg: '/assets/skins/bg-space.png?v=2' },
+  { id: 'castle', name: 'Замок', price: 1000, previewImg: '/assets/skins/bg-castle.png?v=2' },
 ];
 
 export const INVENTORY_KEY = 'chess.inventory';

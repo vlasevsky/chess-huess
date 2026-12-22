@@ -3,7 +3,7 @@
 import type { AiLevel, AvatarId, Color } from '@chess/contract';
 import { MOVE_BADGE, type Material } from '@chess/chess-core';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { useBoardTheme } from '@/components/board/theme';
+import { useSkinnedTheme } from '@/components/board/theme';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AiAvatar, Avatar } from '@/components/profile/Avatar';
 import { CloseIcon, FlipIcon } from '@/components/ui/icons';
@@ -116,7 +116,7 @@ export function MatchStatus({
   detail?: ReactNode;
   alert?: boolean;
 }) {
-  const pieces = useBoardTheme((s) => s.theme.pieces);
+  const pieces = useSkinnedTheme().pieces;
   return (
     <div className="status play-status" aria-live="polite">
       <span className="turn-orb" aria-hidden>

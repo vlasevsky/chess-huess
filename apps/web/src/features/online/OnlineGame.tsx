@@ -12,6 +12,7 @@ import {
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
+import { useSkinnedTheme } from '@/components/board/theme';
 import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene } from '@/features/review/hooks';
 import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
 import type { ReviewPlayer } from '@/features/review/parts';
@@ -270,10 +271,11 @@ function MyLobbyPlate({ pos, color = 'w' }: { pos: 'top' | 'bottom'; color?: Col
 }
 
 function Facts({ color, control }: { color: Color; control: string }) {
+  const pieces = useSkinnedTheme().pieces;
   return (
     <div className="facts">
       <span className="fact">
-        <img src={`/assets/pieces/cburnett/${color}K.svg`} alt="" />
+        <img src={pieces.src(color, 'k')} alt="" />
         <span>
           Вы играете <b>{colorName(color, 'inst')}</b>
         </span>

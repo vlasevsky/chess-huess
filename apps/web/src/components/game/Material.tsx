@@ -1,7 +1,7 @@
 import { materialOf, type CapturedPiece, type Material } from '@chess/chess-core';
 import type { Color, FEN } from '@chess/contract';
 import { useMemo, type CSSProperties } from 'react';
-import { useBoardTheme } from '@/components/board/theme';
+import { useSkinnedTheme } from '@/components/board/theme';
 
 /** Больше стольких одинаковых — одна фигура и «×N», чтобы строка влезала в плашку (docs/design/match.md). */
 const STACK_MAX = 3;
@@ -61,7 +61,7 @@ function group(captured: readonly CapturedPiece[]): [CapturedPiece, number][] {
  * взятые ею фигуры — цвета соперника, сгруппированы по типу. Перевес — только у ведущей стороны.
  */
 export function PlateMaterial({ color, material }: { color: Color; material: Material }) {
-  const pieces = useBoardTheme((s) => s.theme.pieces);
+  const pieces = useSkinnedTheme().pieces;
   const captured = material.captured[color];
   const advantage = material.advantage[color];
   if (!captured.length && advantage <= 0) return null;

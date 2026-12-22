@@ -5,7 +5,7 @@ import { ChessBoard } from './ChessBoard';
 import type { PieceColor } from './game/boardState';
 import { useBoardStore } from './game/boardStore';
 import { preloadThemeAssets } from './preloadAssets';
-import { useBoardTheme } from './theme';
+import { useSkinnedTheme } from './theme';
 
 /**
  * Доска для всех экранов (главная, /ai, /play/<id>): слои «доска» и «фигуры» темы.
@@ -13,7 +13,7 @@ import { useBoardTheme } from './theme';
  * Позицию и ввод задаёт экран через boardStore; размер — колонка доски в AppShell.
  */
 export function GameBoard({ orientation = 'w' }: { orientation?: PieceColor }) {
-  const theme = useBoardTheme((s) => s.theme);
+  const theme = useSkinnedTheme();
   useEffect(() => {
     preloadThemeAssets(theme);
   }, [theme]);

@@ -2,7 +2,7 @@
 
 import { AI_LEVEL_NAMES, AI_LEVELS, type AiLevel, type Color } from '@chess/contract';
 import { useId } from 'react';
-import { useBoardTheme } from '@/components/board/theme';
+import { useSkinnedTheme } from '@/components/board/theme';
 import { AiAvatar } from '@/components/profile/Avatar';
 import { NextIcon, PrevIcon } from '@/components/ui/icons';
 import { AI_LEVEL_NOTES } from '@/features/ai/texts';
@@ -88,7 +88,7 @@ export function ColorPicker({
   disabled?: boolean;
 }) {
   const name = useId();
-  const pieces = useBoardTheme((s) => s.theme.pieces);
+  const pieces = useSkinnedTheme().pieces;
   return (
     <fieldset className="group" disabled={disabled}>
       <legend className="label">Цвет</legend>

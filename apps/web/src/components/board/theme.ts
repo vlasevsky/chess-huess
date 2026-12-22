@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { useMemo } from 'react';
+import { useInventoryStore, type BoardSkinId, type PieceSkinId } from '@/features/inventory/inventoryStore';
 import type { PieceColor, PieceKind } from './game/boardState';
 
 /**
@@ -18,8 +20,8 @@ export interface BoardLayer {
   id: string;
   /** Рамка поверх сетки (прозрачный центр). Без рамки — null. */
   frame: string | null;
-  /** Окно рамки: отступ сетки 8×8 от края, % стороны. */
-  inset: number;
+  /** Картинка доски целиком (рамка + клетки) под сеткой. Клетки прозрачные, подсветки ложатся поверх. */
+  art?: string;
   /** Текстуры светлой и тёмной клетки (бесшовные), каждая клетка показывает свой кусок. */
   light: string;
   dark: string;
@@ -29,6 +31,8 @@ export interface BoardLayer {
 
 export interface PieceSet {
   id: string;
+  /** Живые фигуры: доска рисует их через MonsterPiece (дыхание, дрожь, пот), а не обычной картинкой. */
+  animated?: boolean;
   /** Картинка фигуры. */
   src: (color: PieceColor, kind: PieceKind) => string;
 }
@@ -47,7 +51,6 @@ export const MASTER_HALL_BACKGROUND: BackgroundLayer = {
 export const MASTER_HALL_BOARD: BoardLayer = {
   id: 'master-hall',
   frame: null,
-  inset: 2.2,
   light: '',
   dark: '',
   coords: '#232B3D',
@@ -56,6 +59,7 @@ export const MASTER_HALL_BOARD: BoardLayer = {
 /** Кастомный векторный сет фигур «Зал Мастера» (CHE-115): слоновая кость и обсидиан с чётким контуром. */
 export const MASTER_HALL_PIECES: PieceSet = {
   id: 'master-hall',
+  animated: true,
   src: (color, kind) => `/assets/pieces/master-hall/${color}${kind.toUpperCase()}.svg?v=2`,
 };
 
@@ -64,6 +68,32 @@ export const CBURNETT: PieceSet = {
   id: 'cburnett',
   src: (color, kind) => `/assets/pieces/cburnett/${color}${kind.toUpperCase()}.svg`,
 };
+
+/** Купленные доски из Инвентаря (CHE-164). Отступ сетки у каждой свой — `--frame-inset` в globals.css. */
+const SKIN_BOARDS: Partial<Record<BoardSkinId, BoardLayer>> = {
+  classic: skinBoard('classic'),
+  magic: skinBoard('magic'),
+  factory: skinBoard('factory'),
+};
+
+export function boardArtUrl(id: BoardSkinId): string {
+  return `/assets/skins/boards/${id}.webp?v=1`;
+}
+
+function skinBoard(id: BoardSkinId): BoardLayer {
+  return { ...MASTER_HALL_BOARD, id, art: boardArtUrl(id) };
+}
+
+/** Купленные наборы фигур из Инвентаря (CHE-165). */
+const SKIN_PIECES: Partial<Record<PieceSkinId, PieceSet>> = {
+  workers: skinPieces('workers'),
+  slimes: skinPieces('slimes'),
+  dino: skinPieces('dino'),
+};
+
+function skinPieces(id: PieceSkinId): PieceSet {
+  return { id, animated: true, src: (color, kind) => `/assets/skins/pieces/${id}/${color}${kind.toUpperCase()}.png?v=1` };
+}
 
 export const PIECE_SETS = {
   'master-hall': MASTER_HALL_PIECES,
@@ -87,3 +117,14 @@ export const useBoardTheme = create<ThemeState>((set) => ({
   theme: MASTER_HALL,
   setLayer: (layer, value) => set((s) => ({ theme: { ...s.theme, [layer]: value } })),
 }));
+
+/** Тема с учётом скинов Инвентаря: базовый скин слоя («Бирюзовая», «Пушистики») оставляет слой темы. */
+export function useSkinnedTheme(): BoardTheme {
+  const theme = useBoardTheme((s) => s.theme);
+  const board = useInventoryStore((s) => s.board);
+  const pieces = useInventoryStore((s) => s.pieces);
+  return useMemo(
+    () => ({ ...theme, board: SKIN_BOARDS[board] ?? theme.board, pieces: SKIN_PIECES[pieces] ?? theme.pieces }),
+    [theme, board, pieces],
+  );
+}
