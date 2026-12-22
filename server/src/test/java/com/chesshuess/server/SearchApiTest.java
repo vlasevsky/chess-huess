@@ -109,6 +109,9 @@ class SearchApiTest extends IntegrationTest {
         cancel(a).andExpect(status().isOk()).andExpect(jsonPath("$.gameId").value(gameId));
         post(a, "/api/v1/games/" + gameId + "/resign", "").andExpect(status().isOk());
         search(a, BLITZ).andExpect(jsonPath("$.gameId").isEmpty()).andExpect(jsonPath("$.search").isNotEmpty());
+        cancel(a);
+        assertThat(outcomes(a)).containsExactly("human", "cancelled");
+        assertThat(outcomes(b)).containsExactly("human");
     }
 
     @Test
@@ -221,6 +224,9 @@ class SearchApiTest extends IntegrationTest {
         mvc.perform(auth(MockMvcRequestBuilders.delete("/api/v1/me"), deleted)).andExpect(status().isNoContent());
         assertThat(jdbc.queryForObject("select count(*) from match_searches where player_id = ?", Integer.class,
                 deleted.id())).isZero();
+        assertThat(outcomes(gone)).containsExactly("left");
+        assertThat(outcomes(a)).containsExactly("other_game");
+        assertThat(outcomes(deleted)).as("история поисков удалена с аккаунтом").isEmpty();
     }
 
     /** Много игроков начинают, отменяют и сводятся разом: никто не попадает в две партии. */
@@ -280,6 +286,10 @@ class SearchApiTest extends IntegrationTest {
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private List<String> outcomes(Player p) {
+        return jdbc.queryForList("select outcome from search_log where player_id = ? order by id", String.class, p.id());
     }
 
     private boolean playing(Player p) throws Exception {

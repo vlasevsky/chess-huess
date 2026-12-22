@@ -6,6 +6,7 @@ import com.chesshuess.server.config.RateLimitProperties;
 import com.chesshuess.server.domain.Challenge;
 import com.chesshuess.server.domain.Game;
 import com.chesshuess.server.domain.User;
+import com.chesshuess.server.domain.SearchOutcome;
 import com.chesshuess.server.repository.FriendRepository;
 import com.chesshuess.server.repository.GameRepository;
 import com.chesshuess.server.repository.UserRepository;
@@ -108,7 +109,7 @@ public class ChallengeService {
         // Оба садятся играть: остальные отправленные ими вызовы больше не действуют.
         friends.removeChallengesSentBy(c.fromId(), c.toId())
                 .forEach(x -> events.challengeClosed(x, "cancelled", null));
-        searches.drop(List.of(c.fromId(), c.toId()));
+        searches.drop(List.of(c.fromId(), c.toId()), SearchOutcome.OTHER_GAME);
         return new FriendDtos.ChallengeResult(g.getId());
     }
 

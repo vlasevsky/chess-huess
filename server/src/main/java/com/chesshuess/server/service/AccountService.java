@@ -63,7 +63,7 @@ public class AccountService {
         List<UUID> linked = friends.linked(userId);
         List<Challenge> challenges = friends.removeChallengesOf(userId);
         friends.removeAllLinks(userId);
-        searches.drop(List.of(userId));
+        searches.forget(userId);
         tokens.revokeAll(userId);
         // Имя стираем до закрытия партий: соперник уже в game_over видит «Удалённый игрок».
         me.anonymize(now);
