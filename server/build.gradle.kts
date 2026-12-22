@@ -50,3 +50,13 @@ tasks.withType<Test> {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }
+
+// Сила ИИ-игроков: ./gradlew calibrate -Pengine=/usr/games/stockfish -Pgames=200 (server/README.md).
+tasks.register<JavaExec>("calibrate") {
+    description = "Измеряет рейтинг настроек Stockfish из StockfishLevel"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "com.chesshuess.server.ai.Calibration"
+    jvmArgs("-Dstdout.encoding=UTF-8")
+    args(providers.gradleProperty("engine").getOrElse("/usr/games/stockfish"),
+        providers.gradleProperty("games").getOrElse("200"))
+}

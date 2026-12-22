@@ -31,4 +31,9 @@ public interface ChessEngine {
 
     /** Оценка в пешках глазами стороны, чей ход. */
     double evaluate(Position position);
+
+    /** Движок отвечает. Нет — ИИ-игроков в новые партии не подставляем. */
+    default boolean available() {
+        return true;
+    }
 }

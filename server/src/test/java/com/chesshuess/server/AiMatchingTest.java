@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 
+import com.chesshuess.server.ai.ChessEngine;
 import com.chesshuess.server.api.dto.TimeControlDto;
 import com.chesshuess.server.domain.Game;
 import com.chesshuess.server.domain.MatchSearch;
@@ -54,6 +55,8 @@ class AiMatchingTest extends IntegrationTest {
     JdbcTemplate jdbc;
     @MockitoSpyBean
     OnlinePlayers online;
+    @MockitoSpyBean
+    ChessEngine engine;
 
     @BeforeEach
     void freshPool() {
@@ -269,6 +272,19 @@ class AiMatchingTest extends IntegrationTest {
             searches.cancel(me);
         }
         return out;
+    }
+
+    @Test
+    void noAiPlayersWhileTheEngineIsDown() {
+        UUID me = search(1200);
+        clock.advance(Duration.ofSeconds(31));
+        doReturn(false).when(engine).available();
+        matchmaker.run();
+        assertThat(opponent(me)).isEmpty();
+        assertThat(searches.state(me).search()).isNotNull();
+        doReturn(true).when(engine).available();
+        matchmaker.run();
+        assertThat(opponent(me)).hasValueSatisfying(o -> assertThat(isAi(o)).isTrue());
     }
 
     private static double average(List<Double> v) {

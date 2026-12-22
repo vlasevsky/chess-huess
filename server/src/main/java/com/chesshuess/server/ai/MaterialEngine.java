@@ -7,14 +7,12 @@ import com.github.bhlangonijr.chesslib.move.Move;
 import java.util.Arrays;
 import java.util.List;
 import java.util.random.RandomGenerator;
-import org.springframework.stereotype.Component;
 
 /**
  * Тестовый движок: считает фигуры на ход вперёд и на ответ соперника. Нужен, чтобы партии с ИИ-игроками
- * доигрывались до конца, пока не подключены Maia и Stockfish (CHE-200). Обещанной якорем силы не даёт,
- * поэтому включать с ним рейтинговый режим для всех нельзя.
+ * доигрывались до конца там, где Stockfish не установлен: в тестах и на машине разработчика. Обещанной якорем
+ * силы не даёт, поэтому включать с ним рейтинговый режим для всех нельзя.
  */
-@Component
 public class MaterialEngine implements ChessEngine {
 
     private static final double MATE = 100;

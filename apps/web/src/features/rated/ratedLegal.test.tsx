@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const api = vi.hoisted(() => ({ config: vi.fn() }));
 vi.mock('@/features/online/api', async (original) => ({ ...(await original<object>()), api }));
 
+import AboutPage from '@/app/about/page';
 import PrivacyPage from '@/app/privacy/page';
 import TermsPage from '@/app/terms/page';
 import { useRated } from './ratedStore';
@@ -32,6 +33,16 @@ describe('Рейтинговая игра в условиях и политик�
     await open(<PrivacyPage />, true);
     expect(screen.getByText(/сервер хранит ваш рейтинг и то, как он изменился/)).toHaveTextContent(
       'Рейтинг видят соперник',
+    );
+  });
+
+  it('движок ИИ-игроков назван в «О проекте» только вместе с режимом', async () => {
+    await open(<AboutPage />, false);
+    expect(screen.queryByText(/За ИИ-игроков/)).toBeNull();
+    await open(<AboutPage />, true);
+    expect(screen.getAllByRole('link', { name: 'его исходники' })[0]).toHaveAttribute(
+      'href',
+      'https://github.com/official-stockfish/Stockfish/tree/sf_11',
     );
   });
 

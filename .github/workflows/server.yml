@@ -32,3 +32,23 @@ jobs:
         with:
           name: server-test-reports
           path: server/build/reports/tests/test
+
+  # Образ для Railway собирается, а Stockfish из него отвечает нашему коду.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t chess-server .
+      - run: docker cp "$(docker create chess-server)":/usr/games/stockfish "$RUNNER_TEMP/stockfish"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew test --tests '*StockfishEngineTest*' --console=plain
+        env:
+          STOCKFISH_TEST_PATH: ${{ runner.temp }}/stockfish
