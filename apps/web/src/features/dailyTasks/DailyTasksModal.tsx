@@ -97,7 +97,7 @@ export function DailyTasksModal() {
                     </span>
                   ))}
                 </div>
-                <img className="task-avatar" src={d.avatar} alt="" width={96} height={86} draggable={false} />
+                <img className="task-avatar" src={d.avatar} alt="" width={120} height={99} draggable={false} />
                 <p className="task-desc">{d.subtitle}</p>
                 <div className="task-reward">
                   <img src={d.rewardImg} alt="" width={46} height={46} draggable={false} />

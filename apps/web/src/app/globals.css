@@ -3079,7 +3079,8 @@ button.back { border: 0; background: none; cursor: pointer; }
 .task-stars { display: flex; gap: 3px; font-size: 20px; line-height: 1; }
 .task-stars .star { color: #CBD5E1; }
 .task-stars .star.on { color: #F59E0B; text-shadow: 0 1px 0 #232B3D; }
-.task-avatar { width: 96px; height: 86px; object-fit: contain; }
+/* Файлы task-*.png — одно полотно 300×248 и один масштаб голов: размер у всех карточек одинаковый. */
+.task-avatar { width: 120px; height: 99px; object-fit: contain; }
 .task-desc { margin: 0; font: 700 14px/1.3 var(--font-ui); color: #334155; min-height: 36px; }
 .task-reward { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .task-reward b { font: 900 15px/1.1 var(--font-ui); color: #1E293B; }
