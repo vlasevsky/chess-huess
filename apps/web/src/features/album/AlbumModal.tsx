@@ -51,9 +51,10 @@ export function AlbumModal() {
           Альбом коллекции монстров
         </h2>
         <div className="album-head">
-          <img src="/assets/theme/album/header.webp" alt="" draggable={false} />
+          <img src="/assets/theme/album/header-v2.webp" alt="" draggable={false} />
+          {/* Дуга идёт вдоль нижней ленты header-v2.webp: у ленты другой изгиб — другая и дуга. */}
           <svg viewBox="0 0 1175 318" role="img" aria-label={summary}>
-            <path id="album-arc" d="M200,274 Q587,238 975,274" fill="none" />
+            <path id="album-arc" d="M215,270 Q587,219 959,270" fill="none" />
             <text textAnchor="middle" aria-hidden>
               <textPath href="#album-arc" startOffset="50%">
                 {summary.toUpperCase()}
