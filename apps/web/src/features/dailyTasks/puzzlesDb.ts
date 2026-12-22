@@ -44,7 +44,7 @@ export const TASK_DIFFICULTIES: readonly TaskDifficultyMeta[] = [
     reward: 50,
     mateIn: 2,
     recommended: true,
-    avatar: '/assets/theme/monsters/task-medium.png',
+    avatar: '/assets/theme/monsters/task-medium.png?v=2',
     rewardImg: '/assets/theme/monsters/brain-medium.png',
   },
   {
@@ -61,7 +61,8 @@ export const TASK_DIFFICULTIES: readonly TaskDifficultyMeta[] = [
 
 /**
  * Проверенная база тактических задач на мат в 1, 2 и 3 хода (30 задач: 10 + 10 + 10).
- * Каждая позиция проверена юнит-тестом через @chess/chess-core: все ходы легальны, нет более короткого мата, последний ход — мат.
+ * Юнит-тест проверяет через @chess/chess-core, что позиция возможна, а мат форсирован при любой защите соперника.
+ * Единственность решения он не проверяет: новую задачу прогоняй через Stockfish (MultiPV по всем ходам), иначе экран отвергнет верный ход.
  */
 export const PUZZLES_DB: readonly DailyPuzzle[] = [
   // ════════ ЛЁГКАЯ: МАТ В 1 ХОД (10 задач) ════════
@@ -100,9 +101,9 @@ export const PUZZLES_DB: readonly DailyPuzzle[] = [
   {
     id: 'm1-05',
     difficulty: 'easy',
-    title: 'Арабский финал',
-    fen: '7k/5N2/7R/8/8/8/8/6K1 w - - 0 1',
-    solution: ['h6h8'],
+    title: 'Арабский мат',
+    fen: '7k/R7/5N2/8/8/8/8/6K1 w - - 0 1',
+    solution: ['a7h7'],
     side: 'w',
   },
   {
@@ -125,15 +126,15 @@ export const PUZZLES_DB: readonly DailyPuzzle[] = [
     id: 'm1-08',
     difficulty: 'easy',
     title: 'Мат на первой (чёрные)',
-    fen: '6k1/5ppp/8/8/8/8/5PPP/3r2K1 b - - 0 1',
-    solution: ['d1e1'],
+    fen: '6k1/5ppp/8/8/8/3r4/5PPP/6K1 b - - 0 1',
+    solution: ['d3d1'],
     side: 'b',
   },
   {
     id: 'm1-09',
     difficulty: 'easy',
     title: 'Линейный мат в углу',
-    fen: 'k7/1R6/1K6/8/8/8/8/7R w - - 0 1',
+    fen: 'k7/1R6/1K6/7p/8/8/8/7R w - - 0 1',
     solution: ['h1a1'],
     side: 'w',
   },
@@ -174,17 +175,17 @@ export const PUZZLES_DB: readonly DailyPuzzle[] = [
   {
     id: 'm2-04',
     difficulty: 'medium',
-    title: 'Мат на f8 с конём',
-    fen: '5rk1/4Nppp/8/8/8/8/5PPP/3R2K1 w - - 0 1',
-    solution: ['d1d8', 'g8h8', 'd8f8'],
+    title: 'Мат Бодена',
+    fen: '2kr3r/pp1n1ppp/2p2n2/8/5B2/5Q2/PPP1BPPP/R5K1 w - - 0 1',
+    solution: ['f3c6', 'b7c6', 'e2a6'],
     side: 'w',
   },
   {
     id: 'm2-05',
     difficulty: 'medium',
-    title: 'Мат двумя ладьями',
-    fen: '4r1k1/5ppp/8/8/8/8/3R1PPP/3R2K1 w - - 0 1',
-    solution: ['d2d8', 'e8d8', 'd1d8'],
+    title: 'Две ладьи на 8-й',
+    fen: '3r2k1/5ppp/8/8/8/8/4RPPP/4R1K1 w - - 0 1',
+    solution: ['e2e8', 'd8e8', 'e1e8'],
     side: 'w',
   },
   {
@@ -249,8 +250,8 @@ export const PUZZLES_DB: readonly DailyPuzzle[] = [
     id: 'm3-03',
     difficulty: 'hard',
     title: 'Тройная жертва на 8-й',
-    fen: '2r1r1k1/5ppp/8/8/8/8/2Q2PPP/2R1R1K1 w - - 0 1',
-    solution: ['e1e8', 'c8e8', 'c2c8', 'e8c8', 'c1c8'],
+    fen: '1rr3k1/5ppp/8/8/8/3R4/3R1PPP/3Q2K1 w - - 0 1',
+    solution: ['d3d8', 'c8d8', 'd2d8', 'b8d8', 'd1d8'],
     side: 'w',
   },
   {
@@ -273,16 +274,16 @@ export const PUZZLES_DB: readonly DailyPuzzle[] = [
     id: 'm3-06',
     difficulty: 'hard',
     title: 'Мат Дамиано (жертва ладьи)',
-    fen: '3q1rk1/4bp2/3p2P1/8/8/8/4QPP1/6KR w - - 0 1',
+    fen: '3q1rk1/4bpp1/3p2P1/8/8/8/4QPP1/6KR w - - 0 1',
     solution: ['h1h8', 'g8h8', 'e2h5', 'h8g8', 'h5h7'],
     side: 'w',
   },
   {
     id: 'm3-07',
     difficulty: 'hard',
-    title: 'Двойной шах и жертва (чёрные)',
-    fen: 'r5k1/ppp2ppp/1q6/2b5/4n3/8/PPP2PPP/R4RK1 b - - 0 1',
-    solution: ['c5f2', 'g1h1', 'e4g3', 'h2g3', 'b6h6'],
+    title: 'Двойной шах Рети (чёрные)',
+    fen: '2kr1bnr/pppb1ppp/3q4/4N3/4Q3/2P5/PP3PPP/RNB1KB1R b KQ - 0 1',
+    solution: ['d6d1', 'e1d1', 'd7g4', 'd1c2', 'g4d1'],
     side: 'b',
   },
   {
@@ -297,16 +298,16 @@ export const PUZZLES_DB: readonly DailyPuzzle[] = [
     id: 'm3-09',
     difficulty: 'hard',
     title: 'Контрудар по первой (чёрные)',
-    fen: '2r1r1k1/5ppp/8/8/8/8/2q2PPP/2R1R1K1 b - - 0 1',
-    solution: ['e8e1', 'c1e1', 'c2c1', 'e1c1', 'c8c1'],
+    fen: '3q2k1/3r1ppp/3r4/8/8/8/5PPP/1RR3K1 b - - 0 1',
+    solution: ['d6d1', 'c1d1', 'd7d1', 'b1d1', 'd8d1'],
     side: 'b',
   },
   {
     id: 'm3-10',
     difficulty: 'hard',
-    title: 'Двойной шах с жертвой коня',
-    fen: 'r4rk1/ppp2ppp/8/4N3/2B5/1Q6/PPP2PPP/R5K1 w - - 0 1',
-    solution: ['c4f7', 'g8h8', 'e5g6', 'h7g6', 'b3h3'],
+    title: 'Двойной шах Рети',
+    fen: 'rnb1kb1r/pp3ppp/2p5/4q3/4n3/3Q4/PPPB1PPP/2KR1BNR w kq - 0 1',
+    solution: ['d3d8', 'e8d8', 'd2g5', 'd8c7', 'g5d8'],
     side: 'w',
   },
 ];

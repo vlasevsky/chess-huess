@@ -72,6 +72,7 @@ export function LocalGame() {
       bottom={hud?.bottom}
       banner={!setup && !reviewOpen && viewPly !== null ? <HistoryBanner /> : undefined}
       dim={overShown || (!setup && !reviewOpen && viewPly !== null)}
+      playing={phase === 'playing'}
       overlay={overShown && <LocalResult />}
       panelLabel={setup ? 'Вдвоём на одном экране' : reviewOpen ? 'Разбор партии' : 'Партия'}
       panel={setup ? loaded && <SetupPanel /> : reviewOpen ? <LocalReviewPanel /> : <LocalPanel />}

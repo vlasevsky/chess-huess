@@ -1,42 +1,90 @@
 'use client';
 
-import { createGame } from '@chess/chess-core';
+import { createGame, START_FEN } from '@chess/chess-core';
 import type { UCI } from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useBoardStore, type BoardMove } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
-import { localDateKey } from '@/features/daily/dailyStore';
+import { useToday } from '@/features/daily/useToday';
 import { clickSquare, EMPTY_INPUT, type InputState } from '@/features/online/moveInput';
 import { playChessSound, playCoinSound } from '@/features/sound/sounds';
 import { useDailyTasksStore } from './dailyTasksStore';
-import { getDailyPuzzle, TASK_DIFFICULTIES } from './puzzlesDb';
+import { getDailyPuzzle, TASK_DIFFICULTIES, type DailyPuzzle, type TaskDifficulty } from './puzzlesDb';
 
+/** Экран /tasks. Новый день или выбор сложности пересоздаёт задачу с чистым состоянием. */
 export function DailyPuzzleScreen() {
-  const chosenDifficulty = useDailyTasksStore((s) => s.chosenDifficulty);
+  const today = useToday();
+  const date = useDailyTasksStore((s) => s.date);
+  const chosen = useDailyTasksStore((s) => s.chosenDifficulty);
+  // Вчерашний выбор не считается: сложность на сегодня ещё не выбрана.
+  if (!today || date !== today || !chosen) return <ChooseScreen ready={today !== ''} />;
+  return <PuzzleGame key={`${today}:${chosen}`} today={today} difficulty={chosen} />;
+}
+
+/** Сложность на сегодня не выбрана (прямая ссылка или наступил новый день). */
+function ChooseScreen({ ready }: { ready: boolean }) {
+  useEffect(() => {
+    const board = useBoardStore.getState();
+    board.loadFen(START_FEN, []);
+    board.setMarks([]);
+    board.setOnSquare(null);
+  }, []);
+  return (
+    <AppShell
+      panelLabel="Ежедневная задача"
+      board={<GameBoard orientation="w" />}
+      panel={
+        <>
+          <PanelBody>
+            <h1 className="h2">Ежедневная задача</h1>
+            {ready && <p className="hint-text">Выбери сложность. В сутки доступна одна задача.</p>}
+          </PanelBody>
+          <PanelFoot>
+            <button
+              type="button"
+              className="btn primary block"
+              disabled={!ready}
+              onClick={() => useDailyTasksStore.getState().setModalOpen(true)}
+            >
+              Выбрать задачу
+            </button>
+            <Link className="btn ghost block" href="/">
+              На главную
+            </Link>
+          </PanelFoot>
+        </>
+      }
+    />
+  );
+}
+
+/** Ходы решения для доски: решённая задача после перезагрузки показывает мат, а не начальную позицию. */
+function solutionMoves(puzzle: DailyPuzzle): BoardMove[] {
+  const g = createGame(puzzle.fen);
+  return puzzle.solution.map((uci) => [uci, g.move(uci)!.san]);
+}
+
+function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDifficulty }) {
   const solved = useDailyTasksStore((s) => s.solved);
   const hintUsed = useDailyTasksStore((s) => s.hintUsed);
-  const getTodayState = useDailyTasksStore((s) => s.getTodayState);
   const consumeHint = useDailyTasksStore((s) => s.consumeHint);
   const markSolved = useDailyTasksStore((s) => s.markSolved);
   const setModalOpen = useDailyTasksStore((s) => s.setModalOpen);
 
-  const today = useMemo(() => localDateKey(), []);
-  const todayState = getTodayState();
-  const difficulty = todayState.chosenDifficulty ?? chosenDifficulty ?? 'easy';
   const meta = TASK_DIFFICULTIES.find((d) => d.id === difficulty) ?? TASK_DIFFICULTIES[0]!;
   const puzzle = useMemo(() => getDailyPuzzle(today, difficulty), [today, difficulty]);
 
-  const [step, setStep] = useState(0); // индекс текущего хода в puzzle.solution (чётный — ход игрока)
-  const [played, setPlayed] = useState<BoardMove[]>([]);
+  const [step, setStep] = useState(() => (solved ? puzzle.solution.length : 0)); // индекс хода в puzzle.solution (чётный — ход игрока)
+  const [played, setPlayed] = useState<BoardMove[]>(() => (solved ? solutionMoves(puzzle) : []));
   const [feedback, setFeedback] = useState<{ kind: 'info' | 'error' | 'ok'; text: string } | null>(null);
   const [hintSquare, setHintSquare] = useState<string | null>(null);
   const [rewardEarned, setRewardEarned] = useState<number | null>(null);
   const inputRef = useRef<InputState>(EMPTY_INPUT);
   const replyTimerRef = useRef<number | null>(null);
 
-  const isSolvedNow = todayState.solved || solved || step >= puzzle.solution.length;
+  const isSolvedNow = solved || step >= puzzle.solution.length;
 
   const currentFen = useMemo(() => {
     const g = createGame(puzzle.fen);
@@ -137,7 +185,7 @@ export function DailyPuzzleScreen() {
   }, [currentFen, isSolvedNow, markSolved, played, puzzle.side, puzzle.solution, step]);
 
   const onHint = () => {
-    if (isSolvedNow || hintUsed || todayState.hintUsed || step % 2 === 1) return;
+    if (isSolvedNow || hintUsed || step % 2 === 1) return;
     const nextUci = puzzle.solution[step];
     if (!nextUci) return;
     if (!consumeHint()) return;
@@ -212,11 +260,11 @@ export function DailyPuzzleScreen() {
               <button
                 type="button"
                 className="btn block"
-                disabled={isSolvedNow || hintUsed || todayState.hintUsed || step % 2 === 1}
+                disabled={isSolvedNow || hintUsed || step % 2 === 1}
                 onClick={onHint}
                 data-testid="puzzle-hint-btn"
               >
-                {hintUsed || todayState.hintUsed
+                {hintUsed
                   ? hintSquare
                     ? `Подсказка: клетка ${hintSquare.toUpperCase()}`
                     : 'Подсказка использована'

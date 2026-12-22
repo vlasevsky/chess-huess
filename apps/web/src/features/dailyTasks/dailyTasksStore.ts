@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { localDateKey } from '@/features/daily/dailyStore';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { TASK_DIFFICULTIES, type TaskDifficulty } from './puzzlesDb';
+import { syncAcrossTabs } from '@/features/shop/syncTabs';
 
 export const DAILY_TASKS_KEY = 'chess.dailyTasks';
 
@@ -93,3 +94,5 @@ export const useDailyTasksStore = create<DailyTasksState>()(
     },
   ),
 );
+
+syncAcrossTabs(useDailyTasksStore);

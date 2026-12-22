@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { syncAcrossTabs } from './syncTabs';
 
 export interface BrainPack {
   id: 'small' | 'medium' | 'mega';
@@ -68,3 +69,5 @@ export const useBrainStore = create<BrainState>()(
     },
   ),
 );
+
+syncAcrossTabs(useBrainStore);

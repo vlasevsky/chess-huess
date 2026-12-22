@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { useToday } from '@/features/daily/useToday';
 import { TASK_DIFFICULTIES, type TaskDifficulty } from './puzzlesDb';
 import { useDailyTasksStore } from './dailyTasksStore';
 
@@ -13,7 +14,8 @@ export function DailyTasksModal() {
   const setOpen = useDailyTasksStore((s) => s.setModalOpen);
   const chooseDifficulty = useDailyTasksStore((s) => s.chooseDifficulty);
   const getTodayState = useDailyTasksStore((s) => s.getTodayState);
-  // Подписка на поля, чтобы перерисоваться при смене состояния
+  // Подписка на поля и дату, чтобы перерисоваться при смене состояния и в 00:00
+  useToday();
   useDailyTasksStore((s) => s.chosenDifficulty);
   useDailyTasksStore((s) => s.solved);
 

@@ -125,7 +125,8 @@ export function DailyBonusModal() {
           <button
             type="button"
             className="btn primary meta-cta"
-            onClick={() => claimAndClose(true)}
+            // Главный приз случайный: после кнопки окно остаётся и показывает, какой скин открылся.
+            onClick={() => claimAndClose(claimedToday || activeDay !== 7)}
           >
             {claimedToday ? 'ЗАКРЫТЬ' : 'ЗАБРАТЬ НАГРАДУ!'}
           </button>

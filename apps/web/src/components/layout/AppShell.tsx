@@ -21,6 +21,7 @@ export function AppShell({
   overlay,
   banner,
   dim = false,
+  playing = false,
   panel,
   panelLabel,
 }: {
@@ -35,14 +36,15 @@ export function AppShell({
   banner?: ReactNode;
   /** Затемнить доску (итог партии). */
   dim?: boolean;
+  /** Идёт активная партия: слева остаётся только счётчик мозгов. */
+  playing?: boolean;
   panel: ReactNode;
   panelLabel: string;
 }) {
-  const inMatch = top !== undefined || bottom !== undefined;
   return (
     <main className="app">
       <BoardBackground />
-      <LeftHud inMatch={inMatch} />
+      <LeftHud playing={playing} hasPlates={!!(top || bottom)} />
       <section className="stage" aria-label="Доска">
         <div className="board-col">
           <div className="plate-row top">{top}</div>

@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { useInventoryStore } from '@/features/inventory/inventoryStore';
+import { syncAcrossTabs } from '@/features/shop/syncTabs';
 
 export interface DailyReward {
   day: number;
@@ -108,3 +109,5 @@ export const useDailyBonusStore = create<DailyBonusState>()(
     },
   ),
 );
+
+syncAcrossTabs(useDailyBonusStore);

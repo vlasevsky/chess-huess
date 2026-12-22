@@ -1,8 +1,13 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useBrainStore } from '@/features/shop/brainStore';
-import { useDailyBonusStore } from './dailyStore';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { LeftHud } from '@/components/layout/LeftHud';
+import { DailyBonusModal } from './DailyBonusModal';
+import { DAILY_BONUS_KEY, localDateKey, useDailyBonusStore } from './dailyStore';
 import { useDailyTasksStore } from '@/features/dailyTasks/dailyTasksStore';
 import { useInventoryStore } from '@/features/inventory/inventoryStore';
+
+afterEach(cleanup);
 
 beforeEach(() => {
   localStorage.clear();
@@ -51,5 +56,35 @@ describe('Мета-фичи: Дейли-бонус, Задачи дня, Инв�
     expect(useBrainStore.getState().balance).toBe(50);
     expect(useInventoryStore.getState().board).toBe('classic');
     expect(document.documentElement.dataset.boardSkin).toBe('classic');
+  });
+
+  it('награда, забранная в другой вкладке, здесь второй раз не выдаётся', async () => {
+    const claimed = JSON.stringify({ state: { streakDay: 2, lastClaimDate: localDateKey() }, version: 1 });
+    localStorage.setItem(DAILY_BONUS_KEY, claimed);
+    window.dispatchEvent(new StorageEvent('storage', { key: DAILY_BONUS_KEY, newValue: claimed }));
+    await Promise.resolve();
+    expect(useDailyBonusStore.getState().claimToday()).toBeNull();
+    expect(useBrainStore.getState().balance).toBe(100);
+  });
+
+  it('День 7: после кнопки окно показывает открытый скин; ✕ в обычный день начисляет и закрывает', () => {
+    useDailyBonusStore.setState({ streakDay: 7, open: true });
+    render(<DailyBonusModal />);
+    act(() => screen.getByRole('button', { name: 'ЗАБРАТЬ НАГРАДУ!' }).click());
+    expect(screen.getByRole('status').textContent).toContain('Открыт редкий скин');
+    act(() => screen.getByRole('button', { name: 'ЗАКРЫТЬ' }).click());
+    expect(screen.queryByTestId('daily-bonus-modal')).toBeNull();
+
+    act(() => useDailyBonusStore.setState({ streakDay: 1, lastClaimDate: null, open: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
+    expect(useBrainStore.getState().balance).toBe(110);
+    expect(screen.queryByTestId('daily-bonus-modal')).toBeNull();
+  });
+
+  it('Панель слева скрыта только во время партии', () => {
+    const { rerender } = render(<LeftHud playing />);
+    expect(screen.queryByTestId('hud-daily-btn')).toBeNull();
+    rerender(<LeftHud />);
+    expect(screen.getByTestId('hud-daily-btn')).toBeTruthy();
   });
 });
