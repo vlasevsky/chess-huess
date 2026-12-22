@@ -49,7 +49,7 @@ export function MonsterPicker({ value, onChange }: { value: number; onChange: (n
       </div>
       <p className="hint-text">
         {isSharedAvatar(value)
-          ? `Открыто ${count} из ${ALBUM.length}. Новых монстров дают победы над ИИ и 7-й день бонуса.`
+          ? `Открыто ${count} из ${ALBUM.length}. Новых дают победы над ИИ, 7-й день бонуса и сложная задача дня.`
           : 'Этого монстра пока видите только вы, соперникам показываем Рожка.'}
       </p>
     </fieldset>
