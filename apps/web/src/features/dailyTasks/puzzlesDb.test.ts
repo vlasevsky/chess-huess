@@ -1,7 +1,8 @@
 import { createGame, type ChessGame } from '@chess/chess-core';
 import type { Color } from '@chess/contract';
 import { describe, expect, it } from 'vitest';
-import { goalText, isMatePuzzle, PUZZLES_DB, TASK_DIFFICULTIES } from './puzzlesDb';
+import { goalText, isMatePuzzle, TASK_DIFFICULTIES, type TaskDifficulty } from './puzzlesDb';
+import { PUZZLES_DB } from './puzzlesData';
 
 /** Мат не позже чем за `n` ходов при любой защите. Перебирает только шахи: во всех задачах базы мат шахами. */
 function forcesMate(g: ChessGame, n: number): boolean {
@@ -24,6 +25,9 @@ function mateAfter(g: ChessGame, uci: string, n: number): boolean {
   return ok;
 }
 
+/** Сколько ходов может сделать игрок (CHE-187). */
+const PLAYER_MOVES: Record<TaskDifficulty, readonly number[]> = { easy: [1], medium: [1, 2], hard: [2] };
+
 const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 
 /** Перевес стороны в материале, в пешках. */
@@ -37,12 +41,12 @@ function material(fen: string, side: Color): number {
 }
 
 describe('PUZZLES_DB — проверка всех задач', () => {
-  it('на каждую сложность не меньше 15 разных задач, есть и маты, и выигрыш, за белых и за чёрных', () => {
+  it('на каждую сложность не меньше 50 разных задач, есть и маты, и выигрыш, за белых и за чёрных', () => {
     expect(new Set(PUZZLES_DB.map((p) => p.id)).size).toBe(PUZZLES_DB.length);
     expect(new Set(PUZZLES_DB.map((p) => p.fen)).size).toBe(PUZZLES_DB.length);
     for (const { id } of TASK_DIFFICULTIES) {
       const pool = PUZZLES_DB.filter((p) => p.difficulty === id);
-      expect(pool.length).toBeGreaterThanOrEqual(15);
+      expect(pool.length).toBeGreaterThanOrEqual(50);
       expect(new Set(pool.map(isMatePuzzle)).size).toBe(2);
       expect(new Set(pool.map((p) => p.side)).size).toBe(2);
     }
@@ -58,7 +62,7 @@ describe('PUZZLES_DB — проверка всех задач', () => {
       const g = createGame(p.fen);
       expect(g.turn()).toBe(p.side);
       expect(p.solution.length % 2).toBe(1);
-      expect(p.solution.length === 1 || p.difficulty !== 'easy', 'лёгкая — в один ход').toBe(true);
+      expect(PLAYER_MOVES[p.difficulty]).toContain((p.solution.length + 1) / 2);
       p.solution.forEach((uci, i) => {
         expect(g.status().over, `партия кончилась до хода ${i + 1}`).toBe(false);
         expect(g.move(uci), `ход ${i + 1} (${uci}) должен быть легальным`).not.toBeNull();
