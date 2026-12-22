@@ -29,6 +29,8 @@ export const presetById = (id: PresetId): Preset | undefined => PRESETS.find((p)
 
 /** Меньше этого остатка часы тревожно краснеют и пульсируют (UX/UI §3.3). */
 export const LOW_TIME_MS = 30_000;
+/** Меньше этого остатка время показывается с десятыми, а часы на своём ходу — сплошь красные. */
+export const CRITICAL_TIME_MS = 10_000;
 
 /**
  * Часы Pass & Play. `w`/`b` — остаток в мс на момент `runningSince`.
@@ -101,7 +103,7 @@ export function flagResult(fen: FEN, side: Color): GameResult {
 /** `5:00`, `0:42`; меньше 10 с — с десятыми: `9.4`. */
 export function formatClock(ms: number): string {
   const safe = Math.max(0, ms);
-  if (safe < 10_000) return (Math.floor(safe / 100) / 10).toFixed(1);
+  if (safe < CRITICAL_TIME_MS) return (Math.floor(safe / 100) / 10).toFixed(1);
   const total = Math.ceil(safe / 1000);
   const m = Math.floor(total / 60);
   const s = total % 60;

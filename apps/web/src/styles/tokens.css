@@ -35,8 +35,20 @@
   --ok: #3db86a;
   --danger: #e24c4b;
   --danger-bg: rgba(226, 76, 75, 0.14);
+
+  /* ── Часы партии (CHE-158) ── ждут, идут, < 30 с, < 10 с на своём ходу */
+  --clock-line: #232b3d;
+  --clock-line-soft: rgba(35, 43, 61, 0.16);
+  --clock-idle-bg: #ffffff;
+  --clock-idle-fg: #506078;
+  --clock-run-bg: #ffdc55;
   --clock-low-bg: #ffe2e2;
   --clock-low-fg: #b92222;
+  --clock-low-ring: rgba(226, 76, 75, 0.45);
+  --clock-crit-bg: #d63b3a;
+  --clock-crit-fg: #ffffff;
+  --clock-mon-idle: #c9dbe8;
+  --clock-mon-bell: #f8c63d;
 
   /* ── Доска: подсветки поверх бирюзово-белых клеток ── */
   --sq-last: rgba(255, 214, 72, 0.52);
