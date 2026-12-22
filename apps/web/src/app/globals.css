@@ -2778,12 +2778,12 @@ button.back { border: 0; background: none; cursor: pointer; }
 }
 .hud-icon-btn {
   position: relative;
-  width: 88px;
-  padding: 6px 6px 8px;
+  width: 96px;
+  padding: 4px 4px 7px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   border-radius: 22px;
   border: 2.5px solid #232B3D;
   background: #ffffff;
@@ -2801,7 +2801,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   transform: translateY(1px);
   box-shadow: 0 2px 0 rgba(31, 38, 56, 0.16);
 }
-.hud-icon-btn img { width: 64px; height: 64px; object-fit: contain; }
+.hud-icon-btn img { width: 78px; height: 78px; object-fit: contain; display: block; }
 .hud-icon-lbl { font-size: 13px; letter-spacing: 0.01em; }
 .hud-dot {
   position: absolute;
@@ -2815,16 +2815,27 @@ button.back { border: 0; background: none; cursor: pointer; }
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
 }
 
-/* ════════ Общая мультяшная обёртка модалок (Дейли / Задачи / Инвентарь / Сдаться) ════════ */
+/* ════════ Общая мультяшная обёртка модалок (Дейли / Задачи / Инвентарь / Подтверждение) ════════ */
 .meta-modal {
   position: relative;
   overflow: visible;
-  padding: 46px 24px 22px;
+  margin-top: 44px;
+  padding: 54px 20px 18px;
   border: 3px solid #232B3D;
   border-radius: 26px;
   background: linear-gradient(180deg, #ffffff 0%, #f5fbff 100%);
   box-shadow: 0 18px 42px rgba(20, 32, 54, 0.26);
   text-align: center;
+}
+.meta-header-img {
+  position: absolute;
+  top: -66px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92%, 620px);
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 8px rgba(20, 32, 54, 0.16));
 }
 .meta-ribbon {
   position: absolute;
@@ -3075,18 +3086,18 @@ button.back { border: 0; background: none; cursor: pointer; }
 .puzzle-actions { display: flex; flex-direction: column; gap: 8px; }
 
 /* ════════ Инвентарь (3 колонки: Доски / Фигуры / Фоны) ════════ */
-.inv-modal { width: min(820px, calc(100vw - 32px)); }
+.inv-modal { width: min(820px, calc(100vw - 32px)); padding: 50px 18px 16px; }
 .inv-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
   text-align: left;
 }
 .inv-col {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 12px 12px;
+  gap: 8px;
+  padding: 10px 10px 10px;
   border-radius: 20px;
   border: 2.5px solid #CBD5E1;
 }
@@ -3095,21 +3106,21 @@ button.back { border: 0; background: none; cursor: pointer; }
 .inv-col-bg { background: #FFF7ED; border-color: #FDBA74; }
 .inv-col-pill {
   align-self: center;
-  padding: 5px 16px;
+  padding: 4px 14px;
   border-radius: 999px;
   border: 2px solid #232B3D;
   color: #ffffff;
-  font: 900 14px/1 var(--font-display);
+  font: 900 13px/1 var(--font-display);
 }
 .inv-col-board .inv-col-pill { background: #22C55E; }
 .inv-col-pieces .inv-col-pill { background: #7C3AED; }
 .inv-col-bg .inv-col-pill { background: #F97316; }
-.inv-list { display: flex; flex-direction: column; gap: 8px; }
+.inv-list { display: flex; flex-direction: column; gap: 6px; }
 .inv-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px;
+  gap: 9px;
+  padding: 6px 8px;
   border-radius: 14px;
   background: #ffffff;
   border: 2px solid #E2E8F0;
@@ -3117,12 +3128,106 @@ button.back { border: 0; background: none; cursor: pointer; }
 .inv-item.active { border-color: #22C55E; box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2); }
 .inv-thumb {
   flex: none;
-  width: 60px;
-  height: 60px;
+  width: 54px;
+  height: 54px;
   object-fit: cover;
   border-radius: 12px;
   border: 2px solid #232B3D;
 }
+.inv-foot { margin-top: 12px; }
+
+/* ════════ Поп-ап «ВЫ УВЕРЕНЫ?» при покупке скина за Мозги ════════ */
+.buy-confirm-modal {
+  width: min(500px, calc(100vw - 32px));
+  padding: 58px 24px 22px;
+}
+.buy-confirm-modal .meta-header-img { width: min(94%, 440px); top: -54px; }
+.buy-confirm-q {
+  margin: 4px 0 14px;
+  font: 900 18px/1.25 var(--font-display);
+  color: #1E293B;
+}
+.buy-confirm-card {
+  width: 210px;
+  margin: 0 auto 18px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  border: 2.5px solid #CBD5E1;
+  background: #F5F3FF;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.buy-confirm-card > img {
+  width: 120px;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 16px;
+  border: 2.5px solid #232B3D;
+}
+.buy-confirm-name { font: 900 18px/1.1 var(--font-ui); color: #1E293B; }
+.buy-confirm-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 16px;
+  border-radius: 999px;
+  border: 2px solid #232B3D;
+  background: linear-gradient(180deg, #FDE047 0%, #F59E0B 100%);
+  color: #232B3D;
+  font: 900 16px/1 var(--font-ui);
+}
+.buy-confirm-acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.buy-confirm-modal .btn.buy-yes-btn {
+  min-height: 46px;
+  border: 2.5px solid #232B3D !important;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #86EFAC 0%, #22C55E 100%) !important;
+  color: #ffffff !important;
+  font: 900 17px/1 var(--font-display);
+  box-shadow: 0 4px 0 rgba(21, 128, 61, 0.45);
+}
+.buy-confirm-modal .btn.buy-no-btn {
+  min-height: 46px;
+  border: 2.5px solid #232B3D !important;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #F87171 0%, #DC2626 100%) !important;
+  color: #ffffff !important;
+  font: 900 17px/1 var(--font-display);
+  box-shadow: 0 4px 0 rgba(153, 27, 27, 0.45);
+}
+
+/* ════════ Цельный арт модалки «СДАТЬСЯ?» с кликабельными зонами ════════ */
+.surrender-full-dialog {
+  position: relative;
+  width: min(560px, calc(100vw - 24px));
+  user-select: none;
+}
+.surrender-full-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 18px 40px rgba(15, 23, 42, 0.35));
+}
+.surrender-hit {
+  position: absolute;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 14px;
+  transition: background-color var(--t-fast), transform var(--t-fast);
+}
+.surrender-hit:hover { background: rgba(255, 255, 255, 0.16); }
+.surrender-hit:active { background: rgba(0, 0, 0, 0.12); transform: translateY(1px); }
+.surrender-hit-close { top: 24%; right: 0%; width: 10.5%; height: 12.5%; border-radius: 50%; }
+.surrender-hit-yes { left: 17%; top: 80%; width: 31%; height: 13.5%; }
+.surrender-hit-no { left: 50.5%; top: 80%; width: 31%; height: 13.5%; }
 .inv-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .inv-name { font: 800 14px/1.1 var(--font-ui); color: #1E293B; }
 .inv-btn {
@@ -3140,32 +3245,24 @@ button.back { border: 0; background: none; cursor: pointer; }
 .inv-btn.choose { background: #38BDF8; color: #ffffff; }
 .inv-btn.buy { background: linear-gradient(180deg, #FDE047 0%, #F59E0B 100%); color: #232B3D; }
 
-/* ════════ Живые CSS-скины из Инвентаря (Доски / Фоны / Фигуры) ════════ */
-:root[data-board-skin='classic'] .cb-sq.light { background: #F3DEC0 !important; }
-:root[data-board-skin='classic'] .cb-sq.dark { background: #B58863 !important; }
-:root[data-board-skin='classic'] .cb-grid { border-color: #7C5434 !important; }
+/* ════════ Живые CSS-скины из Инвентаря (Доски + рамки) ════════ */
+:root[data-board-skin='classic'] .cb { background: #8B5A2B !important; border-color: #4A2E14 !important; }
+:root[data-board-skin='classic'] .cb-sq.light { background-color: #F3DEC0 !important; }
+:root[data-board-skin='classic'] .cb-sq.dark { background-color: #B58863 !important; }
+:root[data-board-skin='classic'] .cb-grid { border-color: #5C3A1E !important; }
 
-:root[data-board-skin='magic'] .cb-sq.light { background: #F1EAFF !important; }
-:root[data-board-skin='magic'] .cb-sq.dark { background: #8B5CF6 !important; }
+:root[data-board-skin='magic'] .cb { background: #5B21B6 !important; border-color: #2E1065 !important; }
+:root[data-board-skin='magic'] .cb-sq.light { background-color: #F1EAFF !important; }
+:root[data-board-skin='magic'] .cb-sq.dark { background-color: #8B5CF6 !important; }
 :root[data-board-skin='magic'] .cb-grid { border-color: #4C1D95 !important; }
 
-:root[data-board-skin='factory'] .cb-sq.light { background: #E2E8F0 !important; }
-:root[data-board-skin='factory'] .cb-sq.dark { background: #64748B !important; }
-:root[data-board-skin='factory'] .cb-grid { border-color: #F59E0B !important; }
-
-:root[data-bg-skin='lab'] .board-bg {
-  background: radial-gradient(circle at 20% 25%, rgba(34, 197, 94, 0.22) 0%, transparent 45%), radial-gradient(circle at 80% 75%, rgba(56, 201, 224, 0.24) 0%, transparent 48%), linear-gradient(160deg, #E6FBF4 0%, #D1F2EB 100%) !important;
+:root[data-board-skin='factory'] .cb {
+  background: repeating-linear-gradient(-45deg, #FACC15 0 12px, #1E293B 12px 24px) !important;
+  border-color: #1E293B !important;
 }
-:root[data-bg-skin='space'] .board-bg {
-  background: radial-gradient(circle at 22% 22%, rgba(139, 92, 246, 0.35) 0%, transparent 40%), radial-gradient(circle at 78% 72%, rgba(56, 189, 248, 0.25) 0%, transparent 45%), linear-gradient(160deg, #0F172A 0%, #1E1B4B 55%, #312E81 100%) !important;
-}
-:root[data-bg-skin='castle'] .board-bg {
-  background: radial-gradient(circle at 50% 20%, rgba(245, 158, 11, 0.28) 0%, transparent 48%), linear-gradient(160deg, #29201B 0%, #3E2E26 55%, #1E1714 100%) !important;
-}
-
-:root[data-piece-skin='workers'] .mp-svg { filter: sepia(0.28) saturate(1.45) hue-rotate(-14deg); }
-:root[data-piece-skin='slimes'] .mp-svg { filter: saturate(1.5) hue-rotate(85deg) drop-shadow(0 3px 4px rgba(16, 185, 129, 0.32)); }
-:root[data-piece-skin='dino'] .mp-svg { filter: saturate(1.6) hue-rotate(-55deg) contrast(1.06); }
+:root[data-board-skin='factory'] .cb-sq.light { background-color: #CBD5E1 !important; }
+:root[data-board-skin='factory'] .cb-sq.dark { background-color: #475569 !important; }
+:root[data-board-skin='factory'] .cb-grid { border-color: #1E293B !important; }
 
 /* ════════ Мультяшная модалка «Сдаться?» ════════ */
 .surrender-modal {

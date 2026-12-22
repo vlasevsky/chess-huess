@@ -16,6 +16,7 @@ export function ConfirmDialog({
   icon,
   ribbon,
   art,
+  fullArt,
   yesLabel = 'Да',
   noLabel = 'Нет',
   danger = false,
@@ -27,6 +28,7 @@ export function ConfirmDialog({
   icon?: ReactNode;
   ribbon?: string;
   art?: string;
+  fullArt?: string;
   yesLabel?: string;
   noLabel?: string;
   danger?: boolean;
@@ -43,6 +45,46 @@ export function ConfirmDialog({
     noRef.current?.focus();
     return () => back?.focus?.();
   }, []);
+
+  if (fullArt) {
+    return createPortal(
+      <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onNo()}>
+        <div
+          ref={dialogRef}
+          className="surrender-full-dialog"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-describedby={detail ? detailId : undefined}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              onNo();
+            }
+            if (e.key === 'Tab') trapFocus(e, dialogRef.current);
+          }}
+        >
+          <h2 className="visually-hidden" id={titleId}>
+            {title}
+          </h2>
+          {detail && (
+            <p className="visually-hidden" id={detailId}>
+              {detail}
+            </p>
+          )}
+          <img className="surrender-full-img" src={fullArt} alt="" draggable={false} />
+          <button type="button" className="surrender-hit surrender-hit-close" aria-label="Закрыть" onClick={onNo} />
+          <button type="button" className="surrender-hit surrender-hit-yes" aria-label={yesLabel} onClick={onYes}>
+            <span className="visually-hidden">{yesLabel}</span>
+          </button>
+          <button ref={noRef} type="button" className="surrender-hit surrender-hit-no" aria-label={noLabel} onClick={onNo}>
+            <span className="visually-hidden">{noLabel}</span>
+          </button>
+        </div>
+      </div>,
+      document.body,
+    );
+  }
 
   return createPortal(
     <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onNo()}>
@@ -132,8 +174,7 @@ export function ResignButton({
         <ConfirmDialog
           title="Вы уверены, что хотите сдаться?"
           detail={detail}
-          ribbon="СДАТЬСЯ?"
-          art="/assets/theme/monsters/surrender-pawn.png?v=2"
+          fullArt="/assets/theme/monsters/surrender-full.png"
           danger
           onYes={() => {
             setOpen(false);
