@@ -2,6 +2,7 @@ package com.chesshuess.server.service;
 
 import com.chesshuess.server.config.RatedProperties;
 import com.chesshuess.server.domain.MatchSearch;
+import com.chesshuess.server.domain.SearchOutcome;
 import com.chesshuess.server.repository.SearchRepository;
 import java.time.Clock;
 import java.time.Duration;
@@ -126,7 +127,7 @@ public class Matchmaker {
             }
         }
         if (!gone.isEmpty()) {
-            service.drop(gone);
+            service.drop(gone, SearchOutcome.LEFT);
             waiting.removeIf(s -> gone.contains(s.playerId()));
         }
     }

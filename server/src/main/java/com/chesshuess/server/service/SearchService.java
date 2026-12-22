@@ -6,6 +6,7 @@ import com.chesshuess.server.api.dto.TimeControlDto;
 import com.chesshuess.server.config.RatedProperties;
 import com.chesshuess.server.domain.Game;
 import com.chesshuess.server.domain.MatchSearch;
+import com.chesshuess.server.domain.SearchOutcome;
 import com.chesshuess.server.domain.User;
 import com.chesshuess.server.repository.AiPlayerRepository;
 import com.chesshuess.server.repository.AiPlayerRepository.Order;
@@ -89,14 +90,25 @@ public class SearchService {
     @Transactional
     public SearchState cancel(UUID userId) {
         requireAccount(userId);
-        drop(List.of(userId));
+        drop(List.of(userId), SearchOutcome.CANCELLED);
         return read(userId);
     }
 
     /** Снимает поиски игроков, если они идут. */
     @Transactional
-    public void drop(Collection<UUID> playerIds) {
-        searches.remove(playerIds).forEach(events::searchChanged);
+    public void drop(Collection<UUID> playerIds, SearchOutcome why) {
+        Instant now = ServerTime.now(clock);
+        searches.remove(playerIds).forEach(s -> {
+            searches.log(s, why, null, now);
+            events.searchChanged(s.playerId());
+        });
+    }
+
+    /** Удаление аккаунта: снимает поиск и стирает прошлые. */
+    @Transactional
+    public void forget(UUID userId) {
+        drop(List.of(userId), SearchOutcome.CANCELLED);
+        searches.forget(userId);
     }
 
     /**
@@ -117,7 +129,9 @@ public class SearchService {
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly(); // второй поиск продолжается
             return false;
         }
-        begin(a, b.playerId());
+        UUID game = begin(a, b.playerId());
+        searches.log(a, SearchOutcome.HUMAN, game, ServerTime.now(clock));
+        searches.log(b, SearchOutcome.HUMAN, game, ServerTime.now(clock));
         return true;
     }
 
@@ -137,7 +151,7 @@ public class SearchService {
             return AiMatch.NO_FREE_AI;
         }
         searches.remove(List.of(me));
-        begin(s, ai);
+        searches.log(s, SearchOutcome.AI, begin(s, ai), ServerTime.now(clock));
         return AiMatch.STARTED;
     }
 
@@ -169,12 +183,13 @@ public class SearchService {
         return Optional.empty();
     }
 
-    private void begin(MatchSearch s, UUID opponent) {
+    private UUID begin(MatchSearch s, UUID opponent) {
         UUID me = s.playerId();
         boolean white = playsWhite(me, opponent);
-        Game g = games.save(Game.rated(white ? me : opponent, white ? opponent : me, s.timeInitialSec(),
+        Game g = games.saveAndFlush(Game.rated(white ? me : opponent, white ? opponent : me, s.timeInitialSec(),
                 s.timeIncrementSec(), ServerTime.now(clock)));
         List.of(me, opponent).forEach(id -> events.publish(id, new PlayerEventDto.MatchFound(g.getId())));
+        return g.getId();
     }
 
     /**

@@ -10,6 +10,7 @@ import com.chesshuess.server.api.dto.TimeControlDto;
 import com.chesshuess.server.config.RatedProperties;
 import com.chesshuess.server.domain.Game;
 import com.chesshuess.server.domain.GameMove;
+import com.chesshuess.server.domain.SearchOutcome;
 import com.chesshuess.server.domain.User;
 import com.chesshuess.server.repository.AiPlayerRepository;
 import com.chesshuess.server.repository.GameMoveRepository;
@@ -486,7 +487,7 @@ public class GameService {
 
     /** Партия началась: искать ещё одного соперника её игрокам незачем. */
     private void leaveQueue(Game g) {
-        searches.drop(List.of(g.getWhiteId(), g.getBlackId()));
+        searches.drop(List.of(g.getWhiteId(), g.getBlackId()), SearchOutcome.OTHER_GAME);
     }
 
     /** Конец партии и пересчёт рейтинга в одной транзакции. */

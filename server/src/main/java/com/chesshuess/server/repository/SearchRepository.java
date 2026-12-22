@@ -1,11 +1,15 @@
 package com.chesshuess.server.repository;
 
 import com.chesshuess.server.domain.MatchSearch;
+import com.chesshuess.server.domain.SearchOutcome;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.sql.Types;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -48,15 +52,34 @@ public class SearchRepository {
                 .update() > 0;
     }
 
-    /** Снимает поиски и возвращает, чьи сняты. Строки берём по порядку, чтобы запросы не ждали друг друга по кругу. */
-    public List<UUID> remove(Collection<UUID> playerIds) {
+    /** Снимает поиски и возвращает снятые. Строки берём по порядку, чтобы запросы не ждали друг друга по кругу. */
+    public List<MatchSearch> remove(Collection<UUID> playerIds) {
         return db.sql("""
-                        delete from match_searches where player_id in (
+                        delete from match_searches s using users u
+                        where u.id = s.player_id and s.player_id in (
                             select player_id from match_searches where player_id in (:ids)
                             order by player_id for update)
-                        returning player_id
+                        returning s.player_id, s.time_initial_sec, s.time_increment_sec, s.started_at, s.ai_after,
+                                  u.rating
                         """)
-                .param("ids", playerIds).query(UUID.class).list();
+                .param("ids", playerIds).query(SearchRepository::search).list();
+    }
+
+    /** Запоминает, чем кончился поиск: по этому считают метрики. {@code gameId} — найденная партия или null. */
+    public void log(MatchSearch s, SearchOutcome outcome, UUID gameId, Instant now) {
+        db.sql("""
+                        insert into search_log (player_id, rating, time_initial_sec, time_increment_sec, started_at,
+                                                ended_at, outcome, game_id)
+                        values (:id, :rating, :initial, :increment, :started, :ended, :outcome, :game)
+                        """)
+                .param("id", s.playerId()).param("rating", s.rating()).param("initial", s.timeInitialSec())
+                .param("increment", s.timeIncrementSec()).param("started", Timestamp.from(s.startedAt()))
+                .param("ended", Timestamp.from(now)).param("outcome", outcome.name().toLowerCase(Locale.ROOT))
+                .param("game", gameId, Types.OTHER).update();
+    }
+
+    public void forget(UUID playerId) {
+        db.sql("delete from search_log where player_id = :id").param("id", playerId).update();
     }
 
     private static MatchSearch search(ResultSet rs, int row) throws SQLException {
