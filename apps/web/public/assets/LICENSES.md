@@ -5,6 +5,7 @@
 | `theme/master-hall/*.webp` | Сгенерировано командой в Google Gemini (Nano Banana), 2026-12-17; исходники в общей папке проекта `art/v1-draft/` | Команда chess-huess | Собственные ассеты проекта |
 | `theme/master-hall/bg-sky.webp`, `skins/bg-light.png` | Картинка из вложения Linear CHE-170 (2026-12-22), превью — её фрагмент | Команда chess-huess | Собственные ассеты проекта |
 | `skins/boards/**`, `skins/pieces/**` и их превью | Вырезаны из арта команды во вложениях Linear CHE-172 (2026-12-22); исходники в общей папке проекта `art/skins-v2-src/`. Стеклянный шар коня «Пришельцев» дорисован кодом | Команда chess-huess | Собственные ассеты проекта |
+| `skins/board-base.svg`, `skins/pieces-base.svg` | Превью базовых скинов (CHE-208): векторные доска (`.cb` в `globals.css`) и фигуры (`MonsterPiece`) самой игры | Команда chess-huess | Собственные ассеты проекта |
 | `theme/daily/**` | Вырезаны из макета команды во вложениях Linear CHE-174 и CHE-179 (2026-12-22); исходники `art/skins-v2-src/daily-bonus.png` и `daily-bonus-v2.jpg` | Команда chess-huess | Собственные ассеты проекта |
 | `avatars/monsters/**` | Монстры из `theme/album/` без рамки и номера (CHE-181) | Команда chess-huess | Собственные ассеты проекта |
 | `theme/album/**` | Вырезаны из макетов команды во вложениях Linear CHE-171 (2026-12-22); исходники `art/skins-v2-src/album-*` | Команда chess-huess | Собственные ассеты проекта |
