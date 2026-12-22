@@ -35,7 +35,7 @@ button { cursor: pointer; }
   white-space: nowrap;
 }
 
-/* Слой «фон»: стол на весь экран, темнее доски (иерархия яркости). */
+/* Слой «фон»: светлое небо на весь экран, бледнее доски (CHE-170). */
 .board-bg { --bg-sky-pos: center; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
 /* Узкий экран показывает четверть картинки неба: берём кусок с облаками и звёздами, а не пустую середину (CHE-170). */
 @media (max-aspect-ratio: 1/1) { .board-bg { --bg-sky-pos: 77% 0; } }
