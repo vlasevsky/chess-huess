@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useBrainStore } from '@/features/shop/brainStore';
-import { useInventoryStore } from '@/features/inventory/inventoryStore';
+import { AI_LEVEL_MONSTER, ALBUM, useAlbumStore, type AlbumMonster } from '@/features/album/albumStore';
 import { syncAcrossTabs } from '@/features/shop/syncTabs';
 
 export interface DailyReward {
@@ -14,15 +14,29 @@ export interface DailyReward {
   image: string;
 }
 
+/** Имена файлов новые, а не перезаписанные: `/assets` кэшируется в браузере на год (next.config.ts). */
 export const DAILY_REWARDS: readonly DailyReward[] = [
-  { day: 1, brains: 10, label: '+10 МОЗГОВ', image: '/assets/theme/daily/brain-1.webp' },
-  { day: 2, brains: 25, label: '+25 МОЗГОВ', image: '/assets/theme/daily/brain-2.webp' },
-  { day: 3, brains: 50, label: '+50 МОЗГОВ', image: '/assets/theme/daily/brain-3.webp' },
-  { day: 4, brains: 75, label: '+75 МОЗГОВ', image: '/assets/theme/daily/brain-4.webp' },
-  { day: 5, brains: 100, label: '+100 МОЗГОВ', image: '/assets/theme/daily/brain-5.webp' },
-  { day: 6, brains: 150, label: '+150 МОЗГОВ', image: '/assets/theme/daily/brain-6.webp' },
-  { day: 7, brains: 300, isGrand: true, label: 'СЛУЧАЙНЫЙ РЕДКИЙ СКИН!', image: '/assets/theme/daily/grand.webp' },
+  { day: 1, brains: 5, label: '+5 МОЗГОВ', image: '/assets/theme/daily/brain-1.webp' },
+  { day: 2, brains: 5, label: '+5 МОЗГОВ', image: '/assets/theme/daily/brain-one.webp' },
+  { day: 3, brains: 10, label: '+10 МОЗГОВ', image: '/assets/theme/daily/brain-2.webp' },
+  { day: 4, brains: 10, label: '+10 МОЗГОВ', image: '/assets/theme/daily/brain-4.webp' },
+  { day: 5, brains: 15, label: '+15 МОЗГОВ', image: '/assets/theme/daily/brain-5.webp' },
+  { day: 6, brains: 15, label: '+15 МОЗГОВ', image: '/assets/theme/daily/brain-6.webp' },
+  { day: 7, brains: 40, isGrand: true, label: '+40 МОЗГОВ', image: '/assets/theme/daily/grand-album.webp' },
 ];
+
+/** Монстры 7-го дня: все, кроме тех, что дают победы над ИИ. */
+export const BONUS_MONSTERS: readonly AlbumMonster[] = ALBUM.filter(
+  (m) => !Object.values(AI_LEVEL_MONSTER).includes(m.no),
+);
+
+/** Открывает случайного ещё не полученного монстра бонуса. `null` — все уже в альбоме. */
+function unlockBonusMonster(): AlbumMonster | null {
+  const { owned, unlock } = useAlbumStore.getState();
+  const locked = BONUS_MONSTERS.filter((m) => !owned.includes(m.no));
+  const pick = locked[Math.floor(Math.random() * locked.length)];
+  return pick && unlock(pick.no) ? pick : null;
+}
 
 export const DAILY_BONUS_KEY = 'chess.dailyBonus';
 
@@ -54,6 +68,8 @@ interface DailyBonusState {
   lastClaimDate: string | null;
   open: boolean;
   lastRewardText: string | null;
+  /** Монстр, открытый последней наградой (7-й день). */
+  lastMonster: number | null;
   setOpen: (open: boolean) => void;
   canClaimToday: (now?: Date) => boolean;
   claimToday: (now?: Date) => string | null;
@@ -66,6 +82,7 @@ export const useDailyBonusStore = create<DailyBonusState>()(
       lastClaimDate: null,
       open: false,
       lastRewardText: null,
+      lastMonster: null,
 
       setOpen: (open) => set({ open }),
 
@@ -78,25 +95,18 @@ export const useDailyBonusStore = create<DailyBonusState>()(
 
         const dayIndex = ((s.streakDay - 1) % 7) + 1;
         const reward = DAILY_REWARDS[dayIndex - 1]!;
-        let text: string;
-        if (reward.isGrand) {
-          const skin = useInventoryStore.getState().unlockRandomSkin();
-          if (skin) {
-            text = `Открыт редкий скин: ${skin.name}!`;
-          } else {
-            useBrainStore.getState().addBrains(reward.brains);
-            text = `Все скины открыты! Начислено +${reward.brains} мозгов!`;
-          }
-        } else {
-          useBrainStore.getState().addBrains(reward.brains);
-          text = `Начислено +${reward.brains} мозгов!`;
-        }
+        useBrainStore.getState().addBrains(reward.brains);
+        const monster = reward.isGrand ? unlockBonusMonster() : null;
+        const text = monster
+          ? `+${reward.brains} мозгов и монстр «${monster.name}» в альбом!`
+          : `Начислено +${reward.brains} мозгов!`;
 
         const nextDay = dayIndex >= 7 ? 1 : dayIndex + 1;
         set({
           lastClaimDate: today,
           streakDay: nextDay,
           lastRewardText: text,
+          lastMonster: monster?.no ?? null,
         });
         return text;
       },

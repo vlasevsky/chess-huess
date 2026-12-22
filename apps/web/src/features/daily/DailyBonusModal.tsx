@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { monsterImage } from '@/features/album/albumStore';
 import { playCoinSound } from '@/features/sound/sounds';
 import {
   DAILY_REWARDS,
@@ -18,6 +19,7 @@ export function DailyBonusModal() {
   const streakDay = useDailyBonusStore((s) => s.streakDay);
   const lastClaimDate = useDailyBonusStore((s) => s.lastClaimDate);
   const lastRewardText = useDailyBonusStore((s) => s.lastRewardText);
+  const lastMonster = useDailyBonusStore((s) => s.lastMonster);
   const setOpen = useDailyBonusStore((s) => s.setOpen);
   const claimToday = useDailyBonusStore((s) => s.claimToday);
 
@@ -95,7 +97,8 @@ export function DailyBonusModal() {
         </button>
 
         {lastRewardText && claimedToday && (
-          <div className="shop-toast" role="status">
+          <div className="shop-toast daily-toast" role="status">
+            {lastMonster && <img src={monsterImage(lastMonster)} alt="" draggable={false} />}
             {lastRewardText}
           </div>
         )}
@@ -116,8 +119,14 @@ export function DailyBonusModal() {
                 <div className="daily-card-body">
                   {!r.isGrand && <img src={r.image} alt="" draggable={false} />}
                   <b className="daily-card-val">{r.label}</b>
+                  {r.isGrand && (
+                    <b className="daily-card-val">
+                      МОНСТР
+                      <br />В АЛЬБОМ!
+                    </b>
+                  )}
                 </div>
-                {r.isGrand && <span className="daily-secret">СЕКРЕТНЫЙ ПРИЗ</span>}
+                {r.isGrand && <span className="daily-secret">СУПЕР ПРИЗ</span>}
                 {isPast && (
                   <span className="daily-check" aria-label="Получено">
                     ✓
@@ -132,7 +141,7 @@ export function DailyBonusModal() {
           <button
             type="button"
             className="daily-cta"
-            // Главный приз случайный: после кнопки окно остаётся и показывает, какой скин открылся.
+            // Главный приз случайный: после кнопки окно остаётся и показывает, какой монстр открылся.
             onClick={() => claimAndClose(claimedToday || activeDay !== 7)}
           >
             {claimedToday ? 'ЗАКРЫТЬ' : 'ЗАБРАТЬ НАГРАДУ!'}

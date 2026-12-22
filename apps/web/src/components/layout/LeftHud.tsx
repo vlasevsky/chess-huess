@@ -2,6 +2,8 @@
 
 import { useEffect } from 'react';
 import { useIsClient } from '@/components/profile/GuestBadge';
+import { AlbumModal } from '@/features/album/AlbumModal';
+import { useAlbumStore } from '@/features/album/albumStore';
 import { DailyBonusModal } from '@/features/daily/DailyBonusModal';
 import { localDateKey, useDailyBonusStore } from '@/features/daily/dailyStore';
 import { useToday } from '@/features/daily/useToday';
@@ -16,7 +18,8 @@ let autoOpenedDailyForDate: string | null = null;
 /**
  * Левая вертикальная панель мета-игр:
  * - Счётчик Мозгов (всегда виден, открывает магазин);
- * - Когда не идёт партия (`!playing`, в том числе на итоге и разборе): вертикально под ним 3 кнопки — Ежедневный бонус, Ежедневные задачи, Инвентарь.
+ * - Когда не идёт партия (`!playing`, в том числе на итоге и разборе): вертикально под ним 3 кнопки — Ежедневный бонус, Ежедневные задачи, Инвентарь;
+ *   Альбом монстров — табличкой в левом нижнем углу, на узком экране четвёртой иконкой в том же ряду.
  * - При первом входе за день автоматически открывает Ежедневный бонус (в реальном браузере, не мешая автотестам);
  *   `hasPlates` (плашки игроков: итог, разбор, приглашение) — сам не открывается, на узком экране кнопки скрыты.
  */
@@ -33,6 +36,9 @@ export function LeftHud({ playing = false, hasPlates = false }: { playing?: bool
   const pieceSkin = useInventoryStore((s) => s.pieces);
   const bgSkin = useInventoryStore((s) => s.background);
   const setInventoryOpen = useInventoryStore((s) => s.setOpen);
+
+  const albumUnseen = useAlbumStore((s) => s.unseen);
+  const setAlbumOpen = useAlbumStore((s) => s.setOpen);
 
   const today = useToday();
   const bonusAvailable = client && lastClaimDate !== today;
@@ -61,7 +67,7 @@ export function LeftHud({ playing = false, hasPlates = false }: { playing?: bool
       <div className={`left-hud${hasPlates ? ' has-plates' : ''}`}>
         <BrainCounter />
         {!playing && (
-          <nav className="left-hud-nav" aria-label="Бонусы, задачи и инвентарь">
+          <nav className="left-hud-nav" aria-label="Бонусы, задачи, инвентарь и альбом">
             <button
               type="button"
               className="hud-icon-btn"
@@ -99,6 +105,19 @@ export function LeftHud({ playing = false, hasPlates = false }: { playing?: bool
               <img src="/assets/theme/monsters/icon-inventory.png?v=3" alt="" width={78} height={78} draggable={false} />
               <span className="hud-icon-lbl">Скины</span>
             </button>
+
+            <button
+              type="button"
+              className="hud-album-btn"
+              title="Альбом монстров"
+              aria-label="Альбом монстров"
+              data-testid="hud-album-btn"
+              onClick={() => setAlbumOpen(true)}
+            >
+              <img className="plaque" src="/assets/theme/album/button.webp" alt="" draggable={false} />
+              <img className="icon" src="/assets/theme/album/icon.webp" alt="" draggable={false} />
+              {client && albumUnseen && <span className="hud-dot" aria-label="Новый монстр" />}
+            </button>
           </nav>
         )}
       </div>
@@ -106,6 +125,7 @@ export function LeftHud({ playing = false, hasPlates = false }: { playing?: bool
       <DailyBonusModal />
       <DailyTasksModal />
       <InventoryModal />
+      <AlbumModal />
     </>
   );
 }

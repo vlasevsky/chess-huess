@@ -56,7 +56,6 @@ interface InventoryState {
   setOpen: (open: boolean) => void;
   equip: (category: SkinCategory, id: string) => void;
   buyAndEquip: (category: SkinCategory, id: string) => 'ok' | 'need_brains' | 'owned';
-  unlockRandomSkin: () => { category: SkinCategory; id: string; name: string } | null;
 }
 
 export function applySkinsToDocument(s: { board: BoardSkinId; pieces: PieceSkinId; background: BgSkinId }): void {
@@ -119,24 +118,6 @@ export const useInventoryStore = create<InventoryState>()(
         }
         applySkinsToDocument(get());
         return 'ok';
-      },
-
-      unlockRandomSkin: () => {
-        const s = get();
-        const locked: { category: SkinCategory; id: string; name: string }[] = [];
-        for (const b of BOARD_SKINS) if (!s.ownedBoards.includes(b.id)) locked.push({ category: 'board', id: b.id, name: `Доска «${b.name}»` });
-        for (const p of PIECE_SKINS) if (!s.ownedPieces.includes(p.id)) locked.push({ category: 'pieces', id: p.id, name: `Фигуры «${p.name}»` });
-        for (const bg of BG_SKINS) if (!s.ownedBackgrounds.includes(bg.id)) locked.push({ category: 'background', id: bg.id, name: `Фон «${bg.name}»` });
-        if (locked.length === 0) return null;
-        const pick = locked[Math.floor(Math.random() * locked.length)]!;
-        if (pick.category === 'board') {
-          set({ ownedBoards: [...s.ownedBoards, pick.id as BoardSkinId] });
-        } else if (pick.category === 'pieces') {
-          set({ ownedPieces: [...s.ownedPieces, pick.id as PieceSkinId] });
-        } else {
-          set({ ownedBackgrounds: [...s.ownedBackgrounds, pick.id as BgSkinId] });
-        }
-        return pick;
       },
     }),
     {

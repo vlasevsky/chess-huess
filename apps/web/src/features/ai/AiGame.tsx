@@ -4,6 +4,7 @@ import { AI_LEVEL_NAMES, type Color, type Eval } from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
+import { monsterByNo, monsterImage, useAlbumStore } from '@/features/album/albumStore';
 import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene } from '@/features/review/hooks';
 import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
 import { useBoardStore } from '@/components/board/game/boardStore';
@@ -516,16 +517,38 @@ function AiResult() {
   const plies = useAiStore((s) => s.moves.length);
   const takebacks = useAiStore((s) => s.takebacks);
   const preset = useAiStore((s) => s.preset);
+  const newMonster = useAiStore((s) => s.newMonster);
   const canReview = useCanReview();
   const { title, detail } = aiResultText(result, endReason, me);
   const controlLabel = preset === 'none' ? 'без часов' : (presetById(preset)?.label ?? 'без часов');
   const meta = [movesMeta(plies, controlLabel), takebacks > 0 ? `Отмен: ${takebacks}` : null].filter(Boolean).join(' · ');
   return (
     <ResultCard title={title} ribbon={title !== 'Поражение'} detail={detail} meta={meta}>
+      {newMonster && <NewMonsterNote no={newMonster} />}
       <ReviewButton />
       <AiAgainButtons primary={!canReview} />
       <ReviewNote />
     </ResultCard>
+  );
+}
+
+/** Первая победа над уровнем открыла монстра: показываем его и ведём в альбом. */
+function NewMonsterNote({ no }: { no: number }) {
+  const monster = monsterByNo(no);
+  if (!monster) return null;
+  return (
+    <button
+      type="button"
+      className="album-new"
+      data-testid="album-new"
+      onClick={() => useAlbumStore.getState().setOpen(true)}
+    >
+      <img src={monsterImage(no)} alt="" width={52} height={52} draggable={false} />
+      <span>
+        Новый монстр в альбоме
+        <b>{monster.name}</b>
+      </span>
+    </button>
   );
 }
 

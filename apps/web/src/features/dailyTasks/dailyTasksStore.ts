@@ -75,7 +75,7 @@ export const useDailyTasksStore = create<DailyTasksState>()(
         const s = get();
         if (s.date !== today || !s.chosenDifficulty || s.solved) return 0;
         const meta = TASK_DIFFICULTIES.find((d) => d.id === s.chosenDifficulty);
-        const reward = meta?.reward ?? 15;
+        const reward = meta?.reward ?? 5;
         useBrainStore.getState().addBrains(reward);
         set({ solved: true });
         return reward;
