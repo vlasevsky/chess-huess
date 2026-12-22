@@ -16,6 +16,8 @@ export interface SkinItem<T extends string = string> {
   name: string;
   price: number;
   previewImg: string;
+  /** Награда альбома: за Мозги не продаётся, открывается за столько монстров (CHE-205). */
+  albumMonsters?: number;
 }
 
 export const BOARD_SKINS: readonly SkinItem<BoardSkinId>[] = [

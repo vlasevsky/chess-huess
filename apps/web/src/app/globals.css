@@ -3196,56 +3196,60 @@ button.back { border: 0; background: none; cursor: pointer; }
 .puzzle-feedback.ok { background: #DCFCE7; color: #15803D; border: 1.5px solid #86EFAC; }
 .puzzle-actions { display: flex; flex-direction: column; gap: 8px; }
 
-/* ════════ Инвентарь (3 колонки: Доски / Фигуры / Фоны) ════════ */
-.inv-modal { width: min(820px, calc(100vw - 32px)); padding: 50px 18px 16px; }
-.inv-grid {
+/* ════════ Инвентарь: вкладки Доски / Фигуры / Фоны, макет CHE-205 ════════ */
+.inv-modal {
+  /* Два ряда карточек целиком влезают в 1280×720. */
+  --thumb: clamp(84px, calc((100dvh - 470px) / 2), 170px);
+  width: min(820px, calc(100vw - 32px));
+  padding: 50px 14px 16px;
+  /* Лента торчит над окном: длинный список прокручивается, «Сохранить» остаётся на экране. */
+  max-height: calc(100dvh - 84px);
+}
+.inv-modal > * { flex-shrink: 0; }
+.inv-modal > .shop-toast { position: absolute; z-index: 1; left: 50%; bottom: 78px; width: max-content; max-width: calc(100% - 32px); margin: 0; transform: translateX(-50%); }
+.inv-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 4px 12px 8px; }
+.inv-tab {
+  min-height: 42px;
+  border: 2.5px solid var(--edge);
+  border-radius: 999px;
+  background: var(--pale);
+  color: var(--ink);
+  font: 900 16px/1 var(--font-display);
+  transition: background-color var(--t-fast), color var(--t-fast), transform var(--t-fast);
+}
+.inv-tab-board { --pale: #D5F0DF; --edge: #97D3AC; --ink: #1F7040; --on: #22C55E; --rim: #14532D; }
+.inv-tab-pieces { --pale: #E8E1FA; --edge: #BBA8EC; --ink: #6440B5; --on: #7C3AED; --rim: #4C1D95; }
+.inv-tab-background { --pale: #FFE8D1; --edge: #FBB878; --ink: #A54708; --on: #F97316; --rim: #6B2410; }
+.inv-tab[aria-selected='true'] { background: var(--on); border-color: var(--rim); color: #ffffff; transform: translateY(-2px); box-shadow: 0 4px 0 var(--edge); }
+.inv-tab:focus-visible { outline: 3px solid #232B3D; outline-offset: 2px; }
+.inv-modal > .inv-grid {
+  flex-shrink: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  text-align: left;
+  padding: 6px 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #B8C0D6 transparent;
 }
-.inv-col {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 10px 10px;
-  border-radius: 20px;
-  border: 2.5px solid #CBD5E1;
-}
-.inv-col-board { background: #ECFDF5; border-color: #6EE7B7; }
-.inv-col-pieces { background: #F5F3FF; border-color: #C4B5FD; }
-.inv-col-bg { background: #FFF7ED; border-color: #FDBA74; }
-.inv-col-pill {
-  align-self: center;
-  padding: 4px 14px;
-  border-radius: 999px;
-  border: 2px solid #232B3D;
-  color: #ffffff;
-  font: 900 13px/1 var(--font-display);
-}
-.inv-col-board .inv-col-pill { background: #22C55E; }
-.inv-col-pieces .inv-col-pill { background: #7C3AED; }
-.inv-col-bg .inv-col-pill { background: #F97316; }
-.inv-list { display: flex; flex-direction: column; gap: 6px; }
 .inv-item {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 9px;
-  padding: 6px 8px;
-  border-radius: 14px;
+  gap: 6px;
+  padding: 9px 10px 10px;
+  border-radius: 18px;
   background: #ffffff;
-  border: 2px solid #E2E8F0;
+  border: 2.5px solid #DFE0EF;
 }
-.inv-item.active { border-color: #22C55E; box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2); }
-.inv-thumb {
-  flex: none;
-  width: 54px;
-  height: 54px;
-  object-fit: cover;
-  border-radius: 12px;
-  border: 2px solid #232B3D;
-}
-.inv-foot { margin-top: 12px; }
+.inv-item.active { border-color: #22C55E; background: #EAFBF0; box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.25); }
+.inv-item.locked { border-color: #B1B7C7; background: #D3D6DE; }
+.inv-thumb { position: relative; flex: none; width: min(100%, var(--thumb)); aspect-ratio: 1; }
+.inv-thumb > img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 14px; border: 2px solid #232B3D; }
+.inv-item.locked .inv-thumb > img { filter: grayscale(0.55); opacity: 0.65; }
+.inv-lock { position: absolute; inset: 0; width: 34%; height: auto; margin: auto; }
+.inv-foot { margin-top: 10px; }
 
 /* ════════ Поп-ап «ВЫ УВЕРЕНЫ?» при покупке скина за Мозги ════════ */
 .buy-confirm-modal {
@@ -3397,21 +3401,22 @@ button.back { border: 0; background: none; cursor: pointer; }
 .surrender-hit-close { top: 24%; right: 0%; width: 10.5%; height: 12.5%; border-radius: 50%; }
 .surrender-hit-yes { left: 17%; top: 80%; width: 31%; height: 13.5%; }
 .surrender-hit-no { left: 50.5%; top: 80%; width: 31%; height: 13.5%; }
-.inv-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-.inv-name { font: 800 14px/1.1 var(--font-ui); color: #1E293B; }
+.inv-name { font: 800 15px/1.15 var(--font-ui); color: #1E293B; }
 .inv-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-height: 30px;
-  padding: 4px 10px;
+  gap: 6px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
   border-radius: 999px;
   border: 2px solid #232B3D;
-  font: 900 12px/1 var(--font-ui);
+  font: 900 13px/1.1 var(--font-ui);
 }
 .inv-btn.selected { background: #22C55E; color: #ffffff; cursor: default; }
 .inv-btn.choose { background: #38BDF8; color: #ffffff; }
+.inv-btn.album { background: #5F677A; border-color: #4A5164; color: #ffffff; cursor: default; }
 .inv-btn.buy { background: linear-gradient(180deg, #FDE047 0%, #F59E0B 100%); color: #232B3D; }
 
 /* ════════ Скины досок из Инвентаря (CHE-164): рамка и клетки — одна картинка под сеткой ════════ */
@@ -3511,6 +3516,10 @@ button.back { border: 0; background: none; cursor: pointer; }
   .daily-check { width: 36px; height: 19px; margin-left: -18px; bottom: -12px; font-size: 13px; }
   .daily-cta { min-width: 0; min-height: 52px; font-size: 18px; }
   .daily-modal .meta-foot { margin: 18px 0 -52px; }
-  .tasks-grid, .inv-grid { grid-template-columns: 1fr; }
+  .tasks-grid { grid-template-columns: 1fr; }
+  .inv-modal > .inv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-inline: 6px; }
+  .inv-modal { padding-top: 22px; }
+  .inv-tabs { gap: 6px; padding-inline: 6px; }
+  .inv-tab { font-size: 13px; }
   .shop-pack .btn.primary { padding-inline: 4px; font-size: 16px; }
 }

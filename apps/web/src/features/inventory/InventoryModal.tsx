@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { bgArtUrl } from '@/components/board/BoardBackground';
 import { preloadImage } from '@/components/board/preloadAssets';
@@ -23,9 +23,81 @@ const CATEGORY_ACCUSATIVE: Record<SkinCategory, string> = {
   background: 'ФОН',
 };
 
-/** Модалка «Инвентарь»: 3 колонки (Доски, Фигуры, Фоны) + поп-ап «ВЫ УВЕРЕНЫ?» перед покупкой за Мозги. */
+const TABS: readonly { id: SkinCategory; title: string; items: readonly SkinItem[] }[] = [
+  { id: 'board', title: 'ДОСКИ', items: BOARD_SKINS },
+  { id: 'pieces', title: 'ФИГУРЫ', items: PIECE_SKINS },
+  { id: 'background', title: 'ФОНЫ', items: BG_SKINS },
+];
+
+/** Модалка «Инвентарь»: вкладки Доски / Фигуры / Фоны (CHE-205). Каждое открытие начинается с досок. */
 export function InventoryModal() {
   const open = useInventoryStore((s) => s.open);
+  return open ? <InventoryDialog /> : null;
+}
+
+/** Карточка скина: выбран, куплен, продаётся за Мозги или закрыт до награды альбома. */
+export function SkinCard({
+  item,
+  category,
+  active,
+  owned,
+  onPick,
+}: {
+  item: SkinItem;
+  category: SkinCategory;
+  active: boolean;
+  owned: boolean;
+  onPick: () => void;
+}) {
+  const locked = !owned && item.albumMonsters !== undefined;
+  return (
+    <div
+      className={`inv-item${active ? ' active' : ''}${locked ? ' locked' : ''}`}
+      role="group"
+      aria-label={item.name}
+      data-testid={`inv-${category}-${item.id}`}
+    >
+      <span className="inv-thumb">
+        <img src={item.previewImg} alt="" draggable={false} />
+        {locked && <LockArt />}
+      </span>
+      <b className="inv-name">{item.name}</b>
+      {active ? (
+        <button type="button" className="inv-btn selected" disabled>
+          ✓ ВЫБРАНО
+        </button>
+      ) : owned ? (
+        <button type="button" className="inv-btn choose" onClick={onPick}>
+          ВЫБРАТЬ
+        </button>
+      ) : locked ? (
+        <button type="button" className="inv-btn album" disabled>
+          АЛЬБОМ: {item.albumMonsters} МОНСТРОВ
+        </button>
+      ) : (
+        <button type="button" className="inv-btn buy" onClick={onPick}>
+          <img src="/assets/theme/monsters/brain-icon.png" alt="" width={20} height={20} draggable={false} />
+          {item.price}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Золотой замок поверх превью награды альбома. */
+function LockArt() {
+  return (
+    <svg className="inv-lock" viewBox="0 0 48 60" aria-hidden>
+      <path d="M12,28 V18 a12,12 0 0 1 24,0 V28" fill="none" stroke="#232B3D" strokeWidth="11" />
+      <path d="M12,28 V18 a12,12 0 0 1 24,0 V28" fill="none" stroke="#C3CCD8" strokeWidth="6" />
+      <rect x="3" y="25" width="42" height="32" rx="7" fill="#F9C22E" stroke="#232B3D" strokeWidth="3" />
+      <path d="M8,31 h32" stroke="#FFE68A" strokeWidth="3" strokeLinecap="round" />
+      <path d="M24,37 a4.5,4.5 0 0 1 2.5,8.2 V50 h-5 v-4.8 a4.5,4.5 0 0 1 2.5,-8.2 z" fill="#232B3D" />
+    </svg>
+  );
+}
+
+function InventoryDialog() {
   const setOpen = useInventoryStore((s) => s.setOpen);
   const board = useInventoryStore((s) => s.board);
   const pieces = useInventoryStore((s) => s.pieces);
@@ -39,32 +111,43 @@ export function InventoryModal() {
 
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmBuy, setConfirmBuy] = useState<{ category: SkinCategory; item: SkinItem } | null>(null);
+  const [tab, setTab] = useState<SkinCategory>('board');
+  const tabsId = useId();
   const titleId = useId();
   const confirmTitleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!open) return;
     const back = document.activeElement as HTMLElement | null;
     dialogRef.current?.focus();
     return () => back?.focus?.();
-  }, [open]);
+  }, []);
 
   // Арт досок и фонов грузим при открытии, чтобы скин применялся сразу, без пустого кадра.
   useEffect(() => {
-    if (!open) return;
     for (const b of BOARD_SKINS) if (b.id !== 'cyan') preloadImage(boardArtUrl(b.id));
     for (const b of BG_SKINS) if (b.id !== 'light') preloadImage(bgArtUrl(b.id));
-  }, [open]);
+  }, []);
 
-  if (!open) return null;
+  const selected: Record<SkinCategory, string> = { board, pieces, background };
+  const ownedIds: Record<SkinCategory, readonly string[]> = {
+    board: ownedBoards,
+    pieces: ownedPieces,
+    background: ownedBackgrounds,
+  };
+  const isOwned = (category: SkinCategory, id: string) => ownedIds[category].includes(id);
+  const current = TABS.find((t) => t.id === tab)!;
 
-  const isOwned = (category: SkinCategory, id: string) =>
-    category === 'board'
-      ? ownedBoards.includes(id as typeof board)
-      : category === 'pieces'
-        ? ownedPieces.includes(id as typeof pieces)
-        : ownedBackgrounds.includes(id as typeof background);
+  /** Стрелки, Home и End листают вкладки: фокус переходит вместе с выбором. */
+  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const i = TABS.findIndex((t) => t.id === tab);
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1 + TABS.length, Home: 0, End: TABS.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = TABS[to % TABS.length]!.id;
+    setTab(next);
+    document.getElementById(`${tabsId}-${next}`)?.focus();
+  };
 
   const handleClickItem = (category: SkinCategory, item: SkinItem) => {
     if (isOwned(category, item.id) || item.price === 0) {
@@ -94,47 +177,6 @@ export function InventoryModal() {
       window.setTimeout(() => setNotice(null), 2200);
     }
   };
-
-  const renderColumn = (
-    category: SkinCategory,
-    title: string,
-    accentClass: string,
-    items: readonly SkinItem[],
-    selectedId: string,
-    ownedIds: readonly string[],
-  ) => (
-    <div className={`inv-col ${accentClass}`}>
-      <div className="inv-col-pill">{title}</div>
-      <div className="inv-list">
-        {items.map((item) => {
-          const owned = ownedIds.includes(item.id);
-          const active = selectedId === item.id;
-          return (
-            <div key={item.id} className={`inv-item${active ? ' active' : ''}`} data-testid={`inv-${category}-${item.id}`}>
-              <img className="inv-thumb" src={item.previewImg} alt="" width={54} height={54} draggable={false} />
-              <div className="inv-meta">
-                <b className="inv-name">{item.name}</b>
-                {active ? (
-                  <button type="button" className="inv-btn selected" disabled>
-                    ✓ ВЫБРАНО
-                  </button>
-                ) : owned ? (
-                  <button type="button" className="inv-btn choose" onClick={() => handleClickItem(category, item)}>
-                    ВЫБРАТЬ
-                  </button>
-                ) : (
-                  <button type="button" className="inv-btn buy" onClick={() => handleClickItem(category, item)}>
-                    <img src="/assets/theme/monsters/brain-icon.png" alt="" width={16} height={16} draggable={false} />
-                    {item.price}
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
 
   return createPortal(
     <div
@@ -234,10 +276,35 @@ export function InventoryModal() {
             </div>
           )}
 
-          <div className="inv-grid">
-            {renderColumn('board', 'ДОСКИ', 'inv-col-board', BOARD_SKINS, board, ownedBoards)}
-            {renderColumn('pieces', 'ФИГУРЫ', 'inv-col-pieces', PIECE_SKINS, pieces, ownedPieces)}
-            {renderColumn('background', 'ФОНЫ', 'inv-col-bg', BG_SKINS, background, ownedBackgrounds)}
+          <div className="inv-tabs" role="tablist" aria-label="Что выбрать" onKeyDown={onTabKey}>
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                id={`${tabsId}-${t.id}`}
+                type="button"
+                role="tab"
+                className={`inv-tab inv-tab-${t.id}`}
+                aria-selected={t.id === tab}
+                aria-controls={`${tabsId}-panel`}
+                tabIndex={t.id === tab ? 0 : -1}
+                onClick={() => setTab(t.id)}
+              >
+                {t.title}
+              </button>
+            ))}
+          </div>
+          {/* key: у новой вкладки прокрутка начинается сверху. */}
+          <div key={tab} className="inv-grid" role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${tab}`}>
+            {current.items.map((item) => (
+              <SkinCard
+                key={item.id}
+                item={item}
+                category={tab}
+                active={selected[tab] === item.id}
+                owned={isOwned(tab, item.id)}
+                onPick={() => handleClickItem(tab, item)}
+              />
+            ))}
           </div>
 
           <div className="meta-foot inv-foot">
