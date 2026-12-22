@@ -4,16 +4,31 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { useSession } from '@/features/account/useSession';
 import { startFriends, useFriends } from '@/features/friends/friendStore';
+import { useOnlineStore } from '@/features/online/onlineStore';
+import { startRated, useRated } from '@/features/rated/ratedStore';
 import { playChallengeSound } from '@/features/sound/sounds';
 
-/** Личный канал и переход в принятую партию. Живёт в корневой раскладке: соединение одно на все страницы. */
+/** Личный канал и переход в принятую или найденную партию. Живёт в корневой раскладке: соединение одно на все страницы. */
 export function FriendsHost() {
   const session = useSession();
   const account = session.status === 'account' ? session.profile.id : null;
   const openGame = useFriends((s) => s.openGame);
   const router = useRouter();
 
-  useEffect(() => (account ? startFriends(account) : undefined), [account]);
+  useEffect(() => {
+    if (!account) return;
+    const stopRated = startRated(account);
+    const rated = useRated.getState();
+    const stopFriends = startFriends(account, {
+      onEvent: rated.handleEvent,
+      onStatus: rated.setSocket,
+      onConnected: () => void rated.refresh(),
+    });
+    return () => {
+      stopFriends();
+      stopRated();
+    };
+  }, [account]);
 
   // Звук — один раз на вызов, даже если список перечитали.
   const rung = useRef(new Set<string>());
@@ -32,6 +47,22 @@ export function FriendsHost() {
     router.push(`/play/${openGame}`);
     useFriends.getState().gameOpened();
   }, [openGame, router]);
+
+  const ratedGame = useRated((s) => s.openGame);
+  useEffect(() => {
+    if (!ratedGame) return;
+    router.push(`/play/${ratedGame}`);
+    useRated.getState().gameOpened();
+  }, [ratedGame, router]);
+
+  // Партия закончилась в этой вкладке: звать в неё больше некуда.
+  useEffect(
+    () =>
+      useOnlineStore.subscribe((s) => {
+        if (s.phase === 'over' && s.game) useRated.getState().forgetGame(s.game.id);
+      }),
+    [],
+  );
 
   return null;
 }

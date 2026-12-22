@@ -134,6 +134,13 @@ export const HourglassIcon = ({ size = 20 }: P) => (
     <path d="M17 3c0 5-10 5-10 9s10 4 10 9" />
   </Svg>
 );
+export const TrophyIcon = ({ size = 24 }: P) => (
+  <Svg size={size}>
+    <path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" />
+    <path d="M7 6H4a3 3 0 0 0 3.4 4M17 6h3a3 3 0 0 1-3.4 4" />
+    <path d="M12 14v3M8.5 20h7M9.5 20c0-2 1-3 2.5-3s2.5 1 2.5 3" />
+  </Svg>
+);
 export const CloseIcon = ({ size = 20 }: P) => (
   <Svg size={size} width={2}>
     <path d="M6 6l12 12M18 6 6 18" />

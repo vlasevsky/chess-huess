@@ -6,7 +6,7 @@ import { useSkinnedTheme } from '@/components/board/theme';
 import { AiAvatar } from '@/components/profile/Avatar';
 import { NextIcon, PrevIcon } from '@/components/ui/icons';
 import { AI_LEVEL_NOTES } from '@/features/ai/texts';
-import { PRESETS, type PresetId } from '@/features/local/clock';
+import { PRESETS, type Preset, type PresetId } from '@/features/local/clock';
 
 /**
  * Настройки партии — общие для главной и экранов настройки /ai, /local, /play.
@@ -108,11 +108,13 @@ export function ColorPicker({
 export function TimePicker({
   value,
   onChange,
+  presets = PRESETS,
   hint = 'Минуты на партию + секунды за каждый ход.',
   disabled,
 }: {
   value: PresetId;
   onChange: (p: PresetId) => void;
+  presets?: readonly Preset[];
   hint?: string;
   disabled?: boolean;
 }) {
@@ -120,8 +122,8 @@ export function TimePicker({
   return (
     <fieldset className="group" disabled={disabled}>
       <legend className="label">Время на партию</legend>
-      <div className="chips time">
-        {PRESETS.map((p) => (
+      <div className={presets === PRESETS ? 'chips time' : 'chips even'}>
+        {presets.map((p) => (
           <label key={p.id} className={`chip${value === p.id ? ' on' : ''}`}>
             <input type="radio" name={name} value={p.id} checked={value === p.id} onChange={() => onChange(p.id)} />
             {p.label}

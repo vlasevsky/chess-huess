@@ -1,0 +1,106 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { Profile } from '@chess/contract';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/components/board/GameBoard', () => ({ GameBoard: () => <div /> }));
+const nav = vi.hoisted(() => ({ path: '/' }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => nav.path }));
+const session = vi.hoisted(() => ({ value: { status: 'none', profile: null } as unknown }));
+vi.mock('@/features/account/useSession', () => ({ useSession: () => session.value }));
+const api = vi.hoisted(() => ({ config: vi.fn(), startSearch: vi.fn(), cancelSearch: vi.fn(), search: vi.fn(), fetchMe: vi.fn() }));
+vi.mock('@/features/online/api', async (original) => ({ ...(await original<object>()), api }));
+
+import HomePage from '@/app/page';
+import { FriendNotices } from '@/components/friends/FriendNotices';
+import { useAccountDialog } from '@/features/account/accountDialog';
+import { DEFAULT_HOME, useHome } from '@/features/home/homeStore';
+import { startRated, useRated } from './ratedStore';
+
+const me = { id: 'me', displayName: 'Я', avatar: 1, rating: 1247, ratingProvisional: true, isGuest: false } as Profile;
+const open = async () => {
+  render(<HomePage />);
+  await act(async () => {});
+};
+const button = (name: string) => screen.getByRole('button', { name });
+
+beforeEach(() => {
+  localStorage.clear();
+  for (const f of Object.values(api)) f.mockReset();
+  nav.path = '/';
+  session.value = { status: 'account', profile: me };
+  api.config.mockResolvedValue({ rated: true });
+  api.fetchMe.mockResolvedValue(me);
+  api.startSearch.mockResolvedValue({
+    search: { timeControl: { initialSec: 180, incrementSec: 2 }, startedAt: new Date(Date.now() - 12_000).toISOString() },
+    gameId: null,
+  });
+  useHome.setState(DEFAULT_HOME);
+  useAccountDialog.getState().close();
+  useRated.setState({ enabled: false });
+  startRated('me');
+});
+
+describe('Рейтинговая игра на главной', () => {
+  it('режим выключен — карточки нет, даже если её выбирали раньше', async () => {
+    api.config.mockResolvedValue({ rated: false });
+    useHome.setState({ mode: 'rated' });
+    await open();
+    expect(screen.queryByRole('radio', { name: 'Рейтинговая игра' })).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Против ИИ' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('карточка первая, по умолчанию прежний режим; три времени, свой рейтинг, поиск и отмена', async () => {
+    await open();
+    const modes = screen.getAllByRole('radio', { name: /Рейтинговая|Против ИИ|С другом/ });
+    expect(modes[0]).toHaveAccessibleName('Рейтинговая игра');
+    expect(modes[0]).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(modes[0]!);
+    expect(screen.getByRole('radio', { name: '5+0' })).toBeChecked();
+    expect(screen.queryByRole('radio', { name: '1+1' })).toBeNull();
+    expect(screen.getByTestId('my-rating')).toHaveTextContent('1247?');
+
+    fireEvent.click(screen.getByRole('radio', { name: '3+2' }));
+    await act(async () => fireEvent.click(button('Найти соперника')));
+    expect(api.startSearch).toHaveBeenCalledWith({ initialSec: 180, incrementSec: 2 });
+    const search = screen.getByTestId('search');
+    expect(search).toHaveTextContent('Идёт поиск 0:12');
+    expect(search).toHaveTextContent('Если никого нет, сыграете с ИИ-игроком клуба.');
+    expect(screen.queryByTestId('search-notice')).toBeNull();
+
+    api.cancelSearch.mockResolvedValue({ search: null, gameId: null });
+    await act(async () => fireEvent.click(button('Отменить поиск')));
+    expect(button('Найти соперника')).toBeEnabled();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('гость видит «Нужен аккаунт» и открывает регистрацию, поиск не начинается', async () => {
+    session.value = { status: 'none', profile: null };
+    useHome.setState({ mode: 'rated' });
+    await open();
+    expect(screen.getByTestId('need-account')).toHaveTextContent('Нужен аккаунт');
+    expect(screen.queryByRole('radio', { name: '5+0' })).toBeNull();
+    fireEvent.click(button('Создать аккаунт'));
+    expect(useAccountDialog.getState()).toMatchObject({ view: 'auth', mode: 'register' });
+    expect(api.startSearch).not.toHaveBeenCalled();
+  });
+
+  it('поиск не начался и поиск прервался — плашка и кнопка', async () => {
+    useHome.setState({ mode: 'rated' });
+    api.startSearch.mockRejectedValueOnce(new Error('сеть'));
+    await open();
+    await act(async () => fireEvent.click(button('Найти соперника')));
+    expect(screen.getByRole('alert')).toHaveTextContent('Не удалось начать поиск');
+    expect(button('Попробовать ещё раз')).toBeEnabled();
+    act(() => useRated.setState({ error: null, interrupted: true }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Поиск прервался');
+  });
+
+  it('на других экранах поиск и найденная партия видны в полосе уведомлений', async () => {
+    nav.path = '/friends';
+    await act(() => useRated.getState().start({ initialSec: 180, incrementSec: 2 }));
+    render(<FriendNotices />);
+    expect(screen.getByTestId('search-notice')).toHaveTextContent('Идёт поиск 0:12');
+    act(() => useRated.setState({ search: null, gameId: 'g1' }));
+    expect(screen.getByRole('link', { name: 'Открыть партию' })).toHaveAttribute('href', '/play/g1');
+  });
+});

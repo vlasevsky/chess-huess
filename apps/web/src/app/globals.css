@@ -764,6 +764,8 @@ fieldset.group > legend.label { margin-bottom: 8px; }
 .rnd::after { content: ''; background: #7C4DFF; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips.time { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.9fr); }
+.chips.even { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.elapsed { font-variant-numeric: tabular-nums; }
 .chip {
   position: relative;
   min-height: 36px;
