@@ -340,7 +340,7 @@ function LocalPanel() {
               onClick={() => setAskTakeback(true)}
             >
               <BackIcon />
-              Отменить ход
+              Отменить
             </button>
             <AgreeDrawButton turn={turn} onAgree={() => store.agreeDraw()} />
             <ResignButton onResign={() => store.resign()} detail={localResignDetail(turn)} />

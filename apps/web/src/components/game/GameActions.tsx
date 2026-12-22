@@ -242,7 +242,12 @@ export function OfferDrawButton({
   disabled?: boolean;
 }) {
   return (
-    <button type="button" className="btn" disabled={disabled || offer === 'mine'} onClick={onOffer}>
+    <button
+      type="button"
+      className={offer === 'mine' ? 'btn offered' : 'btn'}
+      disabled={disabled || offer === 'mine'}
+      onClick={onOffer}
+    >
       {offer === 'mine' ? 'Предложено' : 'Ничья'}
     </button>
   );
