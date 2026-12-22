@@ -263,11 +263,11 @@ function InviteCreatorPlate() {
   );
 }
 
-/** Моя плашка в лобби: ник, «вы» (CHE-123: без рейтинга). */
+/** Моя плашка в лобби: ник, «Вы» (CHE-123: без рейтинга). */
 function MyLobbyPlate({ pos, color = 'w' }: { pos: 'top' | 'bottom'; color?: Color }) {
   const name = useProfile((s) => s.displayName);
   const avatar = useProfile((s) => s.avatar);
-  return <PlayerPlate avatar={avatar} name={name} tag="вы" active={false} color={color} pos={pos} />;
+  return <PlayerPlate avatar={avatar} name={name} tag="Вы" active={false} color={color} pos={pos} />;
 }
 
 function Facts({ color, control }: { color: Color; control: string }) {
@@ -850,7 +850,7 @@ export function Plate({
       <PlayerPlate
         avatar={you ? myAvatar : info?.avatar}
         name={name}
-        tag={you ? 'вы' : undefined}
+        tag={you ? 'Вы' : undefined}
         presence={you ? undefined : presence}
         active={active}
         color={color}

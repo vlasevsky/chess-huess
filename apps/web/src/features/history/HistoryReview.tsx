@@ -40,7 +40,7 @@ function useHistoryReviewPlates(entry: HistoryEntry, own: boolean) {
         avatar={myAvatar}
         aiLevel={myAiLevel}
         name={mine.name}
-        tag={own ? 'вы' : undefined}
+        tag={own ? 'Вы' : undefined}
         active={false}
         color={entry.me}
         material={material}

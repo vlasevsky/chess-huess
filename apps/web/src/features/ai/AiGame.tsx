@@ -365,7 +365,7 @@ function MyPlate() {
       <PlayerPlate
         avatar={myAvatar}
         name={myName}
-        tag={`вы · ${me === 'w' ? 'белые' : 'чёрные'}`}
+        tag={`Вы · ${me === 'w' ? 'белые' : 'чёрные'}`}
         active={active}
         color={me}
         material={material}
