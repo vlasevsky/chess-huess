@@ -1,4 +1,4 @@
-# Контракт (черновик v0.10)
+# Контракт (черновик v0.11)
 
 Общий для всех ролей. Изменения — отдельным PR `contract: ...`. Типы дублируются в `packages/contract/src/index.ts` (TS) и в DTO сервера `server/` (Java).
 
@@ -40,7 +40,8 @@ interface Profile {
   displayName: string;      // ник для UI, 1–16 символов, по умолчанию «Игрок #NNN»
   avatar: AvatarId;         // по умолчанию 1
   avatarUrl: string | null; // задел под загруженные аватары, в v1.0 всегда null
-  rating: number;           // по умолчанию 1200
+  rating: number;           // Glicko-2, по умолчанию 1200; меняют только рейтинговые партии
+  ratingProvisional?: boolean; // калибровка: рейтинговых партий меньше 10, в UI рейтинг с «?»; нет поля = false
   createdAt: ISODate;
   email: string | null;     // null у гостя; видит только сам игрок
   hasPassword: boolean;     // можно войти по почте и паролю
@@ -72,6 +73,8 @@ interface Game {
   createdAt: ISODate;
   updatedAt: ISODate;
   finishedAt: ISODate | null; // когда партия закончилась; null, пока не `finished`
+  rated?: boolean;            // партия на рейтинг (только online); нет поля = false
+  ratingChange?: { w: RatingChange; b: RatingChange } | null; // только у `finished` на рейтинг, иначе null
 }
 
 interface PlayerInfo {
@@ -80,8 +83,11 @@ interface PlayerInfo {
   displayName: string;
   avatar: AvatarId;
   rating: number;
+  ratingProvisional?: boolean; // как в Profile
   isGuest: boolean;
 }
+
+interface RatingChange { before: number; after: number } // целые, изменение = after − before
 
 interface Move {
   gameId: UUID;
@@ -162,6 +168,10 @@ type MoveClass =
 | `GET  /me/privacy` | — | `PrivacySettings` | `forbidden` |
 | `PATCH /me/privacy` | `{ history?, friendRequests? }` | `PrivacySettings` | `invalid_params`, `forbidden` |
 | `DELETE /me` | — | — (204) | `forbidden` |
+| `GET  /config` | — | `AppConfig` | |
+| `GET  /me/search` | — | `SearchState` | `forbidden` |
+| `POST /me/search` | `{ timeControl }` | `SearchState` | `invalid_params`, `forbidden`, `rated_disabled` |
+| `DELETE /me/search` | — | `SearchState` | `forbidden` |
 | `PUT  /games/{id}/analysis` | `Analysis` | `Analysis` | `not_found` |
 | `GET  /games/{id}/analysis` | — | `Analysis` | `not_found` |
 
@@ -220,6 +230,13 @@ interface FriendsState {
 type HistoryVisibility = 'all' | 'friends' | 'nobody';
 type FriendRequestPolicy = 'all' | 'nobody';
 interface PrivacySettings { history: HistoryVisibility; friendRequests: FriendRequestPolicy }
+
+interface AppConfig { rated: boolean } // rated — рейтинговый режим включён
+interface MatchSearch { timeControl: TimeControl; startedAt: ISODate }
+interface SearchState {
+  search: MatchSearch | null;      // идущий поиск
+  gameId: UUID | null;             // моя идущая рейтинговая партия: соперник найден
+}
 ```
 
 Серверное время: каждый ответ REST (и успешный, и с ошибкой) несёт заголовок `X-Server-Now: ISODate` (миллисекунды, UTC; сервер отдаёт его в `Access-Control-Expose-Headers`). По нему и по `serverNow` в событиях WebSocket клиент считает сдвиг своих часов от сервера (§4, «Часы»).
@@ -268,8 +285,21 @@ interface PrivacySettings { history: HistoryVisibility; friendRequests: FriendRe
 - Если вызвавший ушёл с сайта, партия всё равно создаётся; её отменит «30 с на первый ход» — без поражения.
 - Удаление из друзей и блокировка снимают вызов.
 
+Рейтинговая игра:
+- **Флаг режима:** одна настройка на сервере. `GET /config` доступен без токена; `rated: false` — веб режим не показывает, `POST /me/search` → HTTP 403 `rated_disabled`. Начатые партии доигрываются и считаются, даже если режим выключили.
+- **Только аккаунт:** гость → `forbidden` на `/me/search`, веб вместо поиска предлагает войти или создать аккаунт.
+- **Поиск:** `timeControl` — `3+2`, `5+0` или `10+0`, остальное → `invalid_params`. У каждого контроля своя очередь, рейтинг один. На игрока один поиск: повторный `POST` возвращает идущий без изменений, даже с другим контролем, поэтому вторая вкладка видит тот же. Чтобы сменить контроль, поиск сначала отменяют.
+- **Соперник найден:** сервер создаёт партию (`online`, `rated: true`, сразу `active`, `inviteCode: null`, `clockRunningSince: null`, «30 с на первый ход» белых от `createdAt`), поиск исчезает, обоим уходит `match_found`. Белыми играет тот, кто реже играл белыми в рейтинговых партиях, при равенстве — случайно.
+- **`gameId`** в `SearchState` — моя рейтинговая партия в `active`. Кто пропустил `match_found`, находит её через `GET /me/search`. Пока она идёт, `POST` нового поиска не начинает и возвращает её.
+- **Отмена:** `DELETE` безопасен при повторе. Если соперник нашёлся раньше отмены, в ответе `gameId`: партия уже идёт.
+- **Поиск снимается сам,** если у игрока нет подписки на личный канал (§4) дольше 15 с, началась другая его онлайн-партия или удалён аккаунт. Уходит `search_changed`.
+- **Кто с кем:** игроки, между которыми есть блокировка, не встречаются. Соперником может быть ИИ-игрок клуба. В ответах API он не отличается от человека; игрока предупреждают условия использования и подпись на экране поиска.
+- **Рейтинг** — Glicko-2 на сервере, один на все контроли. Меняется сразу после каждой рейтинговой партии, итог — в `Game.ratingChange` у обеих сторон. `PlayerInfo.rating` — текущий рейтинг, поэтому в старой партии «сколько было» берут из `ratingChange`. Партия в `aborted` рейтинг не меняет (`ratingChange: null`). Партии с другом, против ИИ и на одном экране рейтинг не меняют никогда.
+- **Калибровка:** `ratingProvisional: true`, пока рейтинговых партий меньше 10. Точность и волатильность наружу не отдаются.
+- **Отмены хода нет:** `POST /games/{id}/takeback` в рейтинговой партии → `forbidden`. Реванш рейтинговой партии тоже рейтинговый, правила те же; если режим уже выключен, `offer` и `accept` → `forbidden`.
+
 Чужой профиль и приватность:
-- **`GET /players/{id}`:** ник, аватар, `username` и счёт. Почта не отдаётся никому, кроме владельца.
+- **`GET /players/{id}`:** ник, аватар, `username`, рейтинг и счёт. Рейтинг виден всегда, приватность его не скрывает. Почта не отдаётся никому, кроме владельца.
 - **`PrivacySettings.history`** — кто видит историю и счёт: все, друзья (по умолчанию) или никто. Кому нельзя: `stats: null`, а `GET /players/{id}/games` → `forbidden`. Сам игрок видит своё всегда.
 - **`GET /players/{id}/games`:** фильтры, страницы и ошибки как у `GET /me/games`; `result` — глазами этого игрока. `inviteCode` в партиях всегда `null`. Ходы — в `pgn`; `GET /games/{id}` остаётся только для участников.
 - **`PrivacySettings.friendRequests`** — кто может прислать заявку: все (по умолчанию) или никто.
@@ -315,7 +345,7 @@ Endpoint `/ws` (STOMP поверх WebSocket), токен в заголовке 
 
 ```ts
 type GameEvent = (
-  | { type: 'move'; move: Move; game: Pick<Game, 'currentFen' | 'status' | 'result' | 'endReason' | 'clock' | 'clockRunningSince'> }
+  | { type: 'move'; move: Move; game: Pick<Game, 'currentFen' | 'status' | 'result' | 'endReason' | 'clock' | 'clockRunningSince' | 'ratingChange'> }
   | { type: 'joined'; game: Game }
   | { type: 'draw_offer'; by: Color }
   | { type: 'draw_declined'; by: Color }
@@ -353,6 +383,8 @@ type PlayerEvent = (
   | { type: 'friends_changed' }
   | { type: 'friend_online'; playerId: UUID; online: boolean }
   | { type: 'challenge_closed'; challengeId: UUID; playerId: UUID; reason: ChallengeCloseReason; gameId: UUID | null }
+  | { type: 'search_changed' }
+  | { type: 'match_found'; gameId: UUID }
 ) & { serverNow: ISODate };
 type ChallengeCloseReason = 'accepted' | 'declined' | 'cancelled' | 'expired';
 ```
@@ -360,7 +392,9 @@ type ChallengeCloseReason = 'accepted' | 'declined' | 'cancelled' | 'expired';
 - **`friends_changed`** — изменились друзья, заявки, блокировки или вызовы. Содержимого нет: клиент перечитывает `GET /me/friends`. Поэтому пропущенное или пришедшее дважды событие ничего не портит, а ответ в одной вкладке убирает уведомление в остальных.
 - **`friend_online`** — друг зашёл на сайт или ушёл.
 - **`challenge_closed`** уходит обоим, `playerId` — второй игрок. `gameId` есть только у `accepted`. `cancelled` приходит и тогда, когда вызов сняли удаление из друзей, блокировка или другая начавшаяся партия.
-- **После каждого (пере)подключения:** подписка, потом `GET /me/friends`.
+- **`search_changed`** — поиск соперника начат или снят, в том числе в другой вкладке. Клиент перечитывает `GET /me/search`.
+- **`match_found`** — соперник найден: клиент, который показывает поиск, переходит на `/play/{gameId}`.
+- **После каждого (пере)подключения:** подписка, потом `GET /me/friends`, а на экране поиска ещё и `GET /me/search`.
 
 ### Присутствие и реконнект
 
