@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -7,6 +7,7 @@ import { ColorPicker } from '@/features/home/pickers';
 import { BG_SKINS, BOARD_SKINS, INVENTORY_KEY, PIECE_SKINS, useInventoryStore } from '@/features/inventory/inventoryStore';
 import { BoardBackground, bgArtUrl } from './BoardBackground';
 import { GameBoard } from './GameBoard';
+import { MonsterPiece } from './MonsterPiece';
 import { useBoardStore } from './game/boardStore';
 import { MASTER_HALL_BACKGROUND, MASTER_HALL_BACKGROUND_ART, boardArtUrl } from './theme';
 
@@ -25,6 +26,27 @@ describe('скины Инвентаря (CHE-164…166)', () => {
       ),
     ];
     expect(urls.filter((u) => !existsSync(file(u)))).toEqual([]);
+  });
+
+  it('превью базовых скинов повторяют доску и фигуры игры (CHE-208)', () => {
+    const preview = (list: readonly { id: string; previewImg: string }[], id: string) =>
+      new DOMParser().parseFromString(readFileSync(file(list.find((s) => s.id === id)!.previewImg), 'utf8'), 'image/svg+xml');
+    const shapes = (root: ParentNode) =>
+      [...root.querySelectorAll('path')].map((p) => [p.getAttribute('d'), p.getAttribute('fill')].join(' '));
+
+    const { container } = render(
+      <>
+        <MonsterPiece color="w" kind="k" pieceId="wk" />
+        <MonsterPiece color="b" kind="n" pieceId="bn" />
+      </>,
+    );
+    expect(shapes(preview(PIECE_SKINS, 'fluffy'))).toEqual(shapes(container));
+
+    const css = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8');
+    const dark = /^\.cb-sq\.dark \{ background-color: (#\w+)/m.exec(css)![1]!;
+    const cells = preview(BOARD_SKINS, 'cyan').querySelector('path')!;
+    expect(cells.getAttribute('fill')!.toLowerCase()).toBe(dark);
+    expect(cells.getAttribute('d')!.match(/M/g)).toHaveLength(32);
   });
 
   it('доска, фон и фигуры меняются на лету, базовые скины возвращают тему', () => {

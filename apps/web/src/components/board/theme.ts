@@ -123,7 +123,7 @@ export const useBoardTheme = create<ThemeState>((set) => ({
   setLayer: (layer, value) => set((s) => ({ theme: { ...s.theme, [layer]: value } })),
 }));
 
-/** Тема с учётом скинов Инвентаря: базовый скин слоя («Бирюзовая», «Пушистики») оставляет слой темы. */
+/** Тема с учётом скинов Инвентаря: базовый скин слоя («Базовая», «Пушистики») оставляет слой темы. */
 export function useSkinnedTheme(): BoardTheme {
   const theme = useBoardTheme((s) => s.theme);
   const board = useInventoryStore((s) => s.board);

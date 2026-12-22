@@ -21,7 +21,7 @@ export interface SkinItem<T extends string = string> {
 }
 
 export const BOARD_SKINS: readonly SkinItem<BoardSkinId>[] = [
-  { id: 'cyan', name: 'Бирюзовая', price: 0, previewImg: '/assets/skins/board-cyan.png' },
+  { id: 'cyan', name: 'Базовая', price: 0, previewImg: '/assets/skins/board-base.svg' },
   { id: 'classic', name: 'Классическая', price: 150, previewImg: '/assets/skins/board-classic.png?v=3' },
   { id: 'magic', name: 'Магическая', price: 300, previewImg: '/assets/skins/board-magic.png?v=3' },
   { id: 'factory', name: 'Заводская', price: 500, previewImg: '/assets/skins/board-factory.png?v=3' },
@@ -29,7 +29,7 @@ export const BOARD_SKINS: readonly SkinItem<BoardSkinId>[] = [
 ];
 
 export const PIECE_SKINS: readonly SkinItem<PieceSkinId>[] = [
-  { id: 'fluffy', name: 'Пушистики', price: 0, previewImg: '/assets/skins/pieces-fluffy.png' },
+  { id: 'fluffy', name: 'Пушистики', price: 0, previewImg: '/assets/skins/pieces-base.svg' },
   { id: 'workers', name: 'Работяги', price: 250, previewImg: '/assets/skins/pieces-workers.png?v=3' },
   { id: 'aliens', name: 'Пришельцы', price: 500, previewImg: '/assets/skins/pieces-aliens.png' },
   { id: 'dragons', name: 'Дракоши', price: 800, previewImg: '/assets/skins/pieces-dragons.png' },
