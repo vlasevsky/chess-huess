@@ -1,0 +1,83 @@
+'use client';
+
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { useInventoryStore, type SkinCategory } from '@/features/inventory/inventoryStore';
+import { useBrainStore } from '@/features/shop/brainStore';
+import { syncAcrossTabs } from '@/features/shop/syncTabs';
+import { ALBUM, useAlbumStore } from './albumStore';
+
+export interface AlbumReward {
+  /** Сколько монстров нужно собрать. Он же номер ступени в сохранении. */
+  count: number;
+  title: string;
+  /** Подсказка на отметке прогресса. */
+  tip: string;
+  image: string;
+  brains?: number;
+  skin?: { category: SkinCategory; id: string };
+}
+
+/** Ступень с полным альбомом: вместе с фигурами даёт значок в профиле. */
+export const FULL_ALBUM = 20;
+
+/** Награды за сбор альбома (CHE-206). Число монстров у скинов совпадает с `albumMonsters` в каталоге Инвентаря. */
+export const ALBUM_REWARDS: readonly AlbumReward[] = [
+  { count: 5, title: '+50 Мозгов', tip: '+50 Мозгов', image: '/assets/theme/monsters/brain-medium.png', brains: 50 },
+  { count: 10, title: 'Доска «Наклейки»', tip: 'доска «Наклейки»', image: '/assets/skins/board-stickers.png', skin: { category: 'board', id: 'stickers' } },
+  { count: 15, title: 'Фон «Альбом»', tip: 'фон «Альбом»', image: '/assets/skins/bg-album.png', skin: { category: 'background', id: 'album' } },
+  {
+    count: FULL_ALBUM,
+    title: 'Фигуры «Монстры альбома»',
+    tip: 'фигуры «Монстры альбома» и значок «Полный альбом»',
+    image: '/assets/skins/pieces-album.png',
+    skin: { category: 'pieces', id: 'album' },
+  },
+];
+
+export const ALBUM_REWARDS_KEY = 'chess.album.rewards';
+
+interface AlbumRewardsState {
+  /** Полученные ступени. */
+  claimed: number[];
+  /** Ступени, про которые ещё не показали окно. Сама награда уже выдана. */
+  queue: number[];
+  /** Выдаёт все заслуженные, но не полученные награды: и новую ступень, и пропущенные до обновления. */
+  claimDue: () => void;
+  /** Окно первой награды закрыто: на очереди следующая. */
+  next: () => void;
+}
+
+export const useAlbumRewards = create<AlbumRewardsState>()(
+  persist(
+    (set, get) => ({
+      claimed: [],
+      queue: [],
+      claimDue: () => {
+        const owned = useAlbumStore.getState().owned;
+        const count = ALBUM.filter((m) => owned.includes(m.no)).length;
+        const isDue = (r: AlbumReward) => r.count <= count && !get().claimed.includes(r.count);
+        if (!ALBUM_REWARDS.some(isDue)) return;
+        // Другая вкладка могла выдать награду раньше, чем сюда дошло её событие.
+        void useAlbumRewards.persist.rehydrate();
+        const due = ALBUM_REWARDS.filter(isDue);
+        if (due.length === 0) return;
+        const counts = due.map((r) => r.count);
+        set((s) => ({ claimed: [...s.claimed, ...counts], queue: [...s.queue, ...counts] }));
+        for (const r of due) {
+          if (r.brains) useBrainStore.getState().addBrains(r.brains);
+          if (r.skin) useInventoryStore.getState().grant(r.skin.category, r.skin.id);
+        }
+      },
+      next: () => set((s) => ({ queue: s.queue.slice(1) })),
+    }),
+    {
+      name: ALBUM_REWARDS_KEY,
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      partialize: (s) => ({ claimed: s.claimed, queue: s.queue }),
+    },
+  ),
+);
+
+syncAcrossTabs(useAlbumRewards);

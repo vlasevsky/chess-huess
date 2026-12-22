@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { ALBUM_REWARDS, useAlbumRewards } from './albumRewards';
 import { ALBUM, monsterImage, silhouetteImage, useAlbumStore, type AlbumMonster } from './albumStore';
 
 /** Модалка «Альбом коллекции монстров» (CHE-171): 20 карточек, у закрытых открытых написано условие, секретные — силуэт и «???» (CHE-204). */
@@ -10,6 +11,7 @@ export function AlbumModal() {
   const open = useAlbumStore((s) => s.open);
   const owned = useAlbumStore((s) => s.owned);
   const setOpen = useAlbumStore((s) => s.setOpen);
+  const claimed = useAlbumRewards((s) => s.claimed);
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -66,16 +68,38 @@ export function AlbumModal() {
           ✕
         </button>
 
-        <div
-          className="album-progress"
-          role="progressbar"
-          aria-label="Прогресс коллекции"
-          aria-valuenow={percent}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <i style={{ width: `${percent}%` }} />
-          <span>ПРОГРЕСС: {percent}%</span>
+        <div className="album-goal">
+          <b>ПРОГРЕСС: {percent}%</b>
+          <div className="album-track">
+            <div
+              className="album-progress"
+              role="progressbar"
+              aria-label="Прогресс коллекции"
+              aria-valuenow={percent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <i style={{ width: `${percent}%` }} />
+            </div>
+            {ALBUM_REWARDS.map((r) => {
+              const got = claimed.includes(r.count);
+              const tip = `${r.count} монстров — ${r.tip}`;
+              return (
+                <button
+                  key={r.count}
+                  type="button"
+                  className={`album-mark${got ? ' got' : ''}`}
+                  style={{ left: `${(r.count / total) * 100}%` }}
+                  aria-label={got ? `${tip}, получено` : tip}
+                  data-testid={`album-reward-${r.count}`}
+                >
+                  <img src={r.brains ? '/assets/theme/monsters/brain-icon.png' : r.image} alt="" draggable={false} />
+                  {got && <i aria-hidden>✓</i>}
+                  <span aria-hidden>{tip}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <ul className="album-grid">

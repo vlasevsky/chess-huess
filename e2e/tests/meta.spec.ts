@@ -162,3 +162,27 @@ test('скины: арт доски, фигур и фона загружаетс
   }
   expect(broken).toEqual([]);
 });
+
+test('награды альбома: пропущенные ступени догоняют при входе, скин надевается и остаётся', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('chess.album')) return;
+    localStorage.setItem('chess.album', JSON.stringify({ state: { owned: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], unseen: false }, version: 1 }));
+  });
+  await page.goto('/');
+  const reward = page.getByTestId('album-reward');
+  await expect(reward).toContainText('+50 Мозгов');
+  await page.keyboard.press('Escape');
+  await expect(reward).toContainText('Доска «Наклейки»');
+  const box = (await reward.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(720);
+  await reward.getByRole('button', { name: 'Надеть сейчас' }).click();
+  await expect(reward).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('data-board-skin', 'stickers');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-board-skin', 'stickers');
+  await expect(reward).toHaveCount(0);
+  await page.getByTestId('hud-album-btn').click();
+  await expect(page.getByTestId('album-reward-10')).toHaveClass(/got/);
+  await expect(page.getByTestId('album-reward-15')).not.toHaveClass(/got/);
+});
