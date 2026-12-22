@@ -4,7 +4,7 @@ import { useBoardStore } from '@/components/board/game/boardStore';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { DailyPuzzleScreen } from './DailyPuzzleScreen';
 import { useDailyTasksStore } from './dailyTasksStore';
-import { getDailyPuzzle } from './puzzlesDb';
+import { getDailyPuzzle, isMatePuzzle } from './puzzlesDb';
 
 const DAY = '2026-12-22';
 
@@ -46,6 +46,22 @@ describe('/tasks', () => {
     expect(screen.getByText('Задача дня выполнена!')).toBeTruthy();
     expect(useBrainStore.getState().balance).toBe(105);
     expect(useDailyTasksStore.getState().markSolved()).toBe(0);
+  });
+
+  it('задача на выигрыш: ничего не говорит о мате, после решения объявляет перевес', () => {
+    // Ближайший день, когда лёгкая задача — не мат.
+    let day = 1;
+    const key = (d: number) => `2027-01-${String(d).padStart(2, '0')}`;
+    while (isMatePuzzle(getDailyPuzzle(key(day), 'easy'))) day++;
+    vi.setSystemTime(new Date(2027, 0, day, 12, 0, 0));
+    useDailyTasksStore.setState({ date: key(day), chosenDifficulty: 'easy' });
+    render(<DailyPuzzleScreen />);
+    expect(screen.getByText(/Найди выигрыш/)).toBeTruthy();
+    const [uci] = getDailyPuzzle(key(day), 'easy').solution;
+    click(uci!.slice(0, 2));
+    click(uci!.slice(2, 4));
+    expect(screen.getByTestId('puzzle-feedback').textContent).toContain('Решающий перевес!');
+    expect(useBrainStore.getState().balance).toBe(105);
   });
 
   it('в 00:00 открытый экран сбрасывается на выбор новой задачи', () => {

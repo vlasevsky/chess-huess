@@ -11,7 +11,7 @@ import { useToday } from '@/features/daily/useToday';
 import { clickSquare, EMPTY_INPUT, type InputState } from '@/features/online/moveInput';
 import { playChessSound, playCoinSound } from '@/features/sound/sounds';
 import { useDailyTasksStore } from './dailyTasksStore';
-import { getDailyPuzzle, TASK_DIFFICULTIES, type DailyPuzzle, type TaskDifficulty } from './puzzlesDb';
+import { getDailyPuzzle, goalText, isMatePuzzle, TASK_DIFFICULTIES, type DailyPuzzle, type TaskDifficulty } from './puzzlesDb';
 
 /** Экран /tasks. Новый день или выбор сложности пересоздаёт задачу с чистым состоянием. */
 export function DailyPuzzleScreen() {
@@ -60,7 +60,7 @@ function ChooseScreen({ ready }: { ready: boolean }) {
   );
 }
 
-/** Ходы решения для доски: решённая задача после перезагрузки показывает мат, а не начальную позицию. */
+/** Ходы решения для доски: решённая задача после перезагрузки показывает финал, а не начальную позицию. */
 function solutionMoves(puzzle: DailyPuzzle): BoardMove[] {
   const g = createGame(puzzle.fen);
   return puzzle.solution.map((uci) => [uci, g.move(uci)!.san]);
@@ -122,10 +122,9 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
 
       const isMateNow = g.status().reason === 'checkmate';
       const isFinalStep = step === puzzle.solution.length - 1;
-      const matchesExpected =
-        uci === expected || (expected && uci.slice(0, 4) === expected.slice(0, 4) && isMateNow);
 
-      if (matchesExpected || (isFinalStep && isMateNow)) {
+      // Любой мат решает задачу, даже если в решении записан другой ход.
+      if (uci === expected || isMateNow) {
         const nextPlayed: BoardMove[] = [...played, [uci, mv.san]];
         setPlayed(nextPlayed);
         setHintSquare(null);
@@ -134,7 +133,7 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
 
         if (isMateNow || isFinalStep) {
           setStep(puzzle.solution.length);
-          playChessSound('mate');
+          playChessSound(isMateNow ? 'mate' : 'capture');
           const earned = markSolved();
           if (earned > 0) {
             setRewardEarned(earned);
@@ -142,7 +141,7 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
           }
           setFeedback({
             kind: 'ok',
-            text: earned > 0 ? `Мат! Начислено +${earned} мозгов!` : 'Мат! Задача решена!',
+            text: `${isMateNow ? 'Мат!' : 'Решающий перевес!'} ${earned > 0 ? `Начислено +${earned} мозгов!` : 'Задача решена!'}`,
           });
         } else {
           setStep(step + 1);
@@ -158,7 +157,7 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
                 playChessSound(oppRes.san.includes('x') ? 'capture' : 'move');
               }
               setStep((s) => s + 1);
-              setFeedback({ kind: 'info', text: 'Продолжай атаку — найди следующий ход!' });
+              setFeedback({ kind: 'info', text: 'Найди следующий ход!' });
             }, 420);
           }
         }
@@ -206,6 +205,7 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
     setFeedback(null);
   };
 
+  const mate = useMemo(() => isMatePuzzle(puzzle), [puzzle]);
   const movesLeft = Math.max(0, Math.ceil((puzzle.solution.length - step) / 2));
 
   return (
@@ -227,11 +227,12 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
 
             <div className="puzzle-goal">
               <b>
-                {puzzle.side === 'w' ? 'Ход белых' : 'Ход чёрных'} · Мат в {meta.mateIn}{' '}
-                {meta.mateIn === 1 ? 'ход' : 'хода'}
+                {puzzle.side === 'w' ? 'Ход белых' : 'Ход чёрных'} · {goalText(puzzle)}
               </b>
-              <span>{isSolvedNow ? 'Задача дня выполнена!' : `Осталось ходов до мата: ${movesLeft}`}</span>
+              <span>{isSolvedNow ? 'Задача дня выполнена!' : mate ? `Осталось ходов до мата: ${movesLeft}` : 'Другие ходы перевеса не дают'}</span>
             </div>
+
+            {isSolvedNow && puzzle.note && <p className="hint-text">{puzzle.note}</p>}
 
             <div className="puzzle-reward-bar">
               <img src="/assets/theme/monsters/brain-icon.png" alt="" width={24} height={24} draggable={false} />
