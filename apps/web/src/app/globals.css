@@ -2815,6 +2815,18 @@ button.back { border: 0; background: none; cursor: pointer; }
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
 }
 
+/* Узкое или почти квадратное окно: слева от доски нет места под колонку 96px, кнопки встают в ряд над доской. */
+@media (max-width: 1200px), (max-aspect-ratio: 3/2) {
+  .left-hud { flex-direction: row; align-items: center; }
+  .left-hud-nav { flex-direction: row; gap: 8px; }
+  .left-hud.has-plates .left-hud-nav { display: none; } /* над доской плашка соперника */
+  .hud-icon-btn { width: 46px; height: 46px; padding: 2px; justify-content: center; border-radius: 14px; }
+  .hud-icon-btn img { width: 36px; height: 36px; }
+  .hud-icon-lbl { display: none; }
+}
+/* Одна колонка: страница прокручивается, панель уезжает вместе с доской. */
+@media (max-width: 860px) { .left-hud { position: absolute; } }
+
 /* ════════ Общая мультяшная обёртка модалок (Дейли / Задачи / Инвентарь / Подтверждение) ════════ */
 .meta-modal {
   position: relative;

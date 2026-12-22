@@ -1,0 +1,82 @@
+import { expect, test, type Page } from '@playwright/test';
+import { NO_WEBGL, resign } from './board2d';
+
+/** Мета-игры (CHE-160…163): панель слева, бонус дня, задача дня, инвентарь, «Сдаться?». */
+test.use({ ...NO_WEBGL, viewport: { width: 1280, height: 720 } });
+
+const balance = (page: Page) => page.locator('.brain-val');
+
+test('бонус дня: закрытие начисляет один раз, перезагрузка не даёт повторить', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('hud-daily-btn').click();
+  await page.keyboard.press('Escape');
+  await expect(balance(page)).toHaveText('110');
+  await page.reload();
+  await page.getByTestId('hud-daily-btn').click();
+  await page.getByTestId('daily-bonus-modal').getByRole('button', { name: 'ЗАКРЫТЬ', exact: true }).click();
+  await expect(balance(page)).toHaveText('110');
+});
+
+test('бонус дня: вторая открытая вкладка не выдаёт награду ещё раз', async ({ page, context }) => {
+  await page.goto('/');
+  const second = await context.newPage();
+  await second.goto('/');
+  await second.getByTestId('hud-daily-btn').click();
+  await page.getByTestId('hud-daily-btn').click();
+  await page.keyboard.press('Escape');
+  await expect(balance(second)).toHaveText('110');
+  await second.keyboard.press('Escape');
+  await expect(second.getByTestId('daily-bonus-modal')).toHaveCount(0);
+  await expect(balance(second)).toHaveText('110');
+});
+
+test('задача дня: одна сложность в сутки, прямая ссылка просит выбрать', async ({ page }) => {
+  await page.goto('/tasks');
+  await page.getByRole('button', { name: 'Выбрать задачу' }).click();
+  await page.getByTestId('task-card-hard').getByRole('link', { name: 'НАЧАТЬ' }).click();
+  await expect(page.getByText('Осталось ходов до мата: 3')).toBeVisible();
+  await page.getByTestId('hud-tasks-btn').click();
+  await expect(page.getByTestId('task-card-easy').getByRole('button')).toBeDisabled();
+  await expect(page.getByTestId('task-card-medium').getByRole('button')).toBeDisabled();
+});
+
+test('инвентарь: влезает в 1280×720, покупка через «Вы уверены?» сразу меняет доску', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('chess.brains.v1'))
+      localStorage.setItem('chess.brains.v1', JSON.stringify({ state: { balance: 200 }, version: 0 }));
+  });
+  await page.goto('/');
+  await page.getByTestId('hud-inventory-btn').click();
+  for (const part of [page.getByTestId('inventory-modal'), page.locator('.meta-header-img')]) {
+    const box = (await part.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(720);
+  }
+  await page.getByTestId('inv-board-classic').getByRole('button').click();
+  await page.getByTestId('inventory-buy-confirm').getByRole('button', { name: 'ДА' }).click();
+  await expect(balance(page)).toHaveText('50');
+  await expect(page.locator('html')).toHaveAttribute('data-board-skin', 'classic');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-board-skin', 'classic');
+});
+
+test('панель слева: скрыта в партии с ИИ, возвращается после сдачи', async ({ page }) => {
+  await page.goto('/ai');
+  await expect(page.getByTestId('hud-daily-btn')).toBeVisible();
+  await page.getByRole('button', { name: 'Начать партию' }).click();
+  await expect(page.getByRole('button', { name: 'Сдаться' })).toBeVisible();
+  await expect(page.getByTestId('hud-daily-btn')).toHaveCount(0);
+  await resign(page);
+  await expect(page.getByTestId('hud-daily-btn')).toBeVisible();
+});
+
+for (const [width, height] of [[390, 844], [1024, 768], [1240, 900]] as const) {
+  test(`панель слева не закрывает доску на ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/tasks');
+    const nav = (await page.locator('.left-hud-nav').boundingBox())!;
+    const board = (await page.locator('.cb').boundingBox())!;
+    expect(nav.y + nav.height <= board.y || nav.x + nav.width <= board.x).toBe(true);
+    expect(nav.x + nav.width).toBeLessThanOrEqual(width);
+  });
+}

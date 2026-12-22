@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useIsClient } from '@/components/profile/GuestBadge';
 import { DailyBonusModal } from '@/features/daily/DailyBonusModal';
 import { localDateKey, useDailyBonusStore } from '@/features/daily/dailyStore';
+import { useToday } from '@/features/daily/useToday';
 import { DailyTasksModal } from '@/features/dailyTasks/DailyTasksModal';
 import { useDailyTasksStore } from '@/features/dailyTasks/dailyTasksStore';
 import { applySkinsToDocument, useInventoryStore } from '@/features/inventory/inventoryStore';
@@ -15,10 +16,11 @@ let autoOpenedDailyForDate: string | null = null;
 /**
  * Левая вертикальная панель мета-игр:
  * - Счётчик Мозгов (всегда виден, открывает магазин);
- * - Когда не идёт партия (`!inMatch`): вертикально под ним 3 кнопки — Ежедневный бонус, Ежедневные задачи, Инвентарь.
- * - При первом входе за день автоматически открывает Ежедневный бонус (в реальном браузере, не мешая автотестам).
+ * - Когда не идёт партия (`!playing`, в том числе на итоге и разборе): вертикально под ним 3 кнопки — Ежедневный бонус, Ежедневные задачи, Инвентарь.
+ * - При первом входе за день автоматически открывает Ежедневный бонус (в реальном браузере, не мешая автотестам);
+ *   `hasPlates` (плашки игроков: итог, разбор, приглашение) — сам не открывается, на узком экране кнопки скрыты.
  */
-export function LeftHud({ inMatch = false }: { inMatch?: boolean }) {
+export function LeftHud({ playing = false, hasPlates = false }: { playing?: boolean; hasPlates?: boolean }) {
   const client = useIsClient();
   const lastClaimDate = useDailyBonusStore((s) => s.lastClaimDate);
   const setDailyOpen = useDailyBonusStore((s) => s.setOpen);
@@ -32,7 +34,7 @@ export function LeftHud({ inMatch = false }: { inMatch?: boolean }) {
   const bgSkin = useInventoryStore((s) => s.background);
   const setInventoryOpen = useInventoryStore((s) => s.setOpen);
 
-  const today = client ? localDateKey() : '';
+  const today = useToday();
   const bonusAvailable = client && lastClaimDate !== today;
   const taskAvailable = client && !(taskDate === today && taskSolved);
 
@@ -43,7 +45,7 @@ export function LeftHud({ inMatch = false }: { inMatch?: boolean }) {
 
   // Авто-открытие дейли-бонуса при первом входе за сутки (только в живом браузере и не во время партии).
   useEffect(() => {
-    if (!client || inMatch) return;
+    if (!client || playing || hasPlates) return;
     if (process.env.NODE_ENV === 'test') return;
     if (typeof navigator !== 'undefined' && navigator.webdriver) return;
     const key = localDateKey();
@@ -52,13 +54,13 @@ export function LeftHud({ inMatch = false }: { inMatch?: boolean }) {
       autoOpenedDailyForDate = key;
       useDailyBonusStore.getState().setOpen(true);
     }
-  }, [client, inMatch]);
+  }, [client, playing, hasPlates]);
 
   return (
     <>
-      <div className="left-hud">
+      <div className={`left-hud${hasPlates ? ' has-plates' : ''}`}>
         <BrainCounter />
-        {!inMatch && (
+        {!playing && (
           <nav className="left-hud-nav" aria-label="Бонусы, задачи и инвентарь">
             <button
               type="button"

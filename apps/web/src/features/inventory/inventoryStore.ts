@@ -3,6 +3,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useBrainStore } from '@/features/shop/brainStore';
+import { syncAcrossTabs } from '@/features/shop/syncTabs';
 
 export type BoardSkinId = 'cyan' | 'classic' | 'magic' | 'factory';
 export type PieceSkinId = 'fluffy' | 'workers' | 'slimes' | 'dino';
@@ -163,3 +164,5 @@ export const useInventoryStore = create<InventoryState>()(
     },
   ),
 );
+
+syncAcrossTabs(useInventoryStore);

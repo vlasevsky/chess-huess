@@ -510,6 +510,7 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
 
   return (
     <AppShell
+      playing={!over}
       board={
         <>
           <GameBoard orientation={orientation} />
