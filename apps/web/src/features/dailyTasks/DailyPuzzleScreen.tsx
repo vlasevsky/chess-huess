@@ -1,0 +1,244 @@
+'use client';
+
+import { createGame } from '@chess/chess-core';
+import type { UCI } from '@chess/contract';
+import Link from 'next/link';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { GameBoard } from '@/components/board/GameBoard';
+import { useBoardStore, type BoardMove } from '@/components/board/game/boardStore';
+import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
+import { localDateKey } from '@/features/daily/dailyStore';
+import { clickSquare, EMPTY_INPUT, type InputState } from '@/features/online/moveInput';
+import { playChessSound, playCoinSound } from '@/features/sound/sounds';
+import { useDailyTasksStore } from './dailyTasksStore';
+import { getDailyPuzzle, TASK_DIFFICULTIES } from './puzzlesDb';
+
+export function DailyPuzzleScreen() {
+  const chosenDifficulty = useDailyTasksStore((s) => s.chosenDifficulty);
+  const solved = useDailyTasksStore((s) => s.solved);
+  const hintUsed = useDailyTasksStore((s) => s.hintUsed);
+  const getTodayState = useDailyTasksStore((s) => s.getTodayState);
+  const consumeHint = useDailyTasksStore((s) => s.consumeHint);
+  const markSolved = useDailyTasksStore((s) => s.markSolved);
+  const setModalOpen = useDailyTasksStore((s) => s.setModalOpen);
+
+  const today = useMemo(() => localDateKey(), []);
+  const todayState = getTodayState();
+  const difficulty = todayState.chosenDifficulty ?? chosenDifficulty ?? 'easy';
+  const meta = TASK_DIFFICULTIES.find((d) => d.id === difficulty) ?? TASK_DIFFICULTIES[0]!;
+  const puzzle = useMemo(() => getDailyPuzzle(today, difficulty), [today, difficulty]);
+
+  const [step, setStep] = useState(0); // индекс текущего хода в puzzle.solution (чётный — ход игрока)
+  const [played, setPlayed] = useState<BoardMove[]>([]);
+  const [feedback, setFeedback] = useState<{ kind: 'info' | 'error' | 'ok'; text: string } | null>(null);
+  const [hintSquare, setHintSquare] = useState<string | null>(null);
+  const [rewardEarned, setRewardEarned] = useState<number | null>(null);
+  const inputRef = useRef<InputState>(EMPTY_INPUT);
+  const replyTimerRef = useRef<number | null>(null);
+
+  const isSolvedNow = todayState.solved || solved || step >= puzzle.solution.length;
+
+  const currentFen = useMemo(() => {
+    const g = createGame(puzzle.fen);
+    for (const [uci] of played) g.move(uci);
+    return g.fen();
+  }, [puzzle.fen, played]);
+
+  useEffect(() => {
+    const board = useBoardStore.getState();
+    board.loadFen(puzzle.fen, played);
+    board.setMarks([]);
+    inputRef.current = EMPTY_INPUT;
+  }, [puzzle.fen, played]);
+
+  useEffect(() => {
+    return () => {
+      if (replyTimerRef.current) window.clearTimeout(replyTimerRef.current);
+      useBoardStore.getState().setOnSquare(null);
+      useBoardStore.getState().setInput(EMPTY_INPUT);
+    };
+  }, []);
+
+  useEffect(() => {
+    const board = useBoardStore.getState();
+    if (isSolvedNow || step % 2 === 1) {
+      board.setOnSquare(null);
+      return;
+    }
+
+    const handleMove = (uci: UCI) => {
+      const expected = puzzle.solution[step];
+      const g = createGame(currentFen);
+      const mv = g.move(uci);
+      if (!mv) return;
+
+      const isMateNow = g.status().reason === 'checkmate';
+      const isFinalStep = step === puzzle.solution.length - 1;
+      const matchesExpected =
+        uci === expected || (expected && uci.slice(0, 4) === expected.slice(0, 4) && isMateNow);
+
+      if (matchesExpected || (isFinalStep && isMateNow)) {
+        const nextPlayed: BoardMove[] = [...played, [uci, mv.san]];
+        setPlayed(nextPlayed);
+        setHintSquare(null);
+        inputRef.current = EMPTY_INPUT;
+        board.setInput(EMPTY_INPUT);
+
+        if (isMateNow || isFinalStep) {
+          setStep(puzzle.solution.length);
+          playChessSound('mate');
+          const earned = markSolved();
+          if (earned > 0) {
+            setRewardEarned(earned);
+            playCoinSound();
+          }
+          setFeedback({
+            kind: 'ok',
+            text: earned > 0 ? `Мат! Начислено +${earned} мозгов!` : 'Мат! Задача решена!',
+          });
+        } else {
+          setStep(step + 1);
+          playChessSound(mv.san.includes('x') ? 'capture' : 'check');
+          setFeedback({ kind: 'info', text: 'Отличный ход! Соперник отвечает…' });
+          const oppMove = puzzle.solution[step + 1];
+          if (oppMove) {
+            replyTimerRef.current = window.setTimeout(() => {
+              const gReply = createGame(g.fen());
+              const oppRes = gReply.move(oppMove);
+              if (oppRes) {
+                setPlayed((prev) => [...prev, [oppMove, oppRes.san]]);
+                playChessSound(oppRes.san.includes('x') ? 'capture' : 'move');
+              }
+              setStep((s) => s + 1);
+              setFeedback({ kind: 'info', text: 'Продолжай атаку — найди следующий ход!' });
+            }, 420);
+          }
+        }
+      } else {
+        setFeedback({ kind: 'error', text: 'Не тот ход — попробуй найти сильнее!' });
+        inputRef.current = EMPTY_INPUT;
+        board.setInput(EMPTY_INPUT);
+      }
+    };
+
+    const g = createGame(currentFen);
+    board.setOnSquare((sq) => {
+      const res = clickSquare(g, puzzle.side, inputRef.current, sq);
+      inputRef.current = res.input;
+      board.setInput(res.input);
+      if (res.kind === 'move') {
+        handleMove(res.uci);
+      } else if (res.kind === 'promote') {
+        void board.askPromotion({ from: res.from, to: res.to, color: puzzle.side }).then((p) => {
+          if (p) handleMove(`${res.from}${res.to}${p}`);
+        });
+      }
+    });
+  }, [currentFen, isSolvedNow, markSolved, played, puzzle.side, puzzle.solution, step]);
+
+  const onHint = () => {
+    if (isSolvedNow || hintUsed || todayState.hintUsed || step % 2 === 1) return;
+    const nextUci = puzzle.solution[step];
+    if (!nextUci) return;
+    if (!consumeHint()) return;
+    const fromSq = nextUci.slice(0, 2);
+    setHintSquare(fromSq);
+    const g = createGame(currentFen);
+    const targets = g.legalMoves(fromSq).map((m) => m.to);
+    inputRef.current = { selected: fromSq, targets };
+    useBoardStore.getState().setInput({ selected: fromSq, targets });
+    setFeedback({ kind: 'info', text: `Подсказка: походи фигурой с клетки ${fromSq.toUpperCase()}.` });
+  };
+
+  const onRestart = () => {
+    if (replyTimerRef.current) window.clearTimeout(replyTimerRef.current);
+    setStep(0);
+    setPlayed([]);
+    setHintSquare(null);
+    setFeedback(null);
+  };
+
+  const movesLeft = Math.max(0, Math.ceil((puzzle.solution.length - step) / 2));
+
+  return (
+    <AppShell
+      panelLabel="Ежедневная задача"
+      board={<GameBoard orientation={puzzle.side} />}
+      panel={
+        <>
+          <PanelBody>
+            <div className="puzzle-head">
+              <img src={meta.avatar} alt="" width={54} height={54} className="avatar" draggable={false} />
+              <div>
+                <span className={`task-pill task-pill-${meta.id}`}>{meta.label}</span>
+                <h1 className="h2" style={{ marginTop: 6 }}>
+                  {puzzle.title}
+                </h1>
+              </div>
+            </div>
+
+            <div className="puzzle-goal">
+              <b>
+                {puzzle.side === 'w' ? 'Ход белых' : 'Ход чёрных'} · Мат в {meta.mateIn}{' '}
+                {meta.mateIn === 1 ? 'ход' : 'хода'}
+              </b>
+              <span>{isSolvedNow ? 'Задача дня выполнена!' : `Осталось ходов до мата: ${movesLeft}`}</span>
+            </div>
+
+            <div className="puzzle-reward-bar">
+              <img src="/assets/theme/monsters/brain-icon.png" alt="" width={24} height={24} draggable={false} />
+              <span>
+                Награда: <b>+{meta.reward} мозгов</b>
+              </span>
+            </div>
+
+            {feedback && (
+              <div
+                className={`puzzle-feedback ${feedback.kind}`}
+                role={feedback.kind === 'error' ? 'alert' : 'status'}
+                data-testid="puzzle-feedback"
+              >
+                {feedback.text}
+              </div>
+            )}
+
+            {rewardEarned && (
+              <div className="shop-toast" role="status">
+                +{rewardEarned} мозгов добавлено на баланс!
+              </div>
+            )}
+
+            <div className="puzzle-actions">
+              <button
+                type="button"
+                className="btn block"
+                disabled={isSolvedNow || hintUsed || todayState.hintUsed || step % 2 === 1}
+                onClick={onHint}
+                data-testid="puzzle-hint-btn"
+              >
+                {hintUsed || todayState.hintUsed
+                  ? hintSquare
+                    ? `Подсказка: клетка ${hintSquare.toUpperCase()}`
+                    : 'Подсказка использована'
+                  : 'Подсказка (1)'}
+              </button>
+              {!isSolvedNow && played.length > 0 && (
+                <button type="button" className="btn block" onClick={onRestart}>
+                  Начать задачу заново
+                </button>
+              )}
+              <button type="button" className="btn block" onClick={() => setModalOpen(true)}>
+                Карточки задач дня
+              </button>
+            </div>
+          </PanelBody>
+          <PanelFoot>
+            <Link className="btn primary block" href="/">
+              На главную
+            </Link>
+          </PanelFoot>
+        </>
+      }
+    />
+  );
+}

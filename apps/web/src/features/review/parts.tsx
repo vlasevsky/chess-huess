@@ -24,7 +24,7 @@ export function RateMark({ rate, mark, cls, className }: { rate: MoveRate; mark:
   if (cls) {
     return (
       <span className={`rmark rmark-img${className ? ` ${className}` : ''}`} data-rate={rate} data-class={cls} aria-hidden>
-        <img src={`/assets/badges/${cls}.png`} alt="" draggable={false} />
+        <img src={`/assets/badges/${cls}.png?v=2`} alt="" draggable={false} />
         <span className="visually-hidden">{mark}</span>
       </span>
     );

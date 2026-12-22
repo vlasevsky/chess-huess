@@ -8,7 +8,7 @@ import { FriendNotices } from '@/components/friends/FriendNotices';
 import { FriendsLink } from '@/components/friends/FriendsLink';
 import { GuestBadge } from '@/components/profile/GuestBadge';
 import { useSettings } from '@/features/settings/settingsStore';
-import { BrainCounter } from '@/features/shop/BrainShopModal';
+import { LeftHud } from './LeftHud';
 
 /**
  * Общая раскладка Home, Lobby и Match (docs/design/home.md): фон-стол, слева колонка доски
@@ -38,10 +38,11 @@ export function AppShell({
   panel: ReactNode;
   panelLabel: string;
 }) {
+  const inMatch = top !== undefined || bottom !== undefined;
   return (
     <main className="app">
       <BoardBackground />
-      <BrainCounter />
+      <LeftHud inMatch={inMatch} />
       <section className="stage" aria-label="Доска">
         <div className="board-col">
           <div className="plate-row top">{top}</div>

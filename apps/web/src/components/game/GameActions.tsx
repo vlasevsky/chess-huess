@@ -14,6 +14,8 @@ export function ConfirmDialog({
   title,
   detail,
   icon,
+  ribbon,
+  art,
   yesLabel = 'Да',
   noLabel = 'Нет',
   danger = false,
@@ -23,6 +25,8 @@ export function ConfirmDialog({
   title: string;
   detail?: string;
   icon?: ReactNode;
+  ribbon?: string;
+  art?: string;
   yesLabel?: string;
   noLabel?: string;
   danger?: boolean;
@@ -44,7 +48,7 @@ export function ConfirmDialog({
     <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onNo()}>
       <div
         ref={dialogRef}
-        className="modal confirm-modal"
+        className={`modal confirm-modal${ribbon ? ' meta-modal surrender-modal' : ''}`}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -57,10 +61,24 @@ export function ConfirmDialog({
           if (e.key === 'Tab') trapFocus(e, dialogRef.current);
         }}
       >
-        {icon && (
-          <span className="confirm-icon" aria-hidden>
-            {icon}
-          </span>
+        {ribbon && (
+          <>
+            <div className="meta-ribbon" aria-hidden>
+              <span>{ribbon}</span>
+            </div>
+            <button type="button" className="meta-close" aria-label="Закрыть" onClick={onNo}>
+              ✕
+            </button>
+          </>
+        )}
+        {art ? (
+          <img className="confirm-art" src={art} alt="" width={132} height={132} draggable={false} />
+        ) : (
+          icon && (
+            <span className="confirm-icon" aria-hidden>
+              {icon}
+            </span>
+          )
         )}
         <h2 className="h2" id={titleId}>
           {title}
@@ -71,10 +89,10 @@ export function ConfirmDialog({
           </p>
         )}
         <div className="confirm-acts">
-          <button type="button" className={danger ? 'btn danger armed' : 'btn primary'} onClick={onYes}>
+          <button type="button" className={danger ? 'btn danger armed confirm-yes-danger' : 'btn primary'} onClick={onYes}>
             {yesLabel}
           </button>
-          <button ref={noRef} type="button" className="btn" onClick={onNo}>
+          <button ref={noRef} type="button" className={ribbon ? 'btn confirm-no-safe' : 'btn'} onClick={onNo}>
             {noLabel}
           </button>
         </div>
@@ -114,7 +132,8 @@ export function ResignButton({
         <ConfirmDialog
           title="Вы уверены, что хотите сдаться?"
           detail={detail}
-          icon={<FlagIcon size={26} />}
+          ribbon="СДАТЬСЯ?"
+          art="/assets/theme/monsters/surrender-pawn.png"
           danger
           onYes={() => {
             setOpen(false);
