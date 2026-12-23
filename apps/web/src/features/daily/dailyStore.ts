@@ -21,7 +21,7 @@ export const DAILY_REWARDS: readonly DailyReward[] = [
   { day: 3, brains: 10, label: '+10 МОЗГОВ', image: '/assets/theme/daily/brain-4.webp' },
   { day: 4, brains: 10, label: '+10 МОЗГОВ', image: '/assets/theme/daily/brain-4.webp' },
   { day: 5, brains: 15, label: '+15 МОЗГОВ', image: '/assets/theme/daily/brain-5.webp' },
-  { day: 6, brains: 15, label: '+15 МОЗГОВ', image: '/assets/theme/daily/brain-6.webp' },
+  { day: 6, brains: 20, label: '+20 МОЗГОВ', image: '/assets/theme/daily/brain-6.webp' },
   { day: 7, brains: 40, isGrand: true, label: '+40 МОЗГОВ', image: '/assets/theme/daily/grand-album.webp' },
 ];
 
