@@ -147,7 +147,7 @@ export const CloseIcon = ({ size = 20 }: P) => (
   </Svg>
 );
 
-/* Game Review (CHE-45): навигация по ходам, скачать, повторить. */
+/* Game Review (CHE-45): навигация по ходам, повторить. */
 export const FirstIcon = ({ size = 20 }: P) => (
   <Svg size={size} width={2}>
     <path d="M6 5v14" />
@@ -168,13 +168,6 @@ export const LastIcon = ({ size = 20 }: P) => (
   <Svg size={size} width={2}>
     <path d="M18 5v14" />
     <path d="m6 6 6 6-6 6" />
-  </Svg>
-);
-export const DownloadIcon = ({ size = 18 }: P) => (
-  <Svg size={size} width={2}>
-    <path d="M12 3v12" />
-    <path d="m7 10 5 5 5-5" />
-    <path d="M5 20h14" />
   </Svg>
 );
 export const RetryIcon = ({ size = 18 }: P) => (

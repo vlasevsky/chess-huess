@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   buildReviewGame,
   canReview,
-  cardDate,
   cardFileName,
   cardMoment,
   cardTitle,
@@ -125,7 +124,6 @@ describe('подписи итога', () => {
   it('имя файла и дата карточки', () => {
     const d = new Date(2026, 11, 8);
     expect(cardFileName(d)).toBe('chess-huess-2026-12-08.png');
-    expect(cardDate(d)).toBe('08.12.2026');
   });
 });
 

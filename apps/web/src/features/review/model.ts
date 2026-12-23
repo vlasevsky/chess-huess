@@ -281,7 +281,7 @@ function winnerOf(result: GameResult): Color | null {
   return result === '1-0' ? 'w' : result === '0-1' ? 'b' : null;
 }
 
-/** Заголовок ленты карточки: «Победа белых» / «Победа чёрных» / «Ничья». */
+/** Заголовок карточки: «Победа белых» / «Победа чёрных» / «Ничья». */
 export function cardTitle(result: GameResult): string {
   const w = winnerOf(result);
   if (w) return `Победа ${SIDE_GEN[w]}`;
@@ -321,13 +321,14 @@ export interface CardMoment {
   kind: 'best' | 'miss' | 'clean';
   ply: ReviewPly | null;
   badge: MoveBadge | null;
+  cls: MoveClass | null;
 }
 
 export function cardMoment(summary: SideSummary, plies: readonly ReviewPly[]): CardMoment {
   const h = summary.bestMove ?? summary.mainMiss;
   const ply = h ? plies.find((p) => p.ply === indexOfPly(plies, h.ply, h.san)) ?? null : null;
-  if (!h || !ply) return { kind: 'clean', ply: null, badge: null };
-  return { kind: summary.bestMove ? 'best' : 'miss', ply, badge: MOVE_BADGE[h.classification] };
+  if (!h || !ply) return { kind: 'clean', ply: null, badge: null, cls: null };
+  return { kind: summary.bestMove ? 'best' : 'miss', ply, badge: MOVE_BADGE[h.classification], cls: h.classification };
 }
 
 /**
@@ -345,12 +346,6 @@ function indexOfPly(plies: readonly ReviewPly[], ply: number, san: SAN): number 
 export function cardFileName(date: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `chess-huess-${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}.png`;
-}
-
-/** «18.12.2026». */
-export function cardDate(date: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(date.getDate())}.${p(date.getMonth() + 1)}.${date.getFullYear()}`;
 }
 
 /** «28-й ход» — подпись конца графика. */

@@ -222,13 +222,14 @@ function token(name: string, fallback: string): string {
 
 /** Кривая графика отдельной SVG-картинкой с цветами токенов (для PNG карточки). */
 export function graphImage(line: string): string {
-  const w = token('--eval-w', '#eadcb8');
-  const gold = token('--gold', '#e2bf6a');
+  const w = token('--eval-w', '#ffffff');
+  const ink = token('--fg', '#1f2638');
+  const mid = token('--fg-faint', '#677790');
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 100" preserveAspectRatio="none">` +
-    (line ? `<path d="${line}L1000,100L0,100Z" fill="${w}" fill-opacity="0.92"/>` : '') +
-    `<path d="M0,50H1000" stroke="rgba(160,130,80,0.55)" stroke-width="1.5" stroke-dasharray="6 6" vector-effect="non-scaling-stroke" fill="none"/>` +
-    (line ? `<path d="${line}" stroke="${gold}" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none"/>` : '') +
+    (line ? `<path d="${line}L1000,100L0,100Z" fill="${w}"/>` : '') +
+    `<path d="M0,50H1000" stroke="${mid}" stroke-width="2" stroke-dasharray="8 8" vector-effect="non-scaling-stroke" fill="none"/>` +
+    (line ? `<path d="${line}" stroke="${ink}" stroke-width="4" stroke-linejoin="round" vector-effect="non-scaling-stroke" fill="none"/>` : '') +
     `</svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
