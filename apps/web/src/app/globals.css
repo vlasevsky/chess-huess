@@ -2830,7 +2830,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 .del-list ul { margin: 4px 0 0; padding-left: 20px; color: var(--fg-muted); font-size: 15px; }
 .del-list p { margin: 0; font-size: 15px; }
 
-/* ════════ Левая вертикальная панель мета-игр (Бонус / Задачи / Инвентарь) ════════ */
+/* ════════ Левая вертикальная панель мета-игр (Подарок дня / Задача дня / Инвентарь) ════════ */
 .left-hud-nav {
   display: flex;
   flex-direction: column;
@@ -2838,12 +2838,12 @@ button.back { border: 0; background: none; cursor: pointer; }
 }
 .hud-icon-btn {
   position: relative;
-  width: 96px;
-  padding: 4px 4px 7px;
+  width: 96px; /* шире нельзя: на 1280×850 кнопка встаёт вплотную к доске */
+  padding: 4px 0 9px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 5px;
   border-radius: 22px;
   border: 2.5px solid #232B3D;
   background: #ffffff;
@@ -2862,7 +2862,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   box-shadow: 0 2px 0 rgba(31, 38, 56, 0.16);
 }
 .hud-icon-btn img { width: 78px; height: 78px; object-fit: contain; display: block; }
-.hud-icon-lbl { font-size: 13px; letter-spacing: 0.01em; }
+.hud-icon-lbl { font-size: 12.5px; white-space: nowrap; } /* «Подарок дня» в одну строку */
 .hud-dot {
   position: absolute;
   top: -4px;
