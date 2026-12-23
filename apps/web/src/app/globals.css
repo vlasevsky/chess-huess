@@ -631,6 +631,7 @@ button { cursor: pointer; }
   scrollbar-color: var(--gold-lo) transparent;
 }
 .panel-body > :not(.moves):not(.rv-duel) { flex: none; }
+.panel-notes { padding: 0 20px 16px; display: flex; flex-direction: column; gap: 10px; }
 .panel-foot { padding: 14px 20px 18px; border-top: 1px solid var(--gold-line-soft); display: flex; flex-direction: column; gap: 10px; }
 .h2 { margin: 0; font: 700 26px/1.1 var(--font-display); color: var(--fg); letter-spacing: 0.01em; }
 .lede { margin: 4px 0 0; color: var(--fg-muted); font-size: 15px; }
@@ -1317,6 +1318,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   .guest .avatar { width: 30px; height: 30px; }
   .panel-body { gap: 12px; padding: 14px 16px 16px; }
   .panel-foot { padding: 12px 16px 14px; gap: 8px; }
+  .panel-notes { padding: 0 16px 12px; gap: 8px; }
   .h2 { font-size: 23px; }
   .lede { display: none; }
   .modes { gap: 6px; }
@@ -1348,19 +1350,6 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   .modal-head { padding: 12px 12px 10px 24px; }
   .modal-head .h2 { font-size: 23px; }
   .toggle { padding: 9px 14px; }
-}
-
-/* ════════ Узкие экраны: панель под доской, страница прокручивается ════════ */
-@media (max-width: 860px) {
-  body { overflow: auto; }
-  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; height: auto; min-height: 100dvh; }
-  /* Доска во всю ширину, плашки сверху и снизу — сверх неё: иначе плашки сжимаются и строка взятых не читается (CHE-74). */
-  .stage { height: min(calc(100vw - 2 * var(--pad) + 2 * (var(--plate-h) + var(--plate-gap))), 78dvh); }
-  .panel { min-height: 60dvh; }
-  .banner { white-space: normal; max-width: calc(100vw - 32px); font-size: 14px; }
-  /* Узкая карточка: крестик в самый угол, чтобы не наезжал на причину итога. */
-  .result-x { top: 2px; right: 2px; width: 32px; height: 32px; }
-  .result-x svg { width: 18px; height: 18px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2925,7 +2914,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   .hud-icon-btn, .hud-album-btn { width: 40px; height: 40px; }
 }
 /* Две узкие колонки: счётчик мозгов стоит в углу над доской, плашка соперника начинается правее него (150px — счётчик с пятизначным балансом). */
-@media (min-width: 861px) and (max-width: 1200px), (min-width: 861px) and (max-aspect-ratio: 3/2) {
+@media (min-width: 861px) and (max-width: 1200px) and (orientation: landscape), (min-width: 861px) and (max-aspect-ratio: 3/2) {
   .plate-row.top { padding-left: max(0px, calc(150px - (100cqw - var(--board)) / 2)); }
 }
 /* Реакции не помещаются в строку с плашкой: складываются в два ряда. */
@@ -2933,36 +2922,6 @@ button.back { border: 0; background: none; cursor: pointer; }
   .react-bar-bottom { flex-wrap: wrap; width: 142px; }
   .react-bar-bottom .react-chip { padding: 4px 8px; }
 }
-/* Одна колонка: страница прокручивается, панель уезжает вместе с доской. */
-@media (max-width: 860px) {
-  .left-hud { position: absolute; }
-  /* Над плашкой соперника — своя строка под счётчик мозгов. */
-  .left-hud.has-plates { top: 10px; }
-  .app:has(> .left-hud.has-plates) { padding-top: 64px; }
-  /* Реакции — отдельной строкой под моей плашкой. Доска при этом не меняет размер. */
-  .stage:has(.react-bar-bottom) {
-    --react-row: 40px;
-    height: calc(min(100vw - 2 * var(--pad) + 2 * (var(--plate-h) + var(--plate-gap)), 78dvh) + var(--react-row));
-  }
-  .board-col:has(.react-bar-bottom) { grid-template-rows: var(--plate-h) var(--board) calc(var(--plate-h) + var(--react-row)); }
-  .plate-row.bottom:has(.react-bar-bottom) { display: grid; grid-template-columns: minmax(0, 1fr); align-content: space-between; row-gap: 0; }
-  .plate-row.bottom:has(.play-clock) { grid-template-columns: minmax(0, 1fr) auto; }
-  .react-bar-bottom { display: flex; grid-column: 1 / -1; }
-  .react-bar-bottom .react-chip { flex: 1; min-height: 32px; padding-inline: 4px; }
-  /* Телефон боком: доска маленькая, плашка с часами шире неё. */
-  .plate-row { width: max(100%, min(340px, 100cqw)); justify-self: center; }
-}
-/* Узкий телефон: шапка панели и плашка с часами не шире экрана. */
-@media (max-width: 380px) {
-  .panel-head { gap: 6px; padding-inline: 12px 8px; }
-  .panel-head .brand { font-size: 15px; gap: 4px; }
-  .head-actions { gap: 4px; }
-  .plate-row { gap: 6px; }
-  .plate { gap: 8px; padding-right: 8px; }
-}
-/* На 320px рядом с четырьмя кнопками остаётся только знак. Текст ссылки прочитает скринридер. */
-@media (max-width: 340px) { .panel-head .brand { font-size: 0; } }
-
 /* ════════ Общая мультяшная обёртка модалок (Дейли / Задачи / Инвентарь / Подтверждение) ════════ */
 .meta-modal {
   position: relative;

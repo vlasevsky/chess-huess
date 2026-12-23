@@ -52,6 +52,7 @@ export function ProfileScreen() {
 
   return (
     <AppShell
+      boardRole="decor"
       board={<GameBoard orientation="w" />}
       panelLabel="История и статистика"
       panel={

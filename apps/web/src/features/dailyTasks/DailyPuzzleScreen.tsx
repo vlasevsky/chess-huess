@@ -35,6 +35,7 @@ function ChooseScreen({ ready }: { ready: boolean }) {
   }, []);
   return (
     <AppShell
+      boardRole="decor"
       panelLabel="Ежедневная задача"
       board={<GameBoard orientation="w" />}
       panel={

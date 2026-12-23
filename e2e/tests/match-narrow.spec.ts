@@ -35,7 +35,7 @@ const problems = (page: Page) =>
     const box = (el: Element) => el.getBoundingClientRect();
     const overlap = (a: DOMRect, b: DOMRect) =>
       Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
-    const parts = [...document.querySelectorAll('.brain-pill, .plate-row > *, .board-box, .panel')];
+    const parts = [...document.querySelectorAll('.brain-pill, .plate-row > *, .board-box, .panel-body')];
     const found: string[] = [];
     parts.forEach((a, i) => {
       if (box(a).left < -0.5 || box(a).right > innerWidth + 0.5) found.push(`за краем: ${a.className}`);

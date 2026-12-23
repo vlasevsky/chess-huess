@@ -168,7 +168,11 @@ export function MoveList({
   const bCheck = useMoveCheck((s) => (s.gameId ? s.slots.b.result : null));
   useEffect(() => {
     const el = ref.current;
-    if (el && activePly == null) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    if (activePly == null) el.scrollTop = el.scrollHeight;
+    // На телефоне ходы идут одной строкой (responsive.css): последний или выбранный ход держим на виду.
+    const cur = el.querySelector<HTMLElement>('.cur');
+    if (cur) el.scrollLeft += cur.getBoundingClientRect().right - el.getBoundingClientRect().right + el.clientWidth / 3;
   }, [sans.length, activePly]);
   const rows: [string, string | undefined][] = [];
   for (let i = 0; i < sans.length; i += 2) rows.push([sans[i]!, sans[i + 1]]);

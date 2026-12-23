@@ -1,8 +1,9 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Nunito, Rubik } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { FriendsHost } from '@/components/friends/FriendsHost';
 import './globals.css';
+import '../styles/responsive.css';
 
 // Округлые живые шрифты с кириллицей (как на референсе).
 const display = Rubik({
@@ -37,6 +38,9 @@ export const metadata: Metadata = {
     description: 'Шахматы без лишнего шума: с другом по ссылке, против ИИ или вдвоём.',
   },
 };
+
+/** Рисуем и под вырезом телефона: отступы от него — `--safe-*` в responsive.css. */
+export const viewport: Viewport = { viewportFit: 'cover', themeColor: '#eef6fb' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

@@ -142,6 +142,7 @@ export function HomeScreen() {
   if (search) {
     return (
       <AppShell
+        boardRole="decor"
         board={<GameBoard orientation={orientation} />}
         panelLabel="Поиск соперника"
         panel={<SearchPanel search={search} />}
@@ -151,6 +152,7 @@ export function HomeScreen() {
 
   return (
     <AppShell
+      boardRole="preview"
       board={<GameBoard orientation={orientation} />}
       panelLabel="Новая партия"
       panel={
@@ -281,6 +283,8 @@ export function HomeScreen() {
                       ? 'Попробовать ещё раз'
                       : 'Создать ссылку'}
             </button>
+          </PanelFoot>
+          <div className="panel-notes">
             {session.status !== 'account' && !(mode === 'rated' && session.status === 'expired') && (
               <p className="foot-note">
                 <button type="button" className="link-btn" onClick={() => useAccountDialog.getState().openAuth('login')}>
@@ -293,7 +297,7 @@ export function HomeScreen() {
               <Link href="/privacy">Конфиденциальность</Link>
               <Link href="/terms">Условия</Link>
             </p>
-          </PanelFoot>
+          </div>
           {confirmOverwrite && saved[0] && (
             <ConfirmDialog
               title="Начать новую партию?"
