@@ -3706,12 +3706,13 @@ button.back { border: 0; background: none; cursor: pointer; }
     --side: calc(100dvh - 2 * var(--pad) - 2 * (var(--plate-h) + var(--plate-gap)));
     --field: calc((100vw - 3 * var(--pad) - var(--panel-w) - var(--side)) / 2 + var(--pad));
     position: absolute;
-    top: calc(var(--plate-h) + var(--plate-gap));
+    /* Верх блока вровень с верхом панели: минус её рамка (браузер округляет 2.5px, поэтому считаем из высоты). */
+    top: calc((100% - 100dvh + 2 * var(--pad)) / 2);
     right: calc(100% + (var(--field) - var(--quests-w)) / 2);
     --quests-w: min(var(--field) - 20px, 344px);
     width: var(--quests-w);
   }
-  .quests-box { max-height: calc(100dvh - 2 * var(--pad) - var(--plate-h) - var(--plate-gap)); overflow-y: auto; scrollbar-width: none; border-width: 2.5px; border-radius: var(--radius-l); box-shadow: var(--shadow-panel); }
+  .quests-box { max-height: calc(100dvh - 2 * var(--pad)); overflow-y: auto; scrollbar-width: none; border-width: 2.5px; border-radius: var(--radius-l); box-shadow: var(--shadow-panel); }
   .quests-list { display: grid; }
   .quests-toggle { display: none; }
   .quests-head { gap: 10px; padding: 12px 14px; }
