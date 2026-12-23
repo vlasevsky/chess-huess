@@ -100,7 +100,9 @@ test('живого соперника нет: приходит ИИ-игрок, 
   // «Новая партия» сразу ищет соперника с тем же временем.
   await page.getByRole('button', { name: 'Новая партия' }).click();
   await expect(page.getByTestId('search')).toBeVisible();
-  await expect(page.getByText(/^5\+0 · ваш рейтинг 1[01]\d\d\?$/)).toBeVisible();
+  await expect(page.getByText('Рейтинговая игра · 5+0')).toBeVisible();
+  await expect(page.getByTestId('search')).toContainText(/1[01]\d\d\?/);
+  await expect(page.getByTestId('search-time')).toContainText(/^\d:\d\d$/);
   await page.getByRole('button', { name: 'Отменить поиск' }).click();
   await expect(page.getByRole('button', { name: 'Найти соперника' })).toBeVisible();
 });

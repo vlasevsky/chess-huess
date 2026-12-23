@@ -23,8 +23,7 @@ import { DEFAULT_HOME, useHome, type HomeMode } from './homeStore';
 import { ColorPicker, LevelPicker, TimePicker } from './pickers';
 import { clearSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot, subscribeSavedGames } from './savedGame';
 
-const RATED = { id: 'rated', icon: <TrophyIcon />, title: 'Рейтинговая игра', desc: 'Соперник вашего уровня' } as const;
-const MODES: { id: HomeMode; icon: React.ReactNode; title: string; desc: string }[] = [
+const MODES: { id: HomeMode; icon: React.ReactNode; title: string; desc: React.ReactNode }[] = [
   { id: 'ai', icon: <OrbIcon />, title: 'Против ИИ', desc: '5 уровней сложности' },
   { id: 'friend', icon: <LinkIcon />, title: 'С другом по ссылке', desc: 'Партия по ссылке-приглашению' },
 ];
@@ -65,7 +64,20 @@ export function HomeScreen() {
   const searchError = useRated((s) => s.error);
   const interrupted = useRated((s) => s.interrupted);
   const account = session.status === 'account' ? session.profile : null;
-  const modes = rated ? [RATED, ...MODES] : MODES;
+  const ratedMode = {
+    id: 'rated' as const,
+    icon: <TrophyIcon />,
+    title: 'Рейтинговая игра',
+    // Своего рейтинга нет у гостя и пока сессия не прочитана.
+    desc: account ? (
+      <>
+        Ваш рейтинг: <b className="rating-num" data-testid="my-rating">{ratingText(account)}</b>
+      </>
+    ) : (
+      'Соперник вашего уровня'
+    ),
+  };
+  const modes = rated ? [ratedMode, ...MODES] : MODES;
   const mode: HomeMode = home.mode === 'friend' || (home.mode === 'rated' && rated) ? home.mode : 'ai';
   const ratedPreset = RATED_PRESETS.find((p) => p.id === home.ratedPreset) ?? RATED_PRESETS.find((p) => p.id === DEFAULT_HOME.ratedPreset)!;
 
@@ -209,9 +221,6 @@ export function HomeScreen() {
                   onChange={(id) => home.set({ ratedPreset: id })}
                   disabled={searchBusy}
                 />
-                <p className="hint-text">
-                  Ваш рейтинг: <b data-testid="my-rating">{ratingText(account)}</b>
-                </p>
                 {(searchError || interrupted) && (
                   <div className="notice" role="alert">
                     <AlertIcon />

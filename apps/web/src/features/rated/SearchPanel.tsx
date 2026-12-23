@@ -3,16 +3,16 @@
 import { timeControlLabel, type MatchSearch } from '@chess/contract';
 import { useEffect, useRef } from 'react';
 import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
-import { HourglassIcon } from '@/components/ui/icons';
+import { TrophyIcon } from '@/components/ui/icons';
 import { useSession } from '@/features/account/useSession';
 import { useRated } from './ratedStore';
-import { ratingText } from './rating';
+import { ratingText, searchRange } from './rating';
 import { formatElapsed, useSearchTime } from './useSearchTime';
 
 /** «Идёт поиск» на главной вместо настроек (docs/design/rated.md). */
 export function SearchPanel({ search }: { search: MatchSearch }) {
   const elapsed = useSearchTime(search);
-  const session = useSession();
+  const { profile } = useSession();
   const offline = useRated((s) => s.offline);
   const busy = useRated((s) => s.busy);
   const error = useRated((s) => s.error);
@@ -26,27 +26,28 @@ export function SearchPanel({ search }: { search: MatchSearch }) {
       <PanelBody>
         <div>
           <h1 className="h2" ref={title} tabIndex={-1}>
-            Рейтинговая игра
+            Поиск соперника
           </h1>
-          <p className="lede">
-            {timeControlLabel(search.timeControl)}
-            {session.profile && ` · ваш рейтинг ${ratingText(session.profile)}`}
-          </p>
+          <p className="lede search-mode">Рейтинговая игра · {timeControlLabel(search.timeControl)}</p>
         </div>
-        <div className="wait" data-testid="search">
-          <span className="glass" aria-hidden>
-            <HourglassIcon size={22} />
+        <div className="search-card" data-testid="search">
+          <span className="medal" aria-hidden>
+            <TrophyIcon size={44} />
           </span>
-          <div>
-            <b>
-              Идёт поиск <Elapsed ms={elapsed} />
-            </b>
-            <p>
-              {offline
-                ? 'Соединение потеряно, переподключаемся…'
-                : 'Ищем соперника с близким рейтингом. Если никого нет, сыграете с ИИ-игроком клуба.'}
+          {profile && (
+            <p className="search-rating">
+              <span className="visually-hidden">Ваш рейтинг: </span>
+              {ratingText(profile)}
             </p>
-          </div>
+          )}
+          <p className="search-range">
+            {offline
+              ? 'Соединение потеряно, переподключаемся…'
+              : profile
+                ? <>Ищем соперника <b>{searchRange(profile.rating, elapsed)}</b></>
+                : 'Ищем соперника вашего уровня'}
+          </p>
+          <p className="hint-text">Если никого нет, сыграете с ИИ-игроком клуба.</p>
         </div>
         <span className="visually-hidden" role="status">
           {offline ? 'Соединение потеряно, переподключаемся' : 'Идёт поиск соперника'}
@@ -58,7 +59,10 @@ export function SearchPanel({ search }: { search: MatchSearch }) {
         )}
       </PanelBody>
       <PanelFoot>
-        <button type="button" className="btn ghost block" disabled={busy} onClick={() => void useRated.getState().cancel()}>
+        <p className="search-time" data-testid="search-time">
+          <Elapsed ms={elapsed} />
+        </p>
+        <button type="button" className="btn block" disabled={busy} onClick={() => void useRated.getState().cancel()}>
           Отменить поиск
         </button>
       </PanelFoot>
