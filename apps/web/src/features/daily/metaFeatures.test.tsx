@@ -78,8 +78,8 @@ describe('Мета-фичи: Дейли-бонус, Задачи дня, Инв�
     expect(art(3)).toBe(art(4));
   });
 
-  it('цены и награды CHE-179', () => {
-    expect(DAILY_REWARDS.map((r) => r.brains)).toEqual([5, 5, 10, 10, 15, 15, 40]);
+  it('цены и награды CHE-179, CHE-215 (день 6 — 20)', () => {
+    expect(DAILY_REWARDS.map((r) => r.brains)).toEqual([5, 5, 10, 10, 15, 20, 40]);
     for (const r of DAILY_REWARDS) expect(r.label).toBe(`+${r.brains} МОЗГОВ`);
     expect(TASK_DIFFICULTIES.map((d) => d.reward)).toEqual([5, 10, 20]);
     expect(BRAIN_PACKS.map((p) => [p.amount, p.priceLabel, p.badge])).toEqual([
