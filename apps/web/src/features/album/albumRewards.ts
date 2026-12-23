@@ -13,6 +13,10 @@ export interface AlbumReward {
   title: string;
   /** Подсказка на отметке прогресса. */
   tip: string;
+  /** Подпись под отметкой: что это за награда, одним-двумя словами. */
+  label: string;
+  /** Значок отметки: крупный рисунок, понятный в 44–52 px (CHE-211). `image` — превью для окна награды. */
+  icon: string;
   image: string;
   brains?: number;
   skin?: { category: SkinCategory; id: string };
@@ -23,13 +27,15 @@ export const FULL_ALBUM = 20;
 
 /** Награды за сбор альбома (CHE-206). Число монстров у скинов совпадает с `albumMonsters` в каталоге Инвентаря. */
 export const ALBUM_REWARDS: readonly AlbumReward[] = [
-  { count: 5, title: '+50 Мозгов', tip: '+50 Мозгов', image: '/assets/theme/monsters/brain-medium.png', brains: 50 },
-  { count: 10, title: 'Доска «Наклейки»', tip: 'доска «Наклейки»', image: '/assets/skins/board-stickers.png', skin: { category: 'board', id: 'stickers' } },
-  { count: 15, title: 'Фон «Альбом»', tip: 'фон «Альбом»', image: '/assets/skins/bg-album.png', skin: { category: 'background', id: 'album' } },
+  { count: 5, title: '+50 Мозгов', tip: '+50 Мозгов', label: '50 мозгов', icon: '/assets/theme/album/reward-brains.webp', image: '/assets/theme/monsters/brain-medium.png', brains: 50 },
+  { count: 10, title: 'Доска «Наклейки»', tip: 'доска «Наклейки»', label: 'Доска', icon: '/assets/theme/album/reward-board.webp', image: '/assets/skins/board-stickers.png', skin: { category: 'board', id: 'stickers' } },
+  { count: 15, title: 'Фон «Альбом»', tip: 'фон «Альбом»', label: 'Фон', icon: '/assets/theme/album/reward-background.webp', image: '/assets/skins/bg-album.png', skin: { category: 'background', id: 'album' } },
   {
     count: FULL_ALBUM,
     title: 'Фигуры «Монстры альбома»',
     tip: 'фигуры «Монстры альбома» и значок «Полный альбом»',
+    label: 'Фигуры',
+    icon: '/assets/theme/album/reward-pieces.webp',
     image: '/assets/skins/pieces-album.png',
     skin: { category: 'pieces', id: 'album' },
   },

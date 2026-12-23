@@ -3331,7 +3331,8 @@ button.back { border: 0; background: none; cursor: pointer; }
 
 /* ════════ Альбом монстров, макет CHE-171 ════════ */
 .modal.album-modal {
-  --disc: min(118px, calc((100dvh - 536px) / 4));
+  --disc: min(118px, calc((100dvh - 567px) / 4));
+  --mark: 52px; /* отметка награды на полосе */
   width: min(920px, calc(100vw - 32px));
   margin-top: 0;
   padding: 12px 56px 14px;
@@ -3359,18 +3360,22 @@ button.back { border: 0; background: none; cursor: pointer; }
 .album-head img { display: block; width: 100%; height: auto; }
 .album-head svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .album-head text { font: 800 31px/1 var(--font-ui); fill: #4A2F12; }
-.album-goal { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 14px; width: min(560px, 100%); margin: 4px auto 14px; padding-right: 18px; }
+.album-goal { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 14px; width: min(640px, 100%); height: var(--mark); margin: 2px auto 36px; padding-right: 26px; }
 .album-goal > b { flex: none; font: 800 13px/1 var(--font-ui); color: #4A2F12; }
 .album-track { position: relative; flex: 1; }
 .album-progress { height: 14px; overflow: hidden; border: 2px solid #B9A98C; border-radius: 999px; background: #EFE7D6; }
 .album-progress i { display: block; height: 100%; background: linear-gradient(180deg, #FFDB70 0%, #F2B632 100%); }
-/* Отметки наград на 25/50/75/100% (CHE-206): получена — яркая с галочкой, впереди — бледная. */
-.album-mark { position: absolute; top: 50%; width: 32px; height: 32px; padding: 0; transform: translate(-50%, -50%); border: 2px solid #B9A98C; border-radius: 50%; background: #FFFBF0; }
-.album-mark img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; filter: grayscale(0.4); opacity: 0.6; }
-.album-mark.got { border-color: #D9920F; background: #FFF1C2; }
-.album-mark.got img { filter: none; opacity: 1; }
-.album-mark i { position: absolute; right: -6px; bottom: -5px; display: grid; place-items: center; width: 17px; height: 17px; border: 2px solid #FFFBF0; border-radius: 50%; background: #1E9E4A; color: #ffffff; font: 900 10px/1 var(--font-ui); }
-.album-mark span { position: absolute; top: calc(100% + 8px); left: 50%; width: max-content; max-width: 210px; padding: 7px 11px; transform: translateX(-50%); border-radius: 10px; background: #3A2410; color: #FFF6DA; font: 700 13px/1.3 var(--font-ui); text-wrap: balance; visibility: hidden; opacity: 0; transition: opacity var(--t-fast); pointer-events: none; }
+/* Отметки наград на 25/50/75/100% (CHE-206, CHE-211): рисунок всегда в полную силу, состояние — кольцом и плашкой, как у карточек.
+   Впереди — пунктир и порог, получена — золотое кольцо и зелёная плашка с галочкой. */
+.album-mark { position: absolute; top: 50%; width: var(--mark); height: var(--mark); padding: 0; transform: translate(-50%, -50%); border: 2px dashed #A08A6C; border-radius: 50%; background: #FFFBF0; color: #4A2F12; }
+.album-mark img { display: block; width: 100%; height: 100%; border: 2px solid #FFFBF0; border-radius: 50%; }
+.album-mark.got { border: 2px solid #D9920F; box-shadow: 0 0 0 1.5px #D9920F; }
+.album-mark em { position: absolute; left: 50%; bottom: -11px; display: flex; align-items: center; gap: 3px; padding: 1px 7px; transform: translateX(-50%); border: 1.5px solid #FFFBF0; border-radius: 999px; background: #7A6547; color: #ffffff; font: 800 12px/1.1 var(--font-ui); }
+.album-mark em svg { width: 10px; height: 10px; }
+.album-mark i { font-style: normal; }
+.album-mark.got em { background: #15803D; }
+.album-mark b { position: absolute; top: calc(100% + 13px); left: 50%; transform: translateX(-50%); font: 800 13px/1 var(--font-ui); white-space: nowrap; }
+.album-mark span { position: absolute; z-index: 1; top: calc(100% + 31px); left: 50%; width: max-content; max-width: 210px; padding: 7px 11px; transform: translateX(-50%); border-radius: 10px; background: #3A2410; color: #FFF6DA; font: 700 13px/1.3 var(--font-ui); text-wrap: balance; visibility: hidden; opacity: 0; transition: opacity var(--t-fast); pointer-events: none; }
 .album-mark:is(:hover, :focus-visible, :focus) span { visibility: visible; opacity: 1; }
 .album-modal > .album-grid { flex-shrink: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #D9C49C transparent; }
 .album-grid { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 10px; margin: 0; padding: 0 0 4px; list-style: none; }
@@ -3385,7 +3390,9 @@ button.back { border: 0; background: none; cursor: pointer; }
 .album-how { margin-top: 2px; font: 700 12px/1.2 var(--font-ui); color: #6B5433; text-align: center; text-wrap: balance; }
 .album-hint { position: relative; margin: 8px 0 0; font: 700 13px/1.3 var(--font-ui); color: #6B5433; }
 @media (max-height: 820px) {
-  .modal.album-modal { --disc: max(60px, calc((100dvh - 466px) / 4)); }
+  .modal.album-modal { --disc: max(60px, calc((100dvh - 480px) / 4)); --mark: 46px; }
+  .album-head { width: min(500px, 100%, calc((100dvh - 250px) * 0.77)); }
+  .album-goal { margin-bottom: 32px; }
   .album-grid { row-gap: 4px; }
   .album-card b { margin-top: 3px; font-size: 14px; }
   .album-stars { font-size: 12px; }
@@ -3520,12 +3527,15 @@ button.back { border: 0; background: none; cursor: pointer; }
   .mpick-face .avatar { width: 84px; height: 84px; }
   .mpick-now b { align-self: end; margin: 0; }
   .mpick-now .album-stars { align-self: start; }
-  .modal.album-modal { --disc: min(100%, 92px); padding: 14px 18px 16px; }
+  .modal.album-modal { --disc: min(100%, 92px); --mark: 48px; padding: 14px 18px 16px; }
   .album-rings { display: none; }
   .album-modal .meta-close { top: -8px; right: -8px; }
   .album-head { width: 100%; max-width: 420px; }
-  .album-goal { gap: 10px; padding-right: 16px; }
-  .album-goal > b { font-size: 12px; }
+  /* Полоса во всю ширину, процент — под её пустым началом: до первой награды 25%. */
+  .album-goal { margin-bottom: 34px; padding: 0 24px 0 4px; }
+  .album-goal > b { position: absolute; left: 6px; top: calc(50% + 14px); }
+  .album-goal > b span { display: none; }
+  .album-mark b { font-size: 12px; }
   .album-mark:last-child span { left: auto; right: -14px; transform: none; }
   .album-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 6px; }
   .album-card b { font-size: 13px; }
