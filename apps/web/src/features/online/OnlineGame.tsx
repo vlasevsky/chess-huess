@@ -485,11 +485,18 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
   const player = (c: Color): PlayerInfo | null => (c === 'w' ? game.white : game.black);
   const turn: Color = moves.length % 2 === 0 ? 'w' : 'b';
   const over = phase === 'over';
-  // Ушастик (CHE-204): партия с другом по ссылке сыграна до конца, оба сделали хотя бы ход.
-  const playedWithFriend = over && color !== null && game.status === 'finished' && !game.rated && moves.length >= 2;
+  // Партия сыграна до конца, оба сделали хотя бы ход.
+  const played = over && color !== null && game.status === 'finished' && moves.length >= 2;
+  // Ушастик (CHE-204): партия с другом по ссылке.
+  const playedWithFriend = played && !game.rated;
   useEffect(() => {
     if (playedWithFriend) useOnlineStore.getState().playedWithFriend();
   }, [playedWithFriend]);
+  // Ход, закончивший партию, приходит без `finishedAt`: ждём полную партию.
+  const finishedAt = played ? game.finishedAt : null;
+  useEffect(() => {
+    if (finishedAt) useOnlineStore.getState().countForQuests();
+  }, [finishedAt]);
   // Game Review (CHE-45): каждый игрок считает разбор у себя (контракт §5, «Детерминизм разбора»).
   useReviewGame(over && game.status === 'finished', moves.map((m) => m.uci), game.result, game.endReason, game.initialFen);
   useReviewScene();

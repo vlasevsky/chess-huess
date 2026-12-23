@@ -25,6 +25,7 @@ vi.mock('./socket', () => ({
 
 import { setReviewAnalyzer } from '@/features/review/reviewStore';
 import { useAlbumStore } from '@/features/album/albumStore';
+import { useQuestsStore } from '@/features/dailyQuests/questsStore';
 import { api } from './api';
 import { OnlineGame } from './OnlineGame';
 
@@ -91,6 +92,23 @@ describe('Ушастик за партию с другом (CHE-204)', () => {
   ])('%s партия не считается', async (_, g, moves) => {
     await open(g, moves);
     expect(useAlbumStore.getState().owned).toEqual([1]);
+  });
+});
+
+describe('ежедневные задачи (CHE-213)', () => {
+  beforeEach(() => useQuestsStore.setState({ date: null, done: [], claimed: [] }));
+  const finishedAt = NOW;
+
+  it.each([
+    ['победа над другом', game({ finishedAt }), MOVES, ['win', 'friend']],
+    ['поражение от друга', game({ finishedAt, result: '0-1' }), MOVES, ['friend']],
+    ['рейтинговая победа', game({ finishedAt, rated: true }), MOVES, ['win']],
+    ['партия без ходов', game({ finishedAt }), [], []],
+    ['отменённая партия', game({ finishedAt, status: 'aborted' }), MOVES, []],
+    ['вчерашняя партия, открытая снова', game({ finishedAt: new Date(Date.now() - 86_400_000).toISOString() }), MOVES, []],
+  ])('%s', async (_, g, moves, done) => {
+    await open(g, moves);
+    expect(useQuestsStore.getState().done).toEqual(done);
   });
 });
 
