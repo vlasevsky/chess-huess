@@ -19,7 +19,7 @@ let autoOpenedDailyForDate: string | null = null;
 /**
  * Левая вертикальная панель мета-игр:
  * - Счётчик Мозгов (всегда виден, открывает магазин);
- * - Когда не идёт партия (`!playing`, в том числе на итоге и разборе): вертикально под ним 3 кнопки — Ежедневный бонус, Ежедневные задачи, Инвентарь;
+ * - Когда не идёт партия (`!playing`, в том числе на итоге и разборе): вертикально под ним 3 кнопки — Подарок дня, Задача дня, Инвентарь;
  *   Альбом монстров — табличкой в левом нижнем углу, на узком экране четвёртой иконкой в том же ряду.
  * - При первом входе за день автоматически открывает Ежедневный бонус (в реальном браузере, не мешая автотестам);
  *   `hasPlates` (плашки игроков: итог, разбор, приглашение) — сам не открывается, на узком экране кнопки скрыты.
@@ -68,30 +68,30 @@ export function LeftHud({ playing = false, hasPlates = false }: { playing?: bool
       <div className={`left-hud${hasPlates ? ' has-plates' : ''}`}>
         <BrainCounter />
         {!playing && (
-          <nav className="left-hud-nav" aria-label="Бонусы, задачи, инвентарь и альбом">
+          <nav className="left-hud-nav" aria-label="Подарок дня, задача дня, инвентарь и альбом">
             <button
               type="button"
               className="hud-icon-btn"
-              title="Ежедневный бонус"
-              aria-label="Ежедневный бонус"
+              title="Подарок дня"
+              aria-label="Подарок дня"
               data-testid="hud-daily-btn"
               onClick={() => setDailyOpen(true)}
             >
               <img src="/assets/theme/monsters/icon-daily.png?v=3" alt="" width={78} height={78} draggable={false} />
-              <span className="hud-icon-lbl">Бонус</span>
+              <span className="hud-icon-lbl">Подарок дня</span>
               {bonusAvailable && <span className="hud-dot" aria-label="Доступна награда" />}
             </button>
 
             <button
               type="button"
               className="hud-icon-btn"
-              title="Ежедневная задача"
-              aria-label="Ежедневная задача"
+              title="Задача дня"
+              aria-label="Задача дня"
               data-testid="hud-tasks-btn"
               onClick={() => setTasksOpen(true)}
             >
-              <img src="/assets/theme/monsters/icon-tasks.png?v=3" alt="" width={78} height={78} draggable={false} />
-              <span className="hud-icon-lbl">Задачи</span>
+              <img src="/assets/theme/monsters/icon-task-day.webp" alt="" width={78} height={78} draggable={false} />
+              <span className="hud-icon-lbl">Задача дня</span>
               {taskAvailable && <span className="hud-dot" aria-label="Доступна задача" />}
             </button>
 
