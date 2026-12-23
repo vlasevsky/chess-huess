@@ -18,7 +18,7 @@ export interface DailyReward {
 export const DAILY_REWARDS: readonly DailyReward[] = [
   { day: 1, brains: 5, label: '+5 МОЗГОВ', image: '/assets/theme/daily/brain-1.webp' },
   { day: 2, brains: 5, label: '+5 МОЗГОВ', image: '/assets/theme/daily/brain-one.webp' },
-  { day: 3, brains: 10, label: '+10 МОЗГОВ', image: '/assets/theme/daily/brain-2.webp' },
+  { day: 3, brains: 10, label: '+10 МОЗГОВ', image: '/assets/theme/daily/brain-4.webp' },
   { day: 4, brains: 10, label: '+10 МОЗГОВ', image: '/assets/theme/daily/brain-4.webp' },
   { day: 5, brains: 15, label: '+15 МОЗГОВ', image: '/assets/theme/daily/brain-5.webp' },
   { day: 6, brains: 15, label: '+15 МОЗГОВ', image: '/assets/theme/daily/brain-6.webp' },
