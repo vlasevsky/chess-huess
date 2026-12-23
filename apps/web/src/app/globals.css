@@ -614,7 +614,7 @@ button { cursor: pointer; }
   background: var(--surface-sunk);
   transition: background-color var(--t-fast), border-color var(--t-fast), transform var(--t-fast) var(--ease-out);
 }
-.guest:hover { background: var(--surface-3); border-color: var(--gold-line); }
+@media (hover: hover) { .guest:hover { background: var(--surface-3); border-color: var(--gold-line); } }
 .guest:active { transform: scale(0.97); }
 .guest .avatar { width: 34px; height: 34px; flex: none; }
 .guest-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: 15px; }
@@ -652,10 +652,10 @@ fieldset.group > legend.label { margin-bottom: 8px; }
   font-size: 15px;
   text-decoration: none;
 }
-.back:hover { color: var(--fg); background: rgba(244, 232, 204, 0.06); }
+@media (hover: hover) { .back:hover { color: var(--fg); background: rgba(244, 232, 204, 0.06); } }
 .foot-note { margin: 0; text-align: center; font-size: 14px; color: var(--fg-faint); }
 .foot-note a { color: var(--fg-muted); text-underline-offset: 3px; }
-.foot-note a:hover { color: var(--fg); }
+@media (hover: hover) { .foot-note a:hover { color: var(--fg); } }
 
 /* Радио внутри подписей: сам input невидим, выбор — классом .on, фокус — кольцом на подписи. */
 .level input, .segment input, .chip input { position: absolute; opacity: 0; pointer-events: none; }
@@ -679,7 +679,7 @@ fieldset.group > legend.label { margin-bottom: 8px; }
   background: var(--surface-2);
   transition: background-color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-base) var(--ease-out), transform var(--t-fast) var(--ease-out);
 }
-.mode:hover { background: var(--surface-3); border-color: var(--gold-line); }
+@media (hover: hover) { .mode:hover { background: var(--surface-3); border-color: var(--gold-line); } }
 .mode:active { transform: scale(0.99); }
 .mode[aria-checked='true'] {
   border-color: var(--gold);
@@ -725,7 +725,7 @@ fieldset.group > legend.label { margin-bottom: 8px; }
   white-space: nowrap;
   transition: background-color var(--t-fast), border-color var(--t-fast), color var(--t-fast);
 }
-.level:hover { border-color: var(--gold-line); color: var(--fg); }
+@media (hover: hover) { .level:hover { border-color: var(--gold-line); color: var(--fg); } }
 .level .pips { display: flex; gap: 2px; }
 .level .pips i { width: 5px; height: 5px; border-radius: 50%; background: rgba(244, 232, 204, 0.2); }
 .level .pips i.on { background: var(--gold); }
@@ -757,7 +757,7 @@ fieldset.group > legend.label { margin-bottom: 8px; }
   cursor: pointer;
   transition: background-color var(--t-fast), color var(--t-fast);
 }
-.segment label:hover { color: var(--fg); background: rgba(244, 232, 204, 0.05); }
+@media (hover: hover) { .segment label:hover { color: var(--fg); background: rgba(244, 232, 204, 0.05); } }
 .segment label.on { color: var(--fg); font-weight: 700; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--gold-line), 0 2px 6px rgba(0, 0, 0, 0.35); }
 .segment img { width: 24px; height: 24px; }
 .rnd { width: 22px; height: 22px; display: inline-grid; grid-template-columns: 1fr 1fr; border-radius: 50%; overflow: hidden; border: 2px solid #232B3D; }
@@ -815,7 +815,7 @@ fieldset.group > legend.label { margin-bottom: 8px; }
   cursor: pointer;
   transition: background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast);
 }
-.chip:hover { color: var(--fg); border-color: var(--gold-line); }
+@media (hover: hover) { .chip:hover { color: var(--fg); border-color: var(--gold-line); } }
 .chip.on { color: var(--fg-on-gold); font-weight: 700; background: linear-gradient(#f6dc94, #d9b45c); border-color: var(--gold-hi); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
 fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment label { cursor: default; opacity: 0.7; }
 
@@ -837,7 +837,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   box-shadow: inset 0 1px 0 rgba(255, 228, 160, 0.14), inset 0 -2px 0 rgba(0, 0, 0, 0.3), var(--shadow-btn);
   transition: transform var(--t-fast) var(--ease-out), border-color var(--t-fast), filter var(--t-fast), background-color var(--t-fast);
 }
-.btn:hover:not(:disabled) { border-color: var(--gold); filter: brightness(1.12); }
+@media (hover: hover) { .btn:hover:not(:disabled) { border-color: var(--gold); filter: brightness(1.12); } }
 .btn:active:not(:disabled) { transform: translateY(1px) scale(0.985); }
 .btn:disabled { cursor: not-allowed; filter: saturate(0.4) brightness(0.8); opacity: 0.7; transform: none; }
 .btn.primary {
@@ -850,7 +850,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -3px 0 rgba(110, 72, 18, 0.45), 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 22px rgba(226, 191, 106, 0.22);
   text-shadow: 0 1px 0 rgba(255, 240, 200, 0.6);
 }
-.btn.primary:hover:not(:disabled) { filter: brightness(1.06); }
+@media (hover: hover) { .btn.primary:hover:not(:disabled) { filter: brightness(1.06); } }
 .btn.gold {
   color: var(--fg-on-gold);
   background: linear-gradient(180deg, #f8e1a0, #d6ac55);
@@ -862,7 +862,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .btn.danger.armed { color: #fff; background: linear-gradient(180deg, #b23c28, #8a2a1a); border-color: #ff9a80; }
 .btn.confirming:not(.danger) { border-color: var(--gold); background: linear-gradient(180deg, #6a4f2a, #4a3620); }
 .btn.ghost { background: transparent; box-shadow: none; border-color: rgba(226, 191, 106, 0.22); color: var(--fg-muted); }
-.btn.ghost:hover:not(:disabled) { color: var(--fg); }
+@media (hover: hover) { .btn.ghost:hover:not(:disabled) { color: var(--fg); } }
 .btn.icon { min-width: 42px; padding: 0; }
 .btn.block { width: 100%; }
 .btn svg { flex: none; }
@@ -958,7 +958,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   color: var(--fg);
 }
 .moves .m-btn { background: transparent; text-align: left; cursor: pointer; }
-.moves .m-btn:hover { background: rgba(244, 232, 204, 0.08); }
+@media (hover: hover) { .moves .m-btn:hover { background: rgba(244, 232, 204, 0.08); } }
 .moves .m.cur {
   color: var(--color-text-primary);
   font-weight: 700;
@@ -983,7 +983,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-gold-hover) 24%, transparent), 0 0 16px color-mix(in srgb, var(--color-gold-primary) 22%, transparent), var(--shadow-btn);
   transition: filter var(--t-fast) var(--ease-out), transform var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out);
 }
-.review:hover:not([disabled]) { filter: brightness(1.1); border-color: var(--color-gold-hover); }
+@media (hover: hover) { .review:hover:not([disabled]) { filter: brightness(1.1); border-color: var(--color-gold-hover); } }
 .review:active:not([disabled]) { transform: scale(0.98); }
 .review .lbl { display: flex; align-items: center; gap: 10px; font: 700 18px/1.1 var(--font-ui); }
 .review .lbl svg { color: var(--color-gold-primary); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-gold-primary) 55%, transparent)); }
@@ -1064,7 +1064,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   color: var(--danger);
   transition: background-color var(--t-fast), border-color var(--t-fast), transform var(--t-fast) var(--ease-out);
 }
-.result-x:hover { background: var(--danger-bg); border-color: var(--danger); }
+@media (hover: hover) { .result-x:hover { background: var(--danger-bg); border-color: var(--danger); } }
 .result-x:active { transform: scale(0.94); }
 @keyframes result-in { from { transform: translateY(4%) scale(0.96); opacity: 0; } }
 .ribbon { position: relative; width: 118%; margin-top: -15%; aspect-ratio: 1024 / 213; display: grid; place-items: center; }
@@ -1205,7 +1205,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 @keyframes modal-in { from { transform: translateY(8px) scale(0.98); opacity: 0; } }
 .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 16px 14px 24px; border-bottom: 1px solid var(--gold-line-soft); }
 .x { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--fg-muted); transition: color var(--t-fast), background-color var(--t-fast); }
-.x:hover { color: var(--fg); border-color: var(--gold-line-soft); background: rgba(244, 232, 204, 0.06); }
+@media (hover: hover) { .x:hover { color: var(--fg); border-color: var(--gold-line-soft); background: rgba(244, 232, 204, 0.06); } }
 .modal-body {
   display: flex;
   flex-direction: column;
@@ -1291,7 +1291,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .page { position: relative; display: flex; flex-direction: column; height: 100dvh; background: var(--bg); }
 .page-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; border-bottom: 1px solid var(--gold-line-soft); }
 .quiet-link { font-size: 15px; color: var(--fg-muted); text-decoration: none; border-radius: 4px; transition: color var(--t-fast); }
-.quiet-link:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) { .quiet-link:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; } }
 .about { flex: 1; overflow-y: auto; width: min(680px, 100%); margin: 0 auto; padding: 40px 24px; line-height: 1.55; }
 .about h2 { margin: 0 0 8px; font: 700 28px/1.1 var(--font-display); color: var(--gold); }
 .about p { margin: 8px 0; color: var(--fg-muted); }
@@ -1302,10 +1302,10 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .legal h2 { margin: 28px 0 8px; font-size: 20px; color: var(--fg); }
 .legal ul { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; color: var(--fg-muted); }
 .legal a { color: var(--gold); text-underline-offset: 3px; overflow-wrap: anywhere; }
-.legal a:hover { color: var(--gold-hi); }
+@media (hover: hover) { .legal a:hover { color: var(--gold-hi); } }
 .about-links { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .about-links a { color: var(--gold); text-underline-offset: 3px; }
-.about-links a:hover { color: var(--gold-hi); }
+@media (hover: hover) { .about-links a:hover { color: var(--gold-hi); } }
 
 .avatar { display: block; flex: none; border-radius: 50%; }
 .avatar-empty { background: rgba(244, 232, 204, 0.1); box-shadow: inset 0 0 0 2px var(--gold-line); }
@@ -1413,7 +1413,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   font: 700 14.5px/1 var(--font-ui);
   transition: background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast);
 }
-.rv-tab:hover { color: var(--fg); }
+@media (hover: hover) { .rv-tab:hover { color: var(--fg); } }
 .rv-tab.on {
   color: var(--fg);
   background: var(--color-surface-wood-elev);
@@ -1433,9 +1433,11 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   border: 1px solid color-mix(in srgb, var(--color-gold-primary) 55%, transparent);
   transition: border-color var(--t-fast), background-color var(--t-fast), transform var(--t-fast);
 }
-.rv-miss-card:hover {
-  border-color: var(--color-gold-hover);
-  background: linear-gradient(180deg, rgba(217, 167, 74, 0.22), rgba(23, 17, 13, 0.78));
+@media (hover: hover) {
+  .rv-miss-card:hover {
+    border-color: var(--color-gold-hover);
+    background: linear-gradient(180deg, rgba(217, 167, 74, 0.22), rgba(23, 17, 13, 0.78));
+  }
 }
 .rv-miss-card:active { transform: translateY(1px); }
 .rv-miss-tag {
@@ -1557,7 +1559,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   border: 2px solid #fff8e6; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); transition: transform var(--t-fast) var(--ease-out);
 }
 .rv-graph button.gdot::before { content: ''; position: absolute; inset: -8px; } /* зона клика 28 px */
-.rv-graph button.gdot:hover { transform: scale(1.3); }
+@media (hover: hover) { .rv-graph button.gdot:hover { transform: scale(1.3); } }
 .rv-graph .gdot.cur { transform: scale(1.45); box-shadow: 0 0 0 3px rgba(246, 220, 148, 0.45), 0 1px 3px rgba(0, 0, 0, 0.6); }
 
 /* Текущий ход и навигация. */
@@ -1769,7 +1771,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   font: 600 13px/1.1 var(--font-ui);
   cursor: pointer;
 }
-.rv-chip:hover { border-color: var(--color-gold-primary); background: var(--color-surface-wood-elev); }
+@media (hover: hover) { .rv-chip:hover { border-color: var(--color-gold-primary); background: var(--color-surface-wood-elev); } }
 .rv-chip .rmark { width: 18px; height: 18px; font-size: 11px; }
 .rv-moves { flex: 1 1 0; min-height: 70px; max-height: none; overflow-y: auto; }
 .rv-moves li.cur-row {
@@ -1795,7 +1797,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   text-align: left;
   cursor: pointer;
 }
-.rv-mv:hover { background: var(--color-surface-wood-elev); }
+@media (hover: hover) { .rv-mv:hover { background: var(--color-surface-wood-elev); } }
 .rv-mv.cur { border-color: var(--color-gold-primary); background: color-mix(in srgb, var(--color-gold-primary) 16%, transparent); }
 .rv-mv .rmark { width: 19px; height: 19px; font-size: 12px; flex: none; }
 
@@ -1837,7 +1839,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   color: var(--fg-muted);
   transition: color var(--t-fast), border-color var(--t-fast), background-color var(--t-fast);
 }
-.sound-btn:hover { color: var(--fg); border-color: var(--gold-line); background: var(--surface-3); }
+@media (hover: hover) { .sound-btn:hover { color: var(--fg); border-color: var(--gold-line); background: var(--surface-3); } }
 .sound-btn.muted { color: var(--fg-faint); opacity: 0.72; }
 
 /* ════════ Страница «О проекте» в стиле «Зала Мастера» (CHE-127) ════════ */
@@ -1868,7 +1870,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   color: var(--color-gold-primary);
   text-decoration-color: color-mix(in srgb, var(--color-gold-primary) 50%, transparent);
 }
-.about-shell .about-links a:hover { color: var(--color-gold-hover); }
+@media (hover: hover) { .about-shell .about-links a:hover { color: var(--color-gold-hover); } }
 
 /* Полоска 15-секундного таймера запроса отмены хода в онлайне (CHE-107). */
 .takeback-timer {
@@ -1915,7 +1917,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   color: var(--fg-faint);
   transition: color var(--t-fast), background-color var(--t-fast), border-color var(--t-fast);
 }
-.resume-x:hover { color: var(--danger); background: var(--danger-bg); border-color: rgba(229, 96, 74, 0.5); }
+@media (hover: hover) { .resume-x:hover { color: var(--danger); background: var(--danger-bg); border-color: rgba(229, 96, 74, 0.5); } }
 
 /* Карточка выбора уровня ИИ со стрелками < и > (фиксированная высота — не скачет при переключении). */
 .level-card {
@@ -1987,7 +1989,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   text-align: left;
   transition: background-color var(--t-fast), border-color var(--t-fast);
 }
-.hist-item:hover { background: var(--surface-3); border-color: var(--gold-line); }
+@media (hover: hover) { .hist-item:hover { background: var(--surface-3); border-color: var(--gold-line); } }
 .hist-res {
   padding: 3px 8px;
   border-radius: 999px;
@@ -2038,7 +2040,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   font: 600 13px/1.1 var(--font-ui);
   transition: color var(--t-fast), border-color var(--t-fast), background-color var(--t-fast);
 }
-.react-chip:hover:not(:disabled) { color: var(--gold-hi); border-color: var(--gold); background: var(--surface-3); }
+@media (hover: hover) { .react-chip:hover:not(:disabled) { color: var(--gold-hi); border-color: var(--gold); background: var(--surface-3); } }
 .react-chip:disabled { opacity: 0.45; cursor: default; }
 /* ════════ Светлая мультяшно-фабричная тема (референс) + анимации MonsterPiece и PeekingMonsters ════════ */
 
@@ -2110,9 +2112,11 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 }
 .btn.primary::before { left: 10px; }
 .btn.primary::after { right: 10px; }
-.btn.primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #ffeb7a 0%, #ffd04f 100%) !important;
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .btn.primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #ffeb7a 0%, #ffd04f 100%) !important;
+    transform: translateY(-1px);
+  }
 }
 .btn.primary:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 #232b3d !important; }
 
@@ -2123,16 +2127,18 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   border: 1.5px solid #c5d6e4;
   box-shadow: 0 2px 0 rgba(35, 43, 61, 0.08);
 }
-.btn:not(.primary):not(.danger):not(.ghost):hover:not(:disabled) {
-  background: #eef7fc;
-  border-color: #26b5ce;
+@media (hover: hover) {
+  .btn:not(.primary):not(.danger):not(.ghost):hover:not(:disabled) {
+    background: #eef7fc;
+    border-color: #26b5ce;
+  }
 }
 .btn.danger {
   background: #fff0f0;
   color: #c93232;
   border: 1.5px solid #e89696;
 }
-.btn.danger:hover:not(:disabled) { background: #ffe2e2; border-color: #e24c4b; }
+@media (hover: hover) { .btn.danger:hover:not(:disabled) { background: #ffe2e2; border-color: #e24c4b; } }
 
 .mode {
   background: #ffffff;
@@ -2216,11 +2222,11 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .play-captured.b img { filter: drop-shadow(0 1px 1px rgba(31, 38, 56, 0.2)); }
 .turn-orb { background: #e6f7fb; border: 2px solid #232b3d; box-shadow: none; }
 .review { background: linear-gradient(180deg, #fff9e0 0%, #ffefc0 100%); border: 2px solid #232b3d; color: #1f2638; }
-.review:hover:not(:disabled) { background: linear-gradient(180deg, #fff4c2 0%, #ffe699 100%); }
+@media (hover: hover) { .review:hover:not(:disabled) { background: linear-gradient(180deg, #fff4c2 0%, #ffe699 100%); } }
 .review .cnt { color: inherit; }
 .offer { background: #f4fbfe; border: 1.5px solid #26b5ce; }
 .sound-btn, .guest { background: #f2f8fc; border: 1.5px solid #c5d6e4; color: #1f2638; }
-.sound-btn:hover, .guest:hover { background: #e4f4fb; border-color: #26b5ce; }
+@media (hover: hover) { .sound-btn:hover, .guest:hover { background: #e4f4fb; border-color: #26b5ce; } }
 .hist-res.win { background: #e6faec; color: #1e7d41; border-color: #7cd89b; }
 .hist-res.loss { background: #ffeaea; color: #c22e2e; border-color: #f0a1a1; }
 .hist-res.draw { background: #fff6d6; color: #8c6200; border-color: #e8ca6b; }
@@ -2437,7 +2443,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   font-variant-numeric: var(--num);
   transition: transform var(--t-fast), background-color var(--t-fast);
 }
-.brain-pill:hover { background: #fff9e0; transform: translateY(-1px); }
+@media (hover: hover) { .brain-pill:hover { background: #fff9e0; transform: translateY(-1px); } }
 .brain-pill:active { transform: translateY(1px); }
 .brain-pill img { width: 28px; height: 28px; object-fit: contain; }
 .brain-val { min-width: 24px; text-align: center; }
@@ -2578,10 +2584,12 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   font-weight: 700;
   box-shadow: 0 2px 0 rgba(35, 43, 61, 0.12);
 }
-.react-bar-bottom .react-chip:hover:not(:disabled) {
-  background: #fff4c2;
-  border-color: #232b3d;
-  color: #1f2638;
+@media (hover: hover) {
+  .react-bar-bottom .react-chip:hover:not(:disabled) {
+    background: #fff4c2;
+    border-color: #232b3d;
+    color: #1f2638;
+  }
 }
 
 /* ════════ Поля, ошибки и уведомления в светлой теме ════════ */
@@ -2613,7 +2621,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.link-btn:hover:not(:disabled) { color: var(--gold-lo); }
+@media (hover: hover) { .link-btn:hover:not(:disabled) { color: var(--gold-lo); } }
 .foot-note { display: flex; justify-content: center; gap: 18px; }
 .or { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 14px; color: var(--fg-muted); }
 .or::before, .or::after { content: ''; flex: 1; height: 1.5px; background: var(--gold-line-soft); }
@@ -2628,7 +2636,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   color: var(--fg-muted);
   transition: color var(--t-fast), background-color var(--t-fast);
 }
-.field-act:hover { color: var(--fg); background: var(--surface-3); }
+@media (hover: hover) { .field-act:hover { color: var(--fg); background: var(--surface-3); } }
 
 /* Кнопку рисует Google в iframe; место под неё занято сразу. */
 .google-slot { position: relative; display: grid; place-items: center; min-height: 44px; }
@@ -2705,7 +2713,7 @@ h3.label { margin-top: 0; }
 .hist-list .hist-res { justify-self: start; }
 .hist-item:disabled { cursor: default; }
 .score .skel, .hist-skel .skel { background: #dbe7f0; }
-.hist-item:disabled:hover { background: var(--surface-2); }
+@media (hover: hover) { .hist-item:disabled:hover { background: var(--surface-2); } }
 .hist-skel .skel { width: 74px; height: 20px; }
 .hist-skel .hist-main { gap: 8px; }
 .hist-skel .hist-main .skel { width: 45%; height: 13px; }
@@ -2752,7 +2760,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   border: 1.5px solid #d2e0ec;
 }
 .fr-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; border-radius: var(--radius-s); }
-.fr-who:hover b { color: var(--gold-lo); }
+@media (hover: hover) { .fr-who:hover b { color: var(--gold-lo); } }
 .fr-who .avatar { flex: none; width: 44px; height: 44px; }
 .fr-row.ask { flex-wrap: wrap; }
 .fr-row.ask .fr-who { flex-basis: 100%; }
@@ -2765,7 +2773,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   background: linear-gradient(180deg, #ffe366 0%, #f8c63d 100%);
   box-shadow: 0 2px 0 #232b3d;
 }
-.btn.fr-yes:not(.primary):hover:not(:disabled) { background: linear-gradient(180deg, #ffeb7a 0%, #ffd04f 100%); }
+@media (hover: hover) { .btn.fr-yes:not(.primary):hover:not(:disabled) { background: linear-gradient(180deg, #ffeb7a 0%, #ffd04f 100%); } }
 .fr-status { display: inline-flex; align-items: center; gap: 6px; }
 .fr-status .presence:not(.online) { background: #b4c4d2; }
 .fr-acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
@@ -2821,7 +2829,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   text-decoration: none;
   transition: color var(--t-fast);
 }
-.profile-tabs a:hover { color: var(--fg); }
+@media (hover: hover) { .profile-tabs a:hover { color: var(--fg); } }
 .profile-tabs a[aria-current] { color: var(--fg); border-bottom-color: var(--gold); }
 .segment.two { grid-template-columns: 1fr 1fr; }
 .priv-note { display: flex; align-items: center; gap: 5px; margin: -4px 0 0; }
@@ -2853,10 +2861,12 @@ button.back { border: 0; background: none; cursor: pointer; }
   box-shadow: 0 4px 0 rgba(31, 38, 56, 0.16);
   transition: transform var(--t-fast), background-color var(--t-fast), box-shadow var(--t-fast);
 }
-.hud-icon-btn:hover {
-  background: #fff9e0;
-  transform: translateY(-2px);
-  box-shadow: 0 6px 0 rgba(31, 38, 56, 0.18);
+@media (hover: hover) {
+  .hud-icon-btn:hover {
+    background: #fff9e0;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 0 rgba(31, 38, 56, 0.18);
+  }
 }
 .hud-icon-btn:active {
   transform: translateY(1px);
@@ -2889,7 +2899,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   filter: drop-shadow(0 4px 5px rgba(31, 38, 56, 0.25));
   transition: transform var(--t-fast), filter var(--t-fast);
 }
-.hud-album-btn:hover { transform: translateY(-2px); filter: drop-shadow(0 6px 7px rgba(31, 38, 56, 0.3)) brightness(1.04); }
+@media (hover: hover) { .hud-album-btn:hover { transform: translateY(-2px); filter: drop-shadow(0 6px 7px rgba(31, 38, 56, 0.3)) brightness(1.04); } }
 .hud-album-btn:active { transform: translateY(1px); }
 .hud-album-btn img { display: block; width: 100%; height: auto; }
 .hud-album-btn .icon { display: none; }
@@ -2903,7 +2913,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   .hud-icon-btn img { width: 36px; height: 36px; }
   .hud-icon-lbl { display: none; }
   .hud-album-btn { position: relative; inset: auto; width: 46px; height: 46px; border: 2.5px solid #232B3D; border-radius: 14px; background: #ffffff; display: grid; place-items: center; filter: none; box-shadow: 0 4px 0 rgba(31, 38, 56, 0.16); }
-  .hud-album-btn:hover { filter: none; background: #fff9e0; }
+  @media (hover: hover) { .hud-album-btn:hover { filter: none; background: #fff9e0; } }
   .hud-album-btn .plaque { display: none; }
   .hud-album-btn .icon { display: block; width: 36px; height: 36px; }
 }
@@ -2977,7 +2987,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   place-items: center;
   box-shadow: 0 4px 0 rgba(35, 43, 61, 0.28);
 }
-.meta-close:hover { transform: scale(1.06); }
+@media (hover: hover) { .meta-close:hover { transform: scale(1.06); } }
 .meta-sub {
   margin: 0 0 16px;
   font: 800 13px/1.3 var(--font-ui);
@@ -3131,7 +3141,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   font: 900 24px/1 var(--font-ui);
   transition: transform var(--t-fast), filter var(--t-fast);
 }
-.daily-cta:hover { filter: brightness(1.05); }
+@media (hover: hover) { .daily-cta:hover { filter: brightness(1.05); } }
 .daily-cta:active { transform: translateY(2px); }
 .daily-modal .meta-timer { padding: 3px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: #3D4A5C; font-variant-numeric: tabular-nums; }
 
@@ -3431,7 +3441,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 /* Итог партии: открыт новый монстр. */
 .album-new { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; border: 2px solid #E9B949; border-radius: 16px; background: #FFF6DA; color: #4A2F12; font: 700 14px/1.25 var(--font-ui); text-align: left; }
 .daily-modal .album-new { width: min(100%, 340px); margin: 0 auto 10px; padding: 4px 12px; }
-.album-new:hover { background: #FFEFC0; }
+@media (hover: hover) { .album-new:hover { background: #FFEFC0; } }
 .album-new b { display: block; font-size: 17px; }
 /* Окно «Награда альбома» (CHE-206). */
 .reward-modal { width: min(400px, calc(100vw - 32px)); padding: 44px 24px 22px; align-items: center; }
@@ -3466,7 +3476,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   border-radius: 14px;
   transition: background-color var(--t-fast), transform var(--t-fast);
 }
-.surrender-hit:hover { background: rgba(255, 255, 255, 0.16); }
+@media (hover: hover) { .surrender-hit:hover { background: rgba(255, 255, 255, 0.16); } }
 .surrender-hit:active { background: rgba(0, 0, 0, 0.12); transform: translateY(1px); }
 .surrender-hit-close { top: 24%; right: 0%; width: 10.5%; height: 12.5%; border-radius: 50%; }
 .surrender-hit-yes { left: 17%; top: 80%; width: 31%; height: 13.5%; }

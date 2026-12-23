@@ -201,6 +201,9 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (max-width: 380px) {
   .chips.hist-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .score th { font-size: 12px; letter-spacing: 0; }
+  .score thead th { padding-inline: 3px; font-size: 11px; }
+  .panel-body .group > .row:has(> .btn) { flex-wrap: wrap; }
+  .panel-body .group > .row > .btn { flex: 1 0 auto; }
 }
 /* Маленький телефон боком: колонка справа 290–340px. */
 @media (max-width: 740px) and (max-height: 500px) and (min-aspect-ratio: 5/4) {
@@ -221,3 +224,170 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .result .btn { padding-inline: 8px; font-size: 14px; }
   .panel-body { padding: 8px 10px; }
 }
+
+/* Пять вариантов времени в строку: «Без лимита» влезает и в колонку 250px. */
+@media (max-width: 380px), (max-width: 740px) and (max-height: 500px) and (min-aspect-ratio: 5/4) {
+  .chips.time { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(max-content, 1.9fr); gap: 4px; }
+  .chips.time .chip { padding-inline: 5px; font-size: 13.5px; }
+}
+/* 320×568: доска, плашки, реакции и кнопки партии на одном экране. */
+@media (max-width: 600px) and (max-height: 600px) and (max-aspect-ratio: 5/4) { :root { --plate-h: 40px; } .app { gap: 6px; } .plate-row { gap: 4px; } }
+
+/* ════════ Окна (CHE-237) ════════
+   Окно, которое не влезло в экран, прокручивается вместе с подложкой: до любой кнопки можно дойти. */
+.scrim {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(var(--safe-t) + 16px) calc(var(--safe-r) + 16px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 16px);
+}
+.modal:not(.inv-modal) { max-height: calc(100dvh - 32px - var(--safe-t) - var(--safe-b)); }
+.meta-modal:not(.inv-modal, .album-modal) { max-height: none; }
+/* Арт 560×459: окно «Сдаться?» не выше экрана. */
+.surrender-full-dialog { width: min(560px, 100vw - 24px, (100dvh - 32px) * 1.2); }
+
+@media (max-width: 600px) and (max-aspect-ratio: 5/4) {
+  .modal-head { padding-left: 16px; }
+  .modal-body { padding-inline: 16px; }
+  /* Подпись отдельной строкой, кнопки делят ширину. */
+  .modal-foot:not(.auth-foot) { flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px 14px; }
+  .modal-foot:not(.auth-foot) > :is(.note, .err) { flex: 1 0 100%; margin: 0; }
+  .modal-foot:not(.auth-foot) > .row { flex: 1; }
+  .modal-foot .row > .btn { flex: 1; min-width: 0; }
+  .modal-foot .row > .btn.primary { flex: 1.6; min-width: 0; padding-inline: 8px; }
+
+  /* Задача дня: карточка в строку, все три сложности на одном экране. */
+  .tasks-modal { padding: 30px 12px 14px; }
+  .tasks-grid { gap: 14px; }
+  .task-card {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr) auto;
+    grid-template-areas: 'pic pill stars' 'pic desc desc' 'pic reward reward' 'cta cta cta';
+    align-items: center;
+    justify-items: start;
+    gap: 4px 10px;
+    padding: 12px;
+    text-align: left;
+  }
+  .task-pill { grid-area: pill; }
+  .task-stars { grid-area: stars; font-size: 17px; }
+  .task-avatar { grid-area: pic; width: 76px; height: 63px; }
+  .task-desc { grid-area: desc; min-height: 0; }
+  .task-reward { grid-area: reward; flex-direction: row; }
+  .task-reward img { width: 26px; height: 26px; }
+  .task-cta { grid-area: cta; margin-top: 4px; }
+}
+@media (max-width: 600px) and (max-height: 720px) and (max-aspect-ratio: 5/4) {
+  .scrim { padding-block: calc(var(--safe-t) + 8px) calc(var(--safe-b) + 8px); }
+  .modal.daily-modal { padding-top: 34px; }
+  .daily-grid { gap: 9px; }
+  .daily-card { height: 88px; }
+  .daily-card-body { padding: 2px 6px 8px; }
+  .daily-card-body img { height: 36px; }
+  .daily-card.grand { aspect-ratio: 2.2; }
+  .daily-grand-art { height: 108%; }
+  .daily-cta { min-height: 46px; padding-inline: 20px; font-size: 16px; white-space: nowrap; }
+  .daily-card.grand .daily-card-head { padding-top: 2px; font-size: 12px; }
+  .inv-btn { padding-inline: 4px; font-size: 12px; white-space: nowrap; }
+  .inv-btn.album { white-space: normal; }
+  .tasks-modal { margin-top: 34px; padding: 22px 10px 10px; }
+  .tasks-modal .meta-header-img { top: -44px; width: min(80%, 300px); }
+  .tasks-grid { gap: 12px; }
+  .task-card { grid-template-columns: 58px minmax(0, 1fr) auto; row-gap: 2px; padding: 7px 10px 9px; }
+  .task-avatar { width: 58px; height: 48px; }
+  .task-pill { padding: 4px 10px; font-size: 12px; }
+  .task-stars { font-size: 15px; }
+  .task-reward b { font-size: 13px; }
+  .task-cta { min-height: 40px; }
+}
+
+@media (min-width: 601px) { .tasks-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.panel-foot .rv-foot .btn.primary { padding-inline: 8px; }
+@media (max-width: 380px), (min-width: 861px) and (max-width: 1360px) { .panel-foot .rv-foot-primary .btn.primary { font-size: 14.5px; } }
+
+/* Телефон боком. */
+@media (max-height: 500px) and (min-aspect-ratio: 5/4) {
+  .scrim { padding-block: calc(var(--safe-t) + 8px) calc(var(--safe-b) + 8px); }
+  .modal { max-height: calc(100dvh - 16px - var(--safe-t) - var(--safe-b)); }
+  .modal-head { padding: 6px 10px 6px 18px; }
+  .modal-body { gap: 10px; padding: 10px 18px 12px; }
+  .modal-foot { padding: 8px 18px 10px; }
+  .modal-foot .btn.primary { min-height: 42px; }
+  .shop-modal .modal-body { padding-top: 18px; }
+  .shop-head-title > img { width: 34px; height: 34px; }
+  .shop-status { order: 0; flex: none; }
+  .shop-packs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .shop-pack, .shop-pack.medium { padding: 6px 7px 9px; border-radius: 16px; }
+  .shop-pack-art { width: min(100%, 24vh); }
+  .shop-pack-text { gap: 2px; margin: 2px 0 6px; }
+  .shop-pack-amount { font-size: 21px; }
+  .shop-pack-title { font-size: 14px; }
+  .shop-pack-sub { font-size: 12px; }
+  .shop-buy { min-height: 42px; font-size: 18px; }
+
+  .meta-modal { margin-top: 34px; padding: 34px 14px 10px; }
+  .meta-header-img { top: -34px; width: min(60%, 340px); }
+  .meta-close { top: -10px; right: -10px; }
+  .meta-sub { margin-bottom: 8px; }
+  .meta-foot { margin-top: 8px; }
+
+  .tasks-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .task-card { gap: 5px; padding: 12px 8px 10px; }
+  .task-avatar { width: 76px; height: 63px; }
+  .task-desc { min-height: 0; font-size: 13px; }
+  .task-reward { flex-direction: row; }
+  .task-reward img { width: 28px; height: 28px; }
+  .task-reward b { font-size: 13px; }
+
+  .modal.daily-modal { width: min(660px, 100%); margin-top: 34px; padding: 34px 20px 0; }
+  .daily-top { inset-block-start: -40px; height: 84px; }
+  .daily-ribbon { width: 50%; }
+  .daily-slogan { top: 53px; width: 44%; }
+  .daily-mon.green { width: 11%; }
+  .daily-mon.blue { width: 13%; }
+  .daily-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px 10px; }
+  .daily-card, .daily-card.grand { height: clamp(72px, 23vh, 108px); aspect-ratio: auto; }
+  .daily-grand-art { height: 116%; }
+  .daily-card.grand .daily-card-head { padding: 0; font-size: 11px; }
+  .daily-card.grand .daily-card-val { font-size: 12px; }
+  .daily-card.grand .daily-secret { display: none; }
+  .daily-card-head { padding: 2px; }
+  .daily-card-body { padding: 2px 6px 7px; }
+  .daily-card-body img { height: clamp(32px, 11vh, 50px); }
+  .daily-cta { min-height: 44px; }
+  .daily-modal .meta-foot { margin: 12px 0 -34px; }
+  .daily-modal .meta-timer { position: absolute; bottom: -28px; right: 0; padding: 3px 8px; font-size: 11px; }
+
+  .modal.inv-modal { --thumb: clamp(54px, 18vh, 84px); max-height: calc(100dvh - 50px); padding-top: 22px; }
+  .inv-modal > .inv-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  .inv-tabs { padding: 2px 6px 4px; }
+  .inv-foot { margin-top: 4px; }
+  .inv-foot .btn { min-height: 40px; }
+
+  .modal.album-modal { margin-top: 0; }
+  .album-head { width: min(320px, 60%); }
+  .album-hint { display: none; }
+  .buy-confirm-card { margin-bottom: 10px; padding: 8px 14px; }
+  .buy-confirm-card > img { width: 72px; height: 72px; }
+}
+@media (max-width: 760px) and (max-height: 500px) and (min-aspect-ratio: 5/4) { .daily-modal .meta-timer { display: none; } }
+@media (max-height: 340px) and (min-aspect-ratio: 5/4) { .task-avatar { width: 52px; height: 43px; } .tasks-modal .meta-header-img { top: -28px; } }
+
+/* ════════ Касание (CHE-238) ════════
+   Без задержки и увеличения от двойного касания, без серой вспышки. Нажимаемое — не ниже 40px. */
+:is(a, button, label, input, summary) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@media (pointer: coarse) {
+  .chip, .segment label, .rv-tab, .rv-chip, .rv-mv, .field-act, .react-bar-bottom .react-chip, .inv-btn, .rematch-wait .btn { min-height: 40px; }
+  .level-step { min-width: 40px; min-height: 40px; }
+  .field.link .btn, .offer .row .btn, .rv-cur-act .btn, .rv-nav .btn, .fr-acts .btn, .fr-notice .btn, .rv-preview-btns .btn,
+  .panel-foot:has(> .rv-foot) .btn, .panel-body:has(> .rv-tabs) .rv-keybar .btn { min-height: 40px; }
+  .play-moves .m { min-height: 40px; min-width: 40px; }
+  .x, .result-x { width: 40px; height: 40px; }
+  /* Мелкие ссылки и значки выглядят как раньше, но нажимаются с запасом. */
+  :is(.link-btn, .quiet-link, .back, .brand, .panel-notes a, .legal a, .brain-pill) { position: relative; }
+  :is(.link-btn, .quiet-link, .back, .brand, .panel-notes a, .legal a, .brain-pill)::after { content: ''; position: absolute; inset: -10px -4px; }
+  .surrender-hit::after { content: ''; position: absolute; inset: -5px -2px; }
+  /* В партии знак сжат до 26px и обрезан: запас даёт сама ссылка. */
+  .app:has(> .has-plates) .brand { height: 40px; }
+}
+@media (max-width: 340px) { .modal-foot .row > .btn.primary { font-size: 16px; } .panel-foot .rv-foot-primary .btn.primary { font-size: 13px; letter-spacing: 0; } }
+@media (max-width: 860px) { .about-page { padding: calc(var(--safe-t) + 12px) calc(var(--safe-r) + 12px) calc(var(--safe-b) + 12px) calc(var(--safe-l) + 12px); } }
