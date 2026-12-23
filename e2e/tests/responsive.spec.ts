@@ -2,12 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { FRIEND_ID, GAME_ID, mockApi, type GameKind } from './mockApi';
 
 /**
- * Вёрстка на телефонах, планшетах и десктопе (CHE-234): все экраны и окна на семи размерах.
+ * Вёрстка на телефонах, планшетах и десктопе (CHE-234): все экраны и окна на восьми размерах.
  * Ничего не уезжает за край, текст кнопок не обрезан, окна помещаются, кнопки партии видны без прокрутки,
  * на сенсорных экранах нажимаемое не ниже 40px. Раскладки описаны в docs/design/responsive.md.
  */
 const SIZES = [
   { name: 'телефон 320', width: 320, height: 568 },
+  { name: 'телефон 390 с панелями браузера', width: 390, height: 664 },
   { name: 'телефон 390', width: 390, height: 844 },
   { name: 'телефон боком 667', width: 667, height: 375 },
   { name: 'телефон боком 844', width: 844, height: 390 },
@@ -22,11 +23,14 @@ interface Screen {
   account?: boolean;
   /** Сохранённая партия против ИИ: ходы. */
   ai?: string[];
+  /** Другие сохранения браузера. */
+  storage?: Record<string, unknown>;
   open?: (page: Page) => Promise<unknown>;
   /** Что должно быть видно целиком без прокрутки. */
   visible?: string[];
 }
 const hud = (id: string) => (page: Page) => page.getByTestId(id).click();
+const review = (page: Page) => page.getByRole('button', { name: /Разобрать|Разбор/ }).first().click();
 
 const SCREENS: Record<string, Screen> = {
   'главная': { url: '/', account: false, visible: ['.panel-foot .btn.primary'] },
@@ -37,6 +41,51 @@ const SCREENS: Record<string, Screen> = {
   'онлайн': { url: `/play/${GAME_ID}`, kind: 'active', visible: ['.cb', '.actions', '.plate-row.top', '.plate-row.bottom .plate'] },
   'предложение ничьей': { url: `/play/${GAME_ID}`, kind: 'offer', visible: ['.play-offer', '.actions'] },
   'итог партии': { url: `/play/${GAME_ID}`, kind: 'finished', visible: ['.result .btn.primary'] },
+  'превращение у края доски': {
+    url: '/ai',
+    ai: ['h2h4', 'g7g5', 'h4g5', 'h7h6', 'g5h6', 'f8g7', 'h6g7', 'b8c6'],
+    open: async (p) => {
+      await p.locator('[data-square=g7]').click();
+      await p.locator('[data-square=h8]').click();
+    },
+    visible: ['.promo'],
+  },
+  'разбор: сводка': {
+    url: `/play/${GAME_ID}`,
+    kind: 'finished',
+    open: async (p) => {
+      await review(p);
+      await p.getByTestId('review-start').waitFor();
+    },
+  },
+  'разбор: по ходам': {
+    url: `/play/${GAME_ID}`,
+    kind: 'finished',
+    open: async (p) => {
+      await review(p);
+      await p.getByTestId('review-start').click();
+    },
+    visible: ['.cb', '.rv-nav'],
+  },
+  'окно: карточка итогов': {
+    url: `/play/${GAME_ID}`,
+    kind: 'finished',
+    open: async (p) => {
+      await review(p);
+      await p.getByTestId('review-start').click();
+      await p.getByRole('button', { name: 'Поделиться карточкой' }).click();
+    },
+    visible: ['.share-head', '.share-prev'],
+  },
+  'поиск соперника': {
+    url: '/',
+    open: async (p) => {
+      await p.getByRole('radio', { name: 'Рейтинговая игра' }).click();
+      await p.getByRole('button', { name: 'Найти соперника' }).click();
+    },
+    visible: ['.search-time', '.panel-foot .btn'],
+  },
+  'страница не найдена': { url: '/no-such-page', visible: ['.not-found-home'] },
   'создание ссылки': { url: '/play' },
   'друзья': { url: '/friends' },
   'игрок': { url: `/player/${FRIEND_ID}` },
@@ -48,6 +97,20 @@ const SCREENS: Record<string, Screen> = {
   'окно: бонус': { url: '/', open: hud('hud-daily-btn') },
   'окно: задачи': { url: '/', open: hud('hud-tasks-btn') },
   'окно: инвентарь': { url: '/', open: hud('hud-inventory-btn') },
+  'окно: покупка': {
+    url: '/',
+    storage: { 'chess.brains.v1': { state: { balance: 12345 }, version: 1 } },
+    open: async (p) => {
+      await p.getByTestId('hud-inventory-btn').click();
+      await p.locator('.inv-btn.buy').first().click();
+    },
+    visible: ['.buy-confirm-modal'],
+  },
+  'окно: награда альбома': {
+    url: '/',
+    storage: { 'chess.album.rewards': { state: { claimed: [5, 10], queue: [10] }, version: 1 } },
+    visible: ['.reward-modal .meta-ribbon', '.reward-acts'],
+  },
   'окно: альбом': { url: '/', open: hud('hud-album-btn') },
   'окно: магазин': { url: '/', open: hud('brain-counter') },
   'окно: профиль': { url: '/', open: (p) => p.locator('.guest').click() },
@@ -78,6 +141,15 @@ const problems = (page: Page, visible: string[], touch: boolean) =>
         if (el.scrollWidth > el.clientWidth + 2) found.push(`текст не влез: ${label(el)}`);
         if (touch && box.height < 39.5) found.push(`мелко для пальца: ${label(el)} ${Math.round(box.height)}px`);
       }
+      // Имена в сводке разбора не наезжают друг на друга.
+      const [white, black] = [...document.querySelectorAll('.rv-pl .who')].map((el) => {
+        return { box: el.getBoundingClientRect(), wide: [...el.querySelectorAll('span')].some((span) => span.getBoundingClientRect().width > el.getBoundingClientRect().width) };
+      });
+      if (white && black && (white.wide || black.wide || white.box.right > black.box.left)) found.push('имена в сводке разбора наезжают');
+      // Фигуры превращения не мельче пальца и не за краем доски.
+      const promo = document.querySelector('.promo-piece')?.getBoundingClientRect();
+      if (promo && touch && promo.width < 44) found.push(`мелкая фигура превращения: ${Math.round(promo.width)}px`);
+      if (promo && promo.right > document.querySelector('.cb')!.getBoundingClientRect().right) found.push('превращение за краем доски');
       for (const css of visible) {
         const box = document.querySelector(css)?.getBoundingClientRect();
         if (!box) found.push(`нет на экране: ${css}`);
@@ -90,7 +162,7 @@ const problems = (page: Page, visible: string[], touch: boolean) =>
 
 for (const { name, width, height, mouse } of SIZES) {
   test(`вёрстка: ${name} (${width}×${height})`, async ({ browser, baseURL }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     const report: Record<string, string[]> = {};
     for (const [title, screen] of Object.entries(SCREENS)) {
       const context = await browser.newContext({ baseURL, viewport: { width, height }, hasTouch: !mouse, isMobile: !mouse, reducedMotion: 'reduce' });
@@ -100,9 +172,11 @@ for (const { name, width, height, mouse } of SIZES) {
         const save = JSON.stringify({ v: 1, level: 3, colorChoice: 'w', me: 'w', moves: screen.ai });
         await page.addInitScript((value) => localStorage.setItem('chess.ai', value), save);
       }
+      for (const [key, value] of Object.entries(screen.storage ?? {}))
+        await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [key, JSON.stringify(value)] as const);
       await page.goto(screen.url);
       await screen.open?.(page);
-      const visible = screen.visible ?? [];
+      const visible = [...(screen.visible ?? []), ...(title.startsWith('окно:') ? ['[role=dialog]'] : [])];
       // Экран дорисовывается после ответов сервера: ждём, пока нарушений не останется.
       await expect
         .poll(async () => (report[title] = await problems(page, visible, !mouse)), { timeout: 4_000 })

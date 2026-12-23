@@ -106,6 +106,7 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
 
   return (
     <AppShell
+      boardRole={view.top ? 'preview' : 'play'}
       board={<GameBoard orientation={orientation} />}
       top={view.top}
       bottom={view.bottom}
@@ -338,6 +339,7 @@ function WaitingScreen({ orientation }: { orientation: Color }) {
   const initial = game?.timeControl ? game.timeControl.initialSec * 1000 : null;
   return (
     <AppShell
+      boardRole="preview"
       board={<GameBoard orientation={orientation} />}
       top={
         <>
