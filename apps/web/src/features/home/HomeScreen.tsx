@@ -11,6 +11,8 @@ import { AlertIcon, CloseIcon, LinkIcon, OrbIcon, TrophyIcon } from '@/component
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
 import { useAiStore } from '@/features/ai/aiStore';
+import { DailyQuests } from '@/features/dailyQuests/DailyQuests';
+import type { QuestId } from '@/features/dailyQuests/questsStore';
 import { presetById } from '@/features/local/clock';
 import { api } from '@/features/online/api';
 import { createOnlineGame } from '@/features/online/createGame';
@@ -86,7 +88,7 @@ export function HomeScreen() {
     router.push('/ai');
   };
 
-  const start = async () => {
+  const start = async (mode: HomeMode) => {
     if (mode === 'rated') {
       if (account) await useRated.getState().start(ratedPreset.timeControl!);
       else useAccountDialog.getState().openAuth(session.status === 'expired' ? 'login' : 'register');
@@ -115,6 +117,16 @@ export function HomeScreen() {
     home.set({ mode: next });
   };
 
+  /** Кнопки ежедневных задач (CHE-213) начинают партию с настройками из панели. */
+  const startQuest = (id: QuestId) => {
+    if (id === 'friend') {
+      pick('friend');
+      void start('friend');
+    } else if (mode === 'rated' && account) void start('rated');
+    else if (saved[0]) router.push(saved[0].href);
+    else startAiNow();
+  };
+
   if (search) {
     return (
       <AppShell
@@ -132,6 +144,7 @@ export function HomeScreen() {
       panel={
         <>
           <PanelBody>
+            <DailyQuests onAction={startQuest} disabled={busy || searchBusy} />
             <div>
               <h1 className="h2">Новая партия</h1>
               <p className="lede">Выберите, с кем играть.</p>
@@ -241,7 +254,7 @@ export function HomeScreen() {
             )}
           </PanelBody>
           <PanelFoot>
-            <button type="button" className="btn primary block" disabled={busy || searchBusy} aria-busy={busy || searchBusy} onClick={() => void start()}>
+            <button type="button" className="btn primary block" disabled={busy || searchBusy} aria-busy={busy || searchBusy} onClick={() => void start(mode)}>
               {(busy || searchBusy) && <span className="spin" aria-hidden />}
               {mode === 'rated'
                 ? !account

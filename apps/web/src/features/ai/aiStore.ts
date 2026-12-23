@@ -2,6 +2,7 @@ import { createGame, type ChessGame } from '@chess/chess-core';
 import { AI_LEVEL_NAMES, AI_LEVELS, type AiLevel, type Color, type EndReason, type GameResult } from '@chess/contract';
 import { create } from 'zustand';
 import { AI_LEVEL_MONSTER, BRILLIANT_MONSTER, useAlbumStore } from '@/features/album/albumStore';
+import { useQuestsStore } from '@/features/dailyQuests/questsStore';
 import { newGameId } from '@/features/game/gameId';
 import { saveLastGame } from '@/features/home/lastGame';
 import {
@@ -188,6 +189,7 @@ export const useAiStore = create<AiState>((set, get) => {
       clock: clock ? stopClock(clock, turnOf(moves), now) : null,
     });
     clearSaved();
+    if (won && moves.length >= 2) useQuestsStore.getState().recordGame({ won, friend: false });
     if (moves.length > 0) {
       const t = aiResultText(result, endReason, me);
       const n = Math.ceil(moves.length / 2);

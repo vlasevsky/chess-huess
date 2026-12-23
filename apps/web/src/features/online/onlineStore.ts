@@ -13,9 +13,10 @@ import type {
 } from '@chess/contract';
 import { create } from 'zustand';
 import { FRIEND_MONSTER, useAlbumStore } from '@/features/album/albumStore';
+import { useQuestsStore } from '@/features/dailyQuests/questsStore';
 import { syncProfile } from '@/features/profile/sync';
 import { api, ApiRequestError } from './api';
-import { noteServerNow } from './clock';
+import { noteServerNow, serverNow } from './clock';
 import type { SocketStatus } from './socket';
 
 export type Phase =
@@ -69,6 +70,8 @@ export interface OnlineState {
 
   /** Партия с другом сыграна: открыть Ушастика. */
   playedWithFriend: () => void;
+  /** Партия доиграна до конца: зачесть её в ежедневных задачах (CHE-213). */
+  countForQuests: () => void;
   open: (gameId: string, code: string | null) => Promise<void>;
   clearReaction: (by: Color, at: number) => void;
   join: () => Promise<void>;
@@ -141,6 +144,16 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
 
   playedWithFriend: () => {
     if (useAlbumStore.getState().unlock(FRIEND_MONSTER)) set({ newMonster: FRIEND_MONSTER });
+  },
+
+  countForQuests: () => {
+    const { game, me } = get();
+    const color = myColor(game, me);
+    if (!game?.finishedAt || !color) return;
+    // Время партии серверное, день — местный: переводим в часы устройства.
+    const finishedAt = new Date(Date.now() - (serverNow() - Date.parse(game.finishedAt)));
+    const won = game.result === (color === 'w' ? '1-0' : '0-1');
+    useQuestsStore.getState().recordGame({ won, friend: !game.rated, finishedAt });
   },
 
   open: async (gameId, code) => {
