@@ -41,6 +41,7 @@ export function CreateGame() {
 
   return (
     <AppShell
+      boardRole="decor"
       board={<GameBoard orientation={color === 'b' ? 'b' : 'w'} />}
       panelLabel="Игра с другом"
       panel={

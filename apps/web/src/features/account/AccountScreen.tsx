@@ -60,7 +60,7 @@ export function AccountScreen() {
       </>
     );
   }
-  return <AppShell board={<GameBoard orientation="w" />} panelLabel="Аккаунт" panel={panel} />;
+  return <AppShell boardRole="decor" board={<GameBoard orientation="w" />} panelLabel="Аккаунт" panel={panel} />;
 }
 
 function NeedAccount({ expired }: { expired: boolean }) {

@@ -22,6 +22,7 @@ export function AppShell({
   banner,
   dim = false,
   playing = false,
+  boardRole = 'play',
   panel,
   panelLabel,
 }: {
@@ -38,11 +39,16 @@ export function AppShell({
   dim?: boolean;
   /** Идёт активная партия: слева остаётся только счётчик мозгов. */
   playing?: boolean;
+  /**
+   * Зачем экрану доска. На узком экране место дорого: `play` — во всю ширину, `preview` — уменьшена
+   * (настройка партии), `decor` — скрыта (профиль, друзья: доска там только фон).
+   */
+  boardRole?: 'play' | 'preview' | 'decor';
   panel: ReactNode;
   panelLabel: string;
 }) {
   return (
-    <main className="app">
+    <main className={`app board-${boardRole}`}>
       <BoardBackground />
       <LeftHud playing={playing} hasPlates={!!(top || bottom)} />
       <section className="stage" aria-label="Доска">

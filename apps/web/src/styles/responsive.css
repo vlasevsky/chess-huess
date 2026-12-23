@@ -1,0 +1,223 @@
+/*
+ * Узкие и низкие экраны (CHE-234). Подключается после globals.css и перекрывает его.
+ * Три раскладки одного AppShell:
+ *   широкая (globals.css)  — доска слева, панель справа;
+ *   «стоя»                 — телефон и планшет вертикально: шапка, доска, панель; страница прокручивается;
+ *   «боком»                — телефон горизонтально: доска во всю высоту, справа плашки и панель.
+ * Условия раскладок повторяются в @media: переменных там нет. Меняете одно — меняйте во всём файле.
+ */
+
+:root {
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+}
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+/* Большой монитор: панель не теряется рядом с доской 1000px+. */
+@media (min-width: 2000px) and (min-height: 1100px) { :root { --panel-w: 460px; } }
+
+/* ════════ Общее для «стоя» и «боком» ════════ */
+@media (max-width: 860px) and (min-height: 501px), (max-width: 860px) and (max-aspect-ratio: 5/4), (max-width: 1100px) and (orientation: portrait), (max-height: 500px) and (min-aspect-ratio: 5/4) {
+  .app { position: relative; }
+  .board-decor .stage { display: none; }
+  .plate-row { padding: 0; gap: 6px; }
+  .plate-row:empty { display: none; }
+  .peek-monster { display: none; }
+
+  /* Счётчик мозгов и кнопки мета-игр — в потоке, а в партии счётчик встаёт в шапку рядом со знаком. */
+  .left-hud { position: static; z-index: 6; }
+  .left-hud.has-plates { position: absolute; }
+  .app:has(> .has-plates) .brand { width: 26px; overflow: hidden; font-size: 0; gap: 0; }
+  .has-plates .brain-pill { gap: 5px; padding: 2px 3px 2px 8px; border-width: 2px; font-size: 15px; box-shadow: 0 2px 0 rgba(35, 43, 61, 0.16); }
+  .has-plates .brain-pill img { width: 24px; height: 24px; }
+
+  /* Ходы — одной строкой с прокруткой вбок: место под доской дорогое. */
+  .play-moves { flex: none; display: flex; gap: 2px; min-height: 0; padding: 4px; overflow: auto hidden; scrollbar-width: none; }
+  .play-moves li { flex: none; display: flex; align-items: center; gap: 2px; background: none !important; }
+  .play-moves .n { padding-left: 6px; }
+  .play-moves .m { min-height: 32px; padding: 3px 7px; }
+  .play-moves .m:empty { display: none; }
+
+  /* Баннер связи и первого хода — поверх шапки, а не доски: на узкой доске он закрывал бы два ряда клеток. */
+  .banner-slot { position: fixed; top: calc(var(--safe-t) + 4px); right: calc(var(--safe-r) + 8px); left: calc(var(--safe-l) + 8px); z-index: 35; transform: none; }
+  .banner { justify-content: center; min-height: 44px; padding: 5px 12px; font-size: 14px; line-height: 1.2; white-space: normal; }
+
+  /* Итог партии — поверх экрана, у нижнего края: финальная позиция остаётся видна. */
+  .panel-over-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    justify-content: flex-end;
+    padding: 12px calc(var(--safe-r) + 12px) calc(var(--safe-b) + 12px) calc(var(--safe-l) + 12px);
+    border-radius: 0;
+    background: rgba(24, 34, 52, 0.28) !important;
+    backdrop-filter: none;
+  }
+  /* Разбор: текущий ход сразу под доской, листание ходов закреплено снизу. Прокручивается всё, а не только список. */
+  .panel-body:has(> .rv-tabs) { overflow: visible; flex: none; }
+  .panel-body > .rv-cur { order: -1; }
+  .rv-moves { flex: none !important; max-height: 190px; }
+  .rv-nav { position: sticky; bottom: calc(var(--safe-b) + 8px); z-index: 5; padding: 6px; border: 2px solid var(--clock-line); border-radius: var(--radius-m); background: var(--surface); }
+  .panel:has(.rv-tabs) .panel-foot, .rv-foot { display: contents; }
+  .rv-foot > :is(*, .btn.block) { flex: none; width: auto; margin: 0 14px 10px; }
+  .panel:not(:has(.rv-nav)) .rv-foot > .btn.primary:first-child { position: sticky; bottom: calc(var(--safe-b) + 8px); z-index: 5; }
+
+  .result { max-width: 460px; max-height: 100%; margin-inline: auto; padding: 22px 18px 16px; overflow-y: auto; box-shadow: 0 18px 44px rgba(20, 32, 54, 0.32); }
+}
+
+/* ════════ «Стоя» ════════ */
+@media (max-width: 860px) and (min-height: 501px), (max-width: 860px) and (max-aspect-ratio: 5/4), (max-width: 1100px) and (orientation: portrait) {
+  :root { --head-h: 54px; }
+  body { overflow: auto; }
+  .app {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: auto;
+    min-height: 100dvh;
+    padding: calc(var(--safe-t) + var(--head-h) + 8px) calc(var(--safe-r) + var(--pad)) var(--pad) calc(var(--safe-l) + var(--pad));
+  }
+  .left-hud { align-self: center; }
+  .left-hud.has-plates { top: calc(var(--safe-t) + 8px); left: calc(var(--safe-l) + var(--pad) + 36px); height: 38px; }
+
+  /* Шапка панели — шапка страницы. */
+  .panel { position: static; flex: 1 0 auto; }
+  .panel-head {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: calc(var(--safe-t) + var(--head-h));
+    padding: var(--safe-t) calc(var(--safe-r) + var(--pad)) 0 calc(var(--safe-l) + var(--pad));
+    border-bottom: 2px solid var(--clock-line);
+    background: var(--surface);
+  }
+
+  /* Доска во всю ширину; на планшете оставляет место панели (--below: шапка, плашки и начало панели). */
+  .stage { --below: 430px; container-type: inline-size; }
+  .board-col { --board: min(100cqw, max(410px, 100dvh - var(--below))); grid-template-rows: auto; row-gap: 6px; }
+  .board-preview .stage { --below: 520px; }
+  .board-preview .board-col { --board: min(100cqw, max(200px, min(42dvh, 100dvh - var(--below)))); }
+  .stage:has(.rv-evalbar) { padding-left: 32px; }
+  .rv-evalbar { right: calc(100% + 5px); width: 26px; }
+  .rv-evalbar-lbl { font-size: 10px; }
+
+  /* Реакции — строкой под моей плашкой. */
+  .plate-row.bottom:has(.react-bar-bottom) { flex-wrap: wrap; }
+  .plate-row.bottom:has(.play-clock) .plate { flex-basis: 0; }
+  .react-bar-bottom { flex: 1 0 100%; width: auto; }
+  .react-bar-bottom .react-chip { flex: 1; min-height: 34px; padding-inline: 4px; }
+
+  /* Главная кнопка или кнопки партии всегда у нижнего края экрана. */
+  .panel-body { flex: 1 0 auto; overflow: visible; }
+  .panel-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    padding: 10px 14px calc(var(--safe-b) + 10px);
+    border-radius: 0 0 var(--radius-l) var(--radius-l);
+    background: var(--surface);
+  }
+  /* Предложение соперника ждёт ответа: не прячется под кнопками. */
+  :is(.play-offer, .takeback-offer) {
+    position: fixed;
+    right: calc(var(--safe-r) + var(--pad));
+    bottom: calc(var(--safe-b) + 68px);
+    left: calc(var(--safe-l) + var(--pad));
+    z-index: 7;
+    border: 2px solid var(--clock-line);
+    background: var(--surface);
+    box-shadow: 0 10px 28px rgba(20, 32, 54, 0.28);
+  }
+  .panel-foot:has(+ .panel-notes) { border-radius: 0; }
+  .panel-notes { padding-top: 10px; }
+}
+
+/* Телефон стоя: плотнее поля и плашки. */
+@media (max-width: 600px) and (min-height: 501px), (max-width: 600px) and (max-aspect-ratio: 5/4) {
+  :root { --pad: 10px; --plate-h: 46px; }
+  .app { gap: 8px; }
+  .panel-body { gap: 12px; padding: 14px; }
+  .plate { gap: 8px; padding: 4px 10px 4px 6px; }
+}
+/* 320–360px: четыре круглые кнопки, знак и счётчик в одной строке. */
+@media (max-width: 380px) {
+  .head-actions { gap: 4px; }
+  .panel-head { gap: 6px; }
+  .panel-head .brand { font-size: 15px; gap: 4px; }
+}
+@media (max-width: 340px) {
+  .panel-head .brand { font-size: 0; }
+  .left-hud.has-plates { left: calc(var(--safe-l) + var(--pad) + 30px); }
+}
+
+/* ════════ «Боком» ════════ */
+@media (max-height: 500px) and (min-aspect-ratio: 5/4) {
+  :root { --pad: 8px; --plate-h: 40px; }
+  .app {
+    /* 290px — самая узкая колонка, в которую помещаются кнопки партии и итог. */
+    --board: min(100dvh - 2 * var(--pad) - var(--safe-b), 100vw - var(--safe-l) - var(--safe-r) - 2 * var(--pad) - 10px - 290px);
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    gap: 6px 10px;
+    padding: var(--pad) calc(var(--safe-r) + var(--pad)) calc(var(--safe-b) + var(--pad)) calc(var(--safe-l) + var(--pad));
+  }
+  .stage, .board-col { display: contents; }
+  .board-col { --board: inherit; }
+  .board-box { grid-column: 1; grid-row: 1 / -1; align-self: center; }
+  .app:has(.rv-evalbar) { --board: min(100dvh - 2 * var(--pad) - var(--safe-b), 100vw - var(--safe-l) - var(--safe-r) - 2 * var(--pad) - 42px - 290px); }
+  .board-box:has(.rv-evalbar) { margin-left: 32px; }
+  .rv-evalbar { right: calc(100% + 5px); width: 26px; }
+  .rv-evalbar-lbl { font-size: 10px; }
+  .left-hud { grid-column: 2; grid-row: 1; justify-self: center; }
+  .plate-row.top { grid-column: 2; grid-row: 2; padding: 0; }
+  .panel { grid-column: 2; grid-row: 3; }
+  .plate-row.bottom { grid-column: 2; grid-row: 4; flex-wrap: wrap; }
+  .left-hud.has-plates { position: static; grid-row: 3; place-self: start; margin: 5px 0 0 44px; }
+  .plate { padding: 3px 8px 3px 5px; gap: 8px; }
+  .plate-row.bottom .plate { flex-basis: 0; }
+  .react-bar-bottom { flex: 1 0 100%; width: auto; }
+  .react-bar-bottom .react-chip { flex: 1; min-height: 30px; padding-inline: 4px; }
+
+  /* Экран без доски: панель по центру. */
+  .board-decor { grid-template-columns: minmax(0, 640px); justify-content: center; }
+  .board-decor :is(.left-hud, .panel) { grid-column: 1; }
+
+  .panel-head { padding: 4px 8px 4px 12px; }
+  .panel-body { gap: 10px; padding: 10px 12px; }
+  .panel-foot { padding: 6px 10px 8px; }
+  .panel-notes { padding: 0 10px 8px; }
+  .btn.primary { min-height: 42px; }
+  .panel:has(.rv-tabs) { overflow-y: auto; }
+  .panel:has(.rv-tabs) .panel-head { flex: none; }
+  .panel-body > :is(.play-offer, .takeback-offer) { order: -1; }
+  .banner-slot { left: calc(var(--safe-l) + var(--pad) + var(--board) + 10px); }
+  .panel-over-layer { justify-content: center; padding-left: calc(var(--safe-l) + var(--pad) + var(--board) + 10px); background: none !important; }
+  .result { padding: 14px 14px 12px; gap: 6px; }
+}
+/* Узкая колонка: четыре фильтра итога в два ряда, заголовки счёта не слипаются. */
+@media (max-width: 380px) {
+  .chips.hist-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .score th { font-size: 12px; letter-spacing: 0; }
+}
+/* Маленький телефон боком: колонка справа 290–340px. */
+@media (max-width: 740px) and (max-height: 500px) and (min-aspect-ratio: 5/4) {
+  .head-actions { gap: 4px; }
+  .panel-head { gap: 6px; padding-inline: 8px; }
+  .panel-head .brand { width: 26px; overflow: hidden; font-size: 0; gap: 0; }
+  .brain-plus { display: none; }
+  .brain-pill { padding: 2px 10px 2px 6px; }
+  .has-plates .brain-pill { padding: 2px 8px 2px 5px; }
+  .left-hud { gap: 4px; }
+  .left-hud.has-plates { margin-left: 38px; }
+  .actions { gap: 4px; }
+  .actions:has(> :nth-child(4)) { grid-template-columns: repeat(3, minmax(max-content, 1fr)) 36px; gap: 4px; }
+  .actions:has(> :nth-child(4)) .btn { padding-inline: 3px; font-size: 13px; }
+  .actions:has(> :nth-child(4)) .btn:not(:last-child) svg { display: none; }
+  .panel-notes a { white-space: nowrap; font-size: 12px; }
+  .result { padding: 10px 12px; gap: 4px; }
+  .result .btn { padding-inline: 8px; font-size: 14px; }
+  .panel-body { padding: 8px 10px; }
+}

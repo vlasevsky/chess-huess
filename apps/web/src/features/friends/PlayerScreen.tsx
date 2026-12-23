@@ -74,7 +74,7 @@ export function PlayerScreen({ playerId }: { playerId: UUID }) {
       />
     );
   }
-  return <AppShell board={<GameBoard orientation="w" />} panelLabel="Профиль игрока" panel={panel} />;
+  return <AppShell boardRole="decor" board={<GameBoard orientation="w" />} panelLabel="Профиль игрока" panel={panel} />;
 }
 
 function Profile({

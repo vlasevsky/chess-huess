@@ -190,7 +190,6 @@
   --panel-w: clamp(360px, 27vw, 400px);
   --plate-h: clamp(54px, 7vh, 62px);
   --plate-gap: 8px;
-  --banner-h: 52px;
   --frame-inset: 2.2%;
 
   /* ── Движение и VFX доски ── */

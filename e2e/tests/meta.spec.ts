@@ -101,7 +101,7 @@ test('панель слева: скрыта в партии с ИИ, возвр�
 for (const [width, height] of [[390, 844], [1024, 768], [1240, 900]] as const) {
   test(`панель слева не закрывает доску на ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto('/tasks');
+    await page.goto('/');
     const nav = (await page.locator('.left-hud-nav').boundingBox())!;
     const board = (await page.locator('.cb').boundingBox())!;
     expect(nav.y + nav.height <= board.y || nav.x + nav.width <= board.x).toBe(true);

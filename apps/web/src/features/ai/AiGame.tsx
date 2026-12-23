@@ -116,6 +116,7 @@ export function AiGame() {
       banner={!setup && !reviewOpen && viewPly !== null ? <HistoryBanner /> : undefined}
       dim={overShown || (!setup && !reviewOpen && viewPly !== null)}
       playing={phase === 'playing'}
+      boardRole={setup ? 'preview' : 'play'}
       overlay={overShown && <AiResult />}
       panelLabel={setup ? 'Против ИИ' : reviewOpen ? 'Разбор партии' : 'Партия'}
       panel={setup ? loaded && <SetupPanel /> : reviewOpen ? <AiReviewPanel /> : <AiPanel />}

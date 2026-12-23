@@ -35,7 +35,7 @@ export function FriendsScreen() {
   else if (!client || session.status === 'account') panel = <FriendsPanel onPlay={setTarget} />;
   else panel = <NeedAccount expired={session.status === 'expired'} />;
 
-  return <AppShell board={<GameBoard orientation="w" />} panelLabel="Друзья" panel={panel} />;
+  return <AppShell boardRole="decor" board={<GameBoard orientation="w" />} panelLabel="Друзья" panel={panel} />;
 }
 
 function NeedAccount({ expired }: { expired: boolean }) {
