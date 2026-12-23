@@ -55,14 +55,17 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     background: rgba(24, 34, 52, 0.28) !important;
     backdrop-filter: none;
   }
-  /* Разбор: текущий ход сразу под доской, листание ходов закреплено снизу. Прокручивается всё, а не только список. */
+  /* Разбор: текущий ход и листание сразу под доской, листание не уходит за нижний край. Прокручивается всё, а не только список. */
   .panel-body:has(> .rv-tabs) { overflow: visible; flex: none; }
-  .panel-body > .rv-cur { order: -1; }
+  .panel-body > :is(.rv-cur, .rv-nav) { order: -1; }
   .rv-moves { flex: none !important; max-height: 190px; }
   .rv-nav { position: sticky; bottom: calc(var(--safe-b) + 8px); z-index: 5; padding: 6px; border: 2px solid var(--clock-line); border-radius: var(--radius-m); background: var(--surface); }
   .panel:has(.rv-tabs) .panel-foot, .rv-foot { display: contents; }
   .rv-foot > :is(*, .btn.block) { flex: none; width: auto; margin: 0 14px 10px; }
   .panel:not(:has(.rv-nav)) .rv-foot > .btn.primary:first-child { position: sticky; bottom: calc(var(--safe-b) + 8px); z-index: 5; }
+
+  /* Закреплён только подвал с главным действием: «Отменить приглашение» и ссылка «добавь меня» не заслоняют панель. */
+  .panel-foot:not(:has(.btn.primary, .actions, .search-time)) { position: static; }
 
   .result { max-width: 460px; max-height: 100%; margin-inline: auto; padding: 22px 18px 16px; overflow-y: auto; box-shadow: 0 18px 44px rgba(20, 32, 54, 0.32); }
 }
@@ -100,6 +103,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .board-col { --board: min(100cqw, max(410px, 100dvh - var(--below))); grid-template-rows: auto; row-gap: 6px; }
   .board-preview .stage { --below: 520px; }
   .board-preview .board-col { --board: min(100cqw, max(200px, min(42dvh, 100dvh - var(--below)))); }
+  /* Доска уменьшена, а плашки приглашения нет: имена должны читаться. */
+  .board-preview .plate-row { --row: min(100cqw, max(var(--board), 440px)); width: var(--row); margin-left: calc((var(--board) - var(--row)) / 2); }
   .stage:has(.rv-evalbar) { padding-left: 32px; }
   .rv-evalbar { right: calc(100% + 5px); width: 26px; }
   .rv-evalbar-lbl { font-size: 10px; }
@@ -190,8 +195,18 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .panel-foot { padding: 6px 10px 8px; }
   .panel-notes { padding: 0 10px 8px; }
   .btn.primary { min-height: 42px; }
-  .panel:has(.rv-tabs) { overflow-y: auto; }
-  .panel:has(.rv-tabs) .panel-head { flex: none; }
+  /* Низкая панель прокручивается целиком: шапка уезжает, закреплена только главная кнопка. В партии ничего не едет. */
+  .panel:has(.rv-tabs) .rv-foot > .btn.primary:first-child { bottom: -6px; }
+  .panel:not(:has(.play-moves)) { overflow-y: auto; }
+  .panel:not(:has(.play-moves)) .panel-head { flex: none; }
+  .panel:not(:has(.play-moves)) .panel-body { flex: 1 0 auto; overflow: visible; }
+  .panel:not(:has(.play-moves)) .panel-foot:has(.btn.primary) { position: sticky; bottom: 0; z-index: 5; background: var(--surface); }
+  .search-card { padding: 10px; }
+  .search-card .medal { display: none; }
+  .search-card .search-rating { margin-top: 0; font-size: 40px; }
+  .search-card .search-range { margin-top: 4px; font-size: 16px; }
+  .search-time { padding: 0 10px; font-size: 26px; }
+  .panel-foot:has(> .search-time) { flex-direction: row; align-items: center; }
   .panel-body > :is(.play-offer, .takeback-offer) { order: -1; }
   .banner-slot { left: calc(var(--safe-l) + var(--pad) + var(--board) + 10px); }
   .panel-over-layer { justify-content: center; padding-left: calc(var(--safe-l) + var(--pad) + var(--board) + 10px); background: none !important; }
@@ -223,6 +238,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .result { padding: 10px 12px; gap: 4px; }
   .result .btn { padding-inline: 8px; font-size: 14px; }
   .panel-body { padding: 8px 10px; }
+  .panel-foot .rv-foot-primary .btn.primary { font-size: 13px; letter-spacing: 0; }
 }
 
 /* Пять вариантов времени в строку: «Без лимита» влезает и в колонку 250px. */
@@ -289,8 +305,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .daily-card.grand .daily-card-head { padding-top: 2px; font-size: 12px; }
   .inv-btn { padding-inline: 4px; font-size: 12px; white-space: nowrap; }
   .inv-btn.album { white-space: normal; }
-  .tasks-modal { margin-top: 34px; padding: 22px 10px 10px; }
-  .tasks-modal .meta-header-img { top: -44px; width: min(80%, 300px); }
+  .tasks-modal { margin-top: 34px; padding: 26px 10px 10px; }
+  .tasks-modal .meta-header-img { width: min(80%, 300px); }
   .tasks-grid { gap: 12px; }
   .task-card { grid-template-columns: 58px minmax(0, 1fr) auto; row-gap: 2px; padding: 7px 10px 9px; }
   .task-avatar { width: 58px; height: 48px; }
@@ -300,9 +316,14 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .task-cta { min-height: 40px; }
 }
 
+/* Подпись под лентой нарисована тёмным: на узких экранах она целиком лежит на белом окне, а не на подложке. */
+@media (max-width: 600px) and (max-aspect-ratio: 5/4), (max-height: 500px) and (min-aspect-ratio: 5/4) {
+  .meta-modal .meta-header-img { top: 0; transform: translate(-50%, -72%); }
+  .modal.inv-modal { padding-top: 26px; }
+}
 @media (min-width: 601px) { .tasks-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .panel-foot .rv-foot .btn.primary { padding-inline: 8px; }
-@media (max-width: 380px), (min-width: 861px) and (max-width: 1360px) { .panel-foot .rv-foot-primary .btn.primary { font-size: 14.5px; } }
+@media (max-width: 380px), (min-width: 861px) and (max-width: 1360px) and (min-height: 501px) { .panel-foot .rv-foot-primary .btn.primary { font-size: 14.5px; } }
 
 /* Телефон боком. */
 @media (max-height: 500px) and (min-aspect-ratio: 5/4) {
@@ -325,7 +346,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .shop-buy { min-height: 42px; font-size: 18px; }
 
   .meta-modal { margin-top: 34px; padding: 34px 14px 10px; }
-  .meta-header-img { top: -34px; width: min(60%, 340px); }
+  .meta-header-img { width: min(60%, 340px); }
   .meta-close { top: -10px; right: -10px; }
   .meta-sub { margin-bottom: 8px; }
   .meta-foot { margin-top: 8px; }
@@ -341,7 +362,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .modal.daily-modal { width: min(660px, 100%); margin-top: 34px; padding: 34px 20px 0; }
   .daily-top { inset-block-start: -40px; height: 84px; }
   .daily-ribbon { width: 50%; }
-  .daily-slogan { top: 53px; width: 44%; }
+  .daily-slogan { display: none; }
   .daily-mon.green { width: 11%; }
   .daily-mon.blue { width: 13%; }
   .daily-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px 10px; }
@@ -352,16 +373,36 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .daily-card.grand .daily-secret { display: none; }
   .daily-card-head { padding: 2px; }
   .daily-card-body { padding: 2px 6px 7px; }
-  .daily-card-body img { height: clamp(32px, 11vh, 50px); }
-  .daily-cta { min-height: 44px; }
+  .daily-card-head { font-size: 12px; }
+  .daily-card-body img { height: clamp(32px, 9.5vh, 46px); }
+  .daily-card-val { font-size: 12.5px; }
+  .daily-cta { min-width: 0; min-height: 44px; font-size: 17px; }
   .daily-modal .meta-foot { margin: 12px 0 -34px; }
   .daily-modal .meta-timer { position: absolute; bottom: -28px; right: 0; padding: 3px 8px; font-size: 11px; }
 
-  .modal.inv-modal { --thumb: clamp(54px, 18vh, 84px); max-height: calc(100dvh - 50px); padding-top: 22px; }
+  .modal.inv-modal { --thumb: clamp(54px, 18vh, 84px); max-height: calc(100dvh - 50px); }
   .inv-modal > .inv-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
   .inv-tabs { padding: 2px 6px 4px; }
   .inv-foot { margin-top: 4px; }
   .inv-foot .btn { min-height: 40px; }
+
+  .reward-modal { width: min(560px, 100%); padding: 40px 18px 14px; }
+  .reward-art { height: min(110px, 28dvh); }
+  .reward-title { margin-top: 8px; font-size: 18px; }
+  .reward-note { margin-bottom: 10px; }
+  /* Карточка итогов слева, заголовок и кнопки справа. */
+  .modal.share-modal {
+    --prev-w: min((100dvh - 48px - var(--safe-t) - var(--safe-b)) * 0.8, 50vw);
+    display: grid;
+    grid-template: 'prev head' auto 'prev note' 1fr 'prev acts' auto / auto minmax(200px, 260px);
+    gap: 8px 18px;
+    padding: 14px;
+  }
+  .share-head { grid-area: head; }
+  .share-prev { grid-area: prev; }
+  .share-note { grid-area: note; align-self: center; }
+  .share-acts { grid-area: acts; flex-direction: column; }
+  .share-acts .btn { flex: none; min-height: 46px; }
 
   .modal.album-modal { margin-top: 0; }
   .album-head { width: min(320px, 60%); }
@@ -370,7 +411,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .buy-confirm-card > img { width: 72px; height: 72px; }
 }
 @media (max-width: 760px) and (max-height: 500px) and (min-aspect-ratio: 5/4) { .daily-modal .meta-timer { display: none; } }
-@media (max-height: 340px) and (min-aspect-ratio: 5/4) { .task-avatar { width: 52px; height: 43px; } .tasks-modal .meta-header-img { top: -28px; } }
+@media (max-height: 340px) and (min-aspect-ratio: 5/4) { .task-avatar { width: 52px; height: 43px; } }
 
 /* ════════ Касание (CHE-238) ════════
    Без задержки и увеличения от двойного касания, без серой вспышки. Нажимаемое — не ниже 40px. */
@@ -391,3 +432,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 @media (max-width: 340px) { .modal-foot .row > .btn.primary { font-size: 16px; } .panel-foot .rv-foot-primary .btn.primary { font-size: 13px; letter-spacing: 0; } }
 @media (max-width: 860px) { .about-page { padding: calc(var(--safe-t) + 12px) calc(var(--safe-r) + 12px) calc(var(--safe-b) + 12px) calc(var(--safe-l) + 12px); } }
+@media (max-width: 1100px) { .segment label { gap: 4px; padding-inline: 4px; font-size: 14px; } .segment img { width: 20px; height: 20px; } }
+/* Превращение: на телефоне клетка 35–42px, фигуры в меню крупнее неё. */
+@media (pointer: coarse) { .cb-promo-anchor { --promo-w: max(100% / 8, 60px); } }
+@media (max-height: 340px) and (pointer: coarse) { .cb-promo-anchor { --promo-w: 54px; } }
+@media (max-width: 340px) { .reward-modal .meta-ribbon { padding-inline: 14px; } .reward-modal .meta-ribbon span { font-size: 18px; } }

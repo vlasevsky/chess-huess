@@ -564,7 +564,7 @@ function Promotion({ set }: { set: PieceSet }) {
       <PromotionBackdrop onCancel={cancelPromotion} />
       <div
         className={`cb-promo-anchor${fromBottom ? ' bottom' : ''}`}
-        style={{ left: `calc(var(--inset) + (100% - 2 * var(--inset)) * ${col / 8})` }}
+        style={{ '--promo-x': `calc(var(--inset) + (100% - 2 * var(--inset)) * ${col / 8})` } as CSSProperties}
       >
         <PromotionPicker
           color={promotion.color}

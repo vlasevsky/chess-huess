@@ -354,7 +354,11 @@ button { cursor: pointer; }
 }
 
 /* Меню превращения — колонка из 4 фигур над клеткой, от края доски внутрь. */
-.cb-promo-anchor { position: absolute; top: var(--inset); z-index: 40; width: calc((100% - 2 * var(--inset)) / 8); }
+/* Меню шире клетки (палец) не выходит за край доски. */
+.cb-promo-anchor {
+  --promo-w: calc((100% - 2 * var(--inset)) / 8);
+  position: absolute; top: var(--inset); left: min(var(--promo-x), 100% - var(--inset) - var(--promo-w)); z-index: 40; width: var(--promo-w);
+}
 .cb-promo-anchor.bottom { top: auto; bottom: var(--inset); }
 .promo-backdrop { position: fixed; inset: 0; z-index: 30; background: rgba(10, 6, 4, 0.45); animation: fade-in 160ms ease-out; }
 .stage:has(.promo-backdrop) { z-index: 30; }
@@ -1295,6 +1299,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .about { flex: 1; overflow-y: auto; width: min(680px, 100%); margin: 0 auto; padding: 40px 24px; line-height: 1.55; }
 .about h2 { margin: 0 0 8px; font: 700 28px/1.1 var(--font-display); color: var(--gold); }
 .about p { margin: 8px 0; color: var(--fg-muted); }
+.not-found-home { margin-top: 16px; padding-inline: 32px; }
 .about-credit { margin-top: 24px; padding: 18px 20px; border-radius: var(--radius-m); border: 1px solid var(--gold-line); background: var(--surface); }
 .about-credit h3 { margin: 0 0 6px; font-size: 17px; color: var(--fg); }
 /* /privacy и /terms: длинный текст без карточек. */
@@ -1482,8 +1487,9 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-pl.b { align-items: flex-end; text-align: right; }
 .rv-pl .who { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; }
 .rv-pl.b .who { flex-direction: row-reverse; }
+.rv-pl .who > div { min-width: 0; }
 .rv-pl .who .avatar, .rv-pl .who .ai-ava { width: 26px; height: 26px; flex: none; }
-.rv-pl .who span:not(.ai-ava) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 14px; }
+.rv-pl .who span:not(.ai-ava) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 14px; }
 .rv-acc-pill {
   margin-top: 1px;
   min-width: 78px;
@@ -3560,7 +3566,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   box-shadow: 0 4px 0 rgba(21, 128, 61, 0.45);
 }
 
-@media (max-width: 780px) {
+@media (max-width: 640px) {
   .mpick { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; }
   .mpick-now { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; justify-content: start; justify-items: start; }
   .mpick-face { grid-row: 1 / 3; }
