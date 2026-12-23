@@ -70,6 +70,14 @@ describe('Мета-фичи: Дейли-бонус, Задачи дня, Инв�
     expect(useBrainStore.getState().balance).toBe(100);
   });
 
+  it('день 3 показывает ту же банку, что день 4 (CHE-210)', () => {
+    useDailyBonusStore.setState({ streakDay: 3, open: true });
+    render(<DailyBonusModal />);
+    const art = (day: number) => screen.getByTestId(`daily-day-${day}`).querySelector('img')?.getAttribute('src');
+    expect(art(4)).toBe('/assets/theme/daily/brain-4.webp');
+    expect(art(3)).toBe(art(4));
+  });
+
   it('цены и награды CHE-179', () => {
     expect(DAILY_REWARDS.map((r) => r.brains)).toEqual([5, 5, 10, 10, 15, 15, 40]);
     for (const r of DAILY_REWARDS) expect(r.label).toBe(`+${r.brains} МОЗГОВ`);
