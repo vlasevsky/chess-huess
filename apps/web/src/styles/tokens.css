@@ -57,6 +57,35 @@
   --pick-lock: #f3e8d2;
   --pick-lock-fg: #7d6a4c;
 
+  /* ── Магазин мозгов (CHE-212) ── карточка, рамка, число и кнопка (верх, низ, кромка) каждого набора */
+  --shop-bg: #eaf2fa;
+  --shop-line: #c3d2ea;
+  --shop-hit-bg: linear-gradient(180deg, #fff3cf 0%, #ffe3a3 100%);
+  --shop-hit-line: #dfa032;
+  --shop-hit-glow: rgba(240, 175, 50, 0.4);
+  --shop-monster-bg: #f4e6f8;
+  --shop-monster-line: #dcb4ea;
+  --shop-small-fg: #1a75a8;
+  --shop-hit-fg: #a35a12;
+  --shop-mega-fg: #6a3bab;
+  --shop-badge: #e0373c;
+  --shop-teal: #2cc3d3;
+  --shop-teal-lo: #0f8fa7;
+  --shop-teal-edge: #0b7488;
+  --shop-gold: #ffdc55;
+  --shop-gold-lo: #f5a71c;
+  --shop-gold-edge: #c87410;
+  --shop-gold-fg: #6b3506;
+  --shop-violet: #a468f2;
+  --shop-violet-lo: #7b38d8;
+  --shop-violet-edge: #5a24a8;
+  --shop-pink: #f4669f;
+  --shop-pink-lo: #d63580;
+  --shop-pink-edge: #a92263;
+  --shop-off: #e3e2ec;
+  --shop-off-edge: #c6c4d6;
+  --shop-off-fg: #575a70;
+
   /* ── Доска: подсветки поверх бирюзово-белых клеток ── */
   --sq-last: rgba(255, 214, 72, 0.52);
   --sq-selected: rgba(255, 206, 48, 0.72);

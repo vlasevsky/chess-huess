@@ -128,7 +128,7 @@ export function AlbumModal() {
             );
           })}
         </ul>
-        <p className="album-hint">Секретные монстры прячутся в ежедневном бонусе и сложных задачах</p>
+        <p className="album-hint">Секретные монстры прячутся в ежедневном бонусе, сложных задачах и магазине мозгов</p>
       </div>
     </div>,
     document.body,

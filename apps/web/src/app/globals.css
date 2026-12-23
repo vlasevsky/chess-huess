@@ -2411,7 +2411,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 }
 .review-brain-cost img { width: 18px; height: 18px; object-fit: contain; }
 
-/* ════════ Валюта «Мозги» слева сверху и модалка магазина (3 пака) ════════ */
+/* ════════ Валюта «Мозги» слева сверху и модалка магазина ════════ */
 .left-hud {
   position: fixed;
   top: 16px;
@@ -2452,10 +2452,20 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   font: 800 18px/1 var(--font-display);
 }
 
-.shop-modal { width: min(620px, calc(100vw - 32px)); }
-.shop-head-title { display: flex; align-items: center; gap: 10px; }
-.shop-bal { font-size: 14px; color: var(--fg-muted); }
-.shop-bal b { color: #1f2638; font-weight: 800; }
+.modal.shop-modal { width: min(980px, calc(100vw - 32px)); }
+.shop-modal .modal-head { gap: 8px 16px; padding-right: 20px; }
+.shop-modal .modal-body { padding-top: 28px; }
+.shop-head-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; }
+.shop-head-title > img { width: 52px; height: 52px; object-fit: contain; }
+.shop-bal { display: flex; align-items: center; gap: 5px; font-size: 16px; color: var(--fg-muted); }
+.shop-bal img { object-fit: contain; }
+.shop-bal b { color: var(--fg); font-weight: 800; font-variant-numeric: var(--num); }
+/* Итог покупки стоит в шапке: карточки под курсором не прыгают. */
+.shop-status { flex: none; }
+.shop-status > * { animation: shop-status-in var(--t-base) var(--ease-out); }
+.shop-status .album-new { width: auto; min-width: 260px; padding: 2px 14px 2px 6px; }
+.shop-status .album-new img { width: 44px; height: 44px; }
+@keyframes shop-status-in { from { transform: translateY(6px) scale(0.97); opacity: 0; } }
 .shop-toast {
   padding: 9px 14px;
   border-radius: 12px;
@@ -2467,41 +2477,90 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 }
 .shop-packs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
 }
 .shop-pack {
+  --line: var(--shop-line);
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 16px 12px 14px;
-  border-radius: 16px;
-  background: #f6fafd;
-  border: 2px solid #c5d6e4;
+  padding: 18px 16px 20px;
+  border: 2px solid var(--line);
+  border-radius: 24px;
+  background: var(--shop-bg);
+  box-shadow: inset 0 0 0 3px var(--surface);
   text-align: center;
 }
-.shop-pack.hit {
-  background: linear-gradient(180deg, #fffdf0 0%, #fff4cc 100%);
-  border: 2.5px solid #232b3d;
-  box-shadow: 0 4px 0 rgba(35, 43, 61, 0.14);
-}
+.shop-pack.small { --amount: var(--shop-small-fg); --hi: var(--shop-teal); --lo: var(--shop-teal-lo); --edge: var(--shop-teal-edge); }
+.shop-pack.medium { --line: var(--shop-hit-line); --amount: var(--shop-hit-fg); --hi: var(--shop-gold); --lo: var(--shop-gold-lo); --edge: var(--shop-gold-edge); --label: var(--shop-gold-fg); border-width: 3px; padding: 17px 15px 19px; background: var(--shop-hit-bg); box-shadow: inset 0 0 0 3px var(--surface-2), 0 8px 22px var(--shop-hit-glow); }
+.shop-pack.mega { --amount: var(--shop-mega-fg); --hi: var(--shop-violet); --lo: var(--shop-violet-lo); --edge: var(--shop-violet-edge); }
+.shop-pack.monster { --line: var(--shop-monster-line); --hi: var(--shop-pink); --lo: var(--shop-pink-lo); --edge: var(--shop-pink-edge); background: var(--shop-monster-bg); }
 .shop-badge {
   position: absolute;
-  top: -10px;
-  right: 10px;
-  padding: 3px 9px;
+  z-index: 1;
+  top: -14px;
+  right: 4px;
+  padding: 7px 14px;
   border-radius: 999px;
-  background: #ff5b5b;
-  border: 2px solid #232b3d;
-  color: #ffffff;
-  font: 800 11.5px/1 var(--font-display);
+  background: var(--shop-badge);
+  color: var(--surface);
+  font: 800 16px/1 var(--font-display);
 }
-.shop-pack-img { width: 84px; height: 84px; object-fit: contain; }
-.shop-pack-amount { font: 800 22px/1 var(--font-display); color: #1f2638; }
-.shop-pack-title { font: 700 15px/1.15 var(--font-ui); color: #1f2638; }
-.shop-pack-sub { font-size: 13px; color: var(--fg-muted); margin-bottom: 6px; }
+.shop-pack-art { position: relative; width: 100%; }
+.shop-pack-art img { position: relative; display: block; width: 100%; height: auto; }
+.shop-pack-art svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.shop-pack-art .rays { fill: var(--surface); opacity: 0.5; mask-image: radial-gradient(circle closest-side, #000 55%, transparent); }
+.shop-pack-text { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 18px; }
+.shop-pack-amount { font: 800 34px/1 var(--font-display); color: var(--amount); font-variant-numeric: var(--num); }
+.shop-pack-title { font: 800 20px/1.2 var(--font-ui); color: var(--fg); text-wrap: balance; }
+.shop-pack-sub { font: 600 15px/1.25 var(--font-ui); color: var(--fg-muted); text-wrap: balance; }
+.shop-buy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 56px;
+  padding: 4px 8px 8px;
+  border: 1.5px solid var(--edge);
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--hi) 0%, var(--lo) 78%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), inset 0 -5px 0 var(--edge), 0 4px 8px rgba(31, 38, 56, 0.16);
+  color: var(--label, var(--surface));
+  font: 700 24px/1 var(--font-display);
+  text-shadow: 0 1px 2px rgba(31, 38, 56, 0.3);
+  transition: transform var(--t-fast) var(--ease-out), filter var(--t-fast);
+}
+.shop-pack.medium .shop-buy { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45); }
+.shop-buy img { width: 30px; height: 30px; object-fit: contain; }
+@media (hover: hover) and (pointer: fine) { .shop-buy:hover:not(:disabled) { filter: brightness(1.05); } }
+.shop-buy:active:not(:disabled) { transform: translateY(2px) scale(0.98); }
+.shop-buy:disabled { --edge: var(--shop-off-edge); cursor: not-allowed; background: var(--shop-off); color: var(--shop-off-fg); text-shadow: none; box-shadow: inset 0 -4px 0 var(--edge); }
+.shop-buy:disabled:not(:has(img)) { font-size: 18px; }
+.shop-buy:disabled img { opacity: 0.6; }
+@media (max-width: 780px) {
+  .shop-modal .modal-head { flex-wrap: wrap; row-gap: 0; padding: 12px 12px 10px 16px; }
+  .shop-modal .modal-body { padding: 20px 14px 16px; }
+  .shop-head-title { gap: 10px; }
+  .shop-head-title > img { width: 44px; height: 44px; }
+  .shop-status { order: 1; flex: 0 0 100%; }
+  .shop-status > * { margin-top: 8px; }
+  .shop-status .album-new { width: 100%; }
+  .shop-packs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
+  .shop-pack { padding: 10px 10px 12px; border-radius: 20px; }
+  .shop-pack.medium { padding: 9px 9px 11px; }
+  .shop-badge { padding: 6px 11px; font-size: 14px; }
+  .shop-pack-art { width: min(100%, 136px); }
+  .shop-pack-text { gap: 4px; margin: 6px 0 10px; }
+  .shop-pack-amount { font-size: 26px; }
+  .shop-pack-title { font-size: 17px; }
+  .shop-pack-sub { font-size: 14px; }
+  .shop-buy { min-height: 48px; font-size: 20px; }
+  .shop-buy:disabled:not(:has(img)) { font-size: 16px; }
+  .shop-buy img { width: 26px; height: 26px; }
+}
 
 /* 3 быстрые эмоции снизу (рядом с нижней плашкой игрока) */
 .react-bar-bottom {
@@ -3568,5 +3627,4 @@ button.back { border: 0; background: none; cursor: pointer; }
   .inv-modal { padding-top: 22px; }
   .inv-tabs { gap: 6px; padding-inline: 6px; }
   .inv-tab { font-size: 13px; }
-  .shop-pack .btn.primary { padding-inline: 4px; font-size: 16px; }
 }

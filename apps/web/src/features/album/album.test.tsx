@@ -96,7 +96,7 @@ describe('Альбом монстров (CHE-171)', () => {
     expect(secret.textContent).toContain('???');
     expect(secret.textContent).not.toContain('Кепка');
     expect(secret.querySelector('img')!.getAttribute('src')).toBe(silhouetteImage(3));
-    expect(screen.getByText('Секретные монстры прячутся в ежедневном бонусе и сложных задачах')).toBeTruthy();
+    expect(screen.getByText('Секретные монстры прячутся в ежедневном бонусе, сложных задачах и магазине мозгов')).toBeTruthy();
   });
 
   it('поражение монстра не даёт', () => {

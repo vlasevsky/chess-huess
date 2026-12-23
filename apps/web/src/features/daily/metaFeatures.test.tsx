@@ -84,7 +84,7 @@ describe('Мета-фичи: Дейли-бонус, Задачи дня, Инв�
     expect(TASK_DIFFICULTIES.map((d) => d.reward)).toEqual([5, 10, 20]);
     expect(BRAIN_PACKS.map((p) => [p.amount, p.priceLabel, p.badge])).toEqual([
       [200, '$1.99', undefined],
-      [550, '$4.99', 'ХИТ!'],
+      [600, '$4.99', 'ХИТ!'],
       [1200, '$9.99', undefined],
     ]);
   });

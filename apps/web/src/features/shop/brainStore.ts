@@ -19,15 +19,15 @@ export const BRAIN_PACKS: readonly BrainPack[] = [
     subtitle: 'На пару партий',
     amount: 200,
     priceLabel: '$1.99',
-    image: '/assets/theme/monsters/brain-small.png',
+    image: '/assets/theme/shop/pack-small.webp',
   },
   {
     id: 'medium',
     title: 'Банка мозгов',
     subtitle: 'Выгодный запас',
-    amount: 550,
+    amount: 600,
     priceLabel: '$4.99',
-    image: '/assets/theme/monsters/brain-medium.png',
+    image: '/assets/theme/shop/pack-medium.webp',
     badge: 'ХИТ!',
   },
   {
@@ -36,7 +36,7 @@ export const BRAIN_PACKS: readonly BrainPack[] = [
     subtitle: 'Максимум извилин',
     amount: 1200,
     priceLabel: '$9.99',
-    image: '/assets/theme/monsters/brain-chest.png',
+    image: '/assets/theme/shop/pack-mega.webp',
   },
 ];
 

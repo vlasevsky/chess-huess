@@ -7,6 +7,7 @@ import { useBoardStore, type BoardMark } from '@/components/board/game/boardStor
 import { LensIcon } from '@/components/ui/icons';
 import { useReviewStore } from '@/features/review/reviewStore';
 import { useBrainStore } from '@/features/shop/brainStore';
+import { brainsText } from '@/features/shop/brainsText';
 import { checkPrice, moveKey, useMoveCheck, type CheckSlot } from './moveCheckStore';
 
 /** Ход партии: проверке нужен только UCI. */
@@ -32,11 +33,6 @@ export function lastPlyOf(side: Color, moves: readonly unknown[], initialFen: FE
 export function badgeVisible(ply: number, plies: number): boolean {
   return ply < plies && plies <= ply + 2;
 }
-
-const plural = new Intl.PluralRules('ru');
-const BRAINS: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'мозг', few: 'мозга' };
-/** «1 мозг», «3 мозга», «10 мозгов». */
-const brainsText = (n: number) => `${n}\u00a0${BRAINS[plural.select(n)] ?? 'мозгов'}`;
 
 const BOTH: readonly Color[] = ['w', 'b'];
 

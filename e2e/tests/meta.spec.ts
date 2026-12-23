@@ -186,3 +186,23 @@ test('награды альбома: пропущенные ступени до�
   await expect(page.getByTestId('album-reward-10')).toHaveClass(/got/);
   await expect(page.getByTestId('album-reward-15')).not.toHaveClass(/got/);
 });
+
+for (const [width, height] of [[1280, 720], [390, 844]] as const) {
+  test(`магазин: влезает в ${width}×${height}, случайный монстр покупается за 100 и остаётся в альбоме`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.getByTestId('brain-counter').click();
+    const shop = page.getByRole('dialog', { name: 'Магазин мозгов' });
+    await expect(shop.locator('.shop-pack')).toHaveCount(4);
+    await expect(page.getByTestId('shop-monster')).toBeInViewport({ ratio: 1 });
+    await shop.getByRole('button', { name: /^Случайный монстр/ }).click();
+    await expect(page.getByTestId('shop-balance')).toHaveText('0');
+    await expect(shop.getByTestId('album-new')).toBeVisible();
+    await expect(page.getByTestId('shop-monster')).toBeInViewport({ ratio: 1 });
+    await expect(shop.getByRole('button', { name: /^Случайный монстр/ })).toBeDisabled();
+    await page.reload();
+    await expect(balance(page)).toHaveText('0');
+    await page.getByTestId('hud-album-btn').click();
+    await expect(page.locator('.album-card:not(.locked)')).toHaveCount(2); // Рожок открыт сразу
+  });
+}
