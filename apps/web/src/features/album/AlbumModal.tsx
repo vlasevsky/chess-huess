@@ -69,7 +69,10 @@ export function AlbumModal() {
         </button>
 
         <div className="album-goal">
-          <b>ПРОГРЕСС: {percent}%</b>
+          <b>
+            <span>ПРОГРЕСС: </span>
+            {percent}%
+          </b>
           <div className="album-track">
             <div
               className="album-progress"
@@ -93,8 +96,12 @@ export function AlbumModal() {
                   aria-label={got ? `${tip}, получено` : tip}
                   data-testid={`album-reward-${r.count}`}
                 >
-                  <img src={r.brains ? '/assets/theme/monsters/brain-icon.png' : r.image} alt="" draggable={false} />
-                  {got && <i aria-hidden>✓</i>}
+                  <img src={r.icon} alt="" draggable={false} />
+                  <em aria-hidden>
+                    {got ? <i>✓</i> : <MonsterHead />}
+                    {r.count}
+                  </em>
+                  <b aria-hidden>{r.label}</b>
                   <span aria-hidden>{tip}</span>
                 </button>
               );
@@ -130,6 +137,19 @@ export function AlbumModal() {
 
 const cardImage = (m: AlbumMonster, has: boolean): string =>
   has ? monsterImage(m.no) : m.how ? '/assets/theme/album/locked.webp' : silhouetteImage(m.no);
+
+/** Голова монстра рядом с порогом: «10 монстров» без слов. */
+function MonsterHead() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden>
+      <path
+        fill="currentColor"
+        fillRule="evenodd"
+        d="M1.5,1 Q1.6,4 3.6,5.2 Q2,7 2,9.5 Q2,15 8,15 Q14,15 14,9.5 Q14,7 12.4,5.2 Q14.4,4 14.5,1 Q12.6,3.2 10.4,3.6 Q8,2.8 5.6,3.6 Q3.4,3.2 1.5,1 z M5.7,7.4 a1.5,1.5 0 1 0 0.01,0 z M10.3,7.4 a1.5,1.5 0 1 0 0.01,0 z"
+      />
+    </svg>
+  );
+}
 
 /** Звёздочки и конфетти по полям страницы, как на макете. */
 function Sparkles() {

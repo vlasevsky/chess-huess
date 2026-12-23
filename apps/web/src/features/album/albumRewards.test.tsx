@@ -27,7 +27,7 @@ describe('Награды альбома (CHE-206)', () => {
   it('скины наград есть в каталоге с тем же числом монстров, картинки на месте', () => {
     const lists = { board: BOARD_SKINS, pieces: PIECE_SKINS, background: BG_SKINS };
     for (const r of ALBUM_REWARDS) {
-      expect(existsSync(join(process.cwd(), 'public', r.image)), r.image).toBe(true);
+      for (const src of [r.image, r.icon]) expect(existsSync(join(process.cwd(), 'public', src)), src).toBe(true);
       if (r.skin) expect(lists[r.skin.category].find((s) => s.id === r.skin!.id)?.albumMonsters).toBe(r.count);
     }
   });
@@ -97,6 +97,16 @@ describe('Награды альбома (CHE-206)', () => {
     expect(screen.getByRole('button', { name: '5 монстров — +50 Мозгов, получено' }).className).toContain('got');
     expect(screen.getByRole('button', { name: '10 монстров — доска «Наклейки»' }).className).not.toContain('got');
     expect(screen.getAllByTestId(/^album-reward-/).map((el) => el.style.left)).toEqual(['25%', '50%', '75%', '100%']);
+  });
+
+  it('без наведения видно, что за награда, её порог и получена ли она (CHE-211)', () => {
+    useAlbumStore.setState({ owned: upTo(6), open: true });
+    useAlbumRewards.setState({ claimed: [5] });
+    render(<LeftHud />);
+    const marks = screen.getAllByTestId(/^album-reward-/);
+    expect(marks.map((el) => el.querySelector('b')!.textContent)).toEqual(['50 мозгов', 'Доска', 'Фон', 'Фигуры']);
+    expect(marks.map((el) => el.querySelector('em')!.textContent)).toEqual(['✓5', '10', '15', '20']);
+    expect(marks.map((el) => el.querySelector('img')!.getAttribute('src'))).toEqual(ALBUM_REWARDS.map((r) => r.icon));
   });
 
   it('значок «Полный альбом» в профиле только после 20 монстров', () => {
