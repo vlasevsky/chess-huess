@@ -8,7 +8,7 @@ export const CARD_H = 1350;
 export async function renderCardPng(node: HTMLElement): Promise<Blob> {
   // Шрифты темы должны успеть загрузиться, иначе на картинке будет запасной шрифт.
   await document.fonts?.ready;
-  const blob = await toBlob(node, { width: CARD_W, height: CARD_H, pixelRatio: 1, backgroundColor: '#0c0805' });
+  const blob = await toBlob(node, { width: CARD_W, height: CARD_H, pixelRatio: 1 });
   if (!blob) throw new Error('Карточка не отрисовалась');
   return blob;
 }
@@ -26,15 +26,19 @@ export async function copyImage(png: Promise<Blob>): Promise<void> {
   await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
 }
 
-/** Скачать PNG под именем `name`. */
-export function downloadBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  // Ссылку отпускаем после того, как браузер начал загрузку.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+const pngFile = (parts: BlobPart[], name: string) => new File(parts, name, { type: 'image/png' });
+
+/** Системное «Поделиться» принимает картинки (телефоны, часть десктопов). */
+export function canShareImage(): boolean {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') return false;
+  return navigator.canShare({ files: [pngFile([], 'card.png')] });
+}
+
+/** Системное «Поделиться» с картинкой. Закрытое пользователем меню — не ошибка. */
+export async function shareImage(png: Promise<Blob>, name: string): Promise<void> {
+  try {
+    await navigator.share({ files: [pngFile([await png], name)] });
+  } catch (e) {
+    if ((e as DOMException | null)?.name !== 'AbortError') throw e;
+  }
 }
