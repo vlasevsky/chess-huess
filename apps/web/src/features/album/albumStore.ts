@@ -51,7 +51,7 @@ export const FRIEND_MONSTER = 10;
 /** Огонёк: победа над ИИ, в которой разбор нашёл у игрока «Блестящий» ход. */
 export const BRILLIANT_MONSTER = 18;
 
-/** Секретные монстры (CHE-204): их дают 7-й день бонуса и сложная задача дня. */
+/** Секретные монстры (CHE-204): их дают 7-й день бонуса, сложная задача дня и магазин (CHE-212). */
 export const SECRET_MONSTERS: readonly AlbumMonster[] = ALBUM.filter((m) => m.no !== FIRST_MONSTER && !m.how);
 
 /** Остались ли ненайденные секретные монстры. */
