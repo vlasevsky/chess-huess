@@ -300,6 +300,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .task-cta { min-height: 40px; }
 }
 
+@media (min-width: 601px) { .tasks-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.panel-foot .rv-foot .btn.primary { padding-inline: 8px; }
+@media (max-width: 380px), (min-width: 861px) and (max-width: 1360px) { .panel-foot .rv-foot-primary .btn.primary { font-size: 14.5px; } }
+
 /* Телефон боком. */
 @media (max-height: 500px) and (min-aspect-ratio: 5/4) {
   .scrim { padding-block: calc(var(--safe-t) + 8px) calc(var(--safe-b) + 8px); }

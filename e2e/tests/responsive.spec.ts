@@ -11,7 +11,7 @@ const SIZES = [
   { name: 'телефон 390', width: 390, height: 844 },
   { name: 'телефон боком 667', width: 667, height: 375 },
   { name: 'телефон боком 844', width: 844, height: 390 },
-  { name: 'планшет стоя', width: 820, height: 1180 },
+  { name: 'планшет стоя', width: 768, height: 1024 },
   { name: 'планшет боком', width: 1024, height: 768 },
   { name: 'десктоп', width: 1440, height: 900, mouse: true },
 ];
