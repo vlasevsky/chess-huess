@@ -143,4 +143,13 @@ describe('Мета-фичи: Дейли-бонус, Задачи дня, Инв�
     rerender(<LeftHud />);
     expect(screen.getByTestId('hud-daily-btn')).toBeTruthy();
   });
+
+  it('Кнопки панели подписаны «Подарок дня», «Задача дня», «Скины»', () => {
+    render(<LeftHud />);
+    const gift = screen.getByRole('button', { name: 'Подарок дня' });
+    const task = screen.getByRole('button', { name: 'Задача дня' });
+    expect(gift.querySelector('.hud-icon-lbl')?.textContent).toBe('Подарок дня');
+    expect(task.querySelector('.hud-icon-lbl')?.textContent).toBe('Задача дня');
+    expect(screen.getByText('Скины')).toBeTruthy();
+  });
 });
