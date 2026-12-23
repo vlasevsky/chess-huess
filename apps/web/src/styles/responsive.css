@@ -389,5 +389,5 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   /* В партии знак сжат до 26px и обрезан: запас даёт сама ссылка. */
   .app:has(> .has-plates) .brand { height: 40px; }
 }
-@media (max-width: 340px) { .modal-foot .row > .btn.primary { font-size: 16px; } }
+@media (max-width: 340px) { .modal-foot .row > .btn.primary { font-size: 16px; } .panel-foot .rv-foot-primary .btn.primary { font-size: 13px; letter-spacing: 0; } }
 @media (max-width: 860px) { .about-page { padding: calc(var(--safe-t) + 12px) calc(var(--safe-r) + 12px) calc(var(--safe-b) + 12px) calc(var(--safe-l) + 12px); } }
