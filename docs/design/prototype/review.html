@@ -14,8 +14,8 @@
     brilliant       — выбран блестящий ход 22. Ne4 !!
     start           — начальная позиция, кнопки «назад» неактивны
     error           — движок не смог разобрать партию: повтор, навигация без оценок
-    share           — модалка карточки итогов (карточка и «Скопировать»)
-    share-copied    — картинка скопирована
+    share           — окно карточки итогов (карточка, «Поделиться» и «Скачать»)
+    share-copied    — системного меню нет: картинка скопирована
     rematch-wait    — онлайн: я предложил реванш, ждём соперника
     rematch-offer   — онлайн: соперник предлагает реванш
     rematch-declined— онлайн: соперник отказался или ушёл
@@ -146,13 +146,13 @@
 
   /* ── Модалка «Поделиться карточкой» ── */
   /* Вид CHE-221: одна колонка, светлая карточка. Остальной прототип — в старой теме. */
-  .share { width: auto; max-width: calc(100vw - 32px); padding: 14px 18px 20px; gap: 14px; outline: none; color: #1f2638; background: #fff; border: 2.5px solid #232b3d; }
-  .share .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .share .h2, .share .top .btn { color: #1f2638; }
-  .share .prev { flex: none; width: min(calc(100vw - 72px), calc((100vh - 216px) * 0.8), 544px); aspect-ratio: 1080 / 1350; position: relative; overflow: hidden; border: 2.5px solid #232b3d; border-radius: 20px; }
+  .share { position: relative; width: auto; max-width: calc(100vw - 32px); padding: 0; gap: 0; outline: none; color: #1f2638; background: #fff; border: 2.5px solid #232b3d; }
+  .share .close { position: absolute; z-index: 1; top: 10px; right: 10px; color: #506078; }
+  .share .prev { flex: none; width: min(calc(100vw - 37px), calc((100vh - 126px) * 0.8), 520px); aspect-ratio: 1080 / 1350; position: relative; overflow: hidden; }
   .share .prev iframe { position: absolute; left: 0; top: 0; width: 1080px; height: 1350px; border: 0; transform-origin: 0 0; pointer-events: none; }
-  .share #copy { min-height: 54px; font-size: 18px; color: #1f2638; background: linear-gradient(180deg, #ffe564, #f8c63d); border: 2.5px solid #232b3d; box-shadow: 0 3px 0 #232b3d; }
-  .share #copy.done { background: #e0f7e3; }
+  .share .acts { display: flex; gap: 10px; padding: 6px 18px 20px; }
+  .share .acts .btn { flex: 1; min-height: 48px; color: #1f2638; background: #fff; border: 1.5px solid #c5d6e4; }
+  .share .acts #copy { flex: 2; color: #fff; background: linear-gradient(180deg, #9150e6, #7431cf); border: 0; box-shadow: 0 4px 0 #5a24a8; }
 
   @media (max-height: 800px) {
     .panel-body { gap: 9px; padding-top: 12px; }
@@ -339,10 +339,9 @@
 
   function openShare(copied) {
     document.getElementById('modal').innerHTML = `<div class="scrim"><div class="modal share" role="dialog" aria-modal="true" aria-label="Карточка партии">
-      <div class="top"><h2 class="h2">Карточка итогов</h2>
-        <button class="btn icon ghost" aria-label="Закрыть" onclick="closeShare()">${NAV.close}</button></div>
+      <button class="btn icon ghost close" aria-label="Закрыть" onclick="closeShare()">${NAV.close}</button>
       <div class="prev"><iframe src="share-card.html" title="Карточка партии" tabindex="-1"></iframe></div>
-      <button class="btn block${copied ? ' done' : ''}" id="copy" aria-live="polite">${copied ? `${ICON.check}Скопировано` : `${ICON.copy}Скопировать`}</button>
+      <div class="acts"><button class="btn" id="copy" aria-live="polite">${copied ? `${ICON.check}Скопировано` : `${ICON.share}Поделиться`}</button><button class="btn">Скачать</button></div>
       </div></div>`;
     const prev = document.querySelector('.share .prev');
     document.querySelector('.share iframe').style.transform = `scale(${prev.clientWidth / 1080})`;

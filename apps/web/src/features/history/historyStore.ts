@@ -1,5 +1,5 @@
 import { createGame, openingTimeline, START_FEN } from '@chess/chess-core';
-import type { AiLevel, Color, EndReason, FEN, GameResult, TimeControl, UCI, UUID } from '@chess/contract';
+import type { AiLevel, Color, EndReason, FEN, Game, GameResult, TimeControl, UCI, UUID } from '@chess/contract';
 import { getSession } from '@/features/online/api';
 
 export const HISTORY_KEY = 'chess.history.v1';
@@ -29,6 +29,8 @@ export interface HistoryEntry {
   initialFen: FEN;
   meta: string;
   opening?: string;
+  /** Рейтинг до и после: только у серверной партии на рейтинг. */
+  ratingChange?: Game['ratingChange'];
   /** Нет у записей, сделанных до аккаунтов: там контроль виден только в `meta`. */
   timeControl?: TimeControl | null;
   /** Аккаунт, которому партия принадлежит. Нет — партия гостя. */

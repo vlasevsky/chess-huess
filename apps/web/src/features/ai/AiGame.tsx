@@ -31,7 +31,7 @@ import {
 import { useResultShown, useResultView } from '@/components/game/resultView';
 import { BackIcon, DrawIcon, UndoIcon } from '@/components/ui/icons';
 import { ColorPicker, LevelPicker, TimePicker } from '@/features/home/pickers';
-import { presetById, remaining } from '@/features/local/clock';
+import { presetById, type PresetId, remaining } from '@/features/local/clock';
 import { choosePromotion } from '@/features/game/promotion';
 import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
 import { useSettings } from '@/features/settings/settingsStore';
@@ -553,6 +553,8 @@ function AiPanel() {
   );
 }
 
+const controlLabelOf = (preset: PresetId): string => (preset === 'none' ? undefined : presetById(preset)?.label) ?? 'без часов';
+
 function AiResult() {
   const result = useAiStore((s) => s.result);
   const endReason = useAiStore((s) => s.endReason);
@@ -564,7 +566,7 @@ function AiResult() {
   const brilliantMonster = useAiStore((s) => s.brilliantMonster);
   const canReview = useCanReview();
   const { title, detail } = aiResultText(result, endReason, me);
-  const controlLabel = preset === 'none' ? 'без часов' : (presetById(preset)?.label ?? 'без часов');
+  const controlLabel = controlLabelOf(preset);
   const meta = [movesMeta(plies, controlLabel), takebacks > 0 ? `Отмен: ${takebacks}` : null].filter(Boolean).join(' · ');
   return (
     <ResultCard
@@ -622,11 +624,12 @@ function useAiPlayers(): Record<Color, ReviewPlayer> {
 function AiReviewPanel() {
   const me = useAiStore((s) => s.me);
   const plies = useAiStore((s) => s.moves.length);
+  const preset = useAiStore((s) => s.preset);
   return (
     <ReviewPanel
       players={useAiPlayers()}
       me={me}
-      meta={movesMeta(plies)}
+      meta={movesMeta(plies, controlLabelOf(preset))}
       actions={<AiAgainButtons />}
     />
   );
@@ -657,7 +660,7 @@ function useAiReview() {
     if (phase !== 'over' || !gameId || moves.length < 3 || result === '*') return;
     const mine = { name: myName, avatar: myAvatar };
     const ai = { name: AI_LEVEL_NAMES[level], avatar: { aiLevel: level } as const };
-    const controlLabel = preset === 'none' ? 'без часов' : (presetById(preset)?.label ?? 'без часов');
+    const controlLabel = controlLabelOf(preset);
     recordHistoryGame({
       id: `ai-${gameId}`,
       mode: 'ai',

@@ -9,6 +9,7 @@
 | `skins/board-base.svg`, `skins/pieces-base.svg` | Превью базовых скинов (CHE-208): векторные доска (`.cb` в `globals.css`) и фигуры (`MonsterPiece`) самой игры | Команда ChessBerry | Собственные ассеты проекта |
 | `theme/daily/**` | Вырезаны из макета команды во вложениях Linear CHE-174 и CHE-179 (2026-12-22); исходники `art/skins-v2-src/daily-bonus.png` и `daily-bonus-v2.jpg` | Команда ChessBerry | Собственные ассеты проекта |
 | `theme/shop/**` | Вырезаны из макета команды во вложении Linear CHE-212 (2026-12-23); исходник и скрипт в общей папке проекта `art/shop-v2-src/` | Команда ChessBerry | Собственные ассеты проекта |
+| `theme/share/crown.svg` | Корона победителя на карточке итогов (CHE-233), нарисована кодом | Команда ChessBerry | Собственные ассеты проекта |
 | `theme/quests/**` | Вырезаны из макета команды во вложении Linear CHE-213 (2026-12-23); исходник и скрипт в общей папке проекта `art/quests-src/` | Команда ChessBerry | Собственные ассеты проекта |
 | `theme/monsters/icon-task-day.webp` | Вырезана из арта команды во вложении Linear CHE-214 (2026-12-23), без рамки и надписи | Команда ChessBerry | Собственные ассеты проекта |
 | `avatars/monsters/**` | Монстры из `theme/album/` без рамки и номера (CHE-181) | Команда ChessBerry | Собственные ассеты проекта |

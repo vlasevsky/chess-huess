@@ -396,18 +396,15 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .reward-art { height: min(110px, 28dvh); }
   .reward-title { margin-top: 8px; font-size: 18px; }
   .reward-note { margin-bottom: 10px; }
-  /* Карточка итогов слева, заголовок и кнопки справа. */
+  /* Карточка итогов слева, кнопки справа. */
   .modal.share-modal {
-    --prev-w: min((100dvh - 48px - var(--safe-t) - var(--safe-b)) * 0.8, 50vw);
+    --prev-w: min((100dvh - 37px - var(--safe-t) - var(--safe-b)) * 0.8, 50vw);
     display: grid;
-    grid-template: 'prev head' auto 'prev note' 1fr 'prev acts' auto / auto minmax(200px, 260px);
-    gap: 8px 18px;
-    padding: 14px;
+    grid-template: 'prev note' 1fr 'prev acts' auto / auto minmax(200px, 260px);
   }
-  .share-head { grid-area: head; }
   .share-prev { grid-area: prev; }
-  .share-note { grid-area: note; align-self: center; }
-  .share-acts { grid-area: acts; flex-direction: column; }
+  .share-note { grid-area: note; align-self: end; }
+  .share-acts { grid-area: acts; flex-direction: column; padding: 14px; }
   .share-acts .btn { flex: none; min-height: 46px; }
 
   .modal.album-modal { margin-top: 0; }

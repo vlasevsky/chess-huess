@@ -1,7 +1,7 @@
 'use client';
 
 import { openingTimeline, type MoveRate, type OpeningStep } from '@chess/chess-core';
-import type { Color } from '@chess/contract';
+import type { Color, Game } from '@chess/contract';
 import { useMemo, useRef, type ReactNode } from 'react';
 import { squareToView } from '@/components/board/game/coords';
 import { useBoardStore } from '@/components/board/game/boardStore';
@@ -9,6 +9,7 @@ import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { usePhone } from '@/components/layout/usePhone';
 import { FirstIcon, LastIcon, NextIcon, PrevIcon, ShareIcon } from '@/components/ui/icons';
 import { AnalysisBlock, CLASS_LABEL, Duel, formatOpeningChain, MissedMoveCard, openingStepText, ReviewChips, ReviewMoveList, useVerdict } from './blocks';
+import { cardSubject } from './card';
 import { reviewHeadline, shareText, verdictNote } from './model';
 import { EvalBar } from './EvalBar';
 import { BestArrow, RateMark, type ReviewPlayer } from './parts';
@@ -220,6 +221,7 @@ export function ReviewPanel({
   me,
   own = true,
   meta,
+  ratingChange = null,
   actions,
 }: {
   players: Record<Color, ReviewPlayer>;
@@ -229,6 +231,8 @@ export function ReviewPanel({
   own?: boolean;
   /** «28 ходов · 5+0». */
   meta: string;
+  /** Рейтинг до и после — только у партии на рейтинг. */
+  ratingChange?: Game['ratingChange'];
   /** Под «Поделиться»: ряд «Реванш / Новая партия» или состояние реванша онлайн. */
   actions: ReactNode;
 }) {
@@ -243,6 +247,8 @@ export function ReviewPanel({
   const headline = useHeadline(me);
   const shareRef = useRef<HTMLButtonElement>(null);
   const phone = usePhone();
+  // После поражения делиться нечем (CHE-233).
+  const canShare = game !== null && cardSubject(game.result, me) !== null;
 
   const timeline = useMemo(
     () => (game ? openingTimeline(game.plies.map((p) => p.fenAfter)) : null),
@@ -254,10 +260,12 @@ export function ReviewPanel({
   const openingStep = ply > 0 ? (timeline?.steps.get(ply) ?? null) : null;
   const momentIdx = moments.findIndex((m) => m.ply === ply);
 
-  const shareModal = shareOpen && (
+  const shareModal = shareOpen && canShare && (
     <ShareModal
       players={players}
+      me={me}
       meta={meta}
+      ratingChange={ratingChange}
       text={game && shareText(game, own ? me : null, players[me === 'w' ? 'b' : 'w'].name)}
       onClose={() => {
         useReviewStore.getState().setShareOpen(false);
@@ -277,7 +285,7 @@ export function ReviewPanel({
             opening={openingText}
             players={players}
             me={me}
-            shareRef={shareRef}
+            shareRef={canShare ? shareRef : null}
             actions={actions}
           />
         ) : (
@@ -362,19 +370,21 @@ export function ReviewPanel({
               >
                 Следующий момент{momentIdx >= 0 ? ` (${momentIdx + 1}/${moments.length})` : ` (${moments.length})`}
               </button>
-              <button
-                ref={shareRef}
-                type="button"
-                className="btn"
-                disabled={status !== 'done'}
-                title="Поделиться карточкой"
-                aria-label="Поделиться карточкой"
-                onClick={() => useReviewStore.getState().setShareOpen(true)}
-              >
-                <ShareIcon />
-              </button>
+              {canShare && (
+                <button
+                  ref={shareRef}
+                  type="button"
+                  className="btn"
+                  disabled={status !== 'done'}
+                  title="Поделиться карточкой"
+                  aria-label="Поделиться карточкой"
+                  onClick={() => useReviewStore.getState().setShareOpen(true)}
+                >
+                  <ShareIcon />
+                </button>
+              )}
             </div>
-          ) : (
+          ) : canShare && (
             <button
               ref={shareRef}
               type="button"

@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const toBlob = vi.fn<(node: HTMLElement, opts: object) => Promise<Blob | null>>();
 vi.mock('html-to-image', () => ({ toBlob: (node: HTMLElement, opts: object) => toBlob(node, opts) }));
 
+import type { ComponentProps } from 'react';
+import { buildReviewGame } from './model';
 import { ReviewPanel } from './Review';
 import { setReviewAnalyzer, useReviewStore } from './reviewStore';
 import { COPIED_MS, RENDER_DELAY_MS } from './ShareModal';
-import { scholarAnalysis, scholarGame } from './testing';
+import { SCHOLAR, scholarAnalysis, scholarGame } from './testing';
 
 const PLAYERS = { w: { name: 'Игрок #482', avatar: 1 as const }, b: { name: 'Чародей', avatar: 'ai' as const } };
 const png = new Blob(['png'], { type: 'image/png' });
@@ -17,6 +19,9 @@ class FakeClipboardItem {
 }
 const write = vi.fn<(items: FakeClipboardItem[]) => Promise<void>>();
 
+/** Что скачали через `<a download>`. */
+const saved: { href: string; download: string }[] = [];
+
 beforeEach(() => {
   toBlob.mockReset().mockResolvedValue(png);
   write.mockReset().mockResolvedValue();
@@ -24,22 +29,48 @@ beforeEach(() => {
   setReviewAnalyzer(() => Promise.resolve(scholarAnalysis(g)));
   URL.createObjectURL = vi.fn(() => 'blob:card');
   URL.revokeObjectURL = vi.fn();
+  saved.length = 0;
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    saved.push({ href: this.href, download: this.download });
+  });
 });
 afterEach(() => {
   useReviewStore.getState().reset();
   setReviewAnalyzer(null);
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
-async function openShare() {
-  useReviewStore.getState().prepare(scholarGame());
+type PanelProps = Partial<ComponentProps<typeof ReviewPanel>>;
+
+async function openPanel(game = scholarGame(), props: PanelProps = {}) {
+  setReviewAnalyzer(() => Promise.resolve(scholarAnalysis(game)));
+  useReviewStore.getState().prepare(game);
   await act(async () => {});
   act(() => useReviewStore.getState().openReview());
-  render(<ReviewPanel players={PLAYERS} me="w" meta="4 хода" actions={null} />);
+  render(<ReviewPanel players={PLAYERS} me="w" meta="4 хода · 5+0" actions={null} {...props} />);
   fireEvent.click(screen.getByRole('tab', { name: 'По ходам' }));
+}
+
+async function openShare(game = scholarGame(), props: PanelProps = {}) {
+  await openPanel(game, props);
   fireEvent.click(screen.getByRole('button', { name: /Поделиться карточкой/ }));
   return screen.getByRole('dialog', { name: 'Карточка итогов' });
+}
+
+const game = (result: '1-0' | '0-1' | '1/2-1/2', endReason: 'resign' | 'agreement' | 'timeout') =>
+  buildReviewGame(`g-${result}`, SCHOLAR.slice(0, 6), result, endReason);
+const RATING = { w: { before: 1200, after: 1214 }, b: { before: 1300, after: 1286 } };
+
+async function openLocal(g: ReturnType<typeof game>) {
+  setReviewAnalyzer(() => Promise.resolve(scholarAnalysis(g)));
+  useReviewStore.getState().prepare(g);
+  await act(async () => {});
+  act(() => useReviewStore.getState().openReview());
+  const view = render(<ReviewPanel players={PLAYERS} me={null} meta="3 хода" actions={null} />);
+  act(() => useReviewStore.getState().setShareOpen(true));
+  return view;
 }
 
 type ShareFn = (data: { files: File[]; text?: string }) => Promise<void>;
@@ -50,98 +81,134 @@ function withShare() {
   return share;
 }
 
-function withClipboard({ share = false } = {}) {
+function withClipboard({ share }: { share?: ShareFn } = {}) {
   vi.stubGlobal('ClipboardItem', FakeClipboardItem);
-  vi.stubGlobal('navigator', { ...navigator, clipboard: { write }, ...(share && { canShare: () => true, share: vi.fn() }) });
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { write }, ...(share && { canShare: () => true, share }) });
 }
 
+const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole('button', { name })));
+
 describe('карточка итогов', () => {
-  it('постер: итог, игроки, точность, титулы, главные ходы, график', async () => {
-    await openShare();
+  it('победа: только победитель, перевес, числа, причина и адрес сайта', async () => {
+    await openShare(undefined, { ratingChange: RATING });
     const card = screen.getByTestId('share-card');
-    expect(card).toHaveTextContent('Победа белых');
-    expect(card).toHaveTextContent('Мат · 4 хода');
-    expect(screen.getByTestId('card-w')).toHaveTextContent('Игрок #482');
-    expect(screen.getByTestId('card-w')).toHaveTextContent('Победа');
-    expect(screen.getByTestId('card-b')).toHaveTextContent('Чародей');
-    expect(screen.getByTestId('card-b')).not.toHaveTextContent('Победа');
-    expect(screen.getByTestId('card-moment-b')).toHaveTextContent('Главный промах3… ♘f6');
-    expect(screen.getByTestId('card-moment-w')).toHaveTextContent(/Лучший ход4\. ♕xf7/);
-    expect(card).toHaveTextContent('Начало');
-    expect(card).toHaveTextContent('4-й ход');
+    expect(card).toHaveTextContent('Игрок #482');
+    expect(card).toHaveTextContent('Победа!над Чародей');
+    expect(card.querySelectorAll('.avatar')).toHaveLength(1);
+    expect(screen.getByTestId('card-crown')).toBeInTheDocument();
+    expect(screen.getByTestId('card-advantage')).toHaveTextContent('Мат на 4-м ходу');
+    expect(card).toHaveTextContent(/Точность\d+%Ходов4Рейтинг\+14/);
+    expect(card).toHaveTextContent('мат · 5+0');
+    expect(card).toHaveTextContent('ChessBerrychessberry.app');
   });
 
-  it('скачивания и подписи формата нет; превью — готовая картинка 1080×1350', async () => {
+  it('не на рейтинг — без «Рейтинг»; у m08 корона уже нарисована', async () => {
+    await openShare(undefined, { players: { ...PLAYERS, w: { name: 'Король', avatar: 8 } } });
+    expect(screen.getByTestId('share-card')).not.toHaveTextContent('Рейтинг');
+    expect(screen.queryByTestId('card-crown')).toBeNull();
+  });
+
+  it('ничья: тот, кто делится, без короны и перевеса, рейтинг со знаком', async () => {
+    await openShare(game('1/2-1/2', 'agreement'), { ratingChange: { ...RATING, w: { before: 1200, after: 1198 } } });
+    const card = screen.getByTestId('share-card');
+    expect(card).toHaveTextContent('Игрок #482');
+    expect(card).toHaveTextContent('Ничьяс Чародей');
+    expect(card).toHaveTextContent('Рейтинг−2');
+    expect(card).toHaveTextContent('по согласию · 5+0');
+    expect(screen.queryByTestId('card-crown')).toBeNull();
+    expect(screen.queryByTestId('card-advantage')).toBeNull();
+  });
+
+  it('на одном экране: победа — от лица победителя, ничья — оба и без точности', async () => {
+    const { unmount } = await openLocal(game('0-1', 'timeout'));
+    expect(screen.getByTestId('share-card')).toHaveTextContent('Победа!над Игрок #482');
+    expect(screen.getByTestId('share-card')).toHaveTextContent('у соперника вышло время');
+    unmount();
+    await openLocal(game('1/2-1/2', 'agreement'));
+    const card = screen.getByTestId('share-card');
+    expect(card).toHaveTextContent('НичьяИгрок #482 и ЧародейХодов3по согласию');
+    expect(card.querySelectorAll('.avatar')).toHaveLength(2);
+    expect(card).not.toHaveTextContent('Точность');
+  });
+
+  it('после поражения кнопки карточки нет', async () => {
+    await openPanel(game('0-1', 'resign'));
+    expect(screen.queryByRole('button', { name: /Поделиться/ })).toBeNull();
+  });
+
+  it('превью — готовая картинка 1080×1350', async () => {
     await openShare();
-    expect(screen.queryByRole('button', { name: /Скачать/ })).toBeNull();
-    expect(screen.getByRole('dialog')).not.toHaveTextContent('PNG');
     await act(async () => new Promise((r) => setTimeout(r, RENDER_DELAY_MS + 50)));
     expect(toBlob).toHaveBeenCalledWith(screen.getByTestId('share-card'), expect.objectContaining({ width: 1080, height: 1350, pixelRatio: 1 }));
     expect(screen.getByTestId('share-png')).toHaveAttribute('src', 'blob:card');
   });
 
-  it('«Скопировать» кладёт PNG в буфер, на 2 с — «Скопировано»; картинка рисуется один раз', async () => {
-    withClipboard();
-    await openShare();
-    expect(screen.queryByRole('button', { name: 'Поделиться' })).toBeNull();
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Скопировать' })));
-    expect(write).toHaveBeenCalledTimes(1);
-    await expect(write.mock.calls[0]![0][0]!.items['image/png']).resolves.toBe(png);
-    expect(screen.getByRole('button', { name: 'Скопировано' })).toHaveClass('done');
-    await act(async () => new Promise((r) => setTimeout(r, COPIED_MS + 50)));
-    expect(screen.getByRole('button', { name: 'Скопировать' })).not.toHaveClass('done');
-    expect(toBlob).toHaveBeenCalledTimes(1);
-  });
-
-  it('копировать нельзя — системное «Поделиться» с файлом; закрытое меню не ошибка', async () => {
+  it('«Поделиться» — системное меню с файлом и текстом; закрытое меню не ошибка', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 18, 12));
-    vi.stubGlobal('ClipboardItem', undefined);
-    const share = withShare();
+    const share = vi.fn<ShareFn>(() => Promise.resolve());
+    withClipboard({ share });
     await openShare();
-    expect(screen.queryByRole('button', { name: 'Скопировать' })).toBeNull();
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Поделиться' })));
+    await press('Поделиться');
     expect(share.mock.calls[0]![0].files[0]).toMatchObject({ name: 'chessberry-2026-12-18.png', type: 'image/png' });
     expect(share.mock.calls[0]![0].text).toBe('I just beat Чародей in 4 moves on ChessBerry 🍓♟ Think you can beat me? chessberry.app');
     share.mockRejectedValueOnce(new DOMException('', 'AbortError'));
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Поделиться' })));
+    await press('Поделиться');
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(write).not.toHaveBeenCalled();
   });
 
-  it('на телефоне — «Поделиться» и «Скопировать»', async () => {
-    withClipboard({ share: true });
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('coarse') }));
+  it('системного меню нет — «Поделиться» копирует картинку, на 2 с — «Скопировано»', async () => {
+    withClipboard();
     await openShare();
-    expect(screen.getByRole('button', { name: 'Поделиться' })).toHaveClass('primary');
-    expect(screen.getByRole('button', { name: 'Скопировать' })).not.toHaveClass('primary');
+    await press('Поделиться');
+    await expect(write.mock.calls[0]![0][0]!.items['image/png']).resolves.toBe(png);
+    expect(screen.getByRole('button', { name: 'Скопировано' })).toBeInTheDocument();
+    await act(async () => new Promise((r) => setTimeout(r, COPIED_MS + 50)));
+    expect(screen.getByRole('button', { name: 'Поделиться' })).toBeInTheDocument();
+    expect(toBlob).toHaveBeenCalledTimes(1);
   });
 
-  it('ни копирования, ни «Поделиться» — подсказка, как сохранить картинку', async () => {
+  it('системное меню отказало — картинка копируется', async () => {
+    withClipboard({ share: () => Promise.reject(new DOMException('', 'NotAllowedError')) });
+    await openShare();
+    await press('Поделиться');
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Скопировано' })).toBeInTheDocument();
+  });
+
+  it('«Скачать» сохраняет PNG файлом', async () => {
+    withShare();
+    await openShare();
+    await press('Скачать');
+    expect(saved).toEqual([{ href: 'blob:card', download: expect.stringMatching(/^chessberry-\d{4}-\d\d-\d\d\.png$/) }]);
+  });
+
+  it('ни меню, ни буфера — остаётся главная «Скачать»', async () => {
     vi.stubGlobal('ClipboardItem', undefined);
     await openShare();
-    expect(screen.getByRole('dialog')).toHaveTextContent('Нажмите на карточку правой кнопкой');
+    expect(screen.queryByRole('button', { name: 'Поделиться' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Скачать' })).toHaveClass('primary');
   });
 
-  it('буфер отказал — ошибка с подсказкой и «Поделиться», если оно есть', async () => {
+  it('буфер отказал — подсказка про «Скачать»', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    withClipboard({ share: true });
+    withClipboard();
     write.mockRejectedValue(new Error('NotAllowedError'));
     await openShare();
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Скопировать' })));
-    expect(screen.getByRole('alert')).toHaveTextContent('Не получилось. Нажмите на карточку');
-    expect(screen.getByRole('button', { name: 'Поделиться' })).toBeInTheDocument();
+    await press('Поделиться');
+    expect(screen.getByRole('alert')).toHaveTextContent('Сохраните карточку через «Скачать»');
   });
 
-  it('картинка не нарисовалась — «Повторить» рисует заново', async () => {
+  it('картинка не нарисовалась — ошибка, следующая кнопка рисует заново', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.stubGlobal('ClipboardItem', undefined);
     toBlob.mockResolvedValueOnce(null);
     await openShare();
     await act(async () => new Promise((r) => setTimeout(r, RENDER_DELAY_MS + 50)));
     expect(screen.getByRole('alert')).toHaveTextContent('Не получилось нарисовать картинку');
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Повторить' })));
+    await press('Скачать');
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByTestId('share-png')).toBeInTheDocument();
+    expect(saved).toHaveLength(1);
   });
 
   it('Esc и ✕ закрывают модалку, фокус — на «Поделиться карточкой»', async () => {

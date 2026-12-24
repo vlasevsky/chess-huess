@@ -944,6 +944,7 @@ function OnlineReviewPanel({ color }: { color: Color | null }) {
       players={{ w: { ...players.w, status: oppStatus('w') }, b: { ...players.b, status: oppStatus('b') } }}
       me={color}
       meta={movesMeta(plies, timeControlText(game.timeControl))}
+      ratingChange={game.ratingChange}
       actions={<OnlineRematchRow />}
     />
   );

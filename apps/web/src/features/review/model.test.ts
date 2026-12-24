@@ -1,14 +1,11 @@
-import { summarizeGame } from '@chess/chess-core';
+
 import { describe, expect, it } from 'vitest';
 import {
   buildReviewGame,
   canReview,
   cardFileName,
-  cardMoment,
-  cardTitle,
   navigate,
   navKey,
-  neutralReason,
   plyVerdict,
   reviewHeadline,
   sanOf,
@@ -16,7 +13,7 @@ import {
   verdictNote,
 } from './model';
 import { arrowPath } from './parts';
-import { fakeAnalysis, scholarAnalysis, scholarGame } from './testing';
+import { scholarAnalysis, scholarGame } from './testing';
 
 describe('партия для разбора', () => {
   it('ходы с номерами, клетками и позициями; PGN с итогом', () => {
@@ -114,37 +111,9 @@ describe('подписи итога', () => {
     expect(reviewHeadline('1-0', 'checkmate', 'w').reason).toBe('мат');
   });
 
-  it('на карточке: одинаково у обоих игроков', () => {
-    expect(cardTitle('0-1')).toBe('Победа чёрных');
-    expect(cardTitle('1/2-1/2')).toBe('Ничья');
-    expect(neutralReason('1-0', 'resign')).toBe('Чёрные сдались');
-    expect(neutralReason('0-1', 'timeout')).toBe('У белых вышло время');
-    expect(neutralReason('1/2-1/2', 'threefold')).toBe('Троекратное повторение');
-  });
-
   it('имя файла и дата карточки', () => {
     const d = new Date(2026, 11, 8);
     expect(cardFileName(d)).toBe('chessberry-2026-12-08.png');
-  });
-});
-
-describe('главный ход стороны на карточке', () => {
-  const g = scholarGame();
-
-  it('промах чёрных и лучший ход белых после него', () => {
-    const s = summarizeGame(scholarAnalysis(g), g.pgn);
-    const b = cardMoment(s.b, g.plies);
-    expect(b.kind).toBe('miss');
-    expect(b.ply?.san).toBe('Nf6');
-    const w = cardMoment(s.w, g.plies);
-    expect(w.kind).toBe('best');
-    expect(w.ply?.san).toBe('Qxf7#');
-  });
-
-  it('без промахов и ярких ходов — «Без ошибок»', () => {
-    const quiet = fakeAnalysis(g, g.plies.map(() => ({ cls: 'good' as const, cp: 30 })));
-    const s = summarizeGame(quiet, g.pgn);
-    expect(cardMoment(s.w, g.plies).kind).toBe('clean');
   });
 });
 

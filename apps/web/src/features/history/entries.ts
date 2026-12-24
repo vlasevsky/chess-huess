@@ -43,6 +43,7 @@ export function fromGame(g: Game, playerId: string): HistoryEntry {
     initialFen: g.initialFen,
     meta: movesMeta(countPlies(g.pgn), control),
     ...(opening ? { opening } : {}),
+    ...(g.ratingChange ? { ratingChange: g.ratingChange } : {}),
   };
 }
 

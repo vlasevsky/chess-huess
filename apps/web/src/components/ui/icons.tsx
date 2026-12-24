@@ -84,6 +84,13 @@ export const CheckIcon = ({ size = 18 }: P) => (
     <path d="m5 12.5 4.5 4.5L19 7.5" />
   </Svg>
 );
+export const DownloadIcon = ({ size = 18 }: P) => (
+  <Svg size={size} width={2}>
+    <path d="M12 3v12" />
+    <path d="m7 10 5 5 5-5" />
+    <path d="M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" />
+  </Svg>
+);
 export const ShareIcon = ({ size = 18 }: P) => (
   <Svg size={size} width={2}>
     <path d="M12 15V3" />

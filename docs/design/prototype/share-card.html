@@ -2,91 +2,72 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8" />
-<title>ChessBerry · Карточка итогов (прототип CHE-42, вид CHE-221)</title>
+<title>ChessBerry · Карточка итогов (прототип CHE-233)</title>
 <!--
   Карточка итогов для шеринга (docs/design/review.md → «Карточка итогов»). Ровно 1080×1350 CSS px = PNG 1080×1350.
-  Одинаковая у обоих игроков. ?state=draw — ничья (без отметки победителя). Стили .sc-* — как в globals.css.
+  ?state=draw — ничья, ?state=duo — ничья на одном экране. Стили .sc-* — как в globals.css.
 -->
 <link rel="stylesheet" href="master-hall.css" />
 <link rel="stylesheet" href="../../../apps/web/src/styles/tokens.css" />
 <style>
 * { box-sizing: border-box; }
 html, body { margin: 0; width: 1080px; height: 1350px; overflow: hidden; }
-[data-rate='brilliant'] { --rate: var(--rate-brilliant); } [data-rate='great'] { --rate: var(--rate-great); } [data-rate='good'] { --rate: var(--rate-good); }
-[data-rate='mistake'] { --rate: var(--rate-mistake); } [data-rate='blunder'] { --rate: var(--rate-blunder); }
-.avatar { display: block; border-radius: 50%; }
 .sc-card {
-  width: 1080px; height: 1350px; padding: 52px 56px 44px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden;
-  color: var(--fg); font-family: var(--font-ui); text-align: center; background: var(--gold-hi);
+  width: 1080px; height: 1350px; padding: 48px 56px; display: flex; flex-direction: column; align-items: center; gap: 40px; overflow: hidden;
+  color: var(--fg); font-family: var(--font-ui); text-align: center; background: var(--surface);
 }
-.sc-title { font: 800 86px/1 var(--font-display); }
-.sc-meta { margin-top: 14px; font: 700 34px/1.2 var(--font-ui); font-variant-numeric: var(--num); }
-.sc-duel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(6, auto); column-gap: 28px; }
-.sc-pl {
-  --soft: var(--fg-muted); --line: var(--gold-line-soft); --accent: var(--accent-text);
-  grid-row: span 6; display: grid; grid-template-rows: subgrid; justify-items: center; align-items: center; min-width: 0;
-  padding: 30px 28px 0; border: 5px solid var(--clock-line); border-radius: 40px; background: var(--eval-w);
-}
-.sc-pl.b { --soft: rgba(255, 255, 255, 0.82); --line: rgba(255, 255, 255, 0.28); --accent: var(--clock-run-bg); color: var(--surface); background: var(--eval-b); }
-.sc-ava { position: relative; width: 188px; height: 188px; border: 5px solid var(--clock-line); border-radius: 50%; background: var(--surface-3); }
-.sc-ava .avatar { width: 100%; height: 100%; }
-.sc-win {
-  position: absolute; left: 50%; bottom: -20px; transform: translateX(-50%); padding: 9px 22px; border: 4px solid var(--clock-line); border-radius: 999px;
-  font: 800 28px/1 var(--font-display); color: var(--fg); background: var(--clock-run-bg); white-space: nowrap;
-}
-.sc-name { margin-top: 32px; max-width: 100%; font: 800 44px/1.1 var(--font-ui); overflow-wrap: anywhere; }
-.sc-side { min-height: 36px; font: 700 28px/36px var(--font-ui); color: var(--soft); }
-.sc-acc { margin-top: 18px; font: 800 136px/0.85 var(--font-display); font-variant-numeric: var(--num); letter-spacing: -0.03em; }
-.sc-acc small { font-size: 70px; margin-left: 4px; }
-.sc-acc-lbl { display: block; margin-top: 4px; font: 700 28px/1.2 var(--font-ui); letter-spacing: 0; color: var(--soft); }
-.sc-rank { margin: 16px 0 20px; font: 700 34px/1.15 var(--font-display); color: var(--accent); text-wrap: balance; }
-.sc-mo { justify-self: stretch; display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 18px; padding: 18px 0 20px; border-top: 3px solid var(--line); text-align: left; }
-.sc-mo .rmark { grid-row: span 2; width: 76px; height: 76px; }
-.sc-mo .k { font: 700 28px/1.2 var(--font-ui); color: var(--soft); }
-.sc-mo .v { font: 800 40px/1.15 var(--font-ui); font-variant-numeric: var(--num); white-space: nowrap; }
-.sc-mo.clean .v { grid-row: span 2; font-size: 36px; }
-.sc-graph { height: 132px; border: 5px solid var(--clock-line); border-radius: 28px; background: var(--eval-b); }
-.sc-graph { position: relative; }
-.sc-graph svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 22px; overflow: hidden; }
-.sc-graph .gw { fill: var(--eval-w); }
-.sc-graph .gmid { stroke: var(--fg-faint); stroke-width: 2; stroke-dasharray: 8 8; vector-effect: non-scaling-stroke; }
-.sc-graph .gline { fill: none; stroke: var(--fg); stroke-width: 4; vector-effect: non-scaling-stroke; }
-.sc-graph .gdot:not(.key) { display: none; }
-.sc-graph .gdot { position: absolute; padding: 0; border-radius: 50%; background: var(--rate); width: 30px; height: 30px; margin: -15px 0 0 -15px; border: 5px solid var(--clock-line); box-shadow: none; }
-.sc-gcap { display: flex; justify-content: space-between; margin-top: 12px; padding: 0 8px; font: 700 28px/1.2 var(--font-ui); }
-.sc-brand { display: flex; align-items: center; justify-content: center; gap: 14px; font: 800 44px/1 var(--font-display); }
-.sc-brand img { width: 60px; height: 60px; }
+.sc-card > * { max-width: 100%; }
+.sc-card.draw { gap: 64px; }
+.sc-who { margin-top: auto; display: flex; flex-direction: column; align-items: center; }
+.sc-ava { position: relative; }
+.sc-ava.crowned { margin-top: 74px; }
+.sc-card .avatar { display: block; border: 8px solid var(--surface); border-radius: 50%; box-shadow: 0 0 0 10px var(--gold-hi); }
+.sc-crown { position: absolute; left: 50%; top: -96px; width: 216px; height: 162px; transform: translateX(-50%); }
+.sc-pair { display: flex; gap: 48px; padding: 10px; }
+.sc-name { margin-top: 28px; max-width: 100%; font: 800 48px/1.1 var(--font-ui); overflow-wrap: anywhere; }
+.sc-name.long { font-size: 32px; }
+.sc-rank { margin-top: 14px; padding: 8px 26px; border-radius: 999px; font: 700 28px/1.2 var(--font-ui); color: var(--accent-text); background: var(--surface-3); }
+.sc-title { font: 800 88px/1 var(--font-display); }
+.sc-opp { margin-top: 12px; font: 700 36px/1.2 var(--font-ui); color: var(--fg-muted); overflow-wrap: anywhere; }
+.sc-opp.long { font-size: 28px; }
+.sc-adv { padding: 24px 44px; border-radius: 36px; font: 800 52px/1.1 var(--font-display); font-variant-numeric: var(--num); background: var(--gold-hi); }
+.sc-stats { display: flex; margin: 0; }
+.sc-stats > div { display: flex; flex-direction: column-reverse; min-width: 232px; padding: 0 24px; }
+.sc-stats > div + div { border-left: 3px solid var(--gold-line-soft); }
+.sc-stats dt { font: 700 28px/1.2 var(--font-ui); color: var(--fg-muted); }
+.sc-stats dd { margin: 0; font: 800 52px/1.15 var(--font-display); font-variant-numeric: var(--num); }
+.sc-meta { font: 700 28px/1.2 var(--font-ui); font-variant-numeric: var(--num); color: var(--fg-faint); }
+.sc-brand { margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 16px; font: 800 40px/1 var(--font-display); }
+.sc-brand img { width: 72px; height: 72px; }
+.sc-brand span { padding-left: 18px; border-left: 3px solid var(--gold-line-soft); color: var(--accent-text); }
 </style>
 </head>
 <body>
 <div class="sc-card" id="card"></div>
-<script src="master-hall.js"></script>
-<script src="review.js"></script>
 <script>
   const PUB = '../../../apps/web/public/assets/';
-  const draw = params.get('state') === 'draw';
-  const R = GAME.result;
-  const mo = (side) => {
-    const p = plyAt(GAME.highlight[side]);
-    const good = p.rate === 'brilliant' || p.rate === 'great';
-    return `<div class="sc-mo"><img class="rmark" src="${PUB}badges/${p.rate}.png" alt=""><div class="k">${good ? 'Лучший ход' : 'Главный промах'}</div><div class="v">${moveNo(p.n)} ${p.san}</div></div>`;
+  const state = new URLSearchParams(location.search).get('state');
+  const ava = (m, size) => `<img class="avatar" src="${PUB}avatars/monsters/${m}.webp" width="${size}" height="${size}" alt="">`;
+  const stat = ([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+  const V = {
+    win: { title: 'Победа!', opp: 'над Мастер-Пельмень', adv: '+8 — перевес в материале', stats: [['Точность', '83%'], ['Ходов', 23], ['Рейтинг', '+14']], meta: 'у соперника вышло время · 5+0' },
+    draw: { title: 'Ничья', opp: 'с Мастер-Пельмень', stats: [['Точность', '83%'], ['Ходов', 23], ['Рейтинг', '−2']], meta: 'по согласию · 5+0' },
+    duo: { title: 'Ничья', opp: 'Игрок 1 и Игрок 2', stats: [['Ходов', 23]], meta: 'по согласию · без лимита' },
   };
-  const pl = (side) => {
-    const P = side === 'w' ? GAME.white : GAME.black;
-    return `<div class="sc-pl ${side}">
-      <div class="sc-ava"><img class="avatar" src="${PUB}avatars/monsters/${side === 'w' ? 'm01' : 'm02'}.webp" alt="">${!draw && R.winner === side ? '<span class="sc-win">Победа</span>' : ''}</div>
-      <div class="sc-name">${P.name}</div><div class="sc-side">${side === 'w' ? 'белые' : 'чёрные'}</div>
-      <div class="sc-acc">${P.accuracy}<small>%</small><span class="sc-acc-lbl">точность</span></div>
-      <div class="sc-rank">«${P.title}»</div>${mo(side)}</div>`;
-  };
-  document.getElementById('card').innerHTML = `
-    <div><div class="sc-title">${draw ? 'Ничья' : R.winner === 'w' ? 'Победа белых' : 'Победа чёрных'}</div>
-      <div class="sc-meta">${draw ? 'Ничья по согласию' : R.reasonNeutral} · ${R.moves} ходов · ${R.tc}</div></div>
-    <div class="sc-duel">${pl('w')}${pl('b')}</div>
-    <div><div class="sc-graph">${graphHtml({})}</div><div class="sc-gcap"><span>Начало</span><span>Перелом партии</span><span>${R.moves}-й ход</span></div></div>
-    <div class="sc-brand"><img src="${PUB}pieces/master-hall/wN.svg" alt="">ChessBerry</div>`;
-  // На карточке — только две точки: ходы, названные в панелях.
-  document.querySelectorAll('.gdot').forEach((d) => d.classList.toggle('key', Object.values(GAME.highlight).includes(+d.dataset.ply)));
+  const kind = V[state] ? state : 'win';
+  const v = V[kind];
+  const who = kind === 'duo'
+    ? `<div class="sc-pair">${ava('m01', 400)}${ava('m02', 400)}</div>`
+    : `<div class="sc-ava${kind === 'win' ? ' crowned' : ''}">${ava('m02', 380)}${kind === 'win' ? `<img class="sc-crown" src="${PUB}theme/share/crown.svg" alt="">` : ''}</div>
+       <div class="sc-name">MONSTER</div><div class="sc-rank">Искра гения</div>`;
+  const card = document.getElementById('card');
+  card.classList.toggle('draw', kind !== 'win');
+  card.innerHTML = `<div class="sc-who">${who}</div>
+    <div><div class="sc-title">${v.title}</div><div class="sc-opp">${v.opp}</div></div>
+    ${v.adv ? `<div class="sc-adv">${v.adv}</div>` : ''}
+    <dl class="sc-stats">${v.stats.map(stat).join('')}</dl>
+    <div class="sc-meta">${v.meta}</div>
+    <div class="sc-brand"><img src="${PUB}brand/mark-v1.webp" alt=""><b>ChessBerry</b><span>chessberry.app</span></div>`;
 </script>
 </body>
 </html>

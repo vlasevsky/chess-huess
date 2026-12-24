@@ -1,35 +1,28 @@
 'use client';
 
-import type { Color } from '@chess/contract';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { trapFocus } from '@/components/ui/focusTrap';
-import { CheckIcon, CloseIcon, CopyIcon, ShareIcon } from '@/components/ui/icons';
+import { CheckIcon, CloseIcon, DownloadIcon, ShareIcon } from '@/components/ui/icons';
 import { cardFileName } from './model';
-import type { ReviewPlayer } from './parts';
-import { ShareCard } from './ShareCard';
-import { CARD_W, canCopyImage, canShareImage, copyImage, renderCardPng, shareImage } from './sharePng';
+import { ShareCard, type ShareCardProps } from './ShareCard';
+import { CARD_W, canCopyImage, canShareImage, copyImage, downloadImage, renderCardPng, shareImage } from './sharePng';
 
 /** Сколько «✓ Скопировано» держится на кнопке. */
 export const COPIED_MS = 2000;
 /** Картинку рисуем после появления окна: отрисовка занимает поток и дёргала бы анимацию. */
 export const RENDER_DELAY_MS = 260;
 
-const isTouch = () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-
 /**
- * Окно «Поделиться карточкой» (docs/design/review.md): карточка и «Скопировать». На телефоне
- * и там, где копировать нельзя, — системное «Поделиться». Превью — сама готовая картинка, её
- * можно сохранить из меню браузера. Esc, клик по фону и ✕ закрывают окно.
+ * Окно карточки итогов (docs/design/review.md): карточка во всё окно, под ней «Поделиться» и «Скачать».
+ * «Поделиться» — системное меню, а где его нет — картинка в буфер. Превью — сама готовая картинка.
+ * Esc, клик по фону и ✕ закрывают окно.
  */
 export function ShareModal({
-  players,
-  meta,
   text,
   onClose,
-}: {
-  players: Record<Color, ReviewPlayer>;
-  meta: string;
+  ...card
+}: ShareCardProps & {
   /** Текст, который уходит вместе с картинкой. */
   text: string | null;
   onClose: () => void;
@@ -44,8 +37,8 @@ export function ShareModal({
   const [renderFailed, setRenderFailed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [actionFailed, setActionFailed] = useState(false);
-  const [can] = useState(() => ({ copy: canCopyImage(), share: canShareImage(), touch: isTouch() }));
-  const showShare = can.share && (can.touch || !can.copy || actionFailed);
+  const [can] = useState(() => ({ copy: canCopyImage(), share: canShareImage() }));
+  const showShare = can.share || can.copy;
 
   // Карточка 1080×1350, уменьшенная под ширину превью.
   useLayoutEffect(() => {
@@ -55,7 +48,8 @@ export function ShareModal({
     fit();
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
-  }, []);
+    // Строка с ошибкой уменьшает карточку.
+  }, [renderFailed, actionFailed]);
 
   useEffect(() => {
     const el = dialogRef.current;
@@ -105,12 +99,22 @@ export function ShareModal({
       setActionFailed(true);
     }
   };
-  const copy = () =>
+  const fileName = () => cardFileName(new Date());
+  const copy = async () => {
+    await copyImage(getPng());
+    setCopied(true);
+  };
+  const share = () =>
     run(async () => {
-      await copyImage(getPng());
-      setCopied(true);
+      if (!can.share) return copy();
+      try {
+        await shareImage(getPng(), fileName(), text);
+      } catch (e) {
+        if (!can.copy) throw e;
+        await copy();
+      }
     });
-  const share = () => run(() => shareImage(getPng(), cardFileName(new Date()), text));
+  const download = () => run(async () => downloadImage(await getPng(), fileName()));
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -120,22 +124,17 @@ export function ShareModal({
     if (e.key === 'Tab') trapFocus(e, dialogRef.current);
   };
 
-  const saveHint = can.touch ? 'Удерживайте карточку, чтобы сохранить её.' : 'Нажмите на карточку правой кнопкой, чтобы сохранить или скопировать её.';
   const note = renderFailed
-    ? 'Не получилось нарисовать картинку.'
+    ? 'Не получилось нарисовать картинку. Попробуйте ещё раз.'
     : actionFailed
-      ? `Не получилось. ${saveHint}`
-      : !can.copy && !showShare
-        ? saveHint
-        : null;
-  // Главная кнопка на телефоне — «Поделиться», на компьютере — «Скопировать».
-  const shareFirst = showShare && (can.touch || !can.copy);
+      ? 'Не получилось. Сохраните карточку через «Скачать».'
+      : null;
 
   return createPortal(
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={dialogRef} className="modal share-modal" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onKeyDown}>
         <div className="share-head">
-          <h2 className="h2" id={titleId}>
+          <h2 className="visually-hidden" id={titleId}>
             Карточка итогов
           </h2>
           <button type="button" className="x" aria-label="Закрыть" onClick={onClose}>
@@ -144,42 +143,27 @@ export function ShareModal({
         </div>
         <div className="share-prev" ref={prevRef}>
           <div className="share-scale" style={{ transform: `scale(${scale})` }}>
-            <ShareCard ref={cardRef} players={players} meta={meta} />
+            <ShareCard ref={cardRef} {...card} />
           </div>
           {src && <img className="share-png" src={src} alt="" data-testid="share-png" />}
         </div>
         {note && (
-          <p className="share-note" role={renderFailed || actionFailed ? 'alert' : undefined}>
+          <p className="share-note" role="alert">
             {note}
           </p>
         )}
-        {(showShare || can.copy || renderFailed) && (
-          <div className="share-acts">
-            {shareFirst && (
-              <button type="button" className="btn primary" onClick={() => void share()}>
-                <ShareIcon />
-                Поделиться
-              </button>
-            )}
-            {can.copy && (
-              <button type="button" className={`btn${shareFirst ? '' : ' primary'}${copied ? ' done' : ''}`} onClick={() => void copy()}>
-                {copied ? <CheckIcon /> : <CopyIcon />}
-                {copied ? 'Скопировано' : 'Скопировать'}
-              </button>
-            )}
-            {showShare && !shareFirst && (
-              <button type="button" className="btn" onClick={() => void share()}>
-                <ShareIcon />
-                Поделиться
-              </button>
-            )}
-            {renderFailed && !can.copy && !showShare && (
-              <button type="button" className="btn primary" onClick={() => void getPng().catch(() => {})}>
-                Повторить
-              </button>
-            )}
-          </div>
-        )}
+        <div className="share-acts">
+          {showShare && (
+            <button type="button" className="btn primary" onClick={() => void share()}>
+              {copied ? <CheckIcon /> : <ShareIcon />}
+              {copied ? 'Скопировано' : 'Поделиться'}
+            </button>
+          )}
+          <button type="button" className={`btn${showShare ? '' : ' primary'}`} onClick={() => void download()}>
+            <DownloadIcon />
+            Скачать
+          </button>
+        </div>
         <span className="visually-hidden" aria-live="polite">
           {copied ? 'Карточка скопирована' : ''}
         </span>
