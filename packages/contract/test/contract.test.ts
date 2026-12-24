@@ -20,6 +20,7 @@ import {
   RATING_PROVISIONAL_GAMES,
   SEARCH_OFFLINE_TIMEOUT_MS,
   gameActivityDestination,
+  isAvatarId,
   isValidDisplayName,
   timeControlLabel,
   API_ERROR_CODES,
@@ -47,6 +48,7 @@ import {
   invitePath,
   type Analysis,
   type ApiEndpoints,
+  type AvatarId,
   type Eval,
   type Game,
   type GameEvent,
@@ -120,6 +122,15 @@ describe('перечисления совпадают с docs/contract.md', () =
     expect(doc).toContain(`\`${SERVER_NOW_HEADER}: ISODate\``);
     expect(doc).toContain('`SEND /app/games/{gameId}/activity`');
     expect(gameActivityDestination('g1')).toBe('/app/games/g1/activity');
+  });
+
+  it('isAvatarId: целые 1–20', () => {
+    for (const ok of [1, 3, 4, 20]) expect(isAvatarId(ok), String(ok)).toBe(true);
+    for (const bad of [0, 21, -1, 1.5, NaN, '4', null, undefined]) expect(isAvatarId(bad), String(bad)).toBe(false);
+    expectTypeOf<1 | 3 | 4 | 20>().toExtend<AvatarId>();
+    expectTypeOf<0>().not.toExtend<AvatarId>();
+    expectTypeOf<21>().not.toExtend<AvatarId>();
+    expect(doc).toContain('целое число 1–20, по умолчанию 1');
   });
 
   it('isValidDisplayName', () => {
@@ -271,7 +282,7 @@ describe('типы', () => {
   it('поля часов и профиля в Game/Profile/PlayerInfo', () => {
     expectTypeOf<Game['clock']>().toEqualTypeOf<{ w: number; b: number } | null>();
     expectTypeOf<Game['clockRunningSince']>().toEqualTypeOf<string | null>();
-    expectTypeOf<PlayerInfo['avatar']>().toEqualTypeOf<1 | 2 | 3>();
+    expectTypeOf<PlayerInfo['avatar']>().toEqualTypeOf<AvatarId>();
     expectTypeOf<Profile['displayName']>().toEqualTypeOf<string>();
     for (const f of ['clock: {', 'clockRunningSince: ISODate | null', 'displayName: string', 'avatar: AvatarId'])
       expect(doc).toContain(f);

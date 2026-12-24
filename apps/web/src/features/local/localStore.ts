@@ -1,5 +1,5 @@
 import { createGame, type ChessGame } from '@chess/chess-core';
-import { AVATAR_IDS, type AvatarId, type Color, type EndReason, type GameResult } from '@chess/contract';
+import type { AvatarId, Color, EndReason, GameResult } from '@chess/contract';
 import { create } from 'zustand';
 import { newGameId } from '@/features/game/gameId';
 import { saveLastGame } from '@/features/home/lastGame';
@@ -23,6 +23,9 @@ export interface LocalMove {
   uci: string;
   san: string;
 }
+
+/** Аватарки «Вдвоём»: три на выбор, а не весь альбом (там есть ещё не открытые монстры). */
+export const LOCAL_AVATARS: readonly AvatarId[] = [1, 2, 3];
 
 export interface LocalPlayer {
   name: string;
@@ -172,7 +175,7 @@ export const useLocalStore = create<LocalState>((set, get) => {
           ...s.players,
           [color]: {
             name: patch.name !== undefined ? patch.name : s.players[color].name,
-            avatar: patch.avatar !== undefined && AVATAR_IDS.includes(patch.avatar) ? patch.avatar : s.players[color].avatar,
+            avatar: patch.avatar !== undefined && LOCAL_AVATARS.includes(patch.avatar) ? patch.avatar : s.players[color].avatar,
           },
         },
       }));
@@ -265,7 +268,7 @@ export const useLocalStore = create<LocalState>((set, get) => {
         const sanitize = (c: Color): LocalPlayer => {
           const p = saved.players?.[c];
           const name = typeof p?.name === 'string' && p.name.trim() ? p.name : DEFAULT_LOCAL_PLAYERS[c].name;
-          const avatar = p?.avatar && AVATAR_IDS.includes(p.avatar) ? p.avatar : DEFAULT_LOCAL_PLAYERS[c].avatar;
+          const avatar = p?.avatar && LOCAL_AVATARS.includes(p.avatar) ? p.avatar : DEFAULT_LOCAL_PLAYERS[c].avatar;
           return { name, avatar };
         };
         const players = { w: sanitize('w'), b: sanitize('b') };
