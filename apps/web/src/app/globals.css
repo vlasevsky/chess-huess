@@ -1966,6 +1966,44 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .level-dot.on { background: var(--gold); border-color: var(--gold-hi); }
 .level-dot.cur { transform: scale(1.25); box-shadow: 0 0 6px var(--gold-glow); }
 
+/* Главная с карточкой «Продолжить партию» (CHE-243): панель без прокрутки.
+   --full — высота окна, при которой всё помещается в обычных размерах. Сколько не хватает (--cut), столько
+   поровну убирают отступы, медальоны и карточка уровня: доли в сумме дают 1. Шрифты и кнопки не меняются.
+   Добавился блок в эту панель — поправить --full, проверка в e2e/tests/responsive.spec.ts. */
+@media (min-width: 861px) and (min-height: 501px) and (orientation: landscape) {
+  .panel-body:has(> .resume-card) {
+    --full: 852px;
+    --rated: 0px;
+    --quests: 0px;
+    --touch: 0px;
+    --cut: clamp(0px, var(--full) + var(--rated) + var(--quests) + var(--touch) - 100dvh, 116px);
+    --body-top: 16px;
+    --body-side: 18px;
+    --body-end: 18px;
+    --body-gap: 14px;
+    --medal: 48px;
+    --mode-pad: 10px;
+    gap: calc(var(--body-gap) - 0.05 * var(--cut));
+    padding: calc(var(--body-top) - 0.06 * var(--cut)) var(--body-side) calc(var(--body-end) - 0.08 * var(--cut));
+  }
+  .panel-body:has(> .resume-card):has(.mode:nth-child(3)) { --rated: 78px; }
+  .resume-card { gap: calc(10px - 0.06 * var(--cut)); padding-block: calc(12px - 0.06 * var(--cut)); }
+  .resume-card ~ .modes .mode {
+    grid-template-columns: calc(var(--medal) - 0.02 * var(--cut)) 1fr 18px;
+    padding-block: calc(var(--mode-pad) - 0.04 * var(--cut));
+  }
+  .resume-card ~ .modes .medal { width: calc(var(--medal) - 0.02 * var(--cut)); height: calc(var(--medal) - 0.02 * var(--cut)); }
+  .resume-card ~ .group > legend.label { margin-bottom: calc(8px - 0.03 * var(--cut)); }
+  .resume-card ~ .group .level-card { height: calc(112px - 0.22 * var(--cut)); padding-block: 0; }
+}
+@media (min-width: 861px) and (min-height: 501px) and (max-height: 800px) and (orientation: landscape) {
+  .panel-body:has(> .resume-card) { --full: 750px; --body-top: 14px; --body-side: 16px; --body-end: 16px; --body-gap: 12px; --medal: 40px; --mode-pad: 7px; }
+  .panel-body:has(> .resume-card):has(.mode:nth-child(3)) { --rated: 62px; }
+}
+/* Задачи дня — строкой в самой панели (условие обратное полю между доской и панелью, см. .quests). */
+@media (max-width: 1279px), (max-aspect-ratio: 1599/1000) { .panel-body:has(> .resume-card) { --quests: 80px; } }
+@media (pointer: coarse) { .panel-body:has(> .resume-card) { --touch: 8px; } }
+
 /* Стрелки и подсветка клеток ПКМ на доске (как на Chess.com). */
 .cb-user-arrows {
   position: absolute;
