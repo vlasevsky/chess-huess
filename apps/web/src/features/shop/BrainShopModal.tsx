@@ -8,7 +8,7 @@ import { useIsClient } from '@/components/profile/GuestBadge';
 import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { playCoinSound } from '@/features/sound/sounds';
-import { BRAIN_PACKS, useBrainStore, type BrainPack } from './brainStore';
+import { BRAIN_PACKS, START_BRAINS, useBrainStore, type BrainPack } from './brainStore';
 import { brainsText } from './brainsText';
 import { buyMonster, MONSTER_PRICE } from './buyMonster';
 
@@ -25,13 +25,13 @@ export function BrainCounter() {
         type="button"
         className="brain-pill"
         aria-haspopup="dialog"
-        aria-label={`Мозги: ${client ? balance : 100}. Открыть магазин`}
+        aria-label={`Мозги: ${client ? balance : START_BRAINS}. Открыть магазин`}
         title="Магазин мозгов"
         data-testid="brain-counter"
         onClick={() => setShopOpen(true)}
       >
         <img src="/assets/theme/monsters/brain-icon.png" alt="" width={28} height={28} draggable={false} />
-        <span className="brain-val">{client ? balance : 100}</span>
+        <span className="brain-val">{client ? balance : START_BRAINS}</span>
         <span className="brain-plus" aria-hidden>
           +
         </span>

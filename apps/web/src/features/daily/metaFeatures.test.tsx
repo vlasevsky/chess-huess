@@ -53,8 +53,9 @@ describe('Мета-фичи: Дейли-бонус, Задачи дня, Инв�
   });
 
   it('Инвентарь: покупка платного скина списывает мозги и применяет скин; при нехватке — need_brains', () => {
+    useBrainStore.setState({ balance: 49 });
     expect(useInventoryStore.getState().buyAndEquip('board', 'classic')).toBe('need_brains');
-    useBrainStore.getState().addBrains(100); // итого 200
+    useBrainStore.getState().addBrains(51); // итого 100
     expect(useInventoryStore.getState().buyAndEquip('board', 'classic')).toBe('ok');
     expect(useBrainStore.getState().balance).toBe(50);
     expect(useInventoryStore.getState().board).toBe('classic');
@@ -78,14 +79,14 @@ describe('Мета-фичи: Дейли-бонус, Задачи дня, Инв�
     expect(art(3)).toBe(art(4));
   });
 
-  it('цены и награды CHE-179, CHE-215 (день 6 — 20)', () => {
+  it('цены и награды CHE-179, CHE-215 (день 6 — 20), CHE-242', () => {
     expect(DAILY_REWARDS.map((r) => r.brains)).toEqual([5, 5, 10, 10, 15, 20, 40]);
     for (const r of DAILY_REWARDS) expect(r.label).toBe(`+${r.brains} МОЗГОВ`);
     expect(TASK_DIFFICULTIES.map((d) => d.reward)).toEqual([5, 10, 20]);
     expect(BRAIN_PACKS.map((p) => [p.amount, p.priceLabel, p.badge])).toEqual([
-      [200, '$1.99', undefined],
-      [600, '$4.99', 'ХИТ!'],
-      [1200, '$9.99', undefined],
+      [100, '$1.99', undefined],
+      [300, '$4.99', 'ХИТ!'],
+      [600, '$9.99', undefined],
     ]);
   });
 

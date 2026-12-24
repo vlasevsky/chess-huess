@@ -35,8 +35,8 @@ describe('Магазин мозгов (CHE-212)', () => {
     for (const img of screen.getByRole('dialog').querySelectorAll('img'))
       expect(existsSync(join(process.cwd(), 'public', img.getAttribute('src')!)), img.src).toBe(true);
     for (const p of BRAIN_PACKS) fireEvent.click(screen.getByRole('button', { name: `${p.title}: ${p.priceLabel}` }));
-    expect(balance()).toBe(100 + 200 + 600 + 1200);
-    expect(screen.getByRole('status').textContent).toBe('+1200 мозгов начислено!');
+    expect(balance()).toBe(100 + 100 + 300 + 600);
+    expect(screen.getByRole('status').textContent).toBe('+600 мозгов начислено!');
     act(() => void vi.advanceTimersByTime(2200));
     expect(screen.getByRole('status').textContent).toBe('');
   });
