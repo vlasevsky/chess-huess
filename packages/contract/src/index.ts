@@ -1,12 +1,12 @@
 /**
- * Общие типы проекта. Источник истины — docs/contract.md (v0.13), §1–4.
+ * Общие типы проекта. Источник истины — docs/contract.md (v0.14), §1–4.
  * Любое изменение — отдельным PR с префиксом `contract:` (см. AGENTS.md).
  *
  * Перечисления заданы как `as const`-массивы: из них выводятся типы,
  * а сами массивы пригодны для рантайм-проверок (валидация ответов API, UI-списки).
  */
 
-export const CONTRACT_VERSION = '0.13' as const;
+export const CONTRACT_VERSION = '0.14' as const;
 
 // ───────────────────────── §1. Базовые типы ─────────────────────────
 
@@ -341,7 +341,7 @@ export const isValidDisplayName = (name: string): boolean => {
   return len >= 1 && len <= DISPLAY_NAME_MAX_LENGTH && !/\p{Cc}/u.test(t);
 };
 
-/** Онлайн: сколько ждём первый ход стороны, потом партия → `aborted`. */
+/** Онлайн с часами: сколько ждём первый ход стороны, потом партия → `aborted`. Без лимита (`timeControl: null`) срока нет. */
 export const FIRST_MOVE_TIMEOUT_MS = 30_000;
 /** Онлайн: таймаут ожидания ответа соперника на запрос отмены хода (CHE-104/107). */
 export const TAKEBACK_TIMEOUT_MS = 15_000;
