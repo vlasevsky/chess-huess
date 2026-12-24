@@ -1861,8 +1861,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-preview-btns { display: flex; gap: 4px; flex: none; }
 .rv-preview-btns .btn { min-height: 30px; padding: 4px 8px; font-size: 13px; }
 .rv-foot-primary { display: flex; gap: 8px; align-items: stretch; }
-.rv-foot-primary > .btn { flex: 1 1 auto; min-width: 0; padding-inline: 10px; white-space: nowrap; }
-.rv-foot-primary > .btn.primary { flex-basis: 40%; }
+.rv-foot-primary > .btn { flex: 1 0 auto; padding-inline: 8px; white-space: nowrap; } /* «К моей ошибке (10/12)» не сжимается */
+.rv-foot-primary > .btn.primary { flex: 1 1 40%; min-width: 0; }
 .rv-foot-primary > .rv-share { flex: none; width: 44px; padding: 0; }
 .head-actions { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .sound-btn {
