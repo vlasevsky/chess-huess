@@ -187,3 +187,43 @@ for (const { name, width, height, mouse } of SIZES) {
     expect(report).toEqual({});
   });
 }
+
+/**
+ * Главная с карточкой «Продолжить партию» (CHE-243): настройки партии помещаются в панель без прокрутки.
+ * `rated` — помещается и с третьим режимом, «Рейтинговая игра».
+ */
+const RESUME_SIZES = [
+  { width: 1707, height: 824, rated: true }, // окно из задачи: 2560×1440 при масштабе 150%
+  { width: 1920, height: 1080, rated: true },
+  { width: 1440, height: 900, rated: true },
+  { width: 1440, height: 801, rated: true }, // сразу над компактными размерами (max-height: 800px)
+  { width: 1366, height: 768, rated: true },
+  { width: 1280, height: 720, rated: true },
+  { width: 1024, height: 768, rated: true }, // задачи дня — строкой в панели
+  { width: 1280, height: 850, rated: false },
+  { width: 1366, height: 640, rated: false },
+];
+
+for (const { width, height, rated } of RESUME_SIZES) {
+  test(`главная с незаконченной партией без прокрутки (${width}×${height})`, async ({ browser, baseURL }) => {
+    for (const withRated of rated ? [false, true] : [false]) {
+      const context = await browser.newContext({ baseURL, viewport: { width, height }, reducedMotion: 'reduce' });
+      const page = await context.newPage();
+      await mockApi(page, { account: false, rated: withRated });
+      await page.addInitScript(() =>
+        localStorage.setItem('chess.ai', JSON.stringify({ v: 1, level: 1, colorChoice: 'w', me: 'w', moves: ['e2e4', 'e7e5'] })),
+      );
+      await page.goto('/');
+      await expect(page.getByTestId('resume-card')).toBeVisible();
+      await expect(page.getByRole('radio', { name: 'Рейтинговая игра' })).toHaveCount(withRated ? 1 : 0);
+      for (const mode of ['Против ИИ', 'С другом по ссылке']) {
+        await page.getByRole('radio', { name: mode }).click();
+        await expect(page.getByRole('radio', { name: mode })).toBeChecked();
+        await expect
+          .poll(() => page.locator('.panel-body').evaluate((el) => el.scrollHeight - el.clientHeight), { message: `${mode}, рейтинговый режим: ${withRated}` })
+          .toBeLessThanOrEqual(0);
+      }
+      await context.close();
+    }
+  });
+}
