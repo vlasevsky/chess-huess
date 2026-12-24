@@ -58,11 +58,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     background: rgba(24, 34, 52, 0.28) !important;
     backdrop-filter: none;
   }
-  /* Разбор: текущий ход и листание сразу под доской, листание не уходит за нижний край. Прокручивается всё, а не только список. */
+  /* Разбор: текущий ход и листание сразу под доской, «Дальше» не уходит за нижний край. Прокручивается всё, а не только список. */
   .panel-body:has(> .rv-tabs) { overflow: visible; flex: none; }
   .panel-body > :is(.rv-cur, .rv-nav) { order: -1; }
   .rv-moves { flex: none !important; max-height: 190px; }
-  .rv-nav { position: sticky; bottom: calc(var(--safe-b) + 8px); z-index: 5; padding: 6px; border: 2px solid var(--clock-line); border-radius: var(--radius-m); background: var(--surface); }
+  .rv-foot > .rv-foot-primary { position: sticky; bottom: calc(var(--safe-b) + 8px); z-index: 5; padding: 6px; border: 2px solid var(--clock-line); border-radius: var(--radius-m); background: var(--surface); }
   .panel:has(.rv-tabs) .panel-foot, .rv-foot { display: contents; }
   .rv-foot > :is(*, .btn.block) { flex: none; width: auto; margin: 0 14px 10px; }
   .panel:not(:has(.rv-nav)) .rv-foot > .btn.primary:first-child { position: sticky; bottom: calc(var(--safe-b) + 8px); z-index: 5; }
@@ -329,7 +329,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 @media (min-width: 601px) { .tasks-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .panel-foot .rv-foot .btn.primary { padding-inline: 8px; }
-/* «Следующий момент (12/14)» рядом с «Поделиться» в узкой панели. */
+/* «К моей ошибке (1/3)» и «Дальше» рядом с «Поделиться» в узкой панели. */
 @media (max-width: 374px), (max-width: 740px) and (max-height: 500px) and (min-aspect-ratio: 5/4) { .rv-foot-primary { --btn-primary-size: 13px; } }
 
 /* Телефон боком. */
@@ -422,9 +422,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (pointer: coarse) {
   .chip, .segment label, .rv-tab, .rv-chip, .rv-mv, .field-act, .react-bar-bottom .react-chip, .inv-btn, .rematch-wait .btn { min-height: 40px; }
   .level-step { min-width: 40px; min-height: 40px; }
-  .field.link .btn, .offer .row .btn, .rv-cur-act .btn, .rv-nav .btn, .fr-acts .btn, .fr-notice .btn, .rv-preview-btns .btn,
+  .field.link .btn, .offer .row .btn, .rv-nav .btn, .fr-acts .btn, .fr-notice .btn, .rv-preview-btns .btn,
   .panel-foot:has(> .rv-foot) .btn, .panel-body:has(> .rv-tabs) .rv-keybar .btn { min-height: 40px; }
-  .play-moves .m { min-height: 40px; min-width: 40px; }
+  .play-moves .m, .rv-var-mv { min-height: 40px; min-width: 40px; }
+  .rv-var-moves { flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: none; } /* одна строка вбок: листание остаётся на экране */
   .x, .result-x { width: 40px; height: 40px; }
   /* Мелкие ссылки и значки выглядят как раньше, но нажимаются с запасом. */
   :is(.link-btn, .quiet-link, .back, .brand, .panel-notes a, .legal a, .brain-pill) { position: relative; }

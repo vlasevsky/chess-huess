@@ -4,7 +4,6 @@ import {
   buildReviewGame,
   canReview,
   cardFileName,
-  navigate,
   navKey,
   plyVerdict,
   reviewHeadline,
@@ -38,14 +37,6 @@ describe('партия для разбора', () => {
 });
 
 describe('навигация', () => {
-  it('кнопки и края партии', () => {
-    expect(navigate(3, 7, 'next')).toBe(4);
-    expect(navigate(7, 7, 'next')).toBe(7);
-    expect(navigate(0, 7, 'prev')).toBe(0);
-    expect(navigate(4, 7, 'first')).toBe(0);
-    expect(navigate(4, 7, 'last')).toBe(7);
-  });
-
   it('клавиши ← → Home End; с модификаторами — нет', () => {
     expect(navKey({ key: 'ArrowLeft' })).toBe('prev');
     expect(navKey({ key: 'ArrowRight' })).toBe('next');

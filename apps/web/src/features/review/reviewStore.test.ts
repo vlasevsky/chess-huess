@@ -72,16 +72,16 @@ describe('reviewStore', () => {
   it('разбор открывается на последнем ходе; навигация в пределах партии', () => {
     s().prepare(scholarGame());
     s().openReview();
-    expect(s()).toMatchObject({ open: true, ply: 7 });
+    expect(s()).toMatchObject({ open: true, cursor: { ply: 7, step: 'played' } });
     s().go('next');
-    expect(s().ply).toBe(7);
+    expect(s().cursor.ply).toBe(7);
     s().go('prev');
-    expect(s().ply).toBe(6);
+    expect(s().cursor.ply).toBe(6);
     s().go('first');
-    expect(s().ply).toBe(0);
+    expect(s().cursor.ply).toBe(0);
     s().go('prev');
-    expect(s().ply).toBe(0);
+    expect(s().cursor.ply).toBe(0);
     s().setPly(99);
-    expect(s().ply).toBe(7);
+    expect(s().cursor.ply).toBe(7);
   });
 });
