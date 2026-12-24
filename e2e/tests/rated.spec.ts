@@ -74,6 +74,19 @@ test('два игрока находят друг друга, рейтинг м�
   for (const p of [white, black]) await expect(p.getByText(/^Рейтинговая · 3\+2/)).toBeVisible();
   await expect(black.getByText('Ваш ход')).toBeVisible(); // цвета поменялись
   await expect(black.getByTestId('plate-bottom').getByTestId('plate-rating')).not.toContainText('1200');
+  expect(white.url()).toBe(black.url());
+
+  // Второй реванш зовёт другая сторона, соперник принимает в баннере над доской (CHE-252).
+  const second = white.url();
+  await play(black, 'e2e4');
+  await play(white, 'e7e5');
+  await resign(black);
+  await black.getByRole('button', { name: 'Реванш' }).click();
+  await white.getByTestId('rematch-banner').getByRole('button', { name: 'Принять' }).click({ timeout: 15_000 });
+  await expect(white).not.toHaveURL(second);
+  await expect(black).toHaveURL(white.url());
+  await expect(white.getByText('Ваш ход')).toBeVisible(); // цвета вернулись
+  for (const p of [white, black]) await expect(p.getByText(/^Рейтинговая · 3\+2/)).toBeVisible();
 });
 
 test('живого соперника нет: приходит ИИ-игрок, ходит сам, партия идёт на рейтинг', async ({ browser }) => {
