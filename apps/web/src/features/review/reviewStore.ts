@@ -10,7 +10,9 @@ import {
 } from '@chess/chess-core';
 import type { Analysis, Color } from '@chess/contract';
 import { create } from 'zustand';
-import { navigate, type NavTarget, type ReviewGame } from './model';
+import { boardPly, moveCursor, nextOwnError, START_CURSOR, stepsAt, type ReviewCursor } from './cursor';
+import type { NavTarget, ReviewGame } from './model';
+import { useReviewRetry } from './retry';
 
 /** idle — нечего разбирать; loading — движок считает; done — готово; error — движок упал. */
 export type ReviewStatus = 'idle' | 'loading' | 'done' | 'error';
@@ -36,12 +38,12 @@ export interface ReviewState {
   moments: KeyMoment[];
   /** Экран разбора открыт (панель разбора вместо панели партии). */
   open: boolean;
-  /** Выбранная позиция: 0 — начальная, N — после N-го полухода. */
-  ply: number;
+  /** Где стоит разбор: ход и шаг. Другого состояния навигации нет; запомнить и вернуться — `goTo`. */
+  cursor: ReviewCursor;
+  /** Чьими глазами смотрят: у этой стороны ошибки идут по шагам. null — зритель или партия вдвоём. */
+  viewer: Color | null;
   /** Модалка карточки открыта. */
   shareOpen: boolean;
-  /** Режим пошагового прохода по ключевым моментам (CHE-134). */
-  keyMode: boolean;
   /** Активная вкладка панели разбора: сначала сводка, затем пошаговый разбор по ходам. */
   tab: 'summary' | 'moves';
   /** Проигрывание линии продолжения («Показать продолжение» на ошибке). */
@@ -56,20 +58,23 @@ export interface ReviewState {
   closeReview: () => void;
   /** Уход с экрана, новая партия: отменить разбор и забыть партию. */
   reset: () => void;
+  setViewer: (viewer: Color | null) => void;
+  /** «Дальше» и «Назад»: на соседний шаг, а после последнего шага — на соседний ход. */
   go: (where: NavTarget) => void;
+  /** Поставить разбор ровно на это место. */
+  goTo: (cursor: ReviewCursor) => void;
+  /** Клик по ходу, графику или карточке: сделанный ход. */
   setPly: (ply: number) => void;
   setTab: (tab: 'summary' | 'moves') => void;
-  /** «Начать разбор» из сводки: открыть «По ходам» сразу на первой ошибке/ключевом моменте (или 1-м ходе). */
+  /** «Начать разбор» из сводки: с начальной позиции (CHE-253). */
   startReview: () => void;
-  /** Перейти к следующей ошибке/ключевому моменту после текущего хода. */
-  nextKeyMoment: () => void;
+  /** «К моей ошибке»: первый шаг следующей своей ошибки. */
+  toOwnError: () => void;
+  /** Показать линию движка от позиции, которая сейчас на доске разбора. */
   startPreviewLine: (moves: { uci: string; san: string }[]) => void;
   stepPreviewLine: (delta: -1 | 1) => void;
   stopPreviewLine: () => void;
   setShareOpen: (open: boolean) => void;
-  enterKeyMoments: () => void;
-  stepKeyMoment: (delta: -1 | 1) => void;
-  exitKeyMoments: () => void;
 }
 
 const empty = {
@@ -82,16 +87,24 @@ const empty = {
   curve: [] as number[],
   moments: [] as KeyMoment[],
   open: false,
-  ply: 0,
+  cursor: START_CURSOR,
   shareOpen: false,
-  keyMode: false,
   tab: 'summary' as 'summary' | 'moves',
   previewLine: null as { basePly: number; moves: { uci: string; san: string }[]; step: number } | null,
 };
 
 let running: AbortController | null = null;
 
+/** Место в конце партии. */
+const endOf = (game: ReviewGame): ReviewCursor => ({ ply: game.plies.length, step: 'played' });
+
 export const useReviewStore = create<ReviewState>((set, get) => {
+  /** Любой переход по разбору идёт через эту функцию: линия движка и «Найти лучший ход» закрываются. */
+  const jump = (cursor: ReviewCursor) => {
+    useReviewRetry.getState().close();
+    set({ cursor, tab: 'moves', previewLine: null });
+  };
+
   const run = (game: ReviewGame) => {
     running?.abort();
     const ac = new AbortController();
@@ -128,10 +141,12 @@ export const useReviewStore = create<ReviewState>((set, get) => {
 
   return {
     ...empty,
+    viewer: null,
 
     prepare: (game) => {
       if (get().game?.key === game.key) return;
-      set({ ...empty, game, ply: game.plies.length });
+      useReviewRetry.getState().close();
+      set({ ...empty, game, cursor: endOf(game) });
       run(game);
     },
     retry: () => {
@@ -140,48 +155,47 @@ export const useReviewStore = create<ReviewState>((set, get) => {
     },
     openReview: () => {
       const { game } = get();
-      if (game) set({ open: true, ply: game.plies.length, shareOpen: false, tab: 'summary', previewLine: null });
+      if (!game) return;
+      jump(endOf(game));
+      set({ open: true, shareOpen: false, tab: 'summary' });
     },
     closeReview: () => {
       const { game } = get();
-      if (game) set({ open: false, ply: game.plies.length, shareOpen: false, keyMode: false, previewLine: null });
+      if (!game) return;
+      jump(endOf(game));
+      set({ open: false, shareOpen: false });
     },
     reset: () => {
       running?.abort();
       running = null;
+      useReviewRetry.getState().close();
       set(empty);
     },
+    setViewer: (viewer) => set({ viewer }),
     go: (where) => {
-      const { game, ply, moments } = get();
-      if (!game) return;
-      const next = navigate(ply, game.plies.length, where);
-      const stillKey = get().keyMode && moments.some((m) => m.ply === next);
-      set({ ply: next, keyMode: stillKey, tab: 'moves', previewLine: null });
+      if (get().game) jump(moveCursor(get(), get().cursor, where));
+    },
+    goTo: (cursor) => {
+      if (get().game) jump(cursor);
     },
     setPly: (ply) => {
-      const { game, moments } = get();
-      if (!game) return;
-      const clamped = Math.max(0, Math.min(game.plies.length, ply));
-      const stillKey = get().keyMode && moments.some((m) => m.ply === clamped);
-      set({ ply: clamped, keyMode: stillKey, tab: 'moves', previewLine: null });
+      const { game } = get();
+      if (game) jump({ ply: Math.max(0, Math.min(game.plies.length, ply)), step: 'played' });
     },
-    setTab: (tab) => set({ tab, previewLine: null }),
+    setTab: (tab) => {
+      useReviewRetry.getState().close();
+      set({ tab, previewLine: null });
+    },
     startReview: () => {
-      const { game, moments } = get();
-      if (!game) return;
-      const firstTarget = moments.length > 0 ? moments[0]!.ply : game.plies.length > 0 ? 1 : 0;
-      set({ tab: 'moves', keyMode: moments.length > 0, ply: firstTarget, previewLine: null });
+      if (get().game) jump(START_CURSOR);
     },
-    nextKeyMoment: () => {
-      const { moments, ply } = get();
-      if (moments.length === 0) return;
-      const next = moments.find((m) => m.ply > ply) ?? moments[0]!;
-      set({ tab: 'moves', keyMode: true, ply: next.ply, previewLine: null });
+    toOwnError: () => {
+      const next = nextOwnError(get(), get().cursor);
+      if (next) jump({ ply: next.ply, step: stepsAt(get(), next.ply)[0]! });
     },
     startPreviewLine: (moves) => {
-      const { ply } = get();
       if (moves.length === 0) return;
-      set({ previewLine: { basePly: ply, moves, step: 1 } });
+      set({ previewLine: { basePly: boardPly(get().cursor), moves, step: 1 } });
     },
     stepPreviewLine: (delta) => {
       const { previewLine } = get();
@@ -191,26 +205,5 @@ export const useReviewStore = create<ReviewState>((set, get) => {
     },
     stopPreviewLine: () => set({ previewLine: null }),
     setShareOpen: (shareOpen) => set({ shareOpen }),
-    enterKeyMoments: () => {
-      const { moments } = get();
-      if (moments.length === 0) {
-        set({ tab: 'moves', keyMode: false });
-        return;
-      }
-      set({ keyMode: true, ply: moments[0]!.ply, tab: 'moves' });
-    },
-    stepKeyMoment: (delta) => {
-      const { moments, ply } = get();
-      if (moments.length === 0) return;
-      const idx = moments.findIndex((m) => m.ply === ply);
-      const nextIdx = idx < 0 ? 0 : idx + delta;
-      if (nextIdx >= moments.length) {
-        set({ keyMode: false });
-        return;
-      }
-      if (nextIdx < 0) return;
-      set({ keyMode: true, ply: moments[nextIdx]!.ply });
-    },
-    exitKeyMoments: () => set({ keyMode: false }),
   };
 });

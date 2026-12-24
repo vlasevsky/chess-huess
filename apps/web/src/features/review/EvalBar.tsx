@@ -3,6 +3,7 @@
 import type { Eval } from '@chess/contract';
 import type { CSSProperties } from 'react';
 import { useBoardStore } from '@/components/board/game/boardStore';
+import { boardPly } from './cursor';
 import { analysisAt } from './model';
 import { useReviewStore } from './reviewStore';
 
@@ -24,7 +25,7 @@ export function formatEvalLabel(ev: Eval): string {
  */
 export function EvalBar() {
   const open = useReviewStore((s) => s.open);
-  const ply = useReviewStore((s) => s.ply);
+  const ply = useReviewStore((s) => boardPly(s.cursor));
   const curve = useReviewStore((s) => s.curve);
   const analysis = useReviewStore((s) => s.analysis);
   const orientation = useBoardStore((s) => s.orientation);

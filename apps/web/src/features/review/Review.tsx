@@ -1,20 +1,21 @@
 'use client';
 
-import { openingTimeline, type MoveRate, type OpeningStep } from '@chess/chess-core';
+import { openingTimeline, type OpeningStep } from '@chess/chess-core';
 import type { Color, Game } from '@chess/contract';
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { squareToView } from '@/components/board/game/coords';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { usePhone } from '@/components/layout/usePhone';
 import { FirstIcon, LastIcon, NextIcon, PrevIcon, ShareIcon } from '@/components/ui/icons';
-import { AnalysisBlock, CLASS_LABEL, Duel, formatOpeningChain, MissedMoveCard, openingStepText, ReviewChips, ReviewMoveList, useVerdict } from './blocks';
+import { AnalysisBlock, Duel, formatOpeningChain, MissedMoveCard, ReviewChips, ReviewMoveList } from './blocks';
 import { cardSubject } from './card';
-import { reviewHeadline, shareText, verdictNote } from './model';
+import { reviewHeadline, shareText } from './model';
 import { EvalBar } from './EvalBar';
 import { BestArrow, RateMark, type ReviewPlayer } from './parts';
 import { PhoneMoves, PhoneSummary } from './PhoneReview';
-import { useReviewKeys } from './hooks';
+import { useReviewKeys, useReviewRetryInput } from './hooks';
+import { useMoveCard, useReviewNav, useReviewStep } from './moveCard';
 import { useReviewStore } from './reviewStore';
 import { ShareModal } from './ShareModal';
 import { formatSan } from '@/features/game/notation';
@@ -29,13 +30,13 @@ export function useHeadline(me: Color | null) {
 /**
  * Слой разбора поверх доски (UX/UI §3.4): клетка «куда», бейдж-кружок в её
  * правом верхнем углу, зелёная стрелка лучшего хода и красная стрелка ответа соперника на ошибке.
+ * У своей ошибки шаг показывает не больше одной стрелки (CHE-253).
  */
 export function ReviewBoardLayer() {
   const open = useReviewStore((s) => s.open);
-  const ply = useReviewStore((s) => s.ply);
   const previewLine = useReviewStore((s) => s.previewLine);
   const orientation = useBoardStore((s) => s.orientation);
-  const { p, v, punishment } = useVerdict(ply);
+  const { p, v, punishment, ply, moveShown, showReply, showBest } = useReviewStep();
   if (!open) return null;
   if (!p || !v || previewLine) return <EvalBar />;
   const to = squareToView(p.to, orientation);
@@ -44,151 +45,99 @@ export function ReviewBoardLayer() {
     <>
       <EvalBar />
       {/* Клетка доски — тёплая подсветка как у последнего хода (CHE-84: цвета классов только на бейджах). */}
-      <style>{`.board-box .cb-sq[data-square="${p.to}"]::before{background:var(--color-move-last)}`}</style>
-      <div className="rv-layer" data-testid="review-layer" data-rate={rate} data-square={p.to}>
-        {punishment && <BestArrow from={punishment.replyArrow[0]} to={punishment.replyArrow[1]} orientation={orientation} variant="danger" />}
-        {v.arrow && <BestArrow from={v.arrow[0]} to={v.arrow[1]} orientation={orientation} />}
-        <div className="rv-sq-badge" style={{ left: `${to.col * 12.5}%`, top: `${to.row * 12.5}%` }}>
-          <RateMark key={`${ply}`} rate={rate} mark={v.badge.mark} cls={v.classification} />
-        </div>
+      {moveShown && <style>{`.board-box .cb-sq[data-square="${p.to}"]::before{background:var(--color-move-last)}`}</style>}
+      <div className="rv-layer" data-testid="review-layer" data-rate={moveShown ? rate : undefined} data-square={moveShown ? p.to : undefined}>
+        {showReply && punishment && <BestArrow from={punishment.replyArrow[0]} to={punishment.replyArrow[1]} orientation={orientation} variant="danger" />}
+        {showBest && v.arrow && <BestArrow from={v.arrow[0]} to={v.arrow[1]} orientation={orientation} />}
+        {moveShown && (
+          <div className="rv-sq-badge" style={{ left: `${to.col * 12.5}%`, top: `${to.row * 12.5}%` }}>
+            <RateMark key={`${ply}`} rate={rate} mark={v.badge.mark} cls={v.classification} />
+          </div>
+        )}
       </div>
     </>
   );
 }
 
-/** Текущий ход: значок, «22… Qb3 Зевок», объяснение ошибки, «→ Лучше было Na3» и «Показать продолжение». */
-function CurrentMove({ openingStep }: { openingStep: OpeningStep | null }) {
-  const ply = useReviewStore((s) => s.ply);
-  const status = useReviewStore((s) => s.status);
+/** Карточка хода: чей ход или какой шаг своей ошибки, оценка, объяснение и кнопка шага. */
+function CurrentMove({ players, openingStep }: { players: Record<Color, ReviewPlayer>; openingStep: OpeningStep | null }) {
   const previewLine = useReviewStore((s) => s.previewLine);
   const notation = useSettings((s) => s.notation);
-  const { p, v, punishment } = useVerdict(ply);
-  const stepNote = openingStepText(openingStep);
+  const card = useMoveCard(players, openingStep, 'Нажимайте «Дальше» или выберите ход в списке.');
+  const { verdict: v, action } = card;
   const store = useReviewStore.getState();
-
-  let body: ReactNode;
-  let rate: MoveRate | undefined;
-  if (!p) {
-    body = (
-      <div>
-        <div className="l1">Начальная позиция</div>
-        <div className="l2">Листайте ходы или выберите момент на графике.</div>
-      </div>
-    );
-  } else if (!v) {
-    body = (
-      <div>
-        <div className="l1">
-          <span className="no">{p.no}</span>
-          {formatSan(p.san, notation)}
-        </div>
-        <div className="l2">{status === 'error' ? 'Оценки нет: разбор не удался.' : 'Оценка появится, когда движок дойдёт до хода.'}</div>
-        {stepNote && (
-          <div className="rv-cur-opening" data-testid="review-opening-step">
-            {stepNote}
-          </div>
-        )}
-      </div>
-    );
-  } else {
-    rate = v.badge.rate;
-    const inlineStep = v.classification === 'book' && !v.arrow && stepNote;
-    body = (
-      <>
-        <div className="rv-cur-top">
-          <RateMark rate={v.badge.rate} mark={v.badge.mark} cls={v.classification} />
-          <div className="rv-cur-text">
-            <div className="l1">
-              <span className="no">{p.no}</span>
-              {formatSan(p.san, notation)}
-              <span className="word" data-class={v.classification}>
-                {CLASS_LABEL[v.classification]}
-              </span>
+  return (
+    <div className="rv-cur" data-rate={v?.badge.rate} aria-live="polite" data-testid="review-current">
+      <div className={`rv-cur-top${v ? '' : ' plain'}`}>
+        {v && <RateMark rate={v.badge.rate} mark={v.badge.mark} cls={v.classification} />}
+        <div className="rv-cur-text">
+          {card.over && (
+            <div className="rv-cur-over" data-testid="review-who">
+              {card.over}
             </div>
-            {punishment && (
-              <div className="rv-cur-why" data-testid="review-why">
-                {punishment.reason}
-              </div>
-            )}
+          )}
+          <div className={`l1${card.phrase ? ' phrase' : ''}`}>{card.title}</div>
+          {card.why && (
+            <div className="rv-cur-why" data-testid="review-why">
+              {card.why}
+            </div>
+          )}
+          {card.better && (
             <div className="l2">
-              {v.arrow && v.bestSan ? (
-                <>
-                  <span className="arr" aria-hidden />
-                  Лучше было <b>{formatSan(v.bestSan, notation)}</b>
-                </>
-              ) : inlineStep ? (
-                <span className="rv-cur-opening" data-testid="review-opening-step">
-                  {stepNote}
-                </span>
-              ) : !punishment ? (
-                verdictNote(v)
-              ) : null}
+              <span className="arr" aria-hidden />
+              Лучше было <b>{card.better}</b>
             </div>
-            {!inlineStep && stepNote && (
-              <div className="rv-cur-opening" data-testid="review-opening-step">
-                {stepNote}
-              </div>
-            )}
-          </div>
+          )}
+          {card.note && <div className="l2">{card.note}</div>}
+          {card.opening && (
+            <div className="rv-cur-opening" data-testid="review-opening-step">
+              {card.opening}
+            </div>
+          )}
         </div>
-        {punishment && punishment.line.length > 0 && (
-          previewLine ? (
-            <div className="rv-preview-bar" data-testid="review-preview-bar">
-              <span className="rv-preview-seq">
-                {previewLine.moves.map((m, idx) => (
-                  <b key={idx} className={idx < previewLine.step ? 'on' : undefined}>
-                    {formatSan(m.san, notation)}
-                  </b>
-                ))}
-              </span>
-              <div className="rv-preview-btns">
-                <button
-                  type="button"
-                  className="btn"
-                  aria-label="Предыдущий ход продолжения"
-                  disabled={previewLine.step <= 0}
-                  onClick={() => store.stepPreviewLine(-1)}
-                >
-                  <PrevIcon />
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  aria-label="Следующий ход продолжения"
-                  disabled={previewLine.step >= previewLine.moves.length}
-                  onClick={() => store.stepPreviewLine(1)}
-                >
-                  <NextIcon />
-                </button>
-                <button type="button" className="btn" onClick={() => store.stopPreviewLine()}>
-                  К партии
-                </button>
-              </div>
-            </div>
-          ) : (
+      </div>
+      {previewLine ? (
+        <div className="rv-preview-bar" data-testid="review-preview-bar">
+          <span className="rv-preview-seq">
+            {previewLine.moves.map((m, idx) => (
+              <b key={idx} className={idx < previewLine.step ? 'on' : undefined}>
+                {formatSan(m.san, notation)}
+              </b>
+            ))}
+          </span>
+          <div className="rv-preview-btns">
+            <button type="button" className="btn" aria-label="Предыдущий ход продолжения" disabled={previewLine.step <= 0} onClick={() => store.stepPreviewLine(-1)}>
+              <PrevIcon />
+            </button>
             <button
               type="button"
-              className="btn rv-show-line"
-              data-testid="review-show-line"
-              onClick={() => store.startPreviewLine(punishment.line)}
+              className="btn"
+              aria-label="Следующий ход продолжения"
+              disabled={previewLine.step >= previewLine.moves.length}
+              onClick={() => store.stepPreviewLine(1)}
             >
-              Показать продолжение ({punishment.line.slice(0, 3).map((m) => formatSan(m.san, notation)).join(' ')})
+              <NextIcon />
             </button>
-          )
-        )}
-      </>
-    );
-  }
-  return (
-    <div className={`rv-cur${rate ? '' : ' none'}`} data-rate={rate} aria-live="polite" data-testid="review-current">
-      {body}
+            <button type="button" className="btn" onClick={() => store.stopPreviewLine()}>
+              К партии
+            </button>
+          </div>
+        </div>
+      ) : (
+        action && (
+          <button type="button" className="btn rv-show-line" data-testid={action.testId} onClick={action.run}>
+            {action.label} {action.hint}
+          </button>
+        )
+      )}
     </div>
   );
 }
 
 /** Кнопки `|<` `<` `>` `>|`; на краях партии крайние неактивны. */
 function NavRow() {
-  const ply = useReviewStore((s) => s.ply);
+  const { ply, step } = useReviewStore((s) => s.cursor);
+  const { atEnd } = useReviewNav();
   const total = useReviewStore((s) => s.game?.plies.length ?? 0);
   const go = useReviewStore.getState().go;
   return (
@@ -202,10 +151,10 @@ function NavRow() {
       <span className="rv-nav-pos" aria-label="Номер хода">
         {ply} / {total}
       </span>
-      <button type="button" className="btn" aria-label="Следующий ход" title="Следующий ход (→)" disabled={ply >= total} onClick={() => go('next')}>
+      <button type="button" className="btn" aria-label="Следующий ход" title="Следующий ход (→)" disabled={atEnd} onClick={() => go('next')}>
         <NextIcon />
       </button>
-      <button type="button" className="btn" aria-label="К концу партии" title="К концу (End)" disabled={ply >= total} onClick={() => go('last')}>
+      <button type="button" className="btn" aria-label="К концу партии" title="К концу (End)" disabled={ply >= total && step === 'played'} onClick={() => go('last')}>
         <LastIcon />
       </button>
     </div>
@@ -237,10 +186,13 @@ export function ReviewPanel({
   actions: ReactNode;
 }) {
   useReviewKeys();
+  useReviewRetryInput();
+  const viewer = own ? me : null;
+  useEffect(() => useReviewStore.getState().setViewer(viewer), [viewer]);
+  const nav = useReviewNav();
   const game = useReviewStore((s) => s.game);
-  const ply = useReviewStore((s) => s.ply);
+  const ply = useReviewStore((s) => s.cursor.ply);
   const status = useReviewStore((s) => s.status);
-  const moments = useReviewStore((s) => s.moments);
   const opening = useReviewStore((s) => s.analysis?.opening);
   const shareOpen = useReviewStore((s) => s.shareOpen);
   const tab = useReviewStore((s) => s.tab);
@@ -258,7 +210,6 @@ export function ReviewPanel({
   const shownChain = timeline?.chain ?? [];
   const openingText = formatOpeningChain(shownChain.length > 0 ? shownChain : opening ? [opening] : []);
   const openingStep = ply > 0 ? (timeline?.steps.get(ply) ?? null) : null;
-  const momentIdx = moments.findIndex((m) => m.ply === ply);
 
   const shareModal = shareOpen && canShare && (
     <ShareModal
@@ -289,7 +240,7 @@ export function ReviewPanel({
             actions={actions}
           />
         ) : (
-          <PhoneMoves openingStep={openingStep} />
+          <PhoneMoves players={players} openingStep={openingStep} />
         )}
         {shareModal}
       </>
@@ -344,7 +295,7 @@ export function ReviewPanel({
             <AnalysisBlock />
             <ReviewChips />
             <ReviewMoveList />
-            <CurrentMove openingStep={openingStep} />
+            <CurrentMove players={players} openingStep={openingStep} />
             <NavRow />
           </>
         )}
@@ -360,21 +311,26 @@ export function ReviewPanel({
             >
               Начать разбор
             </button>
-          ) : moments.length > 0 ? (
+          ) : (
             <div className="rv-foot-primary">
+              {nav.ownError && (
+                <button type="button" className="btn" data-testid="review-own-error" onClick={() => useReviewStore.getState().toOwnError()}>
+                  К моей ошибке ({nav.ownError.index}/{nav.ownError.total})
+                </button>
+              )}
               <button
                 type="button"
-                className="btn primary block"
-                data-testid="review-next-error"
-                onClick={() => useReviewStore.getState().nextKeyMoment()}
+                className="btn primary"
+                data-testid="review-next"
+                onClick={() => (nav.atEnd ? useReviewStore.getState().setTab('summary') : useReviewStore.getState().go('next'))}
               >
-                Следующий момент{momentIdx >= 0 ? ` (${momentIdx + 1}/${moments.length})` : ` (${moments.length})`}
+                {nav.atEnd ? 'К сводке' : 'Дальше'}
               </button>
               {canShare && (
                 <button
                   ref={shareRef}
                   type="button"
-                  className="btn"
+                  className="btn rv-share"
                   disabled={status !== 'done'}
                   title="Поделиться карточкой"
                   aria-label="Поделиться карточкой"
@@ -384,17 +340,6 @@ export function ReviewPanel({
                 </button>
               )}
             </div>
-          ) : canShare && (
-            <button
-              ref={shareRef}
-              type="button"
-              className="btn primary block"
-              disabled={status !== 'done'}
-              onClick={() => useReviewStore.getState().setShareOpen(true)}
-            >
-              <ShareIcon />
-              Поделиться карточкой
-            </button>
           )}
           {actions}
         </div>

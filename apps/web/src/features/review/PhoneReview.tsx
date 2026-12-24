@@ -3,12 +3,14 @@
 import type { OpeningStep } from '@chess/chess-core';
 import type { Color } from '@chess/contract';
 import { useEffect, useRef, type PointerEvent, type ReactNode, type RefObject } from 'react';
-import { CloseIcon, NextIcon, PlayLineIcon, PrevIcon, ShareIcon } from '@/components/ui/icons';
+import { CloseIcon, PlayLineIcon, PrevIcon, ShareIcon } from '@/components/ui/icons';
 import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
-import { AnalysisBlock, CLASS_LABEL, Duel, MissedMoveCard, openingStepText, ReviewChips, ReviewMoveList, useVerdict } from './blocks';
+import { AnalysisBlock, Duel, MissedMoveCard, ReviewChips, ReviewMoveList } from './blocks';
 import { formatEvalLabel } from './EvalBar';
-import { analysisAt, verdictNote, type reviewHeadline } from './model';
+import { boardPly } from './cursor';
+import { analysisAt, type reviewHeadline } from './model';
+import { useMoveCard, useReviewNav } from './moveCard';
 import { RateMark, type ReviewPlayer } from './parts';
 import { useReviewStore } from './reviewStore';
 
@@ -81,45 +83,44 @@ const SWIPE_PX = 40;
  * Разбор по ходам на телефоне (CHE-245): доска, карточка хода и панель видны вместе, график и список — ниже.
  * Высота карточки постоянная: при листании доска не прыгает.
  */
-export function PhoneMoves({ openingStep }: { openingStep: OpeningStep | null }) {
+export function PhoneMoves({ players, openingStep }: { players: Record<Color, ReviewPlayer>; openingStep: OpeningStep | null }) {
   useScrollTop();
-  const ply = useReviewStore((s) => s.ply);
-  const total = useReviewStore((s) => s.game?.plies.length ?? 0);
-  const moments = useReviewStore((s) => s.moments);
-  const status = useReviewStore((s) => s.status);
+  const cursor = useReviewStore((s) => s.cursor);
+  const { atEnd, ownError } = useReviewNav();
   const line = useReviewStore((s) => s.previewLine);
   const store = useReviewStore.getState();
-  // Пока показано продолжение, стрелки листают его, а не партию.
-  const back = line ? line.step > 0 : ply > 0;
-  const forward = line ? line.step < line.moves.length : ply < total;
+  // Пока показано продолжение, «‹» и «Дальше» листают его; после последнего хода линии идём дальше по партии.
+  const lineLeft = line !== null && line.step < line.moves.length;
+  const done = atEnd && !lineLeft;
   const step = (delta: -1 | 1) => {
-    if (line) store.stepPreviewLine(delta);
-    else store.go(delta < 0 ? 'prev' : 'next');
+    if (line && delta < 0) return line.step > 1 ? store.stepPreviewLine(-1) : store.stopPreviewLine();
+    if (lineLeft) return store.stepPreviewLine(1);
+    store.go(delta < 0 ? 'prev' : 'next');
   };
-  const idx = moments.findIndex((m) => m.ply === ply);
   return (
     <>
-      <MoveCard openingStep={openingStep} onStep={step} />
+      <MoveCard players={players} openingStep={openingStep} onStep={step} />
       <div className="ph-more">
         <AnalysisBlock />
         <ReviewChips />
         <ReviewMoveList />
       </div>
       <div className="ph-foot ph-review-bar" role="group" aria-label="Навигация по ходам">
-        <button type="button" className="btn" aria-label="Предыдущий ход" disabled={!back} onClick={() => step(-1)}>
+        <button type="button" className="btn" aria-label="Предыдущий ход" disabled={!line && cursor.ply === 0} onClick={() => step(-1)}>
           <PrevIcon size={24} />
         </button>
-        <button type="button" className="btn" aria-label="Следующий ход" disabled={!forward} onClick={() => step(1)}>
-          <NextIcon size={24} />
-        </button>
-        {status === 'done' && moments.length === 0 ? (
-          <button type="button" className="btn primary" onClick={() => store.setTab('summary')}>
+        {ownError && (
+          <button type="button" className="btn" data-testid="review-own-error" onClick={() => store.toOwnError()}>
+            К моей ошибке <small>({ownError.index}/{ownError.total})</small>
+          </button>
+        )}
+        {done ? (
+          <button type="button" className="btn primary" data-testid="review-next" onClick={() => store.setTab('summary')}>
             К сводке
           </button>
         ) : (
-          <button type="button" className="btn primary" data-testid="review-next-error" disabled={moments.length === 0} onClick={() => store.nextKeyMoment()}>
-            Следующий момент
-            {moments.length > 0 && <small>{idx >= 0 ? `${idx + 1}/${moments.length}` : moments.length}</small>}
+          <button type="button" className="btn primary" data-testid="review-next" onClick={() => step(1)}>
+            Дальше
           </button>
         )}
       </div>
@@ -127,17 +128,24 @@ export function PhoneMoves({ openingStep }: { openingStep: OpeningStep | null })
   );
 }
 
-function MoveCard({ openingStep, onStep }: { openingStep: OpeningStep | null; onStep: (delta: -1 | 1) => void }) {
-  const ply = useReviewStore((s) => s.ply);
-  const status = useReviewStore((s) => s.status);
+function MoveCard({
+  players,
+  openingStep,
+  onStep,
+}: {
+  players: Record<Color, ReviewPlayer>;
+  openingStep: OpeningStep | null;
+  onStep: (delta: -1 | 1) => void;
+}) {
+  const ply = useReviewStore((s) => boardPly(s.cursor));
   const line = useReviewStore((s) => s.previewLine);
   const analysis = useReviewStore((s) => s.analysis);
   const notation = useSettings((s) => s.notation);
-  const { p, v, punishment } = useVerdict(ply);
+  const card = useMoveCard(players, openingStep, 'Нажимайте «Дальше» или листайте свайпом.');
+  const { verdict: v, action } = card;
   const start = useRef<{ x: number; y: number } | null>(null);
   const store = useReviewStore.getState();
-  const san = (text: string) => formatSan(text, notation);
-  const evaluation = p ? analysisAt(analysis, ply)?.evalAfter : analysisAt(analysis, 1)?.evalBefore;
+  const evaluation = ply > 0 ? analysisAt(analysis, ply)?.evalAfter : analysisAt(analysis, 1)?.evalBefore;
 
   const onUp = (e: PointerEvent) => {
     const from = start.current;
@@ -148,54 +156,9 @@ function MoveCard({ openingStep, onStep }: { openingStep: OpeningStep | null; on
     onStep(dx < 0 ? 1 : -1);
   };
 
-  let title: ReactNode = 'Начальная позиция';
-  let text: ReactNode = 'Листайте ходы стрелками или свайпом.';
-  if (line) {
-    title = 'Продолжение';
-    text = (
-      <span className="rv-preview-seq" data-testid="review-preview-bar">
-        {line.moves.map((m, i) => (
-          <b key={i} className={i < line.step ? 'on' : undefined}>
-            {san(m.san)}
-          </b>
-        ))}
-      </span>
-    );
-  } else if (p) {
-    title = (
-      <>
-        <span className="no">{p.no}</span>
-        {san(p.san)}
-        {v && (
-          <span className="word" data-class={v.classification}>
-            {CLASS_LABEL[v.classification]}
-          </span>
-        )}
-      </>
-    );
-    if (!v) text = status === 'error' ? 'Оценки нет: разбор не удался.' : 'Оценка появится, когда движок дойдёт до хода.';
-    else
-      text = (
-        <>
-          {punishment && (
-            <span className="ph-card-why" data-testid="review-why">
-              {punishment.reason}
-            </span>
-          )}
-          {v.arrow && v.bestSan ? (
-            <span>
-              Лучше было <b>{san(v.bestSan)}</b>
-            </span>
-          ) : (
-            !punishment && <span>{(v.classification === 'book' && openingStepText(openingStep)) || verdictNote(v)}</span>
-          )}
-        </>
-      );
-  }
-  const canShow = !line && !!punishment && punishment.line.length > 0;
   return (
     <section
-      className="ph-card rv-cur"
+      className={`ph-card rv-cur${v && !line ? '' : ' plain'}${action?.primary && !line ? ' with-act' : ''}`}
       data-rate={v?.badge.rate}
       data-testid="review-current"
       aria-label="Текущий ход"
@@ -209,10 +172,44 @@ function MoveCard({ openingStep, onStep }: { openingStep: OpeningStep | null; on
     >
       {v && !line && <RateMark rate={v.badge.rate} mark={v.badge.mark} cls={v.classification} />}
       <div className="ph-card-main" aria-live="polite">
-        <p className="l1">{title}</p>
-        <p className="ph-card-text">{text}</p>
+        {line ? (
+          <>
+            <p className="l1">Продолжение</p>
+            <p className="ph-card-text">
+              <span className="rv-preview-seq" data-testid="review-preview-bar">
+                {line.moves.map((m, i) => (
+                  <b key={i} className={i < line.step ? 'on' : undefined}>
+                    {formatSan(m.san, notation)}
+                  </b>
+                ))}
+              </span>
+            </p>
+          </>
+        ) : (
+          <>
+            {card.over && (
+              <p className="rv-cur-over" data-testid="review-who">
+                {card.over}
+              </p>
+            )}
+            <p className={`l1${card.phrase ? ' phrase' : ''}`}>{card.title}</p>
+            <p className="ph-card-text">
+              {card.why && (
+                <span className="ph-card-why" data-testid="review-why">
+                  {card.why}
+                </span>
+              )}
+              {card.better && (
+                <span>
+                  Лучше было <b>{card.better}</b>
+                </span>
+              )}
+              {(card.note ?? (v?.classification === 'book' ? card.opening : null)) && <span>{card.note ?? card.opening}</span>}
+            </p>
+          </>
+        )}
       </div>
-      {evaluation && !line && (
+      {evaluation && !line && !action?.primary && (
         <span className="ph-card-eval" data-testid="review-eval">
           <span className="visually-hidden">Оценка позиции </span>
           {formatEvalLabel(evaluation)}
@@ -222,9 +219,13 @@ function MoveCard({ openingStep, onStep }: { openingStep: OpeningStep | null; on
         <button type="button" className="ph-card-btn" aria-label="Вернуться к партии" onClick={() => store.stopPreviewLine()}>
           <CloseIcon size={24} />
         </button>
+      ) : action?.primary ? (
+        <button type="button" className="btn ph-card-act" data-testid={action.testId} onClick={action.run}>
+          {action.label}
+        </button>
       ) : (
-        canShow && (
-          <button type="button" className="ph-card-btn" aria-label="Показать продолжение" data-testid="review-show-line" onClick={() => store.startPreviewLine(punishment!.line)}>
+        action && (
+          <button type="button" className="ph-card-btn" aria-label={action.label} data-testid={action.testId} onClick={action.run}>
             <PlayLineIcon size={26} />
           </button>
         )

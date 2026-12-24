@@ -1,10 +1,14 @@
 'use client';
 
+import { createGame } from '@chess/chess-core';
 import type { EndReason, FEN, GameResult, UCI } from '@chess/contract';
 import { useEffect, useMemo, useRef } from 'react';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import type { PhoneScreen } from '@/components/layout/AppShell';
-import { buildReviewGame, canReview, navKey, type ReviewGame } from './model';
+import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
+import { boardPly } from './cursor';
+import { analysisAt, buildReviewGame, canReview, navKey, type ReviewGame } from './model';
+import { useReviewRetry } from './retry';
 import { useReviewStore } from './reviewStore';
 
 /**
@@ -61,51 +65,73 @@ export function useReviewOpen(): boolean {
 }
 
 /**
- * Пока открыт разбор, доска показывает позицию выбранного хода (без анимации — листание
- * мгновенное). Если экран партии перезагрузил позицию (сверка с сервером), вернём выбранную.
+ * Пока открыт разбор, доска показывает позицию выбранного хода и шага, линию движка или ход
+ * из «Найти лучший ход» (без анимации — листание мгновенное). Если экран партии перезагрузил
+ * позицию (сверка с сервером), вернём выбранную.
  */
 export function useReviewScene() {
   const open = useReviewStore((s) => s.open);
-  const ply = useReviewStore((s) => s.ply);
+  const ply = useReviewStore((s) => boardPly(s.cursor));
   const game = useReviewStore((s) => s.game);
-  const previewLine = useReviewStore((s) => s.previewLine);
+  const line = useReviewStore((s) => s.previewLine);
+  const tried = useReviewRetry((s) => s.tried);
   const sceneGen = useBoardStore((s) => s.generation);
-  const scenePly = useBoardStore((s) => s.ply);
-  const loadedPreviewKey = useRef<string | null>(null);
+  /** Что мы поставили на доску и под каким номером: своя же загрузка не должна звать следующую (React #185). */
+  const loaded = useRef<{ key: string; gen: number } | null>(null);
 
   useEffect(() => {
     if (!open || !game) {
-      loadedPreviewKey.current = null;
+      loaded.current = null;
       return;
     }
+    const base = game.plies.slice(0, line ? line.basePly : ply);
+    const extra = line ? line.moves.slice(0, line.step) : tried ? [tried] : [];
+    const moves = [...base, ...extra].map((m) => [m.uci, m.san] as const);
+    const key = `${game.key}:${moves.map(([uci]) => uci).join(' ')}`;
     const scene = useBoardStore.getState();
-    if (previewLine) {
-      const targetPly = previewLine.basePly + previewLine.step;
-      const key = `${game.key}:${previewLine.basePly}:${previewLine.step}:${previewLine.moves.map((m) => m.uci).join(',')}`;
-      // Не перезагружаем ту же позицию превью повторно — иначе инкремент generation вызовет бесконечный цикл (React #185).
-      if (loadedPreviewKey.current === key && scene.ply === targetPly) return;
-      loadedPreviewKey.current = key;
-      const base = game.plies.slice(0, previewLine.basePly).map((p) => [p.uci, p.san] as const);
-      const extra = previewLine.moves.slice(0, previewLine.step).map((m) => [m.uci, m.san] as const);
-      scene.loadMoves([...base, ...extra]);
-      return;
-    }
-    if (loadedPreviewKey.current !== null) {
-      loadedPreviewKey.current = null;
-      scene.loadMoves(game.plies.slice(0, ply).map((p) => [p.uci, p.san] as const));
-      return;
-    }
-    if (scene.ply === ply) return;
-    scene.loadMoves(game.plies.slice(0, ply).map((p) => [p.uci, p.san] as const));
-  }, [open, ply, game, previewLine, sceneGen, scenePly]);
+    if (loaded.current?.key === key && loaded.current.gen === scene.generation) return;
+    // Разбор открыли на той позиции, что уже стоит на доске.
+    const same = !loaded.current && scene.ply === moves.length && scene.lastSan === (moves.at(-1)?.[1] ?? null);
+    if (!same) scene.loadMoves(moves);
+    loaded.current = { key, gen: useBoardStore.getState().generation };
+  }, [open, ply, game, line, tried, sceneGen]);
 }
 
-/** Позиция для плашек (взятые фигуры, перевес): на разборе — выбранного хода. */
+/** Позиция для плашек (взятые фигуры, перевес): на разборе — та, что на доске разбора. */
 export function useReviewFen(fallback: FEN): FEN {
   return useReviewStore((s) => {
     if (!s.open || !s.game) return fallback;
-    return s.ply === 0 ? s.game.initialFen : (s.game.plies[s.ply - 1]?.fenAfter ?? fallback);
+    const ply = boardPly(s.cursor);
+    return ply === 0 ? s.game.initialFen : (s.game.plies[ply - 1]?.fenAfter ?? fallback);
   });
+}
+
+/** «Найти лучший ход» (CHE-135): пока ответа нет, доска принимает ход игрока. */
+export function useReviewRetryInput() {
+  const ply = useReviewRetry((s) => (s.revealed || s.tried ? null : s.ply));
+  useEffect(() => {
+    const { game, analysis } = useReviewStore.getState();
+    const p = ply === null ? undefined : game?.plies[ply - 1];
+    const a = ply === null ? undefined : analysisAt(analysis, ply);
+    if (!p || !a) return;
+    const board = useBoardStore.getState();
+    const rules = createGame(p.fenBefore);
+    const task = { fenBefore: p.fenBefore, color: p.color, best: a.bestMove, evalBefore: a.evalBefore };
+    const play = (uci: UCI) => void useReviewRetry.getState().attempt(task, uci);
+    board.setOnSquare((sq) => {
+      const res = clickSquare(rules, p.color, useBoardStore.getState().input, sq);
+      board.setInput(res.input);
+      if (res.kind === 'move') play(res.uci);
+      else if (res.kind === 'promote')
+        void board.askPromotion({ from: res.from, to: res.to, color: p.color }).then((piece) => {
+          if (piece) play(`${res.from}${res.to}${piece}`);
+        });
+    });
+    return () => {
+      board.setOnSquare(null);
+      board.setInput(EMPTY_INPUT);
+    };
+  }, [ply]);
 }
 
 /** ← → Home End листают ходы, пока открыт разбор и нет модалки или меню поверх. */

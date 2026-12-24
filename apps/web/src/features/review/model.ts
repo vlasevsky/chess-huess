@@ -75,13 +75,6 @@ export function canReview(plies: readonly { color: Color }[]): boolean {
 
 export type NavTarget = 'first' | 'prev' | 'next' | 'last';
 
-/** Следующая позиция навигации: 0 — начальная позиция, `total` — после последнего хода. */
-export function navigate(ply: number, total: number, where: NavTarget): number {
-  if (where === 'first') return 0;
-  if (where === 'last') return total;
-  return Math.max(0, Math.min(total, ply + (where === 'prev' ? -1 : 1)));
-}
-
 const KEYS: Readonly<Record<string, NavTarget>> = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'last' };
 
 /** Клавиша навигации: ← → — ход назад/вперёд, Home/End — к началу и концу. */
@@ -147,28 +140,46 @@ export interface PunishmentInfo {
   replySan: SAN;
   /** До 4 полуходов продолжения от позиции после ошибки. */
   line: { uci: UCI; san: SAN }[];
+  /** Чем отвечают; `quiet` — тихий ход, без мата, взятия и шаха. */
+  kind: 'mate' | 'capture' | 'check' | 'quiet';
   /** Понятное объяснение на русском, почему ход плохой. */
   reason: string;
 }
 
-/** Строит объяснение ошибки и линию наказания по оценке следующей позиции (`analysis.moves[ply]`). */
+/** Линия движка из позиции: до 4 полуходов, обрывается на нелегальном. */
+export function lineOf(fen: FEN, ucis: readonly UCI[]): { uci: UCI; san: SAN }[] {
+  const g = createGame(fen);
+  const line: { uci: UCI; san: SAN }[] = [];
+  for (const uci of ucis.slice(0, 4)) {
+    const m = g.move(uci);
+    if (!m) break;
+    line.push({ uci: m.uci, san: m.san });
+  }
+  return line;
+}
+
+/** Продолжение лучшего хода от позиции перед ходом. */
+export function betterLineOf(p: ReviewPly, a: MoveAnalysis | undefined): { uci: UCI; san: SAN }[] {
+  if (!a) return [];
+  return lineOf(p.fenBefore, a.bestLine[0] === a.bestMove ? a.bestLine : [a.bestMove]);
+}
+
+/**
+ * Строит объяснение ошибки и линию наказания по оценке следующей позиции (`analysis.moves[ply]`).
+ * `mine` — наказать могу я: ошибся соперник того, кто смотрит разбор.
+ */
 export function punishmentOf(
   p: ReviewPly,
   a: MoveAnalysis | undefined,
   nextA: MoveAnalysis | undefined,
   fmtSan: (san: SAN) => string = (s) => s,
+  mine = false,
 ): PunishmentInfo | null {
   if (!a || !ERROR_CLASSES.has(a.classification)) return null;
   const rawLine = nextA?.bestLine?.length ? nextA.bestLine : nextA?.bestMove ? [nextA.bestMove] : [];
   if (rawLine.length === 0) return null;
 
-  const g = createGame(p.fenAfter);
-  const line: { uci: UCI; san: SAN }[] = [];
-  for (const uci of rawLine.slice(0, 4)) {
-    const m = g.move(uci);
-    if (!m) break;
-    line.push({ uci: m.uci, san: m.san });
-  }
+  const line = lineOf(p.fenAfter, rawLine);
   const first = line[0];
   if (!first) return null;
 
@@ -181,30 +192,37 @@ export function punishmentOf(
     a.evalAfter.type === 'mate' && ((p.color === 'w' && a.evalAfter.value < 0) || (p.color === 'b' && a.evalAfter.value > 0));
 
   let reason: string;
+  let kind: PunishmentInfo['kind'] = 'quiet';
   if (first.san.endsWith('#')) {
-    reason = `Соперник ставит мат: ${replyText}`;
+    kind = 'mate';
+    reason = mine ? `Можно поставить мат: ${replyText}` : `Соперник ставит мат: ${replyText}`;
   } else if (oppMate && a.evalAfter.type === 'mate') {
+    kind = 'mate';
     const n = Math.abs(a.evalAfter.value);
     const word = n === 1 ? 'ход' : n < 5 ? 'хода' : 'ходов';
     reason = `Ведёт к мату в ${n} ${word} (${replyText})`;
   } else if (first.san.includes('x')) {
+    kind = 'capture';
     const victim = pieceAtFen(p.fenAfter, to);
     const victimName = victim ? PIECE_ACCUSATIVE[victim] : null;
     if (victimName) {
-      reason = to === p.to ? `Под боем: соперник забирает ${victimName} (${replyText})` : `Соперник забирает ${victimName} (${replyText})`;
+      if (mine) reason = `Можно забрать ${victimName} (${replyText})`;
+      else reason = to === p.to ? `Под боем: соперник забирает ${victimName} (${replyText})` : `Соперник забирает ${victimName} (${replyText})`;
     } else {
-      reason = `Соперник бьёт в ответ: ${replyText}`;
+      reason = mine ? `Можно побить в ответ: ${replyText}` : `Соперник бьёт в ответ: ${replyText}`;
     }
   } else if (first.san.endsWith('+')) {
-    reason = `Соперник отвечает шахом: ${replyText}`;
+    kind = 'check';
+    reason = mine ? `Можно ответить шахом: ${replyText}` : `Соперник отвечает шахом: ${replyText}`;
   } else {
-    reason = `Сильный ответ соперника: ${replyText}`;
+    reason = mine ? `Сильный ответ: ${replyText}` : `Сильный ответ соперника: ${replyText}`;
   }
 
   return {
     replyArrow: [from, to],
     replySan: first.san,
     line,
+    kind,
     reason,
   };
 }
