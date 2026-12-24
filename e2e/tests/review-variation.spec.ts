@@ -46,6 +46,23 @@ test('вариант, шаг назад, другой ход, возврат к 
   await expect(page.getByTestId('best-arrow')).toBeVisible();
 });
 
+test('за чёрных: вариант с шага «Чем накажут», возврат на тот же шаг с той же стрелкой', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openReview(page, ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'g1f3', 'd8g5', 'f3g5', 'g8f6', 'h5f7'], 'b');
+  await page.getByTestId('review-own-error').click();
+  const card = page.getByTestId('review-current');
+  while (!(await card.innerText()).includes('Чем накажут')) await page.getByTestId('review-next').click();
+  const before = await card.innerText();
+  await expect(page.getByTestId('reply-arrow')).toHaveCount(1);
+  for (const uci of ['h5g5', 'g8f6', 'g5g7']) await play(page, uci);
+  await expect(variation(page).locator('img')).toHaveCount(3, { timeout: 15_000 });
+  await expect(page.getByTestId('reply-arrow')).toHaveCount(0);
+  await back(page).click();
+  await expect(card).toContainText('Чем накажут');
+  expect(await card.innerText()).toBe(before);
+  await expect(page.getByTestId('reply-arrow')).toHaveCount(1);
+});
+
 test('десять ходов с начальной позиции: оценка быстрее 2 секунд, точность партии та же', async ({ page }) => {
   test.setTimeout(120_000);
   await openReview(page, GAME);
