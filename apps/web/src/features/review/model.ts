@@ -1,6 +1,6 @@
 // Модель Game Review (CHE-45, docs/design/review.md): партия для разбора, навигация по ходам,
-// подписи итога и главный ход стороны для карточки. Чистые функции, без React.
-import { createGame, MOVE_BADGE, nextPly, START_FEN, type MoveBadge, type SideSummary } from '@chess/chess-core';
+// подписи итога. Чистые функции, без React.
+import { createGame, MOVE_BADGE, START_FEN, type MoveBadge } from '@chess/chess-core';
 import type { Analysis, Color, EndReason, FEN, GameResult, MoveAnalysis, MoveClass, SAN, UCI } from '@chess/contract';
 import { SITE_DOMAIN, SITE_NAME } from '@/features/about/brand';
 
@@ -282,15 +282,8 @@ function winnerOf(result: GameResult): Color | null {
   return result === '1-0' ? 'w' : result === '0-1' ? 'b' : null;
 }
 
-/** Заголовок карточки: «Победа белых» / «Победа чёрных» / «Ничья». */
-export function cardTitle(result: GameResult): string {
-  const w = winnerOf(result);
-  if (w) return `Победа ${SIDE_GEN[w]}`;
-  return result === '1/2-1/2' ? 'Ничья' : 'Партия окончена';
-}
-
-/** Причина без «я/соперник» — для карточки, одинаковой у обоих: «Чёрные сдались». */
-export function neutralReason(result: GameResult, reason: EndReason | null): string {
+/** Причина без «я/соперник»: «Чёрные сдались». */
+function neutralReason(result: GameResult, reason: EndReason | null): string {
   const w = winnerOf(result);
   const loser: Color | null = w ? (w === 'w' ? 'b' : 'w') : null;
   if (reason === 'resign' && loser) return `${capital(SIDE[loser])} сдались`;
@@ -317,32 +310,6 @@ function capital(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** Главный ход стороны на карточке: лучший ход (CHE-41), иначе главный промах, иначе «Без ошибок». */
-export interface CardMoment {
-  kind: 'best' | 'miss' | 'clean';
-  ply: ReviewPly | null;
-  badge: MoveBadge | null;
-  cls: MoveClass | null;
-}
-
-export function cardMoment(summary: SideSummary, plies: readonly ReviewPly[]): CardMoment {
-  const h = summary.bestMove ?? summary.mainMiss;
-  const ply = h ? plies.find((p) => p.ply === indexOfPly(plies, h.ply, h.san)) ?? null : null;
-  if (!h || !ply) return { kind: 'clean', ply: null, badge: null, cls: null };
-  return { kind: summary.bestMove ? 'best' : 'miss', ply, badge: MOVE_BADGE[h.classification], cls: h.classification };
-}
-
-/**
- * `MoveHighlight.ply` в chess-core — номер полухода по FEN (с учётом номера хода в позиции),
- * у обычной партии совпадает с нашим. Для партии с [FEN] ищем по SAN рядом.
- */
-function indexOfPly(plies: readonly ReviewPly[], ply: number, san: SAN): number {
-  const direct = plies[ply - 1];
-  if (direct && direct.san === san) return ply;
-  const offset = plies.length ? nextPly(plies[0]!.fenBefore) - 1 : 0;
-  return ply - offset;
-}
-
 /** Имя файла карточки: chessberry-2026-12-18.png (дата по местному времени). */
 export function cardFileName(date: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
@@ -359,9 +326,4 @@ export function shareText(game: Pick<ReviewGame, 'result' | 'plies'>, me: Color 
   if (winnerOf(game.result) !== me) return null;
   const moves = Math.ceil(game.plies.length / 2);
   return `I just beat ${opponent} in ${moves} moves on ${SITE_NAME} 🍓♟ Think you can beat me? ${SITE_DOMAIN}`;
-}
-
-/** «28-й ход» — подпись конца графика. */
-export function lastMoveCaption(plies: number): string {
-  return `${Math.ceil(plies / 2)}-й ход`;
 }

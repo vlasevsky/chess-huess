@@ -131,18 +131,12 @@ export function EvalGraph({
   cur,
   onPick,
   className,
-  asImage = false,
 }: {
   curve: readonly number[];
   dots: readonly GraphDot[];
   cur?: number;
   onPick?: (ply: number) => void;
   className?: string;
-  /**
-   * Кривая картинкой (карточка): html-to-image теряет стили инлайнового SVG и рисует его чёрным,
-   * а `<img>` со своими цветами переносит как есть.
-   */
-  asImage?: boolean;
 }) {
   const n = Math.max(1, curve.length - 1);
   const pts = curve.map((w, i) => [(i / n) * 1000, 100 - w] as const);
@@ -180,15 +174,11 @@ export function EvalGraph({
         scrubbing.current = false;
       }}
     >
-      {asImage ? (
-        <img className="gimg" src={graphImage(line)} alt="" />
-      ) : (
-        <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden>
-          {line && <path className="gw" d={`${line}L1000,100L0,100Z`} />}
-          <path className="gmid" d="M0,50H1000" />
-          {line && <path className="gline" d={line} />}
-        </svg>
-      )}
+      <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden>
+        {line && <path className="gw" d={`${line}L1000,100L0,100Z`} />}
+        <path className="gmid" d="M0,50H1000" />
+        {line && <path className="gline" d={line} />}
+      </svg>
       {cur !== undefined && <span className="gcur" style={{ left: `${(cur / n) * 100}%` }} aria-hidden />}
       {dots.map((d) => {
         const pt = pts[d.ply];
@@ -212,26 +202,6 @@ export function EvalGraph({
       })}
     </div>
   );
-}
-
-/** Цвет токена темы (`--eval-w` и т. п.) на момент отрисовки. */
-function token(name: string, fallback: string): string {
-  if (typeof document === 'undefined') return fallback;
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-}
-
-/** Кривая графика отдельной SVG-картинкой с цветами токенов (для PNG карточки). */
-export function graphImage(line: string): string {
-  const w = token('--eval-w', '#ffffff');
-  const ink = token('--fg', '#1f2638');
-  const mid = token('--fg-faint', '#677790');
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 100" preserveAspectRatio="none">` +
-    (line ? `<path d="${line}L1000,100L0,100Z" fill="${w}"/>` : '') +
-    `<path d="M0,50H1000" stroke="${mid}" stroke-width="2" stroke-dasharray="8 8" vector-effect="non-scaling-stroke" fill="none"/>` +
-    (line ? `<path d="${line}" stroke="${ink}" stroke-width="4" stroke-linejoin="round" vector-effect="non-scaling-stroke" fill="none"/>` : '') +
-    `</svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
 const DOT_CLASSES: ReadonlySet<MoveClass> = new Set(['brilliant', 'great', 'miss', 'mistake', 'blunder']);

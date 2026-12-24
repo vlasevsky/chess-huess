@@ -13,7 +13,7 @@ export async function renderCardPng(node: HTMLElement): Promise<Blob> {
   return blob;
 }
 
-/** Браузер умеет класть картинку в буфер (`ClipboardItem`). Нет — кнопка «Скопировать» скрыта. */
+/** Браузер умеет класть картинку в буфер (`ClipboardItem`). Замена системному «Поделиться», где его нет. */
 export function canCopyImage(): boolean {
   return typeof ClipboardItem !== 'undefined' && typeof navigator !== 'undefined' && typeof navigator.clipboard?.write === 'function';
 }
@@ -34,11 +34,22 @@ export function canShareImage(): boolean {
   return navigator.canShare({ files: [pngFile([], 'card.png')] });
 }
 
-/** Системное «Поделиться» с картинкой и текстом. Закрытое пользователем меню — не ошибка. */
+/** Системное «Поделиться» с картинкой и текстом. Закрытое меню и второй клик, пока оно открыто, — не ошибка. */
 export async function shareImage(png: Promise<Blob>, name: string, text: string | null): Promise<void> {
   try {
     await navigator.share({ files: [pngFile([await png], name)], ...(text && { text }) });
   } catch (e) {
-    if ((e as DOMException | null)?.name !== 'AbortError') throw e;
+    if (!['AbortError', 'InvalidStateError'].includes((e as DOMException | null)?.name ?? '')) throw e;
   }
+}
+
+/** Сохраняет PNG файлом. */
+export function downloadImage(png: Blob, name: string): void {
+  const url = URL.createObjectURL(png);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  // Safari читает файл уже после клика.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

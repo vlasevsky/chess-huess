@@ -34,7 +34,8 @@ export function PhoneSummary({
   opening: string;
   players: Record<Color, ReviewPlayer>;
   me: Color | null;
-  shareRef: RefObject<HTMLButtonElement | null>;
+  /** null — карточки нет (поражение). */
+  shareRef: RefObject<HTMLButtonElement | null> | null;
   actions: ReactNode;
 }) {
   useScrollTop();
@@ -55,10 +56,12 @@ export function PhoneSummary({
           </p>
         )}
         <div className="ph-summary-more">
-          <button ref={shareRef} type="button" className="btn block" disabled={status !== 'done'} onClick={() => useReviewStore.getState().setShareOpen(true)}>
-            <ShareIcon />
-            Поделиться карточкой
-          </button>
+          {shareRef && (
+            <button ref={shareRef} type="button" className="btn block" disabled={status !== 'done'} onClick={() => useReviewStore.getState().setShareOpen(true)}>
+              <ShareIcon />
+              Поделиться карточкой
+            </button>
+          )}
           {actions}
         </div>
       </div>

@@ -91,6 +91,7 @@ export function HistoryReview({ entry, own = true, onBack }: { entry: HistoryEnt
           me={entry.me}
           own={own}
           meta={entry.meta}
+          ratingChange={entry.ratingChange}
           actions={
             <button type="button" className="btn block" onClick={onBack}>
               <BackIcon />
