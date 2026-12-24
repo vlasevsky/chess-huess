@@ -30,10 +30,11 @@ public interface GameRepository extends JpaRepository<Game, UUID>, JpaSpecificat
 
     boolean existsByInviteCode(String inviteCode);
 
-    /** Партии, чей срок (флаг, 30 с на первый ход, 24 ч в waiting) уже наступил. */
+    /** Партии, чей срок (флаг, 30 с на первый ход, 24 ч в waiting) уже наступил; идущие без лимита срока не имеют. */
     @Query("""
             select g.id from Game g
-            where g.deadlineAt <= :now and g.status in ('waiting', 'active')
+            where g.deadlineAt <= :now
+              and (g.status = 'waiting' or (g.status = 'active' and g.timeInitialSec is not null))
             order by g.deadlineAt
             """)
     List<UUID> findDueIds(@Param("now") Instant now);

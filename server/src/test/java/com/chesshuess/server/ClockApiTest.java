@@ -255,9 +255,9 @@ class ClockApiTest extends IntegrationTest {
     }
 
     @Test
-    void thirtySecondsForTheFirstMoveEvenWithoutClock() throws Exception {
+    void thirtySecondsForTheFirstMoveWithClock() throws Exception {
         // Белые не сходили за 30 с от входа.
-        Online a = online(null);
+        Online a = online("{\"initialSec\":300,\"incrementSec\":0}");
         clock.advance(Duration.ofMillis(29_999));
         sweeper.sweep();
         get(a.white(), "/api/v1/games/" + a.id()).andExpect(jsonPath("$.game.status").value("active"));
@@ -280,17 +280,64 @@ class ClockApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.game.clockRunningSince").isEmpty());
     }
 
+    /** CHE-183: без лимита оба думают над первым ходом дольше 30 с, партия идёт. */
     @Test
-    void untimedGameWaitsForeverAfterFirstMoves() throws Exception {
+    void untimedGameWaitsForeverForEveryMove() throws Exception {
         Online g = online(null);
-        JsonNode r = body(move(g.white(), g.id(), "e2e4", 1));
+        Mockito.clearInvocations(events);
+        clock.advance(Duration.ofSeconds(31));
+        sweeper.sweep();
+        get(g.black(), "/api/v1/games/" + g.id()).andExpect(jsonPath("$.game.status").value("active"));
+        JsonNode r = body(move(g.white(), g.id(), "e2e4", 1).andExpect(status().isOk()));
         assertThat(r.path("move").path("clockMs").isNull()).isTrue();
+        clock.advance(Duration.ofDays(3));
+        sweeper.sweep();
         move(g.black(), g.id(), "e7e5", 2).andExpect(status().isOk())
                 .andExpect(jsonPath("$.game.clock").isEmpty())
                 .andExpect(jsonPath("$.game.clockRunningSince").isEmpty());
         clock.advance(Duration.ofDays(3));
         sweeper.sweep();
         get(g.white(), "/api/v1/games/" + g.id()).andExpect(jsonPath("$.game.status").value("active"));
+        assertThat(gameOverEvents(g.id())).isZero();
+    }
+
+    /** Партия без лимита началась до обновления сервера: срок первого хода остался в БД, но не действует. */
+    @Test
+    void untimedGameIgnoresFirstMoveDeadlineLeftByOldServer() throws Exception {
+        Online g = online(null);
+        jdbc.update("update games set deadline_at = ? where id = ?",
+                java.sql.Timestamp.from(clock.instant().plusSeconds(30)), UUID.fromString(g.id()));
+        clock.advance(Duration.ofMinutes(10));
+        sweeper.sweep();
+        assertThat(service.expireIfDue(UUID.fromString(g.id()))).isFalse();
+        move(g.white(), g.id(), "e2e4", 1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.game.status").value("active"));
+        assertThat(jdbc.queryForObject("select deadline_at from games where id = ?", java.sql.Timestamp.class,
+                UUID.fromString(g.id()))).isNull();
+    }
+
+    /** Ссылка «Без лимита» живёт те же 24 часа, отменить её может создатель. */
+    @Test
+    void untimedInviteStillExpiresAndCanBeAborted() throws Exception {
+        Player creator = guest();
+        Player friend = guest();
+        JsonNode cancelled = body(post(creator, "/api/v1/games", "{\"mode\":\"online\",\"color\":\"w\"}"));
+        post(creator, "/api/v1/games/" + cancelled.path("id").asText() + "/abort", "")
+                .andExpect(jsonPath("$.status").value("aborted"));
+
+        JsonNode g = body(post(creator, "/api/v1/games", "{\"mode\":\"online\",\"color\":\"w\"}"));
+        String id = g.path("id").asText();
+        clock.advance(Game.WAITING_TTL.minusMillis(1));
+        sweeper.sweep();
+        get(creator, "/api/v1/games/" + id).andExpect(jsonPath("$.game.status").value("waiting"));
+        clock.advance(Duration.ofMillis(1));
+        sweeper.sweep();
+        get(creator, "/api/v1/games/" + id).andExpect(jsonPath("$.game.status").value("aborted"));
+        for (JsonNode x : java.util.List.of(cancelled, g)) {
+            post(friend, "/api/v1/games/" + x.path("id").asText() + "/join",
+                    "{\"inviteCode\":\"" + x.path("inviteCode").asText() + "\"}")
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("already_full"));
+        }
     }
 
     @Test
