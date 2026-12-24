@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { NO_WEBGL } from './board2d';
+import { NO_WEBGL, play } from './board2d';
 
 /**
  * Эмоции в партии (CHE-254) в двух контекстах против настоящего сервера: видны и слышны обоим, исчезают через
@@ -26,12 +26,11 @@ interface Player {
 }
 
 /** Партия двух гостей, обе вкладки открыты и на связи. */
-async function duel(browser: Browser, reducedMotion?: 'reduce'): Promise<{ id: string; white: Player; black: Player }> {
+async function duel(browser: Browser, reducedMotion?: 'reduce', moves: string[] = ['e2e4', 'e7e5']): Promise<{ id: string; white: Player; black: Player }> {
   const [w, b] = await Promise.all([post('/auth/guest', 'POST', {}), post('/auth/guest', 'POST', {})]);
   const game = await post('/games', 'POST', { mode: 'online', color: 'w', timeControl: { initialSec: 600, incrementSec: 0 } }, w.accessToken);
   await post(`/games/${game.id}/join`, 'POST', { inviteCode: game.inviteCode }, b.accessToken);
-  await post(`/games/${game.id}/moves`, 'POST', { uci: 'e2e4', ply: 1 }, w.accessToken);
-  await post(`/games/${game.id}/moves`, 'POST', { uci: 'e7e5', ply: 2 }, b.accessToken);
+  for (const [i, uci] of moves.entries()) await post(`/games/${game.id}/moves`, 'POST', { uci, ply: i + 1 }, (i % 2 ? b : w).accessToken);
   const open = async (auth: { accessToken: string }, displayName: string): Promise<Player> => {
     const context = await browser.newContext({ reducedMotion });
     await context.addInitScript(([value, profile]) => {
@@ -138,6 +137,49 @@ test('«Скрыть до конца партии» действует толь�
   await chip(white.page, 'Удачи!').click();
   await expect(bubble(black.page, 'b')).toHaveText('Удачи!');
   for (const p of [white.page, black.page]) await p.context().close();
+});
+
+test('частые эмоции: кнопки ждут 3 секунды; после обрыва пропущенная не повторяется, новые приходят', async ({ browser }) => {
+  const { white, black } = await duel(browser);
+  await chip(white.page, 'Удачи!').click();
+  for (const text of ['Удачи!', 'Вау!', 'Упс!']) await expect(chip(white.page, text)).toBeDisabled();
+  await expect(bubble(black.page, 'w')).toHaveText('Удачи!');
+  // Кнопка ожила — следующая эмоция доходит, старая её не съедает раньше времени.
+  await chip(white.page, 'Вау!').click({ timeout: 5000 });
+  await expect(bubble(black.page, 'w')).toHaveText('Вау!');
+  await black.page.waitForTimeout(1500);
+  await expect(bubble(black.page, 'w')).toHaveText('Вау!');
+
+  await black.page.context().setOffline(true);
+  await expect(black.page.getByText('Соединение потеряно, переподключаемся…').first()).toBeVisible();
+  await expect(bubble(black.page, 'w')).toHaveCount(0, { timeout: 5000 });
+  await chip(white.page, 'Упс!').click({ timeout: 5000 });
+  await expect(bubble(white.page, 'w')).toHaveText('Упс!');
+  await black.page.context().setOffline(false);
+  await expect(black.page.getByText('Соединение потеряно, переподключаемся…')).toHaveCount(0, { timeout: 15_000 });
+  await black.page.waitForTimeout(700);
+  await expect(bubble(black.page, 'w')).toHaveCount(0);
+  await chip(white.page, 'Удачи!').click({ timeout: 5000 });
+  await expect(bubble(black.page, 'w')).toHaveText('Удачи!');
+  for (const p of [white.page, black.page]) await p.context().close();
+});
+
+test('320px: облачко не закрывает выбор фигуры при превращении', async ({ browser }) => {
+  const { white, black } = await duel(browser, 'reduce', ['a2a4', 'b7b5', 'a4b5', 'a7a6', 'b5a6', 'c8b7', 'a6b7', 'h7h6']);
+  const p = white.page;
+  await p.setViewportSize({ width: 320, height: 568 });
+  await play(p, 'b7a8');
+  const menu = p.getByRole('dialog', { name: 'Превращение пешки' });
+  await expect(menu).toBeVisible();
+  await chip(black.page, 'Вау!').click();
+  await expect(bubble(p, 'b')).toBeVisible();
+  const [m, e] = [(await menu.boundingBox())!, (await bubble(p, 'b').boundingBox())!];
+  const apart = e.x + e.width <= m.x + 0.5 || m.x + m.width <= e.x + 0.5 || e.y + e.height <= m.y + 0.5 || m.y + m.height <= e.y + 0.5;
+  if (process.env.E2E_SHOTS) await p.screenshot({ path: 'screenshots/emote-320x568-promotion.png' });
+  expect(apart, JSON.stringify({ m, e })).toBe(true);
+  await menu.getByRole('button', { name: 'Ферзь' }).click();
+  await expect(menu).toHaveCount(0);
+  for (const x of [white.page, black.page]) await x.context().close();
 });
 
 /** На что облачко (или вопрос о скрытии) налезает, и вылезает ли за экран. Пустой список — всё на месте. */
