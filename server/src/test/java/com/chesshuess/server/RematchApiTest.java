@@ -236,7 +236,7 @@ class RematchApiTest extends IntegrationTest {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("game_not_finished"));
 
         // Партия, отменённая по «30 с на первый ход», тоже не переигрывается.
-        Online g = online(null);
+        Online g = online("{\"initialSec\":300,\"incrementSec\":0}");
         clock.advance(Game.FIRST_MOVE_TIMEOUT);
         rematch(g.black(), g, "offer").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("game_not_finished"));
@@ -279,6 +279,17 @@ class RematchApiTest extends IntegrationTest {
             post(p, "/api/v1/games/" + game.path("id").asText() + "/rematch", "{\"action\":\"offer\"}")
                     .andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("forbidden"));
         }
+    }
+
+    /** CHE-183: реванш партии без лимита тоже без лимита, срока на первый ход в нём нет. */
+    @Test
+    void untimedRematchWaitsForTheFirstMove() throws Exception {
+        Online g = finished(null);
+        rematch(g.white(), g, "offer");
+        String nextId = body(rematch(g.black(), g, "accept")).path("rematchGameId").asText();
+        clock.advance(Duration.ofHours(1));
+        sweeper.sweep();
+        get(g.white(), "/api/v1/games/" + nextId).andExpect(jsonPath("$.game.status").value("active"));
     }
 
     @Test

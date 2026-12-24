@@ -1,18 +1,18 @@
 import type { Color, Game, Move } from '@chess/contract';
 
-/** Контракт §4 «Часы»: 30 с на первый ход каждой стороны, иначе партия `aborted`. */
+/** Контракт §4 «Часы»: 30 с на первый ход каждой стороны в партии с часами, иначе она `aborted`. */
 export const FIRST_MOVE_MS = 30_000;
 /** С этого остатка баннер краснеет, если ходить мне (docs/design/first-move.md). */
 export const FIRST_MOVE_URGENT_MS = 10_000;
 
 /**
- * Срок первого хода, мс серверного времени; `null` — срока нет (партия не идёт или оба уже сходили).
+ * Срок первого хода, мс серверного времени; `null` — срока нет (партия без лимита, не идёт или оба уже сходили).
  * Контракт дедлайн не отдаёт, выводим его (docs/design/first-move.md, «Откуда клиент берёт срок»):
  * полуход 0 — `updatedAt` (сервер ставит при входе; до первого хода двигает только ничья, она скрыта),
  * полуход 1 — `createdAt` первого хода.
  */
-export function firstMoveDeadline(game: Pick<Game, 'status' | 'updatedAt'>, moves: readonly Pick<Move, 'createdAt'>[]): number | null {
-  if (game.status !== 'active' || moves.length > 1) return null;
+export function firstMoveDeadline(game: Pick<Game, 'status' | 'timeControl' | 'updatedAt'>, moves: readonly Pick<Move, 'createdAt'>[]): number | null {
+  if (game.status !== 'active' || !game.timeControl || moves.length > 1) return null;
   const from = Date.parse(moves.length === 0 ? game.updatedAt : moves[0]!.createdAt);
   return Number.isFinite(from) ? from + FIRST_MOVE_MS : null;
 }

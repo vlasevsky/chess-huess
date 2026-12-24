@@ -22,7 +22,7 @@ public class Game {
 
     /** contract §3: партия в waiting живёт 24 ч с createdAt. */
     public static final Duration WAITING_TTL = Duration.ofHours(24);
-    /** contract §4: 30 с на первый ход каждой стороны. */
+    /** contract §4: 30 с на первый ход каждой стороны; без лимита срока нет. */
     public static final Duration FIRST_MOVE_TIMEOUT = Duration.ofSeconds(30);
 
     /** Что случится с партией, когда наступит {@link #getDeadlineAt()}. */
@@ -103,7 +103,7 @@ public class Game {
     @Column(name = "clock_running_since")
     private Instant clockRunningSince;
 
-    /** Служебное: когда партия закончится сама (флаг, 30 с на первый ход, 24 ч в waiting). */
+    /** Служебное: когда партия закончится сама (флаг, 30 с на первый ход, 24 ч в waiting); null — никогда. */
     @Column(name = "deadline_at")
     private Instant deadlineAt;
 
@@ -167,7 +167,7 @@ public class Game {
     /**
      * Партия-реванш законченной онлайн-партии (contract §3 «Реванш»): сразу active, тот же
      * timeControl и рейтинговость, цвета поменяны, без кода приглашения, стартовая позиция, часы полные и стоят,
-     * 30 с на первый ход белых от createdAt. {@code createdBy} — кто предложил реванш.
+     * с часами — 30 с на первый ход белых от createdAt. {@code createdBy} — кто предложил реванш.
      */
     public static Game rematchOf(Game old, UUID createdBy, Instant now) {
         Game g = started(UUID.randomUUID(), createdBy, old.blackId, old.whiteId, old.timeInitialSec,
@@ -185,7 +185,7 @@ public class Game {
 
     /**
      * Онлайн-партия, где оба игрока уже известны (реванш, принятый вызов): сразу active, без кода
-     * приглашения, часы полные и стоят, 30 с на первый ход белых от createdAt.
+     * приглашения, часы полные и стоят, с часами — 30 с на первый ход белых от createdAt.
      */
     public static Game started(UUID id, UUID createdBy, UUID whiteId, UUID blackId, Integer initialSec,
                                Integer incrementSec, Instant now) {
@@ -198,7 +198,7 @@ public class Game {
             g.clockBMs = g.timeInitialSec * 1000L;
         }
         g.clockRunningSince = null;
-        g.deadlineAt = now.plus(FIRST_MOVE_TIMEOUT);
+        g.deadlineAt = g.firstMoveDeadline(now);
         return g;
     }
 
@@ -232,6 +232,11 @@ public class Game {
         return "online".equals(mode) && timeInitialSec != null;
     }
 
+    /** Срок первого хода стороны, чей ход; null — без лимита, ждём сколько угодно (contract §4). */
+    private Instant firstMoveDeadline(Instant now) {
+        return isTimed() ? now.plus(FIRST_MOVE_TIMEOUT) : null;
+    }
+
     /** Чей ход по currentFen: 'w' или 'b'. */
     public String sideToMove() {
         String[] parts = currentFen.split(" ");
@@ -258,6 +263,11 @@ public class Game {
     /** Наступил ли срок партии к моменту {@code now} и чем он кончается. */
     public Expiry expiry(Instant now) {
         if (deadlineAt == null || isOver() || now.isBefore(deadlineAt)) {
+            return Expiry.NONE;
+        }
+        // Идущая партия без лимита по времени не заканчивается. Срок в ней мог остаться от прежней
+        // версии сервера, которая давала 30 с на первый ход и здесь.
+        if ("active".equals(status) && !isTimed()) {
             return Expiry.NONE;
         }
         // Пока часы стоят (waiting или первый ход стороны), срок — это отмена, а не флаг.
@@ -298,7 +308,7 @@ public class Game {
             clockBMs = timeInitialSec * 1000L;
         }
         clockRunningSince = null;
-        deadlineAt = now.plus(FIRST_MOVE_TIMEOUT); // белым 30 с на первый ход
+        deadlineAt = firstMoveDeadline(now);
         updatedAt = now;
     }
 
@@ -326,9 +336,9 @@ public class Game {
         this.takebackOfferBy = null;
         this.updatedAt = now;
         if (ply == 1) {
-            // Часы белых не пошли до хода чёрных; у чёрных 30 с на первый ход.
+            // Часы белых не пошли до хода чёрных; у чёрных свой срок первого хода.
             clockRunningSince = null;
-            deadlineAt = now.plus(FIRST_MOVE_TIMEOUT);
+            deadlineAt = firstMoveDeadline(now);
         } else if (isTimed()) {
             clockRunningSince = now;
             deadlineAt = now.plusMillis(clockOf(sideToMove()));
@@ -398,7 +408,7 @@ public class Game {
         this.updatedAt = now;
         if (remainingPlies <= 1) {
             clockRunningSince = null;
-            deadlineAt = now.plus(FIRST_MOVE_TIMEOUT);
+            deadlineAt = firstMoveDeadline(now);
         } else if (isTimed()) {
             clockRunningSince = now;
             deadlineAt = now.plusMillis(clockOf(sideToMove()));

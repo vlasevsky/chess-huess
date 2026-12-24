@@ -147,6 +147,27 @@ describe('онлайн: 30 секунд на первый ход', () => {
     expect(screen.getByRole('button', { name: 'Ничья' })).toBeInTheDocument();
   });
 
+  it.each([
+    ['белые', 'w', [], 'Ваш ход'],
+    ['чёрные ждут белых', 'b', [], 'Ход соперника'],
+    ['белые ждут чёрных', 'w', [move(1, 'e2e4', 'e4', AFTER_E4, ago(45_000))], 'Ход соперника'],
+    ['чёрные', 'b', [move(1, 'e2e4', 'e4', AFTER_E4, ago(45_000))], 'Ваш ход'],
+  ] as const)('без лимита отсчёта нет и после обрыва связи: %s (CHE-183)', async (_, color, moves, status) => {
+    const seats = color === 'w' ? {} : { whiteId: 'opp', blackId: 'me', white: player('opp', 'Соперник'), black: player('me', 'Я') };
+    await open(
+      game({ ...seats, timeControl: null, clock: null, updatedAt: ago(45_000), currentFen: moves.length ? AFTER_E4 : START }),
+      [...moves],
+      status,
+    );
+    expect(banner()).toBeNull();
+    expect(screen.queryByText(/отменится/)).not.toBeInTheDocument();
+    act(() => handlers.onStatus!('reconnecting'));
+    expect(screen.getByRole('status')).toHaveTextContent('Соединение потеряно, переподключаемся…');
+    act(() => handlers.onStatus!('online'));
+    expect(banner()).toBeNull();
+    expect(screen.getByText('С другом по ссылке · без лимита')).toBeInTheDocument();
+  });
+
   it('баннер связи важнее подсказки', async () => {
     await open(game({ updatedAt: ago(5_000) }));
     act(() => handlers.onStatus!('reconnecting'));
