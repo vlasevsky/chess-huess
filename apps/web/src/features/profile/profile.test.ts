@@ -1,6 +1,6 @@
 import { useAlbumStore } from '@/features/album/albumStore';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { cleanName, nameError, randomGuestName } from './profile';
+import { cleanName, nameError, randomGuestName, serverAvatar } from './profile';
 import { PROFILE_KEY, useProfile } from './profileStore';
 
 describe('ник гостя', () => {
@@ -22,6 +22,10 @@ describe('ник гостя', () => {
   it('управляющие символы и пробелы по краям срезаются', () => {
     expect(cleanName(' Плут\u0007 ')).toBe('Плут');
   });
+});
+
+it('до CHE-186 на сервер уходят только 1–3, вместо остальных — 1', () => {
+  expect([0, 1, 3, 4, 20, 21].map(serverAvatar)).toEqual([1, 1, 3, 1, 1, 1]);
 });
 
 describe('профиль в localStorage', () => {
