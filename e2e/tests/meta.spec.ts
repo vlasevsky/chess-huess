@@ -13,7 +13,7 @@ test('бонус дня: закрытие начисляет один раз, п
   await expect(balance(page)).toHaveText('55');
   await page.reload();
   await page.getByTestId('hud-daily-btn').click();
-  await page.getByTestId('daily-bonus-modal').getByRole('button', { name: 'ЗАКРЫТЬ', exact: true }).click();
+  await page.getByTestId('daily-bonus-modal').getByText('Закрыть', { exact: true }).click();
   await expect(balance(page)).toHaveText('55');
 });
 
@@ -40,11 +40,11 @@ test('бонус дня: 7-й день даёт 40 мозгов и монстр�
   await page.goto('/');
   await page.getByTestId('hud-daily-btn').click();
   const modal = page.getByTestId('daily-bonus-modal');
-  await modal.getByRole('button', { name: 'ЗАБРАТЬ НАГРАДУ!' }).click();
+  await modal.getByRole('button', { name: 'Забрать награду' }).click();
   await expect(modal.getByRole('status')).toContainText('+40 мозгов');
   await expect(modal.getByTestId('album-new')).toBeVisible();
   await expect(balance(page)).toHaveText('140');
-  await modal.getByRole('button', { name: 'ЗАКРЫТЬ', exact: true }).click();
+  await modal.getByText('Закрыть', { exact: true }).click();
   await page.getByTestId('hud-album-btn').click();
   await expect(page.locator('.album-card:not(.locked)')).toHaveCount(2); // Рожок открыт сразу
 });
@@ -58,7 +58,7 @@ test('задача дня: одна сложность в сутки, пряма
     Promise.all((els as HTMLImageElement[]).map(async (i) => (await i.decode(), `${i.naturalWidth}x${i.naturalHeight}`))),
   );
   expect(sizes).toEqual(['300x248', '300x248', '300x248']);
-  await page.getByTestId('task-card-hard').getByRole('link', { name: 'НАЧАТЬ' }).click();
+  await page.getByTestId('task-card-hard').getByRole('link', { name: 'Начать' }).click();
   await expect(page.locator('.puzzle-goal')).toContainText(/Поставь мат за|Найди сильнейшее продолжение за/);
   await page.getByTestId('hud-tasks-btn').click();
   await expect(page.getByTestId('task-card-easy').getByRole('button')).toBeDisabled();
@@ -78,7 +78,7 @@ test('инвентарь: влезает в 1280×720, покупка через
     expect(box.y + box.height).toBeLessThanOrEqual(720);
   }
   // Вторая строка карточек видна целиком, прокручивать не нужно (CHE-205).
-  for (const [tab, last] of [['ФИГУРЫ', 'inv-pieces-album'], ['ФОНЫ', 'inv-background-album'], ['ДОСКИ', 'inv-board-stickers']] as const) {
+  for (const [tab, last] of [['Фигуры', 'inv-pieces-album'], ['Фоны', 'inv-background-album'], ['Доски', 'inv-board-stickers']] as const) {
     await page.getByRole('tab', { name: tab }).click();
     await expect(page.getByTestId(last)).toBeInViewport({ ratio: 1 });
   }

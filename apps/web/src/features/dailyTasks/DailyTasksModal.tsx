@@ -110,7 +110,7 @@ export function DailyTasksModal() {
                 </div>
                 {locked ? (
                   <button type="button" className={`task-cta task-cta-${d.id}`} disabled>
-                    НЕДОСТУПНО
+                    Недоступно
                   </button>
                 ) : (
                   <Link
@@ -119,7 +119,7 @@ export function DailyTasksModal() {
                     style={{ display: 'grid', placeItems: 'center', textDecoration: 'none' }}
                     onClick={() => onStart(d.id)}
                   >
-                    {isChosen && solved ? '✓ РЕШЕНО' : isChosen ? 'ПРОДОЛЖИТЬ' : 'НАЧАТЬ'}
+                    {isChosen && solved ? '✓ Решено' : isChosen ? 'Продолжить' : 'Начать'}
                   </Link>
                 )}
               </div>

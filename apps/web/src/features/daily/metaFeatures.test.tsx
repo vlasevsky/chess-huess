@@ -96,7 +96,7 @@ describe('Мета-фичи: Дейли-бонус, Задачи дня, Инв�
     useAlbumStore.setState({ owned: SECRET_MONSTERS.map((m) => m.no).filter((no) => no !== missing) });
     useDailyBonusStore.setState({ streakDay: 7, open: true });
     render(<DailyBonusModal />);
-    act(() => screen.getByRole('button', { name: 'ЗАБРАТЬ НАГРАДУ!' }).click());
+    act(() => screen.getByRole('button', { name: 'Забрать награду' }).click());
     expect(useBrainStore.getState().balance).toBe(140);
     expect(useAlbumStore.getState().owned).toContain(missing);
     expect(screen.getByRole('status').textContent).toBe('Начислено +40 мозгов!');
@@ -104,14 +104,14 @@ describe('Мета-фичи: Дейли-бонус, Задачи дня, Инв�
     expect(useAlbumStore.getState().unseen).toBe(true);
     expect(useInventoryStore.getState().ownedBoards).toEqual(['cyan']);
     expect(useDailyBonusStore.getState().streakDay).toBe(1);
-    act(() => screen.getByRole('button', { name: 'ЗАКРЫТЬ' }).click());
+    act(() => screen.getByText('Закрыть').click());
     expect(screen.queryByTestId('daily-bonus-modal')).toBeNull();
   });
 
   it('День 7: плашка нового монстра закрывает бонус и ведёт в альбом', () => {
     useDailyBonusStore.setState({ streakDay: 7, open: true });
     render(<DailyBonusModal />);
-    act(() => screen.getByRole('button', { name: 'ЗАБРАТЬ НАГРАДУ!' }).click());
+    act(() => screen.getByRole('button', { name: 'Забрать награду' }).click());
     act(() => screen.getByTestId('album-new').click());
     expect(useDailyBonusStore.getState().open).toBe(false);
     expect(useAlbumStore.getState().open).toBe(true);

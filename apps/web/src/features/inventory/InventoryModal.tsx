@@ -24,9 +24,9 @@ const CATEGORY_ACCUSATIVE: Record<SkinCategory, string> = {
 };
 
 const TABS: readonly { id: SkinCategory; title: string; items: readonly SkinItem[] }[] = [
-  { id: 'board', title: 'ДОСКИ', items: BOARD_SKINS },
-  { id: 'pieces', title: 'ФИГУРЫ', items: PIECE_SKINS },
-  { id: 'background', title: 'ФОНЫ', items: BG_SKINS },
+  { id: 'board', title: 'Доски', items: BOARD_SKINS },
+  { id: 'pieces', title: 'Фигуры', items: PIECE_SKINS },
+  { id: 'background', title: 'Фоны', items: BG_SKINS },
 ];
 
 /** Модалка «Инвентарь»: вкладки Доски / Фигуры / Фоны (CHE-205). Каждое открытие начинается с досок. */
@@ -64,15 +64,15 @@ export function SkinCard({
       <b className="inv-name">{item.name}</b>
       {active ? (
         <button type="button" className="inv-btn selected" disabled>
-          ✓ ВЫБРАНО
+          ✓ Выбрано
         </button>
       ) : owned ? (
         <button type="button" className="inv-btn choose" onClick={onPick}>
-          ВЫБРАТЬ
+          Выбрать
         </button>
       ) : locked ? (
         <button type="button" className="inv-btn album" disabled>
-          АЛЬБОМ: {item.albumMonsters} МОНСТРОВ
+          Альбом: {item.albumMonsters} монстров
         </button>
       ) : (
         <button type="button" className="inv-btn buy" onClick={onPick}>
@@ -233,10 +233,10 @@ function InventoryDialog() {
 
           <div className="buy-confirm-acts">
             <button type="button" className="btn buy-yes-btn" onClick={handleConfirmPurchase}>
-              ✓ ДА
+              ✓ Да
             </button>
             <button type="button" className="btn buy-no-btn" onClick={() => setConfirmBuy(null)}>
-              ✕ НЕТ
+              ✕ Нет
             </button>
           </div>
         </div>
@@ -309,7 +309,7 @@ function InventoryDialog() {
 
           <div className="meta-foot inv-foot">
             <button type="button" className="btn primary meta-cta" onClick={() => setOpen(false)}>
-              СОХРАНИТЬ
+              Сохранить
             </button>
           </div>
         </div>

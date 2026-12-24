@@ -847,17 +847,41 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 @media (hover: hover) { .btn:hover:not(:disabled) { border-color: var(--gold); filter: brightness(1.12); } }
 .btn:active:not(:disabled) { transform: translateY(1px) scale(0.985); }
 .btn:disabled { cursor: not-allowed; filter: saturate(0.4) brightness(0.8); opacity: 0.7; transform: none; }
+/* Главная кнопка (CHE-246): фиолетовая, одна на экран. Цвета и размер — `--btn-primary-*` в tokens.css, все состояния — здесь. */
 .btn.primary {
-  min-height: 54px;
-  font: 700 20px/1 var(--font-display);
-  letter-spacing: 0.02em;
-  color: var(--fg-on-gold);
-  background: linear-gradient(180deg, #fbe7a8 0%, #e6c26c 45%, #c99a3c 100%);
-  border: 1px solid #7a5a1c;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -3px 0 rgba(110, 72, 18, 0.45), 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 22px rgba(226, 191, 106, 0.22);
-  text-shadow: 0 1px 0 rgba(255, 240, 200, 0.6);
+  position: relative;
+  min-height: var(--btn-primary-h) !important;
+  font: 700 var(--btn-primary-size)/1 var(--font-display) !important; /* окна и подвалы меняют размер обычных кнопок, но не этой */
+  color: var(--btn-primary-fg);
+  background: linear-gradient(180deg, var(--btn-primary-hi) 0%, var(--btn-primary-lo) 100%);
+  border: 0;
+  box-shadow: 0 4px 0 var(--btn-primary-edge);
+  transition: transform var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out);
 }
-@media (hover: hover) { .btn.primary:hover:not(:disabled) { filter: brightness(1.06); } }
+@media (hover: hover) {
+  .btn.primary:hover:not(:disabled) { filter: none; background: linear-gradient(180deg, var(--btn-primary-hover-hi) 0%, var(--btn-primary-hover-lo) 100%); }
+}
+/* Нижний край грани остаётся на месте: кнопка опускается ровно на то, на что сжалась грань. */
+.btn.primary:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--btn-primary-edge); }
+/* Плотные ряды кнопок: грань не упирается в нижний ряд. */
+:is(.acts, .rv-foot) > .btn.primary, .rv-foot-primary > .btn.primary { margin-bottom: 4px; }
+.btn.primary:focus-visible { outline: 3px solid var(--btn-primary-focus); outline-offset: 2px; }
+.btn.primary:disabled { filter: none; opacity: 1; }
+.btn.primary:disabled:not([aria-busy='true']) { color: var(--btn-primary-off-fg); background: var(--btn-primary-off); box-shadow: none; }
+/* Загрузка: текст остаётся в кнопке невидимым и держит ширину, поверх него индикатор. */
+.btn.primary[aria-busy='true'] { color: transparent; cursor: progress; }
+.btn.primary[aria-busy='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 20px;
+  height: 20px;
+  margin: auto;
+  border: 2.5px solid var(--btn-primary-fg);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
 .btn.gold {
   color: var(--fg-on-gold);
   background: linear-gradient(180deg, #f8e1a0, #d6ac55);
@@ -1211,7 +1235,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .confirm-icon { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; color: var(--danger); background: var(--danger-bg); border: 1px solid var(--danger); }
 .confirm-detail { margin: 0; color: var(--fg-muted); }
 .confirm-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-top: 10px; }
-.confirm-acts .btn { min-height: 46px; font-size: 19px; }
+.confirm-acts .btn { min-height: var(--btn-primary-h); font-size: var(--btn-primary-size); }
 @keyframes modal-in { from { transform: translateY(8px) scale(0.98); opacity: 0; } }
 .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 16px 14px 24px; border-bottom: 1px solid var(--gold-line-soft); }
 .x { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--fg-muted); transition: color var(--t-fast), background-color var(--t-fast); }
@@ -1295,7 +1319,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .modal-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 24px 18px; border-top: 1px solid var(--gold-line-soft); }
 .modal-foot .note { font-size: 14px; color: var(--fg-faint); }
 .modal-foot .row { flex: none; }
-.modal-foot .btn.primary { min-height: 46px; min-width: 168px; font-size: 19px; }
+.modal-foot .btn.primary { min-width: 168px; }
 
 /* ════════ О проекте (CHE-47) ════════ */
 .page { position: relative; display: flex; flex-direction: column; height: 100dvh; background: var(--bg); }
@@ -1328,6 +1352,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   .brand { font-size: 20px; }
   .guest .avatar { width: 30px; height: 30px; }
   .panel-body { gap: 12px; padding: 14px 16px 16px; }
+  .rv-foot { --btn-primary-h: 40px; } /* иначе в списке ходов остаётся меньше трёх строк */
   .panel-foot { padding: 12px 16px 14px; gap: 8px; }
   .panel-notes { padding: 0 16px 12px; gap: 8px; }
   .h2 { font-size: 23px; }
@@ -1338,7 +1363,6 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   .medal svg { width: 22px; height: 22px; }
   .mode .t { font-size: 17px; }
   .mode .d { font-size: 13.5px; }
-  .btn.primary { min-height: 48px; font-size: 19px; }
   .chip { min-height: 34px; }
   .segment label { min-height: 34px; }
   .status .s1 { font-size: 20px; }
@@ -1651,10 +1675,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .share-png { position: absolute; inset: 0; width: 100%; height: 100%; }
 .share-note { margin: 0; max-width: var(--prev-w); font-size: 15px; line-height: 1.35; color: var(--fg-muted); text-align: center; text-wrap: balance; }
 .share-acts { display: flex; gap: 10px; }
-.share-acts .btn { flex: 1; min-width: 0; min-height: 54px; }
-.share-acts .btn.primary { font-size: 18px; }
-.share-modal .share-acts .btn.primary.done { background: var(--quest-ok-bg) !important; }
-@media (max-width: 480px) { .share-acts .btn { padding: 8px; } .share-acts .btn.primary { font-size: 15px; letter-spacing: 0; } }
+.share-acts .btn { flex: 1; min-width: 0; min-height: var(--btn-primary-h); }
+@media (max-width: 480px) { .share-acts .btn { padding: 8px; } }
 
 /*
  * Карточка итогов 1080×1350 (CHE-221): бирюзовый лист, белая панель белых, фиолетовая — чёрных.
@@ -2074,7 +2096,6 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .panel-foot:has(> .rv-foot) { padding: 10px 16px 12px; gap: 6px; }
 .panel-foot:has(> .rv-foot) .rv-foot { gap: 6px; }
 .panel-foot:has(> .rv-foot) .btn { min-height: 36px; padding: 6px 12px; font-size: 14.5px; }
-.panel-foot:has(> .rv-foot) .btn.primary { min-height: 40px; font-size: 16.5px; }
 .panel-body:has(> .rv-tabs) .rv-graph:not(.sc-graph) { height: 50px; }
 .panel-body:has(> .rv-tabs) .rv-duel { padding: 6px 10px 5px; }
 .panel-body:has(> .rv-tabs) .rv-acc-pill { padding: 4px 10px; font-size: 18px; }
@@ -2136,39 +2157,6 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   border-top: 1.5px solid rgba(35, 43, 61, 0.12);
   border-radius: 0 0 17px 17px;
 }
-
-/* Главная жёлтая кнопка с жёлто-чёрными полосками по нижним краям (как на референсе) */
-.btn.primary {
-  position: relative;
-  color: #1f2638 !important;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  background: linear-gradient(180deg, #ffe564 0%, #f8c63d 100%) !important;
-  border: 2.5px solid #232b3d !important;
-  border-radius: 14px;
-  box-shadow: 0 3px 0 #232b3d !important;
-  overflow: hidden;
-}
-.btn.primary::before,
-.btn.primary::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  width: 38px;
-  height: 7px;
-  background: repeating-linear-gradient(-45deg, #232b3d 0 5px, #f8c63d 5px 10px);
-  pointer-events: none;
-}
-.btn.primary::before { left: 10px; }
-.btn.primary::after { right: 10px; }
-@media (hover: hover) {
-  .btn.primary:hover:not(:disabled) {
-    background: linear-gradient(180deg, #ffeb7a 0%, #ffd04f 100%) !important;
-    transform: translateY(-1px);
-  }
-}
-.btn.primary:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 #232b3d !important; }
 
 /* Второстепенные кнопки и карточки на светлом фоне */
 .btn:not(.primary):not(.danger):not(.ghost) {
@@ -2817,13 +2805,8 @@ button.back { border: 0; background: none; cursor: pointer; }
 .fr-row.ask .fr-acts { flex: 1; }
 .fr-row.ask .fr-acts .btn { flex: 1; }
 .fr-row.ask .fr-acts .err { max-width: none; text-align: left; }
-/* Главная кнопка строки: золото как у .btn.primary, но без полос и размера на всю панель. */
-.btn.fr-yes:not(.primary):not(.danger):not(.ghost):not(:disabled) {
-  border: 2px solid #232b3d;
-  background: linear-gradient(180deg, #ffe366 0%, #f8c63d 100%);
-  box-shadow: 0 2px 0 #232b3d;
-}
-@media (hover: hover) { .btn.fr-yes:not(.primary):hover:not(:disabled) { background: linear-gradient(180deg, #ffeb7a 0%, #ffd04f 100%); } }
+/* Согласие в строке («Принять», «Открыть партию»): белая, как все неглавные (CHE-246), но с тёмной обводкой. */
+.btn.fr-yes:not(.primary):not(.danger):not(.ghost):not(:disabled) { border: 2px solid var(--clock-line); }
 .fr-status { display: inline-flex; align-items: center; gap: 6px; }
 .fr-status .presence:not(.online) { background: #b4c4d2; }
 .fr-acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
@@ -3051,13 +3034,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   align-items: center;
   gap: 8px;
 }
-.meta-cta {
-  min-width: 220px;
-  min-height: 48px;
-  font-size: 16px;
-  font-weight: 900;
-  border-radius: 999px;
-}
+.meta-cta { min-width: 220px; }
 .meta-timer {
   font-size: 13px;
   font-weight: 700;
@@ -3260,7 +3237,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 }
 .task-cta:disabled { opacity: 0.6; cursor: not-allowed; }
 .task-cta-easy { background: linear-gradient(180deg, #4ADE80 0%, #16A34A 100%); }
-.task-cta-medium { background: linear-gradient(180deg, #FDE047 0%, #F59E0B 100%); color: #232B3D; }
+.task-cta-medium { background: linear-gradient(180deg, var(--btn-primary-hi) 0%, var(--btn-primary-lo) 100%); }
 .task-cta-hard { background: linear-gradient(180deg, #F87171 0%, #DC2626 100%); }
 
 .puzzle-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
@@ -3681,7 +3658,6 @@ button.back { border: 0; background: none; cursor: pointer; }
 .quests-list { display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 14px 10px 10px; border-top: 1.5px solid var(--gold-line-soft); list-style: none; }
 .quests.open .quests-list { display: grid; }
 .quest {
-  --hi: var(--quest-win-hi); --lo: var(--quest-win-lo); --edge: var(--quest-win-edge);
   --line: var(--quest-win-line); --tint: var(--quest-win-bg); --num-fg: var(--quest-win-fg);
   position: relative;
   display: flex;
@@ -3696,7 +3672,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   box-shadow: inset 0 0 0 2px var(--surface);
   text-align: center;
 }
-.quest.friend { --hi: var(--quest-friend-hi); --lo: var(--quest-friend-lo); --edge: var(--quest-friend-edge); --line: var(--quest-friend-line); --tint: var(--quest-friend-bg); --num-fg: var(--quest-friend-fg); }
+.quest.friend { --line: var(--quest-friend-line); --tint: var(--quest-friend-bg); --num-fg: var(--quest-friend-fg); }
 .quest:is(.done, .claimed) { --hi: var(--quest-ok-hi); --lo: var(--quest-ok-lo); --edge: var(--quest-ok-edge); --line: var(--quest-ok-line); --tint: var(--quest-ok-bg); --num-fg: var(--quest-ok-fg); }
 .quest-badge { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px 4px 7px; border-radius: 999px; background: var(--quest-ok-lo); font: 700 12px/1 var(--font-ui); color: var(--surface); white-space: nowrap; }
 .quest-art { width: auto; max-width: 100%; height: 84px; object-fit: contain; }
@@ -3715,20 +3691,23 @@ button.back { border: 0; background: none; cursor: pointer; }
   width: 100%;
   min-height: 40px;
   padding: 2px 4px 5px;
-  border: 1.5px solid var(--edge);
+  border: 1.5px solid var(--color-brass-border);
   border-radius: 12px;
-  background: linear-gradient(180deg, var(--hi) 0%, var(--lo) 55%);
-  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.35), inset 0 -3px 0 var(--edge);
+  background: var(--surface);
+  box-shadow: inset 0 -3px 0 var(--surface-3);
   font: 700 15px/1 var(--font-display);
-  color: var(--surface);
+  color: var(--fg);
   transition: transform var(--t-fast) var(--ease-out), filter var(--t-fast);
 }
+/* «Забрать» — награда, поэтому цветная; «Играть» и «Пригласить» белые: главная кнопка экрана одна (CHE-246). */
+.quest.done .quest-btn { border-color: var(--edge); background: linear-gradient(180deg, var(--hi) 0%, var(--lo) 55%); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.35), inset 0 -3px 0 var(--edge); color: var(--surface); }
 .quest-btn:active:not(:disabled, [aria-disabled]) { transform: scale(0.97); }
 .quest-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .quest-btn[aria-disabled] { border-color: transparent; background: none; box-shadow: none; color: var(--quest-ok-fg); cursor: default; }
 .quest.claimed .quest-art { opacity: 0.6; }
 @media (hover: hover) and (pointer: fine) {
-  .quest-btn:hover:not(:disabled, [aria-disabled]) { filter: brightness(1.07); }
+  .quest-btn:hover:not(:disabled, [aria-disabled]) { border-color: var(--gold); background: var(--surface-3); }
+  .quest.done .quest-btn:hover:not(:disabled) { filter: brightness(1.07); border-color: var(--edge); background: linear-gradient(180deg, var(--hi) 0%, var(--lo) 55%); }
 }
 
 /* Поле между доской и панелью ≥ 130px. Ширина поля считается от окна: доска стоит по центру сцены (.stage, .board-col). */

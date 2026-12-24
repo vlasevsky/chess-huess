@@ -1,6 +1,6 @@
 /*
  * Дизайн-токены светлой мультяшно-фабричной темы ChessBerry.
- * Светлый ледяной фон, белые карточки с тёмной комикс-обводкой, бирюзовая доска и жёлтая primary-кнопка.
+ * Светлый ледяной фон, белые карточки с тёмной комикс-обводкой, бирюзовая доска и фиолетовая главная кнопка.
  */
 :root {
   /* ── Шрифты ── Rubik — заголовки, Nunito — интерфейс (оба с кириллицей). */
@@ -23,7 +23,7 @@
   --fg-faint: #677790;
   --fg-on-gold: #1f2638;
 
-  /* ── Акценты (бирюза для выбора + жёлтый для главной кнопки) ── */
+  /* ── Акценты (бирюза для выбора; жёлтый — только мозги, награды и покупки) ── */
   --gold: #26b5ce;
   --gold-hi: #38c9e0;
   --gold-lo: #1b8da3;
@@ -31,6 +31,19 @@
   --gold-line-soft: rgba(35, 43, 61, 0.14);
   --gold-glow: rgba(56, 201, 224, 0.35);
   --accent-text: #0b7488; /* акцент как цвет текста на светлом, ≥ 4.5:1 (CHE-220) */
+
+  /* ── Главная кнопка (CHE-246) ── верх, низ и кромка; белый текст ≥ 4.5:1 и на наведении (btnPrimary.test.ts) */
+  --btn-primary-hi: #9150e6;
+  --btn-primary-lo: #7431cf;
+  --btn-primary-edge: #5a24a8;
+  --btn-primary-fg: #ffffff;
+  --btn-primary-hover-hi: #9453e8;
+  --btn-primary-hover-lo: #833fde;
+  --btn-primary-off: #e3e2ec;
+  --btn-primary-off-fg: #575a70;
+  --btn-primary-focus: #38c9e0;
+  --btn-primary-h: 48px;
+  --btn-primary-size: 18px;
 
   /* ── Сигналы ── */
   --ok: #3db86a;
@@ -87,19 +100,13 @@
   --shop-off-edge: #c6c4d6;
   --shop-off-fg: #575a70;
 
-  /* ── Ежедневные задачи (CHE-213) ── карточка, рамка, число и кнопка (верх, низ, кромка); белый текст кнопок ≥ 4.5:1 */
+  /* ── Ежедневные задачи (CHE-213) ── карточка, рамка, число; у выполненной ещё кнопка «Забрать» (верх, низ, кромка), белый текст ≥ 4.5:1 */
   --quest-win-bg: #dff3f8;
   --quest-win-line: #a3d8ea;
   --quest-win-fg: #17668f;
-  --quest-win-hi: #1391a6;
-  --quest-win-lo: #0b7488;
-  --quest-win-edge: #085868;
   --quest-friend-bg: #f0e3f9;
   --quest-friend-line: #d5b5f0;
   --quest-friend-fg: #6a3bab;
-  --quest-friend-hi: #9150e6;
-  --quest-friend-lo: #7431cf;
-  --quest-friend-edge: #5a24a8;
   --quest-ok-bg: #e0f7e3;
   --quest-ok-line: #9fe0ab;
   --quest-ok-fg: #1c7a40;

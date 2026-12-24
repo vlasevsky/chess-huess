@@ -147,7 +147,7 @@ export function DailyBonusModal() {
             // Главный приз случайный: после кнопки окно остаётся и показывает, какой монстр открылся.
             onClick={() => claimAndClose(claimedToday || activeDay !== 7)}
           >
-            {claimedToday ? 'ЗАКРЫТЬ' : 'ЗАБРАТЬ НАГРАДУ!'}
+            {claimedToday ? 'Закрыть' : 'Забрать награду'}
           </button>
           <span className="meta-timer">Следующая награда через {countdown}</span>
         </div>

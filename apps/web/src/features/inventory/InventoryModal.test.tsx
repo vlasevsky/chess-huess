@@ -17,22 +17,22 @@ const cards = () => screen.getAllByRole('group').map((el) => el.getAttribute('ar
 describe('Инвентарь с вкладками (CHE-205)', () => {
   it('открывается на досках, на каждой вкладке все её скины', () => {
     render(<InventoryModal />);
-    expect(tab('ДОСКИ').getAttribute('aria-selected')).toBe('true');
+    expect(tab('Доски').getAttribute('aria-selected')).toBe('true');
     expect(cards()).toEqual(BOARD_SKINS.map((x) => x.name));
-    fireEvent.click(tab('ФИГУРЫ'));
+    fireEvent.click(tab('Фигуры'));
     expect(cards()).toEqual(PIECE_SKINS.map((x) => x.name));
-    fireEvent.click(tab('ФОНЫ'));
+    fireEvent.click(tab('Фоны'));
     expect(cards()).toEqual(BG_SKINS.map((x) => x.name));
     act(() => useInventoryStore.getState().setOpen(false));
     act(() => useInventoryStore.getState().setOpen(true));
-    expect(tab('ДОСКИ').getAttribute('aria-selected')).toBe('true');
+    expect(tab('Доски').getAttribute('aria-selected')).toBe('true');
   });
 
   it('стрелки, Home и End листают вкладки по кругу и ведут за собой фокус', () => {
     render(<InventoryModal />);
     const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
-    tab('ДОСКИ').focus();
-    for (const [key, name] of [['ArrowRight', 'ФИГУРЫ'], ['End', 'ФОНЫ'], ['ArrowRight', 'ДОСКИ'], ['ArrowLeft', 'ФОНЫ'], ['Home', 'ДОСКИ']] as const) {
+    tab('Доски').focus();
+    for (const [key, name] of [['ArrowRight', 'Фигуры'], ['End', 'Фоны'], ['ArrowRight', 'Доски'], ['ArrowLeft', 'Фоны'], ['Home', 'Доски']] as const) {
       press(key);
       expect(document.activeElement).toBe(tab(name));
       expect(tab(name).getAttribute('aria-selected')).toBe('true');
@@ -42,13 +42,13 @@ describe('Инвентарь с вкладками (CHE-205)', () => {
 
   it('покупка фона через «Вы уверены?» применяет его и возвращает на ту же вкладку', () => {
     render(<InventoryModal />);
-    fireEvent.click(tab('ФОНЫ'));
+    fireEvent.click(tab('Фоны'));
     fireEvent.click(screen.getByRole('button', { name: '75' }));
-    fireEvent.click(screen.getByRole('button', { name: '✓ ДА' }));
+    fireEvent.click(screen.getByRole('button', { name: '✓ Да' }));
     expect(useBrainStore.getState().balance).toBe(125);
     expect(useInventoryStore.getState().background).toBe('lab');
-    expect(tab('ФОНЫ').getAttribute('aria-selected')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'ВЫБРАТЬ' }));
+    expect(tab('Фоны').getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Выбрать' }));
     expect(useInventoryStore.getState().background).toBe('light');
   });
 
@@ -68,9 +68,9 @@ describe('Инвентарь с вкладками (CHE-205)', () => {
   it('награды альбома закрыты замком, не покупаются, а выданные надеваются и сохраняются (CHE-207)', () => {
     render(<InventoryModal />);
     const store = () => useInventoryStore.getState();
-    for (const [name, category, id, count] of [['ДОСКИ', 'board', 'stickers', 10], ['ФИГУРЫ', 'pieces', 'album', 20], ['ФОНЫ', 'background', 'album', 15]] as const) {
+    for (const [name, category, id, count] of [['Доски', 'board', 'stickers', 10], ['Фигуры', 'pieces', 'album', 20], ['Фоны', 'background', 'album', 15]] as const) {
       fireEvent.click(tab(name));
-      expect((screen.getByRole('button', { name: `АЛЬБОМ: ${count} МОНСТРОВ` }) as HTMLButtonElement).disabled).toBe(true);
+      expect((screen.getByRole('button', { name: `Альбом: ${count} монстров` }) as HTMLButtonElement).disabled).toBe(true);
       const before = store()[category];
       expect(store().buyAndEquip(category, id)).toBe('locked');
       expect(store()[category]).toBe(before);
@@ -88,11 +88,11 @@ describe('Инвентарь с вкладками (CHE-205)', () => {
   });
 
   it.each([
-    ['выбран', { active: true, owned: true }, {}, '✓ ВЫБРАНО', false],
-    ['куплен', { active: false, owned: true }, {}, 'ВЫБРАТЬ', true],
+    ['выбран', { active: true, owned: true }, {}, '✓ Выбрано', false],
+    ['куплен', { active: false, owned: true }, {}, 'Выбрать', true],
     ['не куплен', { active: false, owned: false }, {}, '300', true],
-    ['награда альбома', { active: false, owned: false }, { price: 0, albumMonsters: 10 }, 'АЛЬБОМ: 10 МОНСТРОВ', false],
-    ['полученная награда альбома', { active: false, owned: true }, { price: 0, albumMonsters: 10 }, 'ВЫБРАТЬ', true],
+    ['награда альбома', { active: false, owned: false }, { price: 0, albumMonsters: 10 }, 'Альбом: 10 монстров', false],
+    ['полученная награда альбома', { active: false, owned: true }, { price: 0, albumMonsters: 10 }, 'Выбрать', true],
   ])('карточка: %s', (_, state, extra, label, clickable) => {
     const onPick = vi.fn();
     const item = { id: 'x', name: 'Скин', price: 300, previewImg: '/x.png', ...extra };
@@ -101,6 +101,6 @@ describe('Инвентарь с вкладками (CHE-205)', () => {
     expect(btn.disabled).toBe(!clickable);
     fireEvent.click(btn);
     expect(onPick).toHaveBeenCalledTimes(clickable ? 1 : 0);
-    expect(!!document.querySelector('.inv-lock')).toBe(label.startsWith('АЛЬБОМ'));
+    expect(!!document.querySelector('.inv-lock')).toBe(label.startsWith('Альбом'));
   });
 });

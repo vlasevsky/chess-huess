@@ -256,8 +256,7 @@ export function ProfileModal({ welcome = false, onClose }: { welcome?: boolean; 
                 Отмена
               </button>
               <button type="submit" className="btn primary" disabled={!!error || !!loginError || saving} aria-busy={saving}>
-                {saving && <span className="spin" aria-hidden />}
-                {saving ? 'Сохраняем…' : 'Сохранить'}
+                Сохранить
               </button>
             </div>
           </footer>

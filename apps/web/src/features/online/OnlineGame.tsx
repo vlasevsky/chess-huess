@@ -324,8 +324,7 @@ function InvitePanel() {
           aria-busy={busy}
           onClick={() => void useOnlineStore.getState().join()}
         >
-          {busy && <span className="spin" aria-hidden />}
-          {busy ? 'Подключаемся…' : 'Принять вызов'}
+          Принять вызов
         </button>
         <Link className="btn ghost block" href="/">
           Не сейчас

@@ -59,7 +59,7 @@ export function RelationActions({
   } else if (relation === 'incoming') {
     buttons = (
       <>
-        <button type="button" className={full ? main : 'btn fr-yes'} disabled={busy} aria-label={`Принять заявку: ${name}`} onClick={() => act('accept')}>
+        <button type="button" className={full ? main : 'btn fr-yes'} disabled={busy} aria-busy={busy} aria-label={`Принять заявку: ${name}`} onClick={() => act('accept')}>
           {full ? 'Принять заявку' : 'Принять'}
         </button>
         <button type="button" className={side} disabled={busy} aria-label={`Отклонить заявку: ${name}`} onClick={() => act('decline')}>
@@ -81,7 +81,7 @@ export function RelationActions({
     );
   } else if (relation === 'none') {
     buttons = requestsOpen ? (
-      <button type="button" className={main} disabled={busy} aria-label={`Добавить в друзья: ${name}`} onClick={() => act('request')}>
+      <button type="button" className={main} disabled={busy} aria-busy={busy} aria-label={`Добавить в друзья: ${name}`} onClick={() => act('request')}>
         {!full && <AddFriendIcon />}
         {full ? 'Добавить в друзья' : 'Добавить'}
       </button>

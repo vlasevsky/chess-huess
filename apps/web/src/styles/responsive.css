@@ -199,9 +199,9 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .panel-body { gap: 10px; padding: 10px 12px; }
   .panel-foot { padding: 6px 10px 8px; }
   .panel-notes { padding: 0 10px 8px; }
-  .btn.primary { min-height: 42px; }
+  :root { --btn-primary-h: 42px; }
   /* Низкая панель прокручивается целиком: шапка уезжает, закреплена только главная кнопка. В партии ничего не едет. */
-  .panel:has(.rv-tabs) .rv-foot > .btn.primary:first-child { bottom: -6px; }
+  .panel:has(.rv-tabs) .rv-foot > .btn.primary:first-child { bottom: 6px; }
   .panel:not(:has(.play-moves)) { overflow-y: auto; }
   .panel:not(:has(.play-moves)) .panel-head { flex: none; }
   .panel:not(:has(.play-moves)) .panel-body { flex: 1 0 auto; overflow: visible; }
@@ -245,7 +245,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .result { padding: 10px 12px; gap: 4px; }
   .result .btn { padding-inline: 8px; font-size: 14px; }
   .panel-body { padding: 8px 10px; }
-  .panel-foot .rv-foot-primary .btn.primary { font-size: 13px; letter-spacing: 0; }
 }
 
 /* Пять вариантов времени в строку: «Без лимита» влезает и в колонку 250px. */
@@ -330,7 +329,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 @media (min-width: 601px) { .tasks-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .panel-foot .rv-foot .btn.primary { padding-inline: 8px; }
-@media (max-width: 380px), (min-width: 861px) and (max-width: 1360px) and (min-height: 501px) { .panel-foot .rv-foot-primary .btn.primary { font-size: 14.5px; } }
+/* «Следующий момент (12/14)» рядом с «Поделиться» в узкой панели. */
+@media (max-width: 374px), (max-width: 740px) and (max-height: 500px) and (min-aspect-ratio: 5/4) { .rv-foot-primary { --btn-primary-size: 13px; } }
 
 /* Телефон боком. */
 @media (max-height: 500px) and (min-aspect-ratio: 5/4) {
@@ -339,7 +339,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .modal-head { padding: 6px 10px 6px 18px; }
   .modal-body { gap: 10px; padding: 10px 18px 12px; }
   .modal-foot { padding: 8px 18px 10px; }
-  .modal-foot .btn.primary { min-height: 42px; }
   .shop-modal .modal-body { padding-top: 18px; }
   .shop-head-title > img { width: 34px; height: 34px; }
   .shop-status { order: 0; flex: none; }
@@ -437,7 +436,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   /* В партии знак без названия и обрезан: запас даёт сама ссылка. */
   .app:has(> .has-plates) .brand { height: 40px; }
 }
-@media (max-width: 340px) { .modal-foot .row > .btn.primary { font-size: 16px; } .panel-foot .rv-foot-primary .btn.primary { font-size: 13px; letter-spacing: 0; } }
 @media (max-width: 860px) { .about-page { padding: calc(var(--safe-t) + 12px) calc(var(--safe-r) + 12px) calc(var(--safe-b) + 12px) calc(var(--safe-l) + 12px); } }
 @media (max-width: 1100px) { .segment label { gap: 4px; padding-inline: 4px; font-size: 14px; } .segment img { width: 20px; height: 20px; } }
 /* Превращение: на телефоне клетка 35–42px, фигуры в меню крупнее неё. */

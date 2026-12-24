@@ -217,8 +217,7 @@ export function AuthModal({
           </div>
           <footer className="modal-foot auth-foot">
             <button type="submit" className="btn primary block" disabled={busy || locked} aria-busy={busy}>
-              {busy && <span className="spin" aria-hidden />}
-              {creating ? (busy ? 'Создаём…' : 'Создать аккаунт') : busy ? 'Входим…' : 'Войти'}
+              {creating ? 'Создать аккаунт' : 'Войти'}
             </button>
             <p className="auth-switch">
               {creating ? 'Уже есть аккаунт?' : 'Ещё нет аккаунта?'}{' '}

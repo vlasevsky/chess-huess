@@ -13,6 +13,7 @@ export function NewRatedGame({ timeControl, primary = false }: { timeControl: Ti
       type="button"
       className={`btn block${primary ? ' primary' : ''}`}
       disabled={busy}
+      aria-busy={busy}
       onClick={async () => {
         await useRated.getState().start(timeControl);
         router.push('/');
