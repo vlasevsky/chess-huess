@@ -93,17 +93,39 @@ class GameClockTest {
     }
 
     @Test
-    void untimedGameHasNoClockAndNoDeadlineAfterFirstMoves() {
+    void untimedGameHasNoClockAndNoDeadlineAfterJoin() {
         Game g = Game.createOnline(UUID.randomUUID(), true, "abcdefgh", T0);
         assertThat(g.getDeadlineAt()).isEqualTo(T0.plus(Game.WAITING_TTL));
         assertThat(g.expiry(T0.plus(Game.WAITING_TTL))).isEqualTo(Game.Expiry.ABORT);
         g.join(UUID.randomUUID(), T0);
         assertThat(g.getClockWMs()).isNull();
+        assertThat(g.getDeadlineAt()).isNull();
+        assertThat(g.expiry(T0.plus(Duration.ofDays(30)))).isEqualTo(Game.Expiry.NONE);
         assertThat(g.applyMove(1, AFTER_E4, "1. e4", T0)).isNull();
-        assertThat(g.getDeadlineAt()).isEqualTo(T0.plusSeconds(30));
+        assertThat(g.getDeadlineAt()).isNull();
+        assertThat(g.expiry(T0.plus(Duration.ofDays(30)))).isEqualTo(Game.Expiry.NONE);
+        // Отмена хода возвращает к первому ходу чёрных или белых, срок не появляется.
+        g.applyTakeback(0, Game.START_FEN, "", T0);
+        assertThat(g.getDeadlineAt()).isNull();
+        assertThat(g.applyMove(1, AFTER_E4, "1. e4", T0)).isNull();
         assertThat(g.applyMove(2, AFTER_E5, "1. e4 e5", T0)).isNull();
         assertThat(g.getDeadlineAt()).isNull();
         assertThat(g.getClockRunningSince()).isNull();
+    }
+
+    /** Вызов друга и реванш: срок первого хода есть с часами и на рейтинг, без лимита — нет. */
+    @Test
+    void startedGameHasFirstMoveDeadlineOnlyWithClock() {
+        UUID w = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        Game untimed = Game.started(UUID.randomUUID(), w, w, b, null, null, T0);
+        assertThat(untimed.getDeadlineAt()).isNull();
+        assertThat(Game.rematchOf(untimed, b, T0).getDeadlineAt()).isNull();
+
+        Game timed = Game.started(UUID.randomUUID(), w, w, b, 300, 0, T0);
+        assertThat(timed.getDeadlineAt()).isEqualTo(T0.plusSeconds(30));
+        assertThat(Game.rematchOf(timed, b, T0).getDeadlineAt()).isEqualTo(T0.plusSeconds(30));
+        assertThat(Game.rated(w, b, 300, 0, T0).getDeadlineAt()).isEqualTo(T0.plusSeconds(30));
     }
 
     @Test

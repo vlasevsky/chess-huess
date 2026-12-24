@@ -4,18 +4,26 @@ import { firstMoveBanner, firstMoveDeadline, secondsLeft } from './firstMove';
 const T0 = Date.parse('2026-12-17T10:00:00.000Z');
 const iso = (ms: number) => new Date(ms).toISOString();
 
+const timed = { timeControl: { initialSec: 300, incrementSec: 0 } };
+
 describe('срок первого хода', () => {
+  it('без лимита срока нет ни у белых, ни у чёрных (CHE-183)', () => {
+    const untimed = { status: 'active' as const, timeControl: null, updatedAt: iso(T0) };
+    expect(firstMoveDeadline(untimed, [])).toBeNull();
+    expect(firstMoveDeadline(untimed, [{ createdAt: iso(T0 + 7000) }])).toBeNull();
+  });
+
   it('полуход 0 — от updatedAt (вход соперника), полуход 1 — от первого хода', () => {
-    expect(firstMoveDeadline({ status: 'active', updatedAt: iso(T0) }, [])).toBe(T0 + 30_000);
-    expect(firstMoveDeadline({ status: 'active', updatedAt: iso(T0) }, [{ createdAt: iso(T0 + 7000) }])).toBe(T0 + 37_000);
+    expect(firstMoveDeadline({ ...timed, status: 'active', updatedAt: iso(T0) }, [])).toBe(T0 + 30_000);
+    expect(firstMoveDeadline({ ...timed, status: 'active', updatedAt: iso(T0) }, [{ createdAt: iso(T0 + 7000) }])).toBe(T0 + 37_000);
   });
 
   it('после двух полуходов, вне active и без даты — срока нет', () => {
     const two = [{ createdAt: iso(T0) }, { createdAt: iso(T0 + 1000) }];
-    expect(firstMoveDeadline({ status: 'active', updatedAt: iso(T0) }, two)).toBeNull();
-    expect(firstMoveDeadline({ status: 'aborted', updatedAt: iso(T0) }, [])).toBeNull();
-    expect(firstMoveDeadline({ status: 'waiting', updatedAt: iso(T0) }, [])).toBeNull();
-    expect(firstMoveDeadline({ status: 'active', updatedAt: '' }, [])).toBeNull();
+    expect(firstMoveDeadline({ ...timed, status: 'active', updatedAt: iso(T0) }, two)).toBeNull();
+    expect(firstMoveDeadline({ ...timed, status: 'aborted', updatedAt: iso(T0) }, [])).toBeNull();
+    expect(firstMoveDeadline({ ...timed, status: 'waiting', updatedAt: iso(T0) }, [])).toBeNull();
+    expect(firstMoveDeadline({ ...timed, status: 'active', updatedAt: '' }, [])).toBeNull();
   });
 
   it('целые секунды с округлением вверх, не ниже 0', () => {
