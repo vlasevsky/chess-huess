@@ -341,7 +341,7 @@ export const isValidDisplayName = (name: string): boolean => {
   return len >= 1 && len <= DISPLAY_NAME_MAX_LENGTH && !/\p{Cc}/u.test(t);
 };
 
-/** Онлайн: сколько ждём первый ход стороны, потом партия → `aborted`. */
+/** Онлайн с часами: сколько ждём первый ход стороны, потом партия → `aborted`. Без лимита (`timeControl: null`) срока нет. */
 export const FIRST_MOVE_TIMEOUT_MS = 30_000;
 /** Онлайн: таймаут ожидания ответа соперника на запрос отмены хода (CHE-104/107). */
 export const TAKEBACK_TIMEOUT_MS = 15_000;

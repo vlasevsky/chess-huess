@@ -514,7 +514,7 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
   useHistoryControls(moves.length, !over && !reviewOpen);
   const resultShown = useResultShown(over) && !reviewOpen;
   useTabTitle(reviewOpen ? 'Game Review' : `vs ${player(opp)?.displayName || 'Соперник'}`, !over && turn === color);
-  // Срок первого хода (полуходы 0 и 1); дальше — обычные часы.
+  // Срок первого хода (полуходы 0 и 1) в партии с часами; дальше — обычные часы. Без лимита срока нет.
   const deadline = over ? null : firstMoveDeadline(game, moves);
   const now = useServerTicker(!over && (game.clockRunningSince !== null || deadline !== null));
   const clockOf = (c: Color) => onlineRemaining(game, c, now);
