@@ -8,8 +8,7 @@ export function RatingResult({ change, provisional }: { change: RatingChange; pr
     <div className="rating-result" data-testid="rating-result">
       <p>
         <span className="visually-hidden">Ваш рейтинг </span>
-        {change.after}
-        {provisional && '?'} <span className={diff > 0 ? 'up' : diff < 0 ? 'down' : undefined}>({text})</span>
+        {change.after} <span className={diff > 0 ? 'up' : diff < 0 ? 'down' : undefined}>({text})</span>
       </p>
       {provisional && <small>Первые 10 партий рейтинг уточняется</small>}
     </div>

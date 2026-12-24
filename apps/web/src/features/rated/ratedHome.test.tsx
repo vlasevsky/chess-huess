@@ -54,7 +54,7 @@ describe('Рейтинговая игра на главной', () => {
     const modes = screen.getAllByRole('radio', { name: /Рейтинговая|Против ИИ|С другом/ });
     expect(modes[0]).toHaveAccessibleName('Рейтинговая игра');
     expect(modes[0]).toHaveAttribute('aria-checked', 'false');
-    expect(modes[0]).toHaveAccessibleDescription('Ваш рейтинг: 1247?'); // видно и до выбора режима
+    expect(modes[0]).toHaveAccessibleDescription('Ваш рейтинг: 1247'); // видно и до выбора режима
     fireEvent.click(modes[0]!);
     expect(screen.getByRole('radio', { name: '5+0' })).toBeChecked();
     expect(screen.queryByRole('radio', { name: '1+1' })).toBeNull();
@@ -64,7 +64,7 @@ describe('Рейтинговая игра на главной', () => {
     expect(api.startSearch).toHaveBeenCalledWith({ initialSec: 180, incrementSec: 2 });
     const search = screen.getByTestId('search');
     expect(screen.getByText('Рейтинговая игра · 3+2')).toBeInTheDocument();
-    expect(search).toHaveTextContent('1247?');
+    expect(search).toHaveTextContent(/1247(?!\?)/);
     expect(search).toHaveTextContent('Ищем соперника 1100–1400'); // 12 с: окно выросло со 100 до 150
     expect(screen.getByTestId('search-time')).toHaveTextContent('0:12');
     expect(search).toHaveTextContent('Если никого нет, сыграете с ИИ-игроком клуба.');
@@ -83,20 +83,43 @@ describe('Рейтинговая игра на главной', () => {
     const search = screen.getByTestId('search');
     expect(search).toHaveTextContent('Соединение потеряно, переподключаемся…');
     expect(search).not.toHaveTextContent('Ищем соперника');
-    expect(search).toHaveTextContent('1247?');
+    expect(search).toHaveTextContent(/1247(?!\?)/);
     expect(screen.getByTestId('search-time')).toHaveTextContent('0:12');
   });
 
-  it('гость видит «Нужен аккаунт» и открывает регистрацию, поиск не начинается', async () => {
+  it('гость видит режим первым с подписью «Нужен аккаунт», по умолчанию «Против ИИ»; поиск не начинается', async () => {
     session.value = { status: 'none', profile: null };
-    useHome.setState({ mode: 'rated' });
     await open();
-    expect(screen.getByRole('radio', { name: 'Рейтинговая игра' })).toHaveAccessibleDescription('Соперник вашего уровня');
-    expect(screen.getByTestId('need-account')).toHaveTextContent('Нужен аккаунт');
+    const modes = screen.getAllByRole('radio', { name: /Рейтинговая|Против ИИ|С другом/ });
+    expect(modes.map((m) => m.getAttribute('aria-label'))).toEqual(['Рейтинговая игра', 'Против ИИ', 'С другом по ссылке']);
+    expect(modes[0]).toHaveAccessibleDescription('Нужен аккаунт');
+    expect(modes[1]).toHaveAttribute('aria-checked', 'true');
+    expect(button('Начать партию')).toBeEnabled();
+
+    fireEvent.click(modes[0]!);
+    expect(screen.getByTestId('need-account')).toHaveTextContent('Нужен аккаунтВ нём хранится рейтинг, ваши партии сохранятся.');
     expect(screen.queryByRole('radio', { name: '5+0' })).toBeNull();
     fireEvent.click(button('Создать аккаунт'));
     expect(useAccountDialog.getState()).toMatchObject({ view: 'auth', mode: 'register' });
+    fireEvent.click(button('Войти в аккаунт'));
+    expect(useAccountDialog.getState()).toMatchObject({ view: 'auth', mode: 'login' });
     expect(api.startSearch).not.toHaveBeenCalled();
+  });
+
+  it('сервер не ответил при первом заходе — спрашиваем снова, карточка появляется без перезагрузки', async () => {
+    vi.useFakeTimers();
+    try {
+      session.value = { status: 'none', profile: null };
+      api.config.mockRejectedValueOnce(new Error('сеть'));
+      await open();
+      expect(screen.queryByRole('radio', { name: 'Рейтинговая игра' })).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      expect(screen.getByRole('radio', { name: 'Рейтинговая игра' })).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(api.config).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('поиск не начался и поиск прервался — плашка и кнопка', async () => {

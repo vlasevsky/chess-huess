@@ -39,7 +39,7 @@ export function PlayerPlate({
   aiLevel?: AiLevel;
   name: string;
   /** Только в рейтинговой партии (docs/design/rated.md). */
-  rating?: Pick<PlayerInfo, 'rating' | 'ratingProvisional'>;
+  rating?: Pick<PlayerInfo, 'rating'>;
   tag?: string;
   /** Точка «в сети» у онлайн-соперника. */
   presence?: 'online' | 'idle' | 'offline';
@@ -66,12 +66,6 @@ export function PlayerPlate({
             <span className="tag rating" data-testid="plate-rating">
               <span className="visually-hidden">рейтинг </span>
               {rating.rating}
-              {rating.ratingProvisional && (
-                <>
-                  <span aria-hidden>?</span>
-                  <span className="visually-hidden">, ещё уточняется</span>
-                </>
-              )}
             </span>
           )}
           {tag && <span className="tag">{tag}</span>}
