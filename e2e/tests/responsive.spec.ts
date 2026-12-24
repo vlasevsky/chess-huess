@@ -34,6 +34,12 @@ const review = (page: Page) => page.getByRole('button', { name: /Разобра�
 
 const SCREENS: Record<string, Screen> = {
   'главная': { url: '/', account: false, visible: ['.panel-foot .btn.primary'] },
+  'главная: рейтинговая, гость': {
+    url: '/',
+    account: false,
+    open: (p) => p.getByRole('radio', { name: 'Рейтинговая игра' }).click(),
+    visible: ['.panel-foot .btn.primary'],
+  },
   'настройка ИИ': { url: '/ai', visible: ['.panel-foot .btn.primary'] },
   'партия с ИИ': { url: '/ai', ai: ['e2e4', 'e7e5', 'g1f3', 'b8c6'], visible: ['.cb', '.actions'] },
   'сдаться': { url: '/ai', ai: ['e2e4', 'e7e5'], open: (p) => p.getByRole('button', { name: 'Сдаться' }).click() },
@@ -216,7 +222,7 @@ for (const { width, height, rated } of RESUME_SIZES) {
       await page.goto('/');
       await expect(page.getByTestId('resume-card')).toBeVisible();
       await expect(page.getByRole('radio', { name: 'Рейтинговая игра' })).toHaveCount(withRated ? 1 : 0);
-      for (const mode of ['Против ИИ', 'С другом по ссылке']) {
+      for (const mode of ['Против ИИ', 'С другом по ссылке', ...(withRated ? ['Рейтинговая игра'] : [])]) {
         await page.getByRole('radio', { name: mode }).click();
         await expect(page.getByRole('radio', { name: mode })).toBeChecked();
         await expect

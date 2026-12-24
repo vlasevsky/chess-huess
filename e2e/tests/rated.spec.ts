@@ -66,8 +66,8 @@ test('два игрока находят друг друга, рейтинг м�
     await play(page, uci);
   }
   await expect(result(black)).toContainText('Вы победили');
-  await expect(rating(black)).toContainText(/1[23]\d\d\? \(\+\d+\)/);
-  await expect(rating(white)).toContainText(/1[01]\d\d\? \(−\d+\)/);
+  await expect(rating(black)).toContainText(/1[23]\d\d \(\+\d+\)/);
+  await expect(rating(white)).toContainText(/1[01]\d\d \(−\d+\)/);
 
   await white.getByRole('button', { name: 'Реванш' }).click();
   await black.getByRole('button', { name: 'Принять реванш' }).click();
@@ -95,13 +95,13 @@ test('живого соперника нет: приходит ИИ-игрок, 
   await expect(page.getByText('Ваш ход')).toBeVisible({ timeout: 15_000 });
   await resign(page);
   await expect(result(page)).toContainText('Вы проиграли');
-  await expect(rating(page)).toContainText(/1[01]\d\d\? \(−\d+\)/);
+  await expect(rating(page)).toContainText(/1[01]\d\d \(−\d+\)/);
 
   // «Новая партия» сразу ищет соперника с тем же временем.
   await page.getByRole('button', { name: 'Новая партия' }).click();
   await expect(page.getByTestId('search')).toBeVisible();
   await expect(page.getByText('Рейтинговая игра · 5+0')).toBeVisible();
-  await expect(page.getByTestId('search')).toContainText(/1[01]\d\d\?/);
+  await expect(page.getByTestId('search')).toContainText(/1[01]\d\d(?!\?)/);
   await expect(page.getByTestId('search-time')).toContainText(/^\d:\d\d$/);
   await page.getByRole('button', { name: 'Отменить поиск' }).click();
   await expect(page.getByRole('button', { name: 'Найти соперника' })).toBeVisible();
@@ -131,16 +131,58 @@ test('поиск виден в двух вкладках, переживает �
     await expect(rating(p)).toHaveCount(0);
   }
   await page.goto('/profile', { waitUntil: 'networkidle' });
-  await expect(page.getByText('Рейтинг 1200?')).toBeVisible();
+  await expect(page.getByText('Рейтинг 1200', { exact: true })).toBeVisible();
 });
 
-test('гостю предлагают аккаунт', async ({ page }) => {
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await page.getByRole('radio', { name: 'Рейтинговая игра' }).click();
-  await expect(page.getByTestId('need-account')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Найти соперника' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Создать аккаунт' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+for (const [device, viewport] of [['десктоп', { width: 1440, height: 900 }], ['телефон', { width: 390, height: 844 }]] as const) {
+  test(`гость видит режим и создаёт аккаунт: ${device}`, async ({ page, browser }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const rated = page.getByRole('radio', { name: 'Рейтинговая игра' });
+    await expect(page.getByRole('radiogroup', { name: 'Режим' }).getByRole('radio')).toHaveText([/^Рейтинговая игра/, /^Против ИИ/, /^С другом по ссылке/]);
+    await expect(rated).toContainText('Нужен аккаунт');
+    await expect(page.getByRole('radio', { name: 'Против ИИ' })).toBeChecked();
+    await rated.click();
+    await expect(page.getByTestId('need-account')).toContainText('В нём хранится рейтинг, ваши партии сохранятся.');
+    await expect(page.getByRole('button', { name: 'Найти соперника' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Войти в аккаунт' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Создать аккаунт' }).click();
+    const name = `gost_${Date.now().toString(36)}`;
+    const signUp = page.getByRole('dialog', { name: 'Создать аккаунт' });
+    await signUp.getByLabel('Почта').fill(`${name}@example.com`);
+    await signUp.getByLabel('Пароль').fill('secret123');
+    await signUp.getByLabel('Имя для друзей').fill(name);
+    await signUp.getByRole('button', { name: 'Создать аккаунт' }).click();
+    // Нового игрока встречает профиль; под ним та же главная, режим выбран, поиск сам не начался.
+    await page.getByRole('dialog', { name: 'Профиль и настройки' }).getByRole('button', { name: 'Закрыть' }).click();
+    await expect(page).toHaveURL('/');
+    await expect(rated).toBeChecked();
+    await expect(rated).toContainText('Ваш рейтинг: 1200');
+    await expect(page.getByRole('button', { name: 'Найти соперника' })).toBeVisible();
+
+    // Другой браузер, тот же игрок: вход по ссылке под кнопкой.
+    const other = await (await browser.newContext({ viewport })).newPage();
+    await other.goto('/', { waitUntil: 'networkidle' });
+    await other.getByRole('radio', { name: 'Рейтинговая игра' }).click();
+    await other.getByRole('button', { name: 'Войти в аккаунт' }).click();
+    const signIn = other.getByRole('dialog', { name: 'Войти' });
+    await signIn.getByLabel('Почта').fill(`${name}@example.com`);
+    await signIn.getByLabel('Пароль').fill('secret123');
+    await signIn.getByRole('button', { name: 'Войти' }).click();
+    await expect(signIn).toBeHidden();
+    await expect(other.getByRole('radio', { name: 'Рейтинговая игра' })).toBeChecked();
+    await expect(other.getByRole('button', { name: 'Найти соперника' })).toBeVisible();
+    await other.context().close();
+  });
+}
+
+test('сервер не ответил с первого раза: режим появляется у гостя без перезагрузки', async ({ page }) => {
+  let asked = 0;
+  await page.route('**/api/v1/config', (route) => (asked++ === 0 ? route.abort() : route.continue()));
+  await page.goto('/');
+  await expect(page.getByRole('radio', { name: 'Рейтинговая игра' })).toBeVisible();
+  expect(asked).toBeGreaterThan(1);
 });
 
 test('режим выключен: на сайте его нет', async ({ page }) => {

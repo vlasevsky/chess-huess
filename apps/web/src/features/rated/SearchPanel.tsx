@@ -6,7 +6,7 @@ import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { TrophyIcon } from '@/components/ui/icons';
 import { useSession } from '@/features/account/useSession';
 import { useRated } from './ratedStore';
-import { ratingText, searchRange } from './rating';
+import { searchRange } from './rating';
 import { formatElapsed, useSearchTime } from './useSearchTime';
 
 /** «Идёт поиск» на главной вместо настроек (docs/design/rated.md). */
@@ -37,7 +37,7 @@ export function SearchPanel({ search }: { search: MatchSearch }) {
           {profile && (
             <p className="search-rating">
               <span className="visually-hidden">Ваш рейтинг: </span>
-              {ratingText(profile)}
+              {profile.rating}
             </p>
           )}
           <p className="search-range">

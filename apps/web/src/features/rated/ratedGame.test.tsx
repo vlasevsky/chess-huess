@@ -47,10 +47,10 @@ beforeEach(() => {
 });
 
 describe('Рейтинговая партия', () => {
-  it('рейтинг на обеих плашках, в калибровке «?», режим в статусе, «Отменить» нет', async () => {
+  it('рейтинг на обеих плашках, без «?» и в калибровке, режим в статусе, «Отменить» нет', async () => {
     await open(game());
     expect(rating('top')).toHaveTextContent(/^рейтинг 1263$/);
-    expect(rating('bottom')).toHaveTextContent('рейтинг 1247?, ещё уточняется');
+    expect(rating('bottom')).toHaveTextContent(/^рейтинг 1247$/);
     expect(screen.getByText('Рейтинговая · 5+0')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Отменить' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Сдаться' })).toBeInTheDocument();
@@ -64,9 +64,9 @@ describe('Рейтинговая партия', () => {
   });
 
   it.each([
-    [{ before: 1247, after: 1261 }, '1261? (+14)', '1-0'],
-    [{ before: 1247, after: 1230 }, '1230? (−17)', '0-1'],
-    [{ before: 1247, after: 1247 }, '1247? (0)', '1/2-1/2'],
+    [{ before: 1247, after: 1261 }, '1261 (+14)', '1-0'],
+    [{ before: 1247, after: 1230 }, '1230 (−17)', '0-1'],
+    [{ before: 1247, after: 1247 }, '1247 (0)', '1/2-1/2'],
   ] as const)('итог: %o', async (w, text, result) => {
     await open(game({ status: 'finished', result, endReason: 'agreement', ratingChange: { w, b: { before: 1263, after: 1250 } } }));
     expect(screen.getByTestId('rating-result')).toHaveTextContent(text);

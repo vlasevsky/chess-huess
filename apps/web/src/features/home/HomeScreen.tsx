@@ -17,9 +17,9 @@ import type { QuestId } from '@/features/dailyQuests/questsStore';
 import { presetById } from '@/features/local/clock';
 import { api } from '@/features/online/api';
 import { createOnlineGame } from '@/features/online/createGame';
-import { ratingText } from '@/features/rated/rating';
 import { RATED_PRESETS, useRated } from '@/features/rated/ratedStore';
 import { SearchPanel } from '@/features/rated/SearchPanel';
+import { useRatedEnabled } from '@/features/rated/useRatedEnabled';
 import { DEFAULT_HOME, useHome, type HomeMode } from './homeStore';
 import { ColorPicker, LevelPicker, TimePicker } from './pickers';
 import { clearSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot, subscribeSavedGames } from './savedGame';
@@ -41,7 +41,6 @@ export function HomeScreen() {
 
   useEffect(() => {
     void useHome.persist.rehydrate();
-    void useRated.getState().loadConfig();
     if (useHome.getState().mode === 'local') {
       useHome.getState().set({ mode: 'ai' });
     }
@@ -59,7 +58,7 @@ export function HomeScreen() {
     }
   }, [saved]);
 
-  const rated = useRated((s) => s.enabled);
+  const rated = useRatedEnabled();
   const search = useRated((s) => s.search);
   useTabTitle(search ? 'Finding opponent…' : null);
   const searchBusy = useRated((s) => s.busy);
@@ -70,13 +69,13 @@ export function HomeScreen() {
     id: 'rated' as const,
     icon: <TrophyIcon />,
     title: 'Рейтинговая игра',
-    // Своего рейтинга нет у гостя и пока сессия не прочитана.
+    // Режим виден и гостю (CHE-244): это повод завести аккаунт.
     desc: account ? (
       <>
-        Ваш рейтинг: <b className="rating-num" data-testid="my-rating">{ratingText(account)}</b>
+        Ваш рейтинг: <b className="rating-num" data-testid="my-rating">{account.rating}</b>
       </>
     ) : (
-      'Соперник вашего уровня'
+      'Нужен аккаунт'
     ),
   };
   const modes = rated ? [ratedMode, ...MODES] : MODES;
@@ -240,7 +239,7 @@ export function HomeScreen() {
               <div className="acc-card" data-testid="need-account">
                 <div>
                   <b>Нужен аккаунт</b>
-                  <p>В нём хранится рейтинг. Ваши партии сохранятся.</p>
+                  <p>В нём хранится рейтинг, ваши партии сохранятся.</p>
                 </div>
               </div>
             )}

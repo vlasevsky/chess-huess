@@ -39,7 +39,8 @@ export interface RatedStore {
   offline: boolean;
   busy: boolean;
   error: string | null;
-  loadConfig: () => Promise<void>;
+  /** `false` — сервер не ответил, стоит спросить ещё раз (`useRatedEnabled`). */
+  loadConfig: () => Promise<boolean>;
   refresh: () => Promise<void>;
   start: (timeControl: TimeControl) => Promise<void>;
   cancel: () => Promise<void>;
@@ -101,9 +102,12 @@ export const useRated = create<RatedStore>((set, get) => {
         set({ enabled: rated === true });
         if (rated === true) localStorage.setItem(ENABLED_KEY, '1');
         else localStorage.removeItem(ENABLED_KEY);
+        return true;
       } catch (e) {
         // Нет связи — верим прошлому ответу. Старый сервер о режиме не знает, значит, его нет.
-        if (errorCode(e) !== 'network') set({ enabled: false });
+        if (errorCode(e) === 'network') return false;
+        set({ enabled: false });
+        return true;
       }
     },
 

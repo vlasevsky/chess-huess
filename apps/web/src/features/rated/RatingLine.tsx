@@ -1,12 +1,11 @@
 import type { PlayerInfo } from '@chess/contract';
-import { ratingText } from './rating';
 
 /** «Рейтинг 1247» в карточке игрока. */
-export function RatingLine({ player }: { player: Pick<PlayerInfo, 'rating' | 'ratingProvisional'> }) {
+export function RatingLine({ player }: { player: Pick<PlayerInfo, 'rating'> }) {
   return (
-    <p className="rating-line" title={player.ratingProvisional ? 'Первые 10 партий рейтинг уточняется' : undefined}>
+    <p className="rating-line">
       <span>
-        Рейтинг <b>{ratingText(player)}</b>
+        Рейтинг <b>{player.rating}</b>
       </span>
     </p>
   );
