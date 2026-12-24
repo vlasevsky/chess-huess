@@ -12,6 +12,7 @@ import {
   plyVerdict,
   reviewHeadline,
   sanOf,
+  shareText,
   verdictNote,
 } from './model';
 import { arrowPath } from './parts';
@@ -123,7 +124,7 @@ describe('подписи итога', () => {
 
   it('имя файла и дата карточки', () => {
     const d = new Date(2026, 11, 8);
-    expect(cardFileName(d)).toBe('chess-huess-2026-12-08.png');
+    expect(cardFileName(d)).toBe('chessberry-2026-12-08.png');
   });
 });
 
@@ -144,5 +145,15 @@ describe('главный ход стороны на карточке', () => {
     const quiet = fakeAnalysis(g, g.plies.map(() => ({ cls: 'good' as const, cp: 30 })));
     const s = summarizeGame(quiet, g.pgn);
     expect(cardMoment(s.w, g.plies).kind).toBe('clean');
+  });
+});
+
+describe('текст к карточке (CHE-241)', () => {
+  const game = (result: '1-0' | '0-1' | '1/2-1/2') => ({ ...scholarGame(), result });
+  it('победа, ничья; после поражения и без своей стороны — нет', () => {
+    expect(shareText(game('1-0'), 'w', 'Boris')).toBe('I just beat Boris in 4 moves on ChessBerry 🍓♟ Think you can beat me? chessberry.com');
+    expect(shareText(game('1/2-1/2'), 'b', 'Boris')).toBe('Hard-fought draw on ChessBerry 🍓♟ Rematch? chessberry.com');
+    expect(shareText(game('1-0'), 'b', 'Boris')).toBeNull();
+    expect(shareText(game('1-0'), null, 'Boris')).toBeNull();
   });
 });

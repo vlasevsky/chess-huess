@@ -8,6 +8,7 @@ import { FriendNotices } from '@/components/friends/FriendNotices';
 import { FriendsLink } from '@/components/friends/FriendsLink';
 import { GuestBadge } from '@/components/profile/GuestBadge';
 import { useSettings } from '@/features/settings/settingsStore';
+import { Brand } from './Brand';
 import { LeftHud } from './LeftHud';
 
 /**
@@ -82,10 +83,7 @@ export function PanelHead() {
   const sound = useSettings((s) => s.sound);
   return (
     <header className="panel-head">
-      <Link className="brand" href="/">
-        <img src="/assets/pieces/master-hall/wN.svg?v=2" alt="" width={26} height={26} />
-        Chess-Huess
-      </Link>
+      <Brand />
       <div className="head-actions">
         <FriendsLink />
         <Link className="sound-btn" href="/profile" aria-label="История и статистика" title="История и статистика">

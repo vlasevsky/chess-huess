@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BoardBackground } from '@/components/board/BoardBackground';
-import { SITE_NAME } from '@/features/about/brand';
+import { Brand } from '@/components/layout/Brand';
 
-export const metadata: Metadata = { title: 'Страница не найдена' };
+export const metadata: Metadata = { title: 'Page Not Found' };
 
 export default function NotFound() {
   return (
@@ -11,10 +11,7 @@ export default function NotFound() {
       <BoardBackground />
       <div className="about-shell">
         <header className="page-head">
-          <Link className="brand" href="/">
-            <img src="/assets/pieces/master-hall/wN.svg?v=2" alt="" width={26} height={26} />
-            {SITE_NAME}
-          </Link>
+          <Brand />
         </header>
         <div className="about">
           <h1 className="h2">Страница не найдена</h1>

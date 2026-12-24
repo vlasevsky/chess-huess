@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Nunito, Rubik } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { FriendsHost } from '@/components/friends/FriendsHost';
+import { HOME_TITLE, linkPreview, pageTitle, SITE_NAME } from '@/features/about/brand';
 import './globals.css';
 import '../styles/responsive.css';
 
@@ -19,24 +20,14 @@ const ui = Nunito({
   display: 'swap',
 });
 
+const DESCRIPTION =
+  'Play chess with friends by link, battle five monster bots, and see a game review that shows your best moves. Free, right in your browser.';
+
 export const metadata: Metadata = {
-  title: {
-    default: 'Chess-Huess — Зал Мастера',
-    template: '%s — Chess-Huess',
-  },
-  description: 'Шахматы в стиле Зала Мастера: против ИИ, с другом по ссылке и вдвоём на одном экране.',
-  openGraph: {
-    siteName: 'Chess-Huess',
-    title: 'Chess-Huess — Зал Мастера',
-    description: 'Шахматы без лишнего шума: играйте с друзьями по ссылке, против ИИ или вдвоём на одном экране.',
-    type: 'website',
-    locale: 'ru_RU',
-  },
-  twitter: {
-    card: 'summary',
-    title: 'Chess-Huess — Зал Мастера',
-    description: 'Шахматы без лишнего шума: с другом по ссылке, против ИИ или вдвоём.',
-  },
+  title: { default: HOME_TITLE, template: pageTitle('%s') },
+  description: DESCRIPTION,
+  applicationName: SITE_NAME,
+  ...linkPreview(`${SITE_NAME} — Chess with Cute Monsters`, DESCRIPTION),
 };
 
 /** Рисуем и под вырезом телефона: отступы от него — `--safe-*` в responsive.css. */

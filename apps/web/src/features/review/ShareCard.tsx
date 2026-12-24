@@ -5,6 +5,7 @@ import { forwardRef } from 'react';
 import { cardMoment, cardTitle, lastMoveCaption, momentLabel, neutralReason } from './model';
 import { EvalGraph, formatAccuracy, RateMark, ReviewAvatar, SIDE_NAME, titleOf, type ReviewPlayer } from './parts';
 import { useReviewStore } from './reviewStore';
+import { SITE_NAME } from '@/features/about/brand';
 import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
 
@@ -91,7 +92,7 @@ export const ShareCard = forwardRef<HTMLDivElement, { players: Record<Color, Rev
       </div>
       <div className="sc-brand">
         <img src={KNIGHT} alt="" />
-        Chess-Huess
+        {SITE_NAME}
       </div>
     </div>
   );

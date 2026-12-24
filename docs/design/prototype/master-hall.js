@@ -123,7 +123,7 @@ function clockHtml(t, state = '') {
 /** Шапка панели: знак + плашка гостя (открывает профиль). */
 function panelHead(profile = { avatar: 1, name: 'Игрок #482' }) {
   return `<header class="panel-head">
-    <a class="brand" href="home.html"><img src="${PIECE('w', 'n')}" alt="">Chess-Huess</a>
+    <a class="brand" href="home.html"><img src="${PIECE('w', 'n')}" alt="">ChessBerry</a>
     <button class="guest" type="button" onclick="location.href='profile.html'" aria-label="Профиль и настройки: ${profile.name}">
       <img src="${AVATARS[profile.avatar]}" alt=""><span>${profile.name}</span>${ICON.chevron}
     </button>

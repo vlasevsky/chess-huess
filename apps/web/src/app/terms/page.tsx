@@ -4,15 +4,15 @@ import { ContactLink, LegalPage } from '@/features/about/LegalPage';
 import { RatedOnly } from '@/features/rated/RatedOnly';
 
 export const metadata: Metadata = {
-  title: 'Условия использования',
-  description: 'Правила игры и использования сайта Chess-Huess.',
+  title: 'Terms of Service',
+  description: 'Rules for playing on and using ChessBerry.',
 };
 
 export default function TermsPage() {
   return (
     <LegalPage title="Условия использования" updated="22 декабря 2026 года">
       <p>
-        Chess-Huess — сайт для игры в шахматы против ИИ, с другом по ссылке и вдвоём на одном экране. Пользуясь сайтом,
+        ChessBerry — сайт для игры в шахматы против ИИ, с другом по ссылке и вдвоём на одном экране. Пользуясь сайтом,
         вы соглашаетесь с этими условиями. Если они вам не подходят, пожалуйста, не пользуйтесь сайтом.
       </p>
 

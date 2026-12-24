@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BoardBackground } from '@/components/board/BoardBackground';
 import { FriendNotices } from '@/components/friends/FriendNotices';
-import { SITE_NAME, SITE_SLOGAN } from '@/features/about/brand';
+import { Brand } from '@/components/layout/Brand';
+import { SITE_SLOGAN } from '@/features/about/brand';
 import {
   ENGINE_LICENSE,
   SERVER_STOCKFISH_VERSION,
@@ -12,8 +13,8 @@ import {
 import { RatedOnly } from '@/features/rated/RatedOnly';
 
 export const metadata: Metadata = {
-  title: 'О проекте',
-  description: SITE_SLOGAN,
+  title: 'About',
+  description: 'What powers ChessBerry: the Stockfish engine, art, fonts and licenses.',
 };
 
 export default function AboutPage() {
@@ -22,10 +23,7 @@ export default function AboutPage() {
       <BoardBackground />
       <div className="about-shell">
         <header className="page-head">
-          <Link className="brand" href="/">
-            <img src="/assets/pieces/master-hall/wN.svg?v=2" alt="" width={26} height={26} />
-            {SITE_NAME}
-          </Link>
+          <Brand />
           <Link className="quiet-link" href="/">
             ← К доске
           </Link>
@@ -74,7 +72,7 @@ export default function AboutPage() {
         <section className="about-credit" aria-labelledby="about-art">
           <h3 id="about-art">Оформление и шрифты</h3>
           <p>
-            Фигуры, доска и оформление выполнены в авторском стиле «Зал Мастера». Шрифты Alegreya SC и Alegreya Sans —
+            Фигуры, доска и оформление выполнены в авторском стиле ChessBerry. Шрифты Alegreya SC и Alegreya Sans —
             Juan Pablo del Peral, Huerta Tipográfica, лицензия SIL Open Font License 1.1.
           </p>
         </section>

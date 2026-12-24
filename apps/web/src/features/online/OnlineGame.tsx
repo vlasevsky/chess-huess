@@ -18,6 +18,8 @@ import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview }
 import type { ReviewPlayer } from '@/features/review/parts';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
+import { BRAND_LOGO } from '@/features/about/brand';
+import { useTabTitle } from '@/features/about/useTabTitle';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { AddOpponent } from '@/components/friends/AddOpponent';
 import { Avatar } from '@/components/profile/Avatar';
@@ -42,7 +44,7 @@ import { myColor, rulesFor, useOnlineStore } from './onlineStore';
 import { OnlineRematchRow, useRematchBanner, useRematchRedirect } from './Rematch';
 import { subscribeGame, trackActivity } from './socket';
 import { colorName, ERRORS, resultText } from './texts';
-import { inviteShareText, telegramShareUrl, whatsappShareUrl } from './inviteShare';
+import { INVITE_SHARE_TEXT, telegramShareUrl, whatsappShareUrl } from './inviteShare';
 import { MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
 import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
 import { recordHistoryGame } from '@/features/history/historyStore';
@@ -204,9 +206,12 @@ async function promote(from: string, to: string, color: Color) {
 function LoadingPanel() {
   return (
     <PanelBody>
-      <div className="loading" role="status">
-        <span className="spin" aria-hidden />
-        Расставляем фигуры…
+      <div className="loading brand-loading" role="status">
+        <img src={BRAND_LOGO} alt="" width={200} height={200} />
+        <span>
+          <span className="spin" aria-hidden />
+          Расставляем фигуры…
+        </span>
       </div>
     </PanelBody>
   );
@@ -385,8 +390,6 @@ function WaitingPanel() {
   );
   if (!game) return null;
   const color = myColor(game, me) ?? 'w';
-  const controlText = timeControlText(game.timeControl);
-  const shareText = inviteShareText(controlText);
   const copy = async () => {
     try {
       await navigator.clipboard?.writeText(link);
@@ -428,7 +431,7 @@ function WaitingPanel() {
             <div className="row">
               <a
                 className="btn"
-                href={telegramShareUrl(link, shareText)}
+                href={telegramShareUrl(link, INVITE_SHARE_TEXT)}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -436,7 +439,7 @@ function WaitingPanel() {
               </a>
               <a
                 className="btn"
-                href={whatsappShareUrl(link, shareText)}
+                href={whatsappShareUrl(link, INVITE_SHARE_TEXT)}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -506,6 +509,7 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
   const viewPly = useHistoryView((s) => s.viewPly);
   useHistoryControls(moves.length, !over && !reviewOpen);
   const resultShown = useResultShown(over) && !reviewOpen;
+  useTabTitle(reviewOpen ? 'Game Review' : `vs ${player(opp)?.displayName || 'Соперник'}`, !over && turn === color);
   // Срок первого хода (полуходы 0 и 1); дальше — обычные часы.
   const deadline = over ? null : firstMoveDeadline(game, moves);
   const now = useServerTicker(!over && (game.clockRunningSince !== null || deadline !== null));

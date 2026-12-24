@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene } from '@/features/review/hooks';
+import { useTabTitle } from '@/features/about/useTabTitle';
 import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
@@ -47,6 +48,7 @@ export function LocalGame() {
 
   useLocalReview();
   const reviewOpen = useReviewOpen();
+  useTabTitle(reviewOpen ? 'Game Review' : null);
 
   useSceneSync();
   useLocalMoveCheck();

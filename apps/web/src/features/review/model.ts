@@ -2,6 +2,7 @@
 // подписи итога и главный ход стороны для карточки. Чистые функции, без React.
 import { createGame, MOVE_BADGE, nextPly, START_FEN, type MoveBadge, type SideSummary } from '@chess/chess-core';
 import type { Analysis, Color, EndReason, FEN, GameResult, MoveAnalysis, MoveClass, SAN, UCI } from '@chess/contract';
+import { SITE_DOMAIN, SITE_NAME } from '@/features/about/brand';
 
 export interface ReviewPly {
   /** Номер полухода в партии, 1.. */
@@ -342,10 +343,22 @@ function indexOfPly(plies: readonly ReviewPly[], ply: number, san: SAN): number 
   return ply - offset;
 }
 
-/** Имя файла карточки: chess-huess-2026-12-18.png (дата по местному времени). */
+/** Имя файла карточки: chessberry-2026-12-18.png (дата по местному времени). */
 export function cardFileName(date: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
-  return `chess-huess-${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}.png`;
+  return `chessberry-${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}.png`;
+}
+
+/**
+ * Текст к карточке в системном «Поделиться» (CHE-241). После поражения, на одном экране и в чужой партии
+ * текста нет — уходит только картинка.
+ */
+export function shareText(game: Pick<ReviewGame, 'result' | 'plies'>, me: Color | null, opponent: string): string | null {
+  if (!me) return null;
+  if (game.result === '1/2-1/2') return `Hard-fought draw on ${SITE_NAME} 🍓♟ Rematch? ${SITE_DOMAIN}`;
+  if (winnerOf(game.result) !== me) return null;
+  const moves = Math.ceil(game.plies.length / 2);
+  return `I just beat ${opponent} in ${moves} moves on ${SITE_NAME} 🍓♟ Think you can beat me? ${SITE_DOMAIN}`;
 }
 
 /** «28-й ход» — подпись конца графика. */

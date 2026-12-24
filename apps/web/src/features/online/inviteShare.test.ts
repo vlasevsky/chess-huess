@@ -1,20 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { inviteShareText, telegramShareUrl, whatsappShareUrl } from './inviteShare';
+import { INVITE_SHARE_TEXT, telegramShareUrl, whatsappShareUrl } from './inviteShare';
 
-describe('inviteShare (CHE-128)', () => {
+describe('inviteShare (CHE-128, CHE-241)', () => {
   it('формирует корректные ссылки для Telegram и WhatsApp с готовым текстом', () => {
-    const link = 'https://chess-huess.vercel.app/play/g1?code=abc12345';
-    const text = inviteShareText('5+0');
-    expect(text).toContain('5+0');
-    expect(text).toContain('Chess-Huess');
+    const link = 'https://example.com/play/g1?code=abc12345';
+    expect(INVITE_SHARE_TEXT).toBe("Let's play chess on ChessBerry! ♟🍓");
 
-    const tg = telegramShareUrl(link, text);
-    expect(tg).toContain('https://t.me/share/url?url=');
-    expect(tg).toContain(encodeURIComponent(link));
-    expect(tg).toContain(encodeURIComponent(text));
+    const tg = new URL(telegramShareUrl(link, INVITE_SHARE_TEXT));
+    expect(tg.origin + tg.pathname).toBe('https://t.me/share/url');
+    expect(tg.searchParams.get('url')).toBe(link);
+    expect(tg.searchParams.get('text')).toBe(INVITE_SHARE_TEXT);
 
-    const wa = whatsappShareUrl(link, text);
-    expect(wa).toContain('https://wa.me/?text=');
-    expect(wa).toContain(encodeURIComponent(`${text} ${link}`));
+    const wa = new URL(whatsappShareUrl(link, INVITE_SHARE_TEXT));
+    expect(wa.origin).toBe('https://wa.me');
+    expect(wa.searchParams.get('text')).toBe(`Let's play chess on ChessBerry! ♟🍓 ${link}`);
   });
 });

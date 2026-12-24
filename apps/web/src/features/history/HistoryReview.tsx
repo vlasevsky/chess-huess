@@ -7,6 +7,7 @@ import { PlayerPlate } from '@/components/game/Match';
 import { useMaterial } from '@/components/game/Material';
 import { AppShell } from '@/components/layout/AppShell';
 import { BackIcon } from '@/components/ui/icons';
+import { useTabTitle } from '@/features/about/useTabTitle';
 import { useReviewFen, useReviewScene } from '@/features/review/hooks';
 import { buildReviewGame } from '@/features/review/model';
 import { ReviewBoardLayer, ReviewPanel } from '@/features/review/Review';
@@ -53,6 +54,7 @@ function useHistoryReviewPlates(entry: HistoryEntry, own: boolean) {
 /** Разбор партии из истории на той же доске. */
 export function HistoryReview({ entry, own = true, onBack }: { entry: HistoryEntry; /** `false` — партия из чужого профиля. */ own?: boolean; onBack: () => void }) {
   useReviewScene();
+  useTabTitle('Game Review');
 
   useEffect(() => {
     const game = buildReviewGame(`hist-${entry.id}`, entry.ucis, entry.result, entry.endReason, entry.initialFen);
@@ -84,6 +86,7 @@ export function HistoryReview({ entry, own = true, onBack }: { entry: HistoryEnt
             b: { name: entry.black.name, avatar: entry.black.avatar },
           }}
           me={entry.me}
+          own={own}
           meta={entry.meta}
           actions={
             <button type="button" className="btn block" onClick={onBack}>

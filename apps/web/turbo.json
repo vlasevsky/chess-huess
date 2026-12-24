@@ -1,0 +1,8 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // Адрес сайта попадает в og:image при сборке: сборку превью нельзя отдать из кэша на прод.
+    "build": { "env": ["VERCEL_ENV", "VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL", "VERCEL_URL"] }
+  }
+}
