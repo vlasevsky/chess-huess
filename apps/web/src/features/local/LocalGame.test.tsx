@@ -36,6 +36,12 @@ describe('LocalGame', () => {
     expect(screen.getByTestId('scene-stub')).toHaveAttribute('data-orientation', 'w');
   });
 
+  it('на выбор три аватарки, а не весь альбом (CHE-184)', () => {
+    render(<LocalGame />);
+    for (const side of ['Белые', 'Чёрные'])
+      expect(within(screen.getByRole('group', { name: `Аватар: ${side}` })).getAllByRole('button')).toHaveLength(3);
+  });
+
   it('«Без лимита» — часы скрыты', () => {
     render(<LocalGame />);
     fireEvent.click(screen.getByRole('radio', { name: 'Без лимита' }));

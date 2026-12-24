@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { AI_LEVELS } from '@chess/contract';
+import { AI_LEVELS, AVATAR_IDS } from '@chess/contract';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LeftHud } from '@/components/layout/LeftHud';
 import { useAiStore } from '@/features/ai/aiStore';
@@ -29,6 +29,10 @@ describe('Альбом монстров (CHE-171)', () => {
     // Порядок карточек — по номеру (CHE-181).
     expect(ALBUM.map((m) => m.no)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     for (const m of ALBUM) expect(existsSync(join(process.cwd(), 'public', monsterImage(m.no))), m.name).toBe(true);
+  });
+
+  it('номера альбома — это AvatarId контракта (CHE-184)', () => {
+    expect(ALBUM.map((m) => m.no)).toEqual([...AVATAR_IDS]);
   });
 
   it('пять уровней ИИ дают пять разных монстров', () => {

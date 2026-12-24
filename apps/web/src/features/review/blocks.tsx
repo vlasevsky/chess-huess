@@ -15,15 +15,16 @@ import { useReviewStore } from './reviewStore';
 export function useVerdict(ply: number): { p: ReviewPly | null; v: PlyVerdict | null; punishment: PunishmentInfo | null } {
   const game = useReviewStore((s) => s.game);
   const analysis = useReviewStore((s) => s.analysis);
+  const viewer = useReviewStore((s) => s.viewer);
   const notation = useSettings((s) => s.notation);
   return useMemo(() => {
     const p = game?.plies[ply - 1] ?? null;
     const a = analysisAt(analysis, ply);
     const nextA = analysisAt(analysis, ply + 1);
     const v = p ? plyVerdict(p, a) : null;
-    const punishment = p ? punishmentOf(p, a, nextA, (san) => formatSan(san, notation)) : null;
+    const punishment = p ? punishmentOf(p, a, nextA, (san) => formatSan(san, notation), viewer !== null && p.color !== viewer) : null;
     return { p, v, punishment };
-  }, [game, analysis, ply, notation]);
+  }, [game, analysis, viewer, ply, notation]);
 }
 
 /** Сводка всех 11 классов ходов в разборе (CHE-97): белые слева, чёрные справа. */
@@ -166,7 +167,7 @@ export function AnalysisBlock() {
   const done = useReviewStore((s) => s.done);
   const total = useReviewStore((s) => s.total);
   const curve = useReviewStore((s) => s.curve);
-  const ply = useReviewStore((s) => s.ply);
+  const ply = useReviewStore((s) => s.cursor.ply);
   const dots = useGraphDots();
   if (status === 'done') {
     return <EvalGraph curve={curve} dots={dots} cur={ply} onPick={(p) => useReviewStore.getState().setPly(p)} />;
@@ -216,7 +217,7 @@ const KEY_CHIPS: { cls: MoveClass; label: string }[] = [
 
 export function ReviewChips() {
   const analysis = useReviewStore((s) => s.analysis);
-  const ply = useReviewStore((s) => s.ply);
+  const ply = useReviewStore((s) => s.cursor.ply);
   if (!analysis) return null;
   const items = KEY_CHIPS.map(({ cls, label }) => ({
     cls,
@@ -249,7 +250,7 @@ export function ReviewChips() {
 export function ReviewMoveList() {
   const game = useReviewStore((s) => s.game);
   const analysis = useReviewStore((s) => s.analysis);
-  const ply = useReviewStore((s) => s.ply);
+  const ply = useReviewStore((s) => s.cursor.ply);
   const notation = useSettings((s) => s.notation);
   const listRef = useRef<HTMLOListElement>(null);
 
