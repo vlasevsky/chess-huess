@@ -64,8 +64,7 @@ export function ChallengeSetup({ player, onBack }: { player: PlayerInfo; onBack:
       </PanelBody>
       <PanelFoot>
         <button type="button" className="btn primary block" disabled={busy} aria-busy={busy} onClick={() => void send()}>
-          {busy && <span className="spin" aria-hidden />}
-          {busy ? 'Отправляем…' : 'Вызвать'}
+          Вызвать
         </button>
       </PanelFoot>
     </div>

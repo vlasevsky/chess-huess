@@ -268,7 +268,6 @@ export function HomeScreen() {
           </PanelBody>
           <PanelFoot>
             <button type="button" className="btn primary block" disabled={busy || searchBusy} aria-busy={busy || searchBusy} onClick={() => void start(mode)}>
-              {(busy || searchBusy) && <span className="spin" aria-hidden />}
               {mode === 'rated'
                 ? !account
                   ? session.status === 'expired'
@@ -279,11 +278,9 @@ export function HomeScreen() {
                     : 'Найти соперника'
                 : mode !== 'friend'
                   ? 'Начать партию'
-                  : busy
-                    ? 'Создаём ссылку…'
-                    : error
-                      ? 'Попробовать ещё раз'
-                      : 'Создать ссылку'}
+                  : error
+                    ? 'Попробовать ещё раз'
+                    : 'Создать ссылку'}
             </button>
           </PanelFoot>
           <div className="panel-notes">

@@ -150,6 +150,7 @@ export function OnlineRematchRow({ primary = false }: { primary?: boolean }) {
         type="button"
         className={`btn block${primary ? ' primary' : ''}`}
         disabled={!can || busy}
+        aria-busy={busy}
         title={view === 'gone' ? 'Соперник ушёл' : view === 'declined' ? 'Реванш отклонён' : undefined}
         onClick={() => void store.rematch('offer')}
       >

@@ -69,8 +69,7 @@ export function CreateGame() {
           </PanelBody>
           <PanelFoot>
             <button type="button" className="btn primary block" disabled={busy} aria-busy={busy} onClick={() => void submit()}>
-              {busy && <span className="spin" aria-hidden />}
-              {busy ? 'Создаём ссылку…' : error ? 'Попробовать ещё раз' : 'Создать ссылку'}
+              {error ? 'Попробовать ещё раз' : 'Создать ссылку'}
             </button>
           </PanelFoot>
         </div>
