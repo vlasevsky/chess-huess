@@ -8,6 +8,7 @@ import { useBoardStore } from '@/components/board/game/boardStore';
 import { ConfirmDialog } from '@/components/game/GameActions';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AlertIcon, CloseIcon, LinkIcon, OrbIcon, TrophyIcon } from '@/components/ui/icons';
+import { useTabTitle } from '@/features/about/useTabTitle';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
 import { useAiStore } from '@/features/ai/aiStore';
@@ -60,6 +61,7 @@ export function HomeScreen() {
 
   const rated = useRated((s) => s.enabled);
   const search = useRated((s) => s.search);
+  useTabTitle(search ? 'Finding opponent…' : null);
   const searchBusy = useRated((s) => s.busy);
   const searchError = useRated((s) => s.error);
   const interrupted = useRated((s) => s.interrupted);

@@ -4,6 +4,7 @@ import { AI_LEVEL_NAMES, type Color, type Eval } from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
+import { useTabTitle } from '@/features/about/useTabTitle';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene } from '@/features/review/hooks';
 import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
@@ -98,6 +99,9 @@ export function AiGame() {
   const resultShown = useResultShown(phase === 'over');
 
   const setup = phase === 'setup';
+  const level = useAiStore((s) => s.level);
+  const myTurn = useAiStore((s) => s.phase === 'playing' && turnOf(s.moves) === s.me);
+  useTabTitle(reviewOpen ? 'Game Review' : setup ? null : `vs ${AI_LEVEL_NAMES[level]}`, myTurn);
   // На разборе карточки итога нет: панель разбора вместо неё (CHE-45).
   const overShown = resultShown && !reviewOpen;
   // Игрок всегда внизу; на настройке доска уже повёрнута к выбранному цвету.

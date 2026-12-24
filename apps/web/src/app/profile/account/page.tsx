@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { AccountScreen } from '@/features/account/AccountScreen';
 
 export const metadata: Metadata = {
-  title: 'Аккаунт и приватность',
+  title: 'Account & Privacy',
 };
 
 export default function AccountPage() {

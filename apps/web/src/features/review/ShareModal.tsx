@@ -22,7 +22,18 @@ const isTouch = () => typeof window.matchMedia === 'function' && window.matchMed
  * и там, где копировать нельзя, — системное «Поделиться». Превью — сама готовая картинка, её
  * можно сохранить из меню браузера. Esc, клик по фону и ✕ закрывают окно.
  */
-export function ShareModal({ players, meta, onClose }: { players: Record<Color, ReviewPlayer>; meta: string; onClose: () => void }) {
+export function ShareModal({
+  players,
+  meta,
+  text,
+  onClose,
+}: {
+  players: Record<Color, ReviewPlayer>;
+  meta: string;
+  /** Текст, который уходит вместе с картинкой. */
+  text: string | null;
+  onClose: () => void;
+}) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const prevRef = useRef<HTMLDivElement>(null);
@@ -99,7 +110,7 @@ export function ShareModal({ players, meta, onClose }: { players: Record<Color, 
       await copyImage(getPng());
       setCopied(true);
     });
-  const share = () => run(() => shareImage(getPng(), cardFileName(new Date())));
+  const share = () => run(() => shareImage(getPng(), cardFileName(new Date()), text));
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {

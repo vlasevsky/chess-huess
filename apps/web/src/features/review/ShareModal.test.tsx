@@ -42,7 +42,7 @@ async function openShare() {
   return screen.getByRole('dialog', { name: 'Карточка итогов' });
 }
 
-type ShareFn = (data: { files: File[] }) => Promise<void>;
+type ShareFn = (data: { files: File[]; text?: string }) => Promise<void>;
 
 function withShare() {
   const share = vi.fn<ShareFn>(() => Promise.resolve());
@@ -101,7 +101,8 @@ describe('карточка итогов', () => {
     await openShare();
     expect(screen.queryByRole('button', { name: 'Скопировать' })).toBeNull();
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Поделиться' })));
-    expect(share.mock.calls[0]![0].files[0]).toMatchObject({ name: 'chess-huess-2026-12-18.png', type: 'image/png' });
+    expect(share.mock.calls[0]![0].files[0]).toMatchObject({ name: 'chessberry-2026-12-18.png', type: 'image/png' });
+    expect(share.mock.calls[0]![0].text).toBe('I just beat Чародей in 4 moves on ChessBerry 🍓♟ Think you can beat me? chessberry.com');
     share.mockRejectedValueOnce(new DOMException('', 'AbortError'));
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Поделиться' })));
     expect(screen.queryByRole('alert')).toBeNull();

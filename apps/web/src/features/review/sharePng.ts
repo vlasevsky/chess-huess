@@ -34,10 +34,10 @@ export function canShareImage(): boolean {
   return navigator.canShare({ files: [pngFile([], 'card.png')] });
 }
 
-/** Системное «Поделиться» с картинкой. Закрытое пользователем меню — не ошибка. */
-export async function shareImage(png: Promise<Blob>, name: string): Promise<void> {
+/** Системное «Поделиться» с картинкой и текстом. Закрытое пользователем меню — не ошибка. */
+export async function shareImage(png: Promise<Blob>, name: string, text: string | null): Promise<void> {
   try {
-    await navigator.share({ files: [pngFile([await png], name)] });
+    await navigator.share({ files: [pngFile([await png], name)], ...(text && { text }) });
   } catch (e) {
     if ((e as DOMException | null)?.name !== 'AbortError') throw e;
   }

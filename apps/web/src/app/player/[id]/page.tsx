@@ -1,15 +1,13 @@
 import type { Metadata } from 'next';
+import { linkPreview, SITE_NAME } from '@/features/about/brand';
 import { PlayerScreen } from '@/features/friends/PlayerScreen';
 
+const DESCRIPTION = 'Open my profile and play a game of chess with me.';
+
 export const metadata: Metadata = {
-  title: 'Игрок',
-  description: 'Добавьте игрока в друзья и сыграйте с ним партию в Chess-Huess.',
-  openGraph: {
-    title: 'Добавьте меня в друзья — Chess-Huess',
-    description: 'Откройте страницу игрока и сыграйте с ним партию в шахматы.',
-    type: 'website',
-    locale: 'ru_RU',
-  },
+  title: 'Player',
+  description: DESCRIPTION,
+  ...linkPreview(`Add me as a friend on ${SITE_NAME}`, DESCRIPTION),
   robots: { index: false },
 };
 

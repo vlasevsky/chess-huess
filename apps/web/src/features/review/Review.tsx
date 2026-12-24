@@ -7,7 +7,7 @@ import { squareToView } from '@/components/board/game/coords';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AlertIcon, FirstIcon, LastIcon, NextIcon, PrevIcon, RetryIcon, ShareIcon } from '@/components/ui/icons';
-import { analysisAt, CLASS_TOOLTIP, plyVerdict, punishmentOf, reviewHeadline, verdictNote, type PlyVerdict, type PunishmentInfo, type ReviewPly } from './model';
+import { analysisAt, CLASS_TOOLTIP, plyVerdict, punishmentOf, reviewHeadline, shareText, verdictNote, type PlyVerdict, type PunishmentInfo, type ReviewPly } from './model';
 import { EvalBar } from './EvalBar';
 import { BestArrow, EvalGraph, formatAccuracy, RateMark, ReviewAvatar, SIDE_NAME, useGraphDots, type ReviewPlayer } from './parts';
 import { useReviewKeys } from './hooks';
@@ -527,12 +527,15 @@ function NavRow() {
 export function ReviewPanel({
   players,
   me,
+  own = true,
   meta,
   actions,
 }: {
   players: Record<Color, ReviewPlayer>;
   /** Мой цвет; null — на одном экране или зритель. */
   me: Color | null;
+  /** `false` — чужая партия: `me` только сторона, с которой на неё смотрят. */
+  own?: boolean;
   /** «28 ходов · 5+0». */
   meta: string;
   /** Под «Поделиться»: ряд «Реванш / Новая партия» или состояние реванша онлайн. */
@@ -664,6 +667,7 @@ export function ReviewPanel({
         <ShareModal
           players={players}
           meta={meta}
+          text={game && shareText(game, own ? me : null, players[me === 'w' ? 'b' : 'w'].name)}
           onClose={() => {
             useReviewStore.getState().setShareOpen(false);
             shareRef.current?.focus();

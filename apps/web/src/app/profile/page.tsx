@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { ProfileScreen } from '@/features/history/ProfileScreen';
 
 export const metadata: Metadata = {
-  title: 'История и статистика',
+  title: 'Profile',
 };
 
 export default function ProfilePage() {

@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8" />
-<title>Chess-Huess · Карточка итогов (прототип CHE-42, вид CHE-221)</title>
+<title>ChessBerry · Карточка итогов (прототип CHE-42, вид CHE-221)</title>
 <!--
   Карточка итогов для шеринга (docs/design/review.md → «Карточка итогов»). Ровно 1080×1350 CSS px = PNG 1080×1350.
   Одинаковая у обоих игроков. ?state=draw — ничья (без отметки победителя). Стили .sc-* — как в globals.css.
@@ -84,7 +84,7 @@ html, body { margin: 0; width: 1080px; height: 1350px; overflow: hidden; }
       <div class="sc-meta">${draw ? 'Ничья по согласию' : R.reasonNeutral} · ${R.moves} ходов · ${R.tc}</div></div>
     <div class="sc-duel">${pl('w')}${pl('b')}</div>
     <div><div class="sc-graph">${graphHtml({})}</div><div class="sc-gcap"><span>Начало</span><span>Перелом партии</span><span>${R.moves}-й ход</span></div></div>
-    <div class="sc-brand"><img src="${PUB}pieces/master-hall/wN.svg" alt="">Chess-Huess</div>`;
+    <div class="sc-brand"><img src="${PUB}pieces/master-hall/wN.svg" alt="">ChessBerry</div>`;
   // На карточке — только две точки: ходы, названные в панелях.
   document.querySelectorAll('.gdot').forEach((d) => d.classList.toggle('key', Object.values(GAME.highlight).includes(+d.dataset.ply)));
 </script>
