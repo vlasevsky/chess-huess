@@ -1,4 +1,4 @@
-# Контракт (черновик v0.11)
+# Контракт (черновик v0.12)
 
 Общий для всех ролей. Изменения — отдельным PR `contract: ...`. Типы дублируются в `packages/contract/src/index.ts` (TS) и в DTO сервера `server/` (Java).
 
@@ -24,6 +24,7 @@ interface TimeControl { initialSec: number; incrementSec: number } // null = б�
 type AiLevel = 1 | 2 | 3 | 4 | 5;        // Ученик, Подмастерье, Чародей, Мастер, Архимаг (§5)
 type AvatarId = 1 | 2 | 3;               // пресет аватара гостя
 type PresenceStatus = 'online' | 'idle' | 'offline';
+type ReactionId = 'gl' | 'wow' | 'oops'; // эмоции в онлайн-партии (§4)
 ```
 
 Пресеты контроля времени (минуты + секунды прибавки за ход): `1+1`, `3+2`, `5+0`, `10+0` и «Без лимита» (`timeControl: null`). Например, `3+2` = `{ initialSec: 180, incrementSec: 2 }`. Другие значения сервер не принимает (`invalid_params`).
@@ -355,14 +356,31 @@ type GameEvent = (
   | { type: 'rematch_cancelled'; by: Color }
   | { type: 'rematch_declined'; by: Color }
   | { type: 'rematch'; gameId: UUID }
+  | { type: 'reaction'; by: Color; code: ReactionId }
 ) & { serverNow: ISODate };
 
 interface ActivityMessage { active: boolean } // SEND /app/games/{gameId}/activity
+interface ReactionMessage { code: ReactionId } // SEND /app/games/{gameId}/reaction
 ```
 
 `draw_declined.by` — цвет отклонившего.
 
 События реванша идут в топик старой (законченной) партии; `by` — цвет в ней. `rematch_offer` — предложение, `rematch_cancelled` — предложивший отозвал, `rematch_declined` — соперник отказал (окончательно). `rematch.gameId` — новая партия: оба клиента сами переходят на `/play/{gameId}` (подписка на её топик, потом `GET /games/{gameId}`). Событие `joined` для партии-реванша не отправляется: она создаётся сразу `active`.
+
+### Эмоции
+
+Игрок шлёт STOMP `SEND /app/games/{gameId}/reaction` с телом `{ code: ReactionId }`, сервер рассылает событие `reaction` обоим игрокам, в том числе отправителю. `by` — цвет отправителя. Эмоции нигде не хранятся: пропущенная при обрыве не повторяется.
+
+| Код | По-русски | По-английски | Когда |
+|---|---|---|---|
+| `gl` | Удачи! | Good luck! | начало партии |
+| `wow` | Вау! | Wow! | сильный ход соперника |
+| `oops` | Упс! | Oops! | своя ошибка |
+
+- «Когда» — смысл фразы, сервер момент не проверяет. ИИ-игроки шлют те же три кода.
+- Сервер молча игнорирует неизвестный код, чужую партию и эмоцию раньше чем через 2,5 с после прошлой от того же игрока.
+- Клиент молча пропускает событие с незнакомым кодом: сервер может обновиться раньше.
+- «Скрыть до конца партии» живёт только на устройстве: на сервер ничего не уходит, соперник не узнаёт.
 
 ### Часы (online)
 

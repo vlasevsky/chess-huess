@@ -640,7 +640,7 @@ function TakebackOfferNotice({
   );
 }
 
-const BOTTOM_REACTIONS: readonly ReactionId[] = ['gl', 'sorry', 'noob'];
+const BOTTOM_REACTIONS: readonly ReactionId[] = ['gl', 'wow', 'oops'];
 
 /** Отправка реакции с паузой 3 с между ними. */
 function useReactionSend(onReact: (code: ReactionId) => void) {
