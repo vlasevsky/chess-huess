@@ -1,0 +1,23 @@
+import { expect, type Page } from '@playwright/test';
+
+/** Сдаться в подложенной партии, дождаться разбора и нажать «Начать разбор». */
+export async function openReview(page: Page, moves: string[], me: 'w' | 'b' = 'w') {
+  const save = JSON.stringify({ v: 1, level: 1, colorChoice: me, me, moves });
+  await page.addInitScript((value) => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('chess.ai', value);
+    addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: 'nextjs-portal{display:none}' })));
+  }, save);
+  await page.goto('/ai');
+  page.setDefaultTimeout(15_000);
+  const phone = (page.viewportSize()?.width ?? 0) <= 600;
+  if (phone) await page.locator('.ph-bar').getByRole('button', { name: 'Ещё' }).click();
+  await page.getByRole('button', { name: 'Сдаться' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Да' }).click();
+  if (phone) await page.getByRole('button', { name: 'Дальше' }).click();
+  await page.getByRole('button', { name: 'Разобрать партию' }).click();
+  await expect(page.getByTestId('review-w').locator('.acc')).toContainText('%', { timeout: 60_000 });
+  await page.getByTestId('review-start').click();
+  await expect(page.getByTestId('review-current')).toContainText('Начальная позиция');
+}

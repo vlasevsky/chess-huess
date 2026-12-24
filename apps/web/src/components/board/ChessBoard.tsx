@@ -249,6 +249,7 @@ function Squares({
         const cls = [
           'cb-sq',
           isLightSquare(sq) ? 'light' : 'dark',
+          piece ? 'has-piece' : '',
           lastMove?.includes(sq) ? 'last' : '',
           circles.includes(sq) ? 'rmb-mark' : '',
           premove?.includes(sq) ? 'premove' : '',

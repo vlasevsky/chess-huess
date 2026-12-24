@@ -1,12 +1,12 @@
 /**
- * Общие типы проекта. Источник истины — docs/contract.md (v0.11), §1–4.
+ * Общие типы проекта. Источник истины — docs/contract.md (v0.15), §1–4.
  * Любое изменение — отдельным PR с префиксом `contract:` (см. AGENTS.md).
  *
  * Перечисления заданы как `as const`-массивы: из них выводятся типы,
  * а сами массивы пригодны для рантайм-проверок (валидация ответов API, UI-списки).
  */
 
-export const CONTRACT_VERSION = '0.12' as const;
+export const CONTRACT_VERSION = '0.15' as const;
 
 // ───────────────────────── §1. Базовые типы ─────────────────────────
 
@@ -81,9 +81,11 @@ export const AI_LEVEL_NAMES: Readonly<Record<AiLevel, string>> = {
   5: 'Мегамозг',
 };
 
-/** Пресет аватара гостя. */
-export const AVATAR_IDS = [1, 2, 3] as const;
+/** Аватар — номер монстра в альбоме. */
+export const AVATAR_IDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] as const;
 export type AvatarId = (typeof AVATAR_IDS)[number];
+/** Целое число 1–20. Открыт ли монстр у игрока, не проверяет. */
+export const isAvatarId = (v: unknown): v is AvatarId => (AVATAR_IDS as readonly unknown[]).includes(v);
 
 export const PRESENCE_STATUSES = ['online', 'idle', 'offline'] as const;
 export type PresenceStatus = (typeof PRESENCE_STATUSES)[number];

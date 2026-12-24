@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { Analysis } from '@chess/contract';
+import type { Analysis, Color } from '@chess/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { useReviewScene } from './hooks';
 import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel } from './Review';
+import { RETRY_SHOW_MS, useReviewRetry } from './retry';
 import { setReviewAnalyzer, useReviewStore } from './reviewStore';
 import { scholarAnalysis, scholarGame } from './testing';
+import { setVariationEngineFactory, useVariation } from './variation';
 
 let finish: ((a: Analysis) => void) | null = null;
 let fail: ((e: unknown) => void) | null = null;
@@ -29,24 +31,24 @@ afterEach(() => {
 
 const PLAYERS = { w: { name: 'Игрок #482', avatar: 1 as const }, b: { name: 'Тихий Филин', avatar: 3 as const } };
 
-function Screen() {
+function Screen({ me = 'w' }: { me?: Color }) {
   useReviewScene();
   return (
     <>
       <div className="board-box">
         <ReviewBoardLayer />
       </div>
-      <ReviewPanel players={PLAYERS} me="w" meta="4 хода · 5+0" actions={<div className="row"><button type="button">Новая партия</button></div>} />
+      <ReviewPanel players={PLAYERS} me={me} meta="4 хода · 5+0" actions={<div className="row"><button type="button">Новая партия</button></div>} />
     </>
   );
 }
 
-async function openDone() {
+async function openDone(me: Color = 'w') {
   const g = scholarGame();
   useReviewStore.getState().prepare(g);
   await act(async () => finish!(scholarAnalysis(g)));
   act(() => useReviewStore.getState().openReview());
-  render(<Screen />);
+  render(<Screen me={me} />);
 }
 
 const key = (k: string) => act(() => void fireEvent.keyDown(window, { key: k }));
@@ -85,23 +87,145 @@ describe('экран разбора', () => {
     key('ArrowRight');
     expect(current()).toHaveTextContent('1.e4');
     key('End');
-    expect(useReviewStore.getState().ply).toBe(7);
+    expect(useReviewStore.getState().cursor.ply).toBe(7);
 
     fireEvent.click(screen.getByRole('button', { name: 'К началу партии' }));
     fireEvent.click(screen.getByRole('button', { name: 'Следующий ход' }));
-    expect(useReviewStore.getState().ply).toBe(1);
+    expect(useReviewStore.getState().cursor.ply).toBe(1);
   });
 
-  it('кнопка «Начать разбор» переводит из сводки на первый ключевой момент, в подвале — «Следующий момент»', async () => {
+  it('«Начать разбор» открывает начальную позицию, «Дальше» — следующий ход; в карточке видно, чей он', async () => {
     await openDone();
     fireEvent.click(screen.getByTestId('review-start'));
     expect(screen.getByRole('tab', { name: 'По ходам' })).toHaveAttribute('aria-selected', 'true');
-    expect(useReviewStore.getState().ply).toBe(3);
-    expect(screen.getByTestId('review-next-error')).toHaveTextContent('Следующий момент');
-    fireEvent.click(screen.getByTestId('review-next-error'));
-    expect(useReviewStore.getState().ply).toBe(6);
+    expect(current()).toHaveTextContent('Начальная позиция');
+    const next = screen.getByTestId('review-next');
+    fireEvent.click(next);
+    expect(screen.getByTestId('review-who')).toHaveTextContent(/^Ваш ход$/);
+    fireEvent.click(next);
+    expect(screen.getByTestId('review-who')).toHaveTextContent(/^Тихий Филин$/);
+    // Ошибся только соперник: «К моей ошибке» нет, его зевок — один экран.
+    expect(screen.queryByTestId('review-own-error')).toBeNull();
+    for (let i = 0; i < 4; i++) fireEvent.click(next);
     expect(current()).toHaveTextContent('3…♘f6Зевок');
-    expect(screen.getByTestId('review-moves').querySelector('li.cur-row')).not.toBeNull();
+    fireEvent.click(next);
+    expect(useReviewStore.getState().cursor).toEqual({ ply: 7, step: 'played' });
+    expect(next).toHaveTextContent('К сводке');
+    fireEvent.click(next);
+    expect(screen.getByTestId('review-start')).toBeInTheDocument();
+  });
+
+  it('своя ошибка: четыре шага, на каждом не больше одной стрелки, «Назад» — на шаг', async () => {
+    await openDone('b');
+    fireEvent.click(screen.getByTestId('review-start'));
+    fireEvent.click(screen.getByRole('button', { name: 'К моей ошибке (1/1)' }));
+    const next = () => fireEvent.click(screen.getByTestId('review-next'));
+    const arrows = () => [screen.queryAllByTestId('best-arrow').length, screen.queryAllByTestId('reply-arrow').length];
+
+    expect(current()).toHaveTextContent('Ваш ход. Что бы вы сыграли?');
+    expect(screen.queryByTestId('review-own-error')).toBeNull();
+    expect(useBoardStore.getState().ply).toBe(5);
+    expect(arrows()).toEqual([0, 0]);
+    next();
+    expect(current()).toHaveTextContent('Вы сыграли ♘f6. Зевок');
+    expect(useBoardStore.getState().ply).toBe(6);
+    expect(screen.getByTestId('review-layer')).toHaveAttribute('data-square', 'f6');
+    expect(arrows()).toEqual([0, 0]);
+    next();
+    expect(current()).toHaveTextContent('Соперник ставит мат: ♕xf7#');
+    expect(arrows()).toEqual([0, 1]);
+    next();
+    expect(current()).toHaveTextContent('Лучше было ♕e7');
+    expect(useBoardStore.getState().ply).toBe(5);
+    expect(arrows()).toEqual([1, 0]);
+
+    fireEvent.click(screen.getByTestId('review-show-line'));
+    expect(useBoardStore.getState().lastMove).toEqual(['d8', 'e7']);
+    fireEvent.click(screen.getByRole('button', { name: 'К партии' }));
+    expect(useReviewStore.getState().cursor).toEqual({ ply: 6, step: 'better' });
+
+    key('ArrowLeft');
+    expect(useReviewStore.getState().cursor.step).toBe('punish');
+    next();
+    next();
+    expect(current()).toHaveTextContent('4.♕xf7#');
+    key('ArrowLeft');
+    expect(useReviewStore.getState().cursor).toEqual({ ply: 6, step: 'better' });
+  });
+
+  it('клик по списку ходов открывает сделанный ход', async () => {
+    await openDone('b');
+    fireEvent.click(screen.getByRole('tab', { name: 'По ходам' }));
+    fireEvent.click(screen.getByRole('button', { name: /♘f6/ }));
+    expect(useReviewStore.getState().cursor).toEqual({ ply: 6, step: 'played' });
+  });
+
+  it('«Найти лучший ход»: доска принимает ход, верный ответ открывает стрелку', async () => {
+    await openDone('b');
+    act(() => useReviewStore.getState().startReview());
+    act(() => useReviewStore.getState().toOwnError());
+    fireEvent.click(screen.getByTestId('retry-start'));
+    vi.useFakeTimers();
+    act(() => useBoardStore.getState().onSquare!('d8'));
+    act(() => useBoardStore.getState().onSquare!('e7'));
+    expect(useVariation.getState().base).toBeNull(); // это ответ на задание, а не вариант
+    expect(useBoardStore.getState().lastMove).toEqual(['d8', 'e7']); // ход стоит на доске, пока проверяем
+    await act(async () => vi.advanceTimersByTimeAsync(RETRY_SHOW_MS));
+    vi.useRealTimers();
+    expect(current()).toHaveTextContent('Верно!');
+    expect(useBoardStore.getState().ply).toBe(5);
+    expect(screen.getByTestId('best-arrow')).toHaveAttribute('data-to', 'e7');
+    fireEvent.click(screen.getByTestId('review-next'));
+    expect(current()).toHaveTextContent('Вы сыграли ♘f6');
+    expect(useReviewRetry.getState().ply).toBeNull();
+  });
+
+  it('ход на доске начинает «Ваш вариант»: стрелок нет, у хода значок, возврат — на тот же шаг', async () => {
+    setVariationEngineFactory(() => ({ evaluate: async () => ({ eval: { type: 'cp', value: 0 }, lines: [] }), dispose: vi.fn(), bestMove: vi.fn() }));
+    await openDone('b');
+    act(() => useReviewStore.getState().goTo({ ply: 6, step: 'better' }));
+    expect(screen.getByTestId('best-arrow')).toBeInTheDocument();
+    const press = (sq: string) => act(async () => useBoardStore.getState().onSquare!(sq));
+    await press('g7');
+    expect(useBoardStore.getState().input.targets).toEqual(['g6', 'g5']); // точки ходов — как в партии
+    await press('g6');
+    const card = screen.getByTestId('review-variation');
+    expect(card).toHaveTextContent('Ваш вариант3…g6');
+    expect(useBoardStore.getState()).toMatchObject({ ply: 6, lastMove: ['g7', 'g6'], live: true });
+    expect(screen.queryByTestId('review-current')).toBeNull();
+    expect(screen.queryByTestId('best-arrow')).toBeNull();
+    expect(screen.queryByTestId('review-own-error')).toBeNull();
+    expect(screen.queryByTestId('variation-wait')).toBeNull();
+    expect(screen.getByTestId('review-layer')).toHaveAttribute('data-square', 'g6');
+    await press('h5'); // теперь очередь белых
+    await press('f3');
+    expect(card).toHaveTextContent('4.♕f3');
+    key('ArrowLeft');
+    expect(useBoardStore.getState().ply).toBe(6);
+    expect(screen.getByLabelText('Номер хода')).toHaveTextContent('1 / 2');
+    fireEvent.click(screen.getByRole('button', { name: 'Вернуться к разбору' }));
+    expect(useReviewStore.getState().cursor).toEqual({ ply: 6, step: 'better' });
+    expect(useBoardStore.getState().ply).toBe(5);
+    expect(screen.getByTestId('best-arrow')).toBeInTheDocument();
+    setVariationEngineFactory(null);
+  });
+
+  it('превращение в варианте: меню, отказ снимает выбор', async () => {
+    setVariationEngineFactory(() => ({ evaluate: async () => ({ eval: { type: 'cp', value: 0 }, lines: [] }), dispose: vi.fn(), bestMove: vi.fn() }));
+    await openDone();
+    act(() => useReviewStore.getState().startReview());
+    act(() => ['a2a4', 'b7b5', 'a4b5', 'a7a6', 'b5a6', 'c8b7', 'a6b7', 'h7h6'].forEach((uci) => useReviewStore.getState().playVariation(uci)));
+    const press = (sq: string) => act(async () => useBoardStore.getState().onSquare!(sq));
+    await press('b7');
+    await press('a8');
+    expect(useBoardStore.getState().promotion).toMatchObject({ to: 'a8', color: 'w' });
+    await act(async () => useBoardStore.getState().answerPromotion(null));
+    expect(useBoardStore.getState().input.selected).toBeNull();
+    await press('b7');
+    await press('a8');
+    await act(async () => useBoardStore.getState().answerPromotion('n'));
+    expect(useVariation.getState().moves.at(-1)!.san).toBe('bxa8=N');
+    setVariationEngineFactory(null);
   });
 
   it('зевок: клетка цветом оценки, бейдж и стрелка лучшего хода; лучший ход — без стрелки', async () => {
@@ -121,7 +245,7 @@ describe('экран разбора', () => {
   it('точка на графике ведёт к ходу', async () => {
     await openDone();
     fireEvent.click(screen.getByRole('button', { name: '3… Nf6 — Зевок' }));
-    expect(useReviewStore.getState().ply).toBe(6);
+    expect(useReviewStore.getState().cursor.ply).toBe(6);
   });
 
   it('«Показать продолжение» проигрывает линию на доске без зацикливания и возвращает к партии', async () => {
@@ -139,7 +263,7 @@ describe('экран разбора', () => {
     await openDone();
     act(() => useReviewStore.getState().setShareOpen(true));
     key('ArrowLeft');
-    expect(useReviewStore.getState().ply).toBe(7);
+    expect(useReviewStore.getState().cursor.ply).toBe(7);
   });
 
   it('движок считает: прогресс, навигация работает, «Поделиться» неактивна', () => {
@@ -184,6 +308,6 @@ describe('вход в разбор из итога', () => {
     );
     expect(screen.getByText('Разбор уже готовится')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Разобрать партию' }));
-    expect(useReviewStore.getState()).toMatchObject({ open: true, ply: 7 });
+    expect(useReviewStore.getState()).toMatchObject({ open: true, cursor: { ply: 7, step: 'played' } });
   });
 });

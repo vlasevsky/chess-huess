@@ -1,6 +1,6 @@
 'use client';
 
-import { AVATAR_IDS, type Color, type EndReason, type GameResult } from '@chess/contract';
+import type { Color, EndReason, GameResult } from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
@@ -21,7 +21,7 @@ import { TimePicker } from '@/features/home/pickers';
 import { choosePromotion } from '@/features/game/promotion';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
 import { presetById, remaining } from './clock';
-import { DEFAULT_LOCAL_PLAYERS, rulesOf, turnOf, useLocalStore } from './localStore';
+import { DEFAULT_LOCAL_PLAYERS, LOCAL_AVATARS, rulesOf, turnOf, useLocalStore } from './localStore';
 import { localResignDetail, localResultText, sideName } from './texts';
 import { monsterByNo } from '@/features/album/albumStore';
 import { Avatar } from '@/components/profile/Avatar';
@@ -173,7 +173,7 @@ function SetupPanel() {
         />
       </div>
       <div className="chips" role="group" aria-label={`Аватар: ${label}`}>
-        {AVATAR_IDS.map((id) => (
+        {LOCAL_AVATARS.map((id) => (
           <button
             key={id}
             type="button"

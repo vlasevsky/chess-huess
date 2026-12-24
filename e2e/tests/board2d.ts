@@ -12,7 +12,7 @@ export const NO_WEBGL = {
   },
 };
 
-export const square = (page: Page, sq: string) => page.locator(`[data-square="${sq}"]`);
+export const square = (page: Page, sq: string) => page.locator(`.cb-sq[data-square="${sq}"]`);
 
 /** Ход кликами: фигура, затем клетка-цель. После хода фигура стоит на `to`. */
 export async function play(page: Page, uci: string) {
