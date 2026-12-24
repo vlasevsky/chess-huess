@@ -22,25 +22,25 @@ export interface SkinItem<T extends string = string> {
 
 export const BOARD_SKINS: readonly SkinItem<BoardSkinId>[] = [
   { id: 'cyan', name: 'Базовая', price: 0, previewImg: '/assets/skins/board-base.svg' },
-  { id: 'classic', name: 'Классическая', price: 150, previewImg: '/assets/skins/board-classic.png?v=3' },
-  { id: 'magic', name: 'Магическая', price: 300, previewImg: '/assets/skins/board-magic.png?v=3' },
-  { id: 'factory', name: 'Заводская', price: 500, previewImg: '/assets/skins/board-factory.png?v=3' },
+  { id: 'classic', name: 'Классическая', price: 50, previewImg: '/assets/skins/board-classic.png?v=3' },
+  { id: 'magic', name: 'Магическая', price: 100, previewImg: '/assets/skins/board-magic.png?v=3' },
+  { id: 'factory', name: 'Заводская', price: 200, previewImg: '/assets/skins/board-factory.png?v=3' },
   { id: 'stickers', name: 'Наклейки', price: 0, albumMonsters: 10, previewImg: '/assets/skins/board-stickers.png' },
 ];
 
 export const PIECE_SKINS: readonly SkinItem<PieceSkinId>[] = [
   { id: 'fluffy', name: 'Пушистики', price: 0, previewImg: '/assets/skins/pieces-base.svg' },
-  { id: 'workers', name: 'Работяги', price: 250, previewImg: '/assets/skins/pieces-workers.png?v=3' },
-  { id: 'aliens', name: 'Пришельцы', price: 500, previewImg: '/assets/skins/pieces-aliens.png' },
-  { id: 'dragons', name: 'Дракоши', price: 800, previewImg: '/assets/skins/pieces-dragons.png' },
+  { id: 'workers', name: 'Работяги', price: 100, previewImg: '/assets/skins/pieces-workers.png?v=3' },
+  { id: 'aliens', name: 'Пришельцы', price: 200, previewImg: '/assets/skins/pieces-aliens.png' },
+  { id: 'dragons', name: 'Дракоши', price: 300, previewImg: '/assets/skins/pieces-dragons.png' },
   { id: 'album', name: 'Монстры альбома', price: 0, albumMonsters: 20, previewImg: '/assets/skins/pieces-album.png' },
 ];
 
 export const BG_SKINS: readonly SkinItem<BgSkinId>[] = [
   { id: 'light', name: 'Светлый', price: 0, previewImg: '/assets/skins/bg-light.png?v=2' },
-  { id: 'lab', name: 'Лаборатория', price: 200, previewImg: '/assets/skins/bg-lab.png?v=2' },
-  { id: 'space', name: 'Космос', price: 450, previewImg: '/assets/skins/bg-space.png?v=2' },
-  { id: 'castle', name: 'Замок', price: 1000, previewImg: '/assets/skins/bg-castle.png?v=2' },
+  { id: 'lab', name: 'Лаборатория', price: 75, previewImg: '/assets/skins/bg-lab.png?v=2' },
+  { id: 'space', name: 'Космос', price: 150, previewImg: '/assets/skins/bg-space.png?v=2' },
+  { id: 'castle', name: 'Замок', price: 350, previewImg: '/assets/skins/bg-castle.png?v=2' },
   { id: 'album', name: 'Альбом', price: 0, albumMonsters: 15, previewImg: '/assets/skins/bg-album.png' },
 ];
 

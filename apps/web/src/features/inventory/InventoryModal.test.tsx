@@ -43,13 +43,26 @@ describe('Инвентарь с вкладками (CHE-205)', () => {
   it('покупка фона через «Вы уверены?» применяет его и возвращает на ту же вкладку', () => {
     render(<InventoryModal />);
     fireEvent.click(tab('ФОНЫ'));
-    fireEvent.click(screen.getByRole('button', { name: '200' }));
+    fireEvent.click(screen.getByRole('button', { name: '75' }));
     fireEvent.click(screen.getByRole('button', { name: '✓ ДА' }));
-    expect(useBrainStore.getState().balance).toBe(0);
+    expect(useBrainStore.getState().balance).toBe(125);
     expect(useInventoryStore.getState().background).toBe('lab');
     expect(tab('ФОНЫ').getAttribute('aria-selected')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'ВЫБРАТЬ' }));
     expect(useInventoryStore.getState().background).toBe('light');
+  });
+
+  it('цены скинов: в карточке и при списании (CHE-242)', () => {
+    const paid = [...BOARD_SKINS, ...PIECE_SKINS, ...BG_SKINS].filter((x) => x.price > 0);
+    expect(Object.fromEntries(paid.map((x) => [x.id, x.price]))).toEqual({
+      classic: 50, magic: 100, factory: 200, workers: 100, aliens: 200, dragons: 300, lab: 75, space: 150, castle: 350,
+    });
+    const total = paid.reduce((sum, x) => sum + x.price, 0);
+    expect(total).toBe(1525);
+    useBrainStore.setState({ balance: total });
+    for (const [category, list] of [['board', BOARD_SKINS], ['pieces', PIECE_SKINS], ['background', BG_SKINS]] as const)
+      for (const x of list) if (x.price > 0) expect(useInventoryStore.getState().buyAndEquip(category, x.id)).toBe('ok');
+    expect(useBrainStore.getState().balance).toBe(0);
   });
 
   it('награды альбома закрыты замком, не покупаются, а выданные надеваются и сохраняются (CHE-207)', () => {

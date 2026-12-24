@@ -10,11 +10,11 @@ test('бонус дня: закрытие начисляет один раз, п
   await page.goto('/');
   await page.getByTestId('hud-daily-btn').click();
   await page.keyboard.press('Escape');
-  await expect(balance(page)).toHaveText('105');
+  await expect(balance(page)).toHaveText('55');
   await page.reload();
   await page.getByTestId('hud-daily-btn').click();
   await page.getByTestId('daily-bonus-modal').getByRole('button', { name: 'ЗАКРЫТЬ', exact: true }).click();
-  await expect(balance(page)).toHaveText('105');
+  await expect(balance(page)).toHaveText('55');
 });
 
 test('бонус дня: вторая открытая вкладка не выдаёт награду ещё раз', async ({ page, context }) => {
@@ -24,16 +24,18 @@ test('бонус дня: вторая открытая вкладка не вы�
   await second.getByTestId('hud-daily-btn').click();
   await page.getByTestId('hud-daily-btn').click();
   await page.keyboard.press('Escape');
-  await expect(balance(second)).toHaveText('105');
+  await expect(balance(second)).toHaveText('55');
   await second.keyboard.press('Escape');
   await expect(second.getByTestId('daily-bonus-modal')).toHaveCount(0);
-  await expect(balance(second)).toHaveText('105');
+  await expect(balance(second)).toHaveText('55');
 });
 
 test('бонус дня: 7-й день даёт 40 мозгов и монстра в альбом', async ({ page }) => {
   await page.addInitScript(() => {
     if (!localStorage.getItem('chess.dailyBonus'))
       localStorage.setItem('chess.dailyBonus', JSON.stringify({ state: { streakDay: 7, lastClaimDate: null }, version: 1 }));
+    if (!localStorage.getItem('chess.brains.v1'))
+      localStorage.setItem('chess.brains.v1', JSON.stringify({ state: { balance: 100 }, version: 0 }));
   });
   await page.goto('/');
   await page.getByTestId('hud-daily-btn').click();
@@ -82,7 +84,7 @@ test('инвентарь: влезает в 1280×720, покупка через
   }
   await page.getByTestId('inv-board-classic').getByRole('button').click();
   await page.getByTestId('inventory-buy-confirm').getByRole('button', { name: 'ДА' }).click();
-  await expect(balance(page)).toHaveText('50');
+  await expect(balance(page)).toHaveText('150');
   await expect(page.locator('html')).toHaveAttribute('data-board-skin', 'classic');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-board-skin', 'classic');
@@ -190,6 +192,10 @@ test('награды альбома: пропущенные ступени до�
 for (const [width, height] of [[1280, 720], [390, 844]] as const) {
   test(`магазин: влезает в ${width}×${height}, случайный монстр покупается за 100 и остаётся в альбоме`, async ({ page }) => {
     await page.setViewportSize({ width, height });
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('chess.brains.v1'))
+        localStorage.setItem('chess.brains.v1', JSON.stringify({ state: { balance: 100 }, version: 0 }));
+    });
     await page.goto('/');
     await page.getByTestId('brain-counter').click();
     const shop = page.getByRole('dialog', { name: 'Магазин мозгов' });

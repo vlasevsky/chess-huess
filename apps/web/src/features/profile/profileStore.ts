@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useAlbumStore } from '@/features/album/albumStore';
+// Раньше записи профиля: по ней стартовый баланс отличает прежнего игрока от нового (CHE-242).
+import '@/features/shop/brainStore';
 import { cleanName, DEFAULT_AVATAR, isAvatar, nameError, randomGuestName, type GuestProfile } from './profile';
 
 interface ProfileState extends GuestProfile {

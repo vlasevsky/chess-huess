@@ -22,7 +22,7 @@ export interface Quest {
 /** Ежедневные задачи на главной (CHE-213). Не путать с «Задачей дня» (`dailyTasks`) — шахматной головоломкой. */
 export const QUESTS: readonly Quest[] = [
   { id: 'win', title: 'Выиграть 1\u00a0игру', hint: 'С любым соперником', reward: 5, image: '/assets/theme/quests/win.webp', action: 'Играть' },
-  { id: 'friend', title: 'Сыграть 1\u00a0игру с\u00a0другом', hint: 'По ссылке, до конца', reward: 20, image: '/assets/theme/quests/friend.webp', action: 'Пригласить' },
+  { id: 'friend', title: 'Сыграть 1\u00a0игру с\u00a0другом', hint: 'По ссылке, до конца', reward: 5, image: '/assets/theme/quests/friend.webp', action: 'Пригласить' },
 ];
 
 export const QUESTS_KEY = 'chess.dailyQuests';

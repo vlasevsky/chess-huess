@@ -29,10 +29,10 @@ describe('учёт партий', () => {
     expect(balance()).toBe(100);
     expect(quests().claim('win', NOON)).toBe(5);
     expect(quests().claim('win', NOON)).toBe(0);
-    expect(quests().claim('friend', NOON)).toBe(20);
+    expect(quests().claim('friend', NOON)).toBe(5);
     quests().recordGame({ won: true, friend: true }, NOON);
     expect(quests().claim('win', NOON)).toBe(0);
-    expect(balance()).toBe(125);
+    expect(balance()).toBe(110);
   });
 
   it('невыполненную задачу забрать нельзя; поражение от друга — только «с другом»', () => {
@@ -54,8 +54,8 @@ describe('учёт партий', () => {
     quests().claim('win', NOON);
     quests().rollover(NEXT);
     quests().rollover(NEXT);
-    expect(quests()).toMatchObject({ date: localDateKey(NEXT), done: [], claimed: [], carried: 20 });
-    expect(balance()).toBe(125);
+    expect(quests()).toMatchObject({ date: localDateKey(NEXT), done: [], claimed: [], carried: 5 });
+    expect(balance()).toBe(110);
   });
 
   it('смену дня уже обработала другая вкладка — второй раз не начисляет', () => {
@@ -92,6 +92,7 @@ describe('блок на главной', () => {
     fireEvent.click(card('win').getByRole('button', { name: 'Играть' }));
     fireEvent.click(card('friend').getByRole('button', { name: 'Пригласить' }));
     expect(onAction.mock.calls).toEqual([['win'], ['friend']]);
+    for (const id of ['win', 'friend']) expect(card(id).getByText('+5')).toBeInTheDocument();
     expect(card('win').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
   });
 
