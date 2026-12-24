@@ -1,6 +1,6 @@
 'use client';
 
-import type { AiLevel, Color, PlayerInfo } from '@chess/contract';
+import type { AiLevel, Color, PlayerInfo, ReactionId } from '@chess/contract';
 import { MOVE_BADGE, type Material } from '@chess/chess-core';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useSkinnedTheme } from '@/components/board/theme';
@@ -34,6 +34,8 @@ export function PlayerPlate({
   thinking = false,
   testId,
   pos,
+  emote,
+  bubble,
   children,
 }: {
   /** Аватарка, 'ai' — портрет уровня ИИ, null — пустое гнездо. */
@@ -51,11 +53,15 @@ export function PlayerPlate({
   thinking?: boolean;
   testId?: string;
   pos: 'top' | 'bottom';
+  /** Онлайн: эмоция игрока сейчас видна, плашка подсвечена её цветом (CHE-254). */
+  emote?: ReactionId;
+  /** Облачко эмоции: справа, у края плашки. */
+  bubble?: ReactNode;
   /** Дополнительная строка (присутствие текстом). */
   children?: ReactNode;
 }) {
   return (
-    <div className={`plate ${pos}${active ? ' active' : ''}`} data-testid={testId} data-color={color}>
+    <div className={`plate ${pos}${active ? ' active' : ''}`} data-testid={testId} data-color={color} data-emote={emote}>
       {avatar === 'ai' ? (
         <AiAvatar level={aiLevel ?? 3} size={46} className="ava" />
       ) : (
@@ -88,6 +94,7 @@ export function PlayerPlate({
           )}
         </div>
       </div>
+      {bubble}
     </div>
   );
 }

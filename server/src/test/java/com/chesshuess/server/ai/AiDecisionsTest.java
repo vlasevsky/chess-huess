@@ -29,9 +29,9 @@ class AiDecisionsTest {
 
     @Test
     void thinkingTimeDependsOnTheMove() {
-        Thought normal = new Thought("e2e4", 0, 1, false);
-        Thought hard = new Thought("e2e4", 0, 3, false);
-        Thought obvious = new Thought("e2e4", 0, 1, true);
+        Thought normal = new Thought("e2e4", 0, 1, 0, false);
+        Thought hard = new Thought("e2e4", 0, 3, 0, false);
+        Thought obvious = new Thought("e2e4", 0, 1, 0, true);
         assertBetween(times(0, 300_000, normal, 1), 2, 8);
         assertBetween(times(3, 290_000, normal, 1), 0.5, 2);
         assertBetween(times(3, 290_000, obvious, 1), 0.3, 1);

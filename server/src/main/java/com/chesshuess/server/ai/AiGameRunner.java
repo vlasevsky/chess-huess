@@ -182,6 +182,7 @@ public class AiGameRunner {
         private Instant actAt;
         private Instant engineDownSince;
         private Double lastEval;
+        private double lastLoss;
         private int badMoves;
         private boolean resigning;
 
@@ -192,7 +193,7 @@ public class AiGameRunner {
         private int reactions;
         private String reaction;
         private Instant reactAt;
-        private boolean saidGoodGame;
+        private boolean greeted;
         private Instant rematchAnswerAt;
 
         Seat(AiGame g, AiPlayer me) {
@@ -222,11 +223,8 @@ public class AiGameRunner {
                 return;
             }
             stayOnline(now);
-            if (reaction != null && !now.isBefore(reactAt)) {
-                events.publish(gameId, new GameEventDto.Reaction(color, reaction));
-                reaction = null;
-            }
             if (g.isActive()) {
+                showEmotion(g, now);
                 if (!answerDraw(g, now) && g.isMyTurn()) {
                     play(g, now);
                 }
@@ -288,7 +286,7 @@ public class AiGameRunner {
                 engineDownSince = null;
                 actAt = thinkingSince.plus(ThinkingTime.pick(g, g.clockLeft(now), t, bookMoves, me.tempo(),
                         props.thinking(), random));
-                noticeStrongMove(t, now);
+                noticeTurn(t, now);
                 resigning = wantsToResign(g, t);
             }
             if (now.isBefore(actAt)) {
@@ -374,13 +372,30 @@ public class AiGameRunner {
             return true;
         }
 
-        // ── реакции и реванш ──
+        // ── эмоции и реванш ──
 
-        private void noticeStrongMove(Thought t, Instant now) {
-            if (lastEval != null && lastEval - t.eval() >= props.reactions().strongMove()) {
-                react("nice", now);
+        /** Партия началась — «Удачи!»; пришло время задуманной эмоции — отправляем. */
+        private void showEmotion(AiGame g, Instant now) {
+            if (!greeted) {
+                greeted = true;
+                if (g.ply() <= 1) { // после рестарта посреди партии не здороваемся
+                    react("gl", now);
+                }
+            }
+            if (reaction != null && !now.isBefore(reactAt)) {
+                events.publish(gameId, new GameEventDto.Reaction(color, reaction));
+                reaction = null;
+            }
+        }
+
+        /** Позиция резко ухудшилась: виноват мой прошлый ход — «Упс!», иначе силён ответ соперника — «Вау!». */
+        private void noticeTurn(Thought t, Instant now) {
+            double drop = lastEval == null ? 0 : lastEval - t.eval();
+            if (drop >= props.reactions().strongMove()) {
+                react(lastLoss * 2 >= drop ? "oops" : "wow", now);
             }
             lastEval = t.eval();
+            lastLoss = t.loss();
         }
 
         private void react(String code, Instant now) {
@@ -396,10 +411,6 @@ public class AiGameRunner {
                 disconnect(); // ушёл в новую партию
                 awayUntil = Instant.MAX;
                 return;
-            }
-            if (!saidGoodGame) {
-                saidGoodGame = true;
-                react("gg", now);
             }
             if (!g.offeredByOpponent(g.rematchOfferBy())) {
                 rematchAnswerAt = null;

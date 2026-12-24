@@ -57,7 +57,7 @@ public class MaterialEngine implements ChessEngine {
                 && position.moves().getLast().substring(2, 4).equals(legal.get(bestAt).toString().substring(2, 4))
                 && best - second >= 1.5;
         return new Thought(legal.get(chosen).toString(), best, 1 + 2 * Math.min(1, (close - 1) / 10.0),
-                legal.size() == 1 || recapture);
+                best - scores[chosen], legal.size() == 1 || recapture);
     }
 
     @Override
