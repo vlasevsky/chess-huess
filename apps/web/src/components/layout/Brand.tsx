@@ -5,7 +5,7 @@ import { BRAND_MARK, SITE_NAME } from '@/features/about/brand';
 export function Brand() {
   return (
     <Link className="brand" href="/">
-      <img src={BRAND_MARK} alt="" width={26} height={26} />
+      <img src={BRAND_MARK} alt="" width={46} height={46} />
       {SITE_NAME}
     </Link>
   );

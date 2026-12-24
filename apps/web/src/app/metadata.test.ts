@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/font/google', () => ({ Rubik: () => ({ variable: '' }), Nunito: () => ({ variable: '' }) }));
 
+import nextConfig from '../../next.config';
 import { metadata as aboutMeta } from './about/page';
 import { metadata as aiMeta } from './ai/page';
 import { metadata as rootMeta } from './layout';
@@ -27,6 +28,11 @@ describe('Метаданные и иконки (CHE-114, CHE-241)', () => {
     expect(aiMeta.title).toBe('Play vs AI');
     expect(localMeta.title).toBe('Pass & Play');
     expect(playMeta.title).toBe('Play with a Friend');
+  });
+
+  it('мета-теги отдаются в <head> любому роботу, а не только из списка Next', () => {
+    for (const agent of ['TelegramBot (like TwitterBot)', 'WhatsApp/2.24', 'Mozilla/5.0 Chrome/140', 'curl/8'])
+      expect(nextConfig.htmlLimitedBots?.test(agent), agent).toBe(true);
   });
 
   it('превью главной: заголовок, описание, картинка 1200×630', () => {

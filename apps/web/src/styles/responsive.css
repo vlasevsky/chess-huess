@@ -13,6 +13,8 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
 }
+/* Знак в шапке: на телефоне в полтора раза больше прежних 26px, на десктопе — в 1.8 (globals.css). */
+@media (max-width: 860px), (max-height: 500px) { :root { --mark: 40px; } }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* Большой монитор: панель не теряется рядом с доской 1000px+. */
@@ -29,7 +31,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   /* Счётчик мозгов и кнопки мета-игр — в потоке, а в партии счётчик встаёт в шапку рядом со знаком. */
   .left-hud { position: static; z-index: 6; }
   .left-hud.has-plates { position: absolute; }
-  .app:has(> .has-plates) .brand { width: 26px; overflow: hidden; font-size: 0; gap: 0; }
+  .app:has(> .has-plates) .brand { width: var(--mark); overflow: hidden; font-size: 0; gap: 0; }
+  .app:has(> .has-plates) .brand img { margin-block: 0; }
   .has-plates .brain-pill { gap: 5px; padding: 2px 3px 2px 8px; border-width: 2px; font-size: 15px; box-shadow: 0 2px 0 rgba(35, 43, 61, 0.16); }
   .has-plates .brain-pill img { width: 24px; height: 24px; }
 
@@ -83,7 +86,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     padding: calc(var(--safe-t) + var(--head-h) + 8px) calc(var(--safe-r) + var(--pad)) var(--pad) calc(var(--safe-l) + var(--pad));
   }
   .left-hud { align-self: center; }
-  .left-hud.has-plates { top: calc(var(--safe-t) + 8px); left: calc(var(--safe-l) + var(--pad) + 36px); height: 38px; }
+  .left-hud.has-plates { top: calc(var(--safe-t) + 8px); left: calc(var(--safe-l) + var(--pad) + var(--mark) + 10px); height: 38px; }
 
   /* Шапка панели — шапка страницы. */
   .panel { position: static; flex: 1 0 auto; }
@@ -155,7 +158,9 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 @media (max-width: 340px) {
   .panel-head .brand { font-size: 0; }
-  .left-hud.has-plates { left: calc(var(--safe-l) + var(--pad) + 30px); }
+  .left-hud.has-plates { left: calc(var(--safe-l) + var(--pad) + var(--mark) + 4px); }
+  .has-plates .brain-plus { display: none; }
+  .has-plates .brain-pill { padding-right: 8px; }
 }
 
 /* ════════ «Боком» ════════ */
@@ -180,7 +185,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .plate-row.top { grid-column: 2; grid-row: 2; padding: 0; }
   .panel { grid-column: 2; grid-row: 3; }
   .plate-row.bottom { grid-column: 2; grid-row: 4; flex-wrap: wrap; }
-  .left-hud.has-plates { position: static; grid-row: 3; place-self: start; margin: 5px 0 0 44px; }
+  .left-hud.has-plates { position: static; grid-row: 3; place-self: start; margin: 5px 0 0 calc(var(--mark) + 18px); }
   .plate { padding: 3px 8px 3px 5px; gap: 8px; }
   .plate-row.bottom .plate { flex-basis: 0; }
   .react-bar-bottom { flex: 1 0 100%; width: auto; }
@@ -224,12 +229,14 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (max-width: 740px) and (max-height: 500px) and (min-aspect-ratio: 5/4) {
   .head-actions { gap: 4px; }
   .panel-head { gap: 6px; padding-inline: 8px; }
-  .panel-head .brand { width: 26px; overflow: hidden; font-size: 0; gap: 0; }
+  .panel-head .brand { width: var(--mark); overflow: hidden; font-size: 0; gap: 0; }
+  .panel-head .brand img { margin-block: 0; }
+  .app:has(> .has-plates) { --mark: 32px; } /* рядом ещё счётчик мозгов и четыре кнопки */
   .brain-plus { display: none; }
   .brain-pill { padding: 2px 10px 2px 6px; }
   .has-plates .brain-pill { padding: 2px 8px 2px 5px; }
   .left-hud { gap: 4px; }
-  .left-hud.has-plates { margin-left: 38px; }
+  .left-hud.has-plates { margin-left: calc(var(--mark) + 10px); }
   .actions { gap: 4px; }
   .actions:has(> :nth-child(4)) { grid-template-columns: repeat(3, minmax(max-content, 1fr)) 36px; gap: 4px; }
   .actions:has(> :nth-child(4)) .btn { padding-inline: 3px; font-size: 13px; }
@@ -427,7 +434,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   :is(.link-btn, .quiet-link, .back, .brand, .panel-notes a, .legal a, .brain-pill) { position: relative; }
   :is(.link-btn, .quiet-link, .back, .brand, .panel-notes a, .legal a, .brain-pill)::after { content: ''; position: absolute; inset: -10px -4px; }
   .surrender-hit::after { content: ''; position: absolute; inset: -5px -2px; }
-  /* В партии знак сжат до 26px и обрезан: запас даёт сама ссылка. */
+  /* В партии знак без названия и обрезан: запас даёт сама ссылка. */
   .app:has(> .has-plates) .brand { height: 40px; }
 }
 @media (max-width: 340px) { .modal-foot .row > .btn.primary { font-size: 16px; } .panel-foot .rv-foot-primary .btn.primary { font-size: 13px; letter-spacing: 0; } }

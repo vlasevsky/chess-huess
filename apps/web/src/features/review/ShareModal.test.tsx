@@ -102,7 +102,7 @@ describe('карточка итогов', () => {
     expect(screen.queryByRole('button', { name: 'Скопировать' })).toBeNull();
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Поделиться' })));
     expect(share.mock.calls[0]![0].files[0]).toMatchObject({ name: 'chessberry-2026-12-18.png', type: 'image/png' });
-    expect(share.mock.calls[0]![0].text).toBe('I just beat Чародей in 4 moves on ChessBerry 🍓♟ Think you can beat me? chessberry.com');
+    expect(share.mock.calls[0]![0].text).toBe('I just beat Чародей in 4 moves on ChessBerry 🍓♟ Think you can beat me? chessberry.app');
     share.mockRejectedValueOnce(new DOMException('', 'AbortError'));
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Поделиться' })));
     expect(screen.queryByRole('alert')).toBeNull();

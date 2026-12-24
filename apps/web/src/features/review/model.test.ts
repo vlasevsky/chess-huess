@@ -151,8 +151,8 @@ describe('главный ход стороны на карточке', () => {
 describe('текст к карточке (CHE-241)', () => {
   const game = (result: '1-0' | '0-1' | '1/2-1/2') => ({ ...scholarGame(), result });
   it('победа, ничья; после поражения и без своей стороны — нет', () => {
-    expect(shareText(game('1-0'), 'w', 'Boris')).toBe('I just beat Boris in 4 moves on ChessBerry 🍓♟ Think you can beat me? chessberry.com');
-    expect(shareText(game('1/2-1/2'), 'b', 'Boris')).toBe('Hard-fought draw on ChessBerry 🍓♟ Rematch? chessberry.com');
+    expect(shareText(game('1-0'), 'w', 'Boris')).toBe('I just beat Boris in 4 moves on ChessBerry 🍓♟ Think you can beat me? chessberry.app');
+    expect(shareText(game('1/2-1/2'), 'b', 'Boris')).toBe('Hard-fought draw on ChessBerry 🍓♟ Rematch? chessberry.app');
     expect(shareText(game('1-0'), 'b', 'Boris')).toBeNull();
     expect(shareText(game('1-0'), null, 'Boris')).toBeNull();
   });

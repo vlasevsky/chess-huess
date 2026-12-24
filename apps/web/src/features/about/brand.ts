@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 export const SITE_NAME = 'ChessBerry';
 export const SITE_SLOGAN = 'Шахматы с другом по ссылке и против ИИ — прямо в браузере, без регистрации.';
 /** Адрес в тексте к карточке итогов. */
-export const SITE_DOMAIN = 'chessberry.com';
+export const SITE_DOMAIN = 'chessberry.app';
 /** Контакт для вопросов о данных и условиях (/privacy, /terms). Выбран Борисом для публикации. */
 export const CONTACT_EMAIL = 'vlasevskyboris@gmail.com';
 
