@@ -113,6 +113,7 @@ MOVE_BADGE[m.classification];               // { mark: '??', label: 'Зевок'
 
 - `classifyMove(before, after, color)` без `ctx` даёт максимум `excellent`.
 - `analyzeGame` по умолчанию запрашивает `multiPv: 2` (`DEFAULT_MULTI_PV`).
+- `classifyPlayed(move, before, after, { prev, isBook, prevOpponentLoss })` собирает `ctx` из двух ответов `evaluate`: им пользуются `analyzeGame` и свой вариант в разборе (CHE-255).
 - Таблица `MOVE_BADGE` покрывает все 11 классов (финальные иконки и токены `--color-class-*` — в `CHE-97`).
 
 ### «Блестящий» (`!!`)

@@ -277,8 +277,8 @@
   }
   .phone-moves .plate-row { display: none; }
   .phone-moves .board-box { margin-top: var(--eval); }
-  .phone-moves .cb-grid { touch-action: pan-y; } /* ходить здесь нельзя, доска не держит прокрутку */
-  .phone-moves .cb.interactive .cb-grid { touch-action: none; } /* «Найти лучший ход» */
+  .phone-moves .cb-grid { touch-action: pan-y; } /* за пустую клетку страница листается к графику и ходам… */
+  .phone-moves .cb.interactive .cb-sq.has-piece { touch-action: none; } /* …а за фигуру — ход (CHE-255) */
   .phone-moves .rv-sq-badge .rmark { top: 0; right: 0; }
   .phone .rv-evalbar { inset: calc(-1 * var(--eval)) 0 auto; flex-direction: row; justify-content: flex-start; width: auto; height: var(--eval); border: 0; border-radius: 0; box-shadow: none; }
   .phone .rv-evalbar.flipped { flex-direction: row-reverse; } /* моя сторона всегда слева */
@@ -305,6 +305,13 @@
   .ph-card-eval:last-child { grid-row: 1 / span 2; }
   .ph-card-btn { grid-column: 3; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-3); color: var(--accent-text); }
   .ph-card-btn:active { background: #d4f3fa; }
+  /* «Ваш вариант» (CHE-255): заголовок и оценка, под ними ходы одной строкой вбок. */
+  .ph-card.rv-var { grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: stretch; gap: 0; padding: 0; touch-action: auto; }
+  .ph-card .rv-var-head { padding: 0 calc(var(--safe-r) + 12px) 0 calc(var(--safe-l) + 12px); }
+  .ph-card .rv-var-note { font-size: 14px; }
+  .ph-card .rv-var-moves { flex-wrap: nowrap; padding: 0 calc(var(--safe-r) + 12px) 0 calc(var(--safe-l) + 12px); overflow: auto hidden; touch-action: pan-x; scrollbar-width: none; }
+  .ph-card .rv-var-mv { min-width: 44px; min-height: 44px; font-size: 16px; }
+  .ph-card .rv-var-mv :is(.rmark, .rv-var-wait) { width: 20px; height: 20px; }
   .ph-card .rv-preview-seq { font-size: 15px; }
   .ph-card .rv-preview-seq b { color: var(--fg-faint); }
   .ph-card .rv-preview-seq b.on { color: var(--accent-text); }
@@ -315,9 +322,9 @@
   .phone-moves .fr-notices { order: 1; }
   .ph-review-bar { --btn-primary-h: 44px; --btn-primary-size: 16px; display: flex; gap: 8px; }
   .ph-review-bar .btn { flex: 1 1 0; min-width: 0; padding-inline: 6px; white-space: nowrap; }
-  .ph-review-bar .btn:first-child { flex: 0 0 48px; }
+  .ph-review-bar .btn.ph-nav { flex: 0 0 48px; }
   .ph-review-bar .btn.primary { min-width: 104px; }
-  .ph-review-bar .btn:nth-child(2):not(:last-child) { flex: 0 1 auto; padding-inline: 10px; font-size: 15px; }
+  .ph-review-bar .btn:nth-child(2):not(:last-child, .ph-nav) { flex: 0 1 auto; padding-inline: 10px; font-size: 15px; }
   .ph-review-bar .btn small { font-size: 14px; font-weight: 600; opacity: 0.85; }
 
   /* ── Главная и настройка партии: без доски, главная кнопка закреплена ── */

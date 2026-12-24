@@ -10,6 +10,7 @@ import { boardPly } from './cursor';
 import { analysisAt, buildReviewGame, canReview, navKey, type ReviewGame } from './model';
 import { useReviewRetry } from './retry';
 import { useReviewStore } from './reviewStore';
+import { rulesAt, useVariation, variationBase } from './variation';
 
 /**
  * Экран партии отдаёт законченную партию: разбор стартует сразу в фоне (docs/design/review.md,
@@ -65,8 +66,8 @@ export function useReviewOpen(): boolean {
 }
 
 /**
- * Пока открыт разбор, доска показывает позицию выбранного хода и шага, линию движка или ход
- * из «Найти лучший ход» (без анимации — листание мгновенное). Если экран партии перезагрузил
+ * Пока открыт разбор, доска показывает позицию выбранного хода и шага, линию движка, ход
+ * из «Найти лучший ход» или свой вариант. Листание мгновенное, ход варианта вперёд — с анимацией, как в партии. Если экран партии перезагрузил
  * позицию (сверка с сервером), вернём выбранную.
  */
 export function useReviewScene() {
@@ -75,6 +76,8 @@ export function useReviewScene() {
   const game = useReviewStore((s) => s.game);
   const line = useReviewStore((s) => s.previewLine);
   const tried = useReviewRetry((s) => s.tried);
+  const moves = useVariation((s) => s.moves);
+  const step = useVariation((s) => s.step);
   const sceneGen = useBoardStore((s) => s.generation);
   /** Что мы поставили на доску и под каким номером: своя же загрузка не должна звать следующую (React #185). */
   const loaded = useRef<{ key: string; gen: number } | null>(null);
@@ -86,24 +89,29 @@ export function useReviewScene() {
     }
     const base = game.plies.slice(0, line ? line.basePly : ply);
     const extra = line ? line.moves.slice(0, line.step) : tried ? [tried] : [];
-    const moves = [...base, ...extra].map((m) => [m.uci, m.san] as const);
-    const key = `${game.key}:${moves.map(([uci]) => uci).join(' ')}`;
+    const shown = [...base, ...extra, ...moves.slice(0, step)].map((m) => [m.uci, m.san] as const);
+    const keyOf = (list: typeof shown) => `${game.key}:${list.map(([uci]) => uci).join(' ')}`;
+    const key = keyOf(shown);
     const scene = useBoardStore.getState();
-    if (loaded.current?.key === key && loaded.current.gen === scene.generation) return;
+    const current = loaded.current?.gen === scene.generation ? loaded.current.key : null;
+    if (current === key) return;
     // Разбор открыли на той позиции, что уже стоит на доске.
-    const same = !loaded.current && scene.ply === moves.length && scene.lastSan === (moves.at(-1)?.[1] ?? null);
-    if (!same) scene.loadMoves(moves);
+    const same = !loaded.current && scene.ply === shown.length && scene.lastSan === (shown.at(-1)?.[1] ?? null);
+    if (step > 0 && current === keyOf(shown.slice(0, -1))) scene.playMove(shown.at(-1)!);
+    else if (!same) scene.loadMoves(shown);
     loaded.current = { key, gen: useBoardStore.getState().generation };
-  }, [open, ply, game, line, tried, sceneGen]);
+  }, [open, ply, game, line, tried, moves, step, sceneGen]);
 }
 
 /** Позиция для плашек (взятые фигуры, перевес): на разборе — та, что на доске разбора. */
 export function useReviewFen(fallback: FEN): FEN {
-  return useReviewStore((s) => {
+  const variation = useVariation((s) => (s.base ? (s.moves[s.step - 1]?.fenAfter ?? s.base.fen) : null));
+  const review = useReviewStore((s) => {
     if (!s.open || !s.game) return fallback;
     const ply = boardPly(s.cursor);
     return ply === 0 ? s.game.initialFen : (s.game.plies[ply - 1]?.fenAfter ?? fallback);
   });
+  return variation ?? review;
 }
 
 /** «Найти лучший ход» (CHE-135): пока ответа нет, доска принимает ход игрока. */
@@ -132,6 +140,40 @@ export function useReviewRetryInput() {
       board.setInput(EMPTY_INPUT);
     };
   }, [ply]);
+}
+
+/**
+ * Свой вариант (CHE-255): на любом месте разбора ход на доске делает та сторона, чья очередь.
+ * Пока открыто задание «Найти лучший ход», доска принимает ответ на него, а не вариант.
+ */
+export function useVariationInput() {
+  const enabled = useReviewRetry((s) => s.ply === null || s.revealed);
+  const open = useReviewStore((s) => s.open);
+  useEffect(() => {
+    if (!open || !enabled) return;
+    const board = useBoardStore.getState();
+    board.setOnSquare((sq) => {
+      const v = useVariation.getState();
+      const from = v.base ?? variationBase(useReviewStore.getState());
+      if (!from) return;
+      const rules = rulesAt(from, v.moves.slice(0, v.step));
+      const color = rules.turn();
+      const res = clickSquare(rules, color, useBoardStore.getState().input, sq);
+      board.setInput(res.input);
+      if (res.kind === 'select') v.warm(rules.fen());
+      else if (res.kind === 'move') useReviewStore.getState().playVariation(res.uci);
+      else if (res.kind === 'promote')
+        // Уход с позиции закрывает меню сам: ответ придёт пустым.
+        void board.askPromotion({ from: res.from, to: res.to, color }).then((piece) => {
+          if (piece) useReviewStore.getState().playVariation(`${res.from}${res.to}${piece}`);
+          else board.setInput(EMPTY_INPUT);
+        });
+    });
+    return () => {
+      board.setOnSquare(null);
+      board.setInput(EMPTY_INPUT);
+    };
+  }, [open, enabled]);
 }
 
 /** ← → Home End листают ходы, пока открыт разбор и нет модалки или меню поверх. */

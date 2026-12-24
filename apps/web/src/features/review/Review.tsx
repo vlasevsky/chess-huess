@@ -14,10 +14,12 @@ import { reviewHeadline, shareText } from './model';
 import { EvalBar } from './EvalBar';
 import { BestArrow, RateMark, type ReviewPlayer } from './parts';
 import { PhoneMoves, PhoneSummary } from './PhoneReview';
-import { useReviewKeys, useReviewRetryInput } from './hooks';
+import { useReviewKeys, useReviewRetryInput, useVariationInput } from './hooks';
 import { useMoveCard, useReviewNav, useReviewStep } from './moveCard';
 import { useReviewStore } from './reviewStore';
 import { ShareModal } from './ShareModal';
+import { useVariation } from './variation';
+import { useVariationOn, VariationBoardMark, VariationCard } from './VariationCard';
 import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
 
@@ -37,7 +39,16 @@ export function ReviewBoardLayer() {
   const previewLine = useReviewStore((s) => s.previewLine);
   const orientation = useBoardStore((s) => s.orientation);
   const { p, v, punishment, ply, moveShown, showReply, showBest } = useReviewStep();
+  const variation = useVariationOn();
   if (!open) return null;
+  if (variation) {
+    return (
+      <>
+        <EvalBar />
+        <VariationBoardMark />
+      </>
+    );
+  }
   if (!p || !v || previewLine) return <EvalBar />;
   const to = squareToView(p.to, orientation);
   const rate = v.badge.rate;
@@ -134,15 +145,21 @@ function CurrentMove({ players, openingStep }: { players: Record<Color, ReviewPl
   );
 }
 
-/** Кнопки `|<` `<` `>` `>|`; на краях партии крайние неактивны. */
+/** Кнопки `|<` `<` `>` `>|`; на краях партии крайние неактивны. В своём варианте листают его ходы. */
 function NavRow() {
-  const { ply, step } = useReviewStore((s) => s.cursor);
+  const cursor = useReviewStore((s) => s.cursor);
   const { atEnd } = useReviewNav();
-  const total = useReviewStore((s) => s.game?.plies.length ?? 0);
+  const plies = useReviewStore((s) => s.game?.plies.length ?? 0);
+  const variation = useVariation();
+  const inVariation = variation.base !== null;
+  const ply = inVariation ? variation.step : cursor.ply;
+  const total = inVariation ? variation.moves.length : plies;
+  const last = ply >= total && (inVariation || cursor.step === 'played');
+  const what = inVariation ? 'варианта' : 'партии';
   const go = useReviewStore.getState().go;
   return (
-    <div className="rv-nav" role="group" aria-label="Навигация по ходам">
-      <button type="button" className="btn" aria-label="К началу партии" title="К началу (Home)" disabled={ply === 0} onClick={() => go('first')}>
+    <div className="rv-nav" role="group" aria-label={inVariation ? 'Навигация по варианту' : 'Навигация по ходам'}>
+      <button type="button" className="btn" aria-label={`К началу ${what}`} title="К началу (Home)" disabled={ply === 0} onClick={() => go('first')}>
         <FirstIcon />
       </button>
       <button type="button" className="btn" aria-label="Предыдущий ход" title="Предыдущий ход (←)" disabled={ply === 0} onClick={() => go('prev')}>
@@ -151,10 +168,10 @@ function NavRow() {
       <span className="rv-nav-pos" aria-label="Номер хода">
         {ply} / {total}
       </span>
-      <button type="button" className="btn" aria-label="Следующий ход" title="Следующий ход (→)" disabled={atEnd} onClick={() => go('next')}>
+      <button type="button" className="btn" aria-label="Следующий ход" title="Следующий ход (→)" disabled={inVariation ? last : atEnd} onClick={() => go('next')}>
         <NextIcon />
       </button>
-      <button type="button" className="btn" aria-label="К концу партии" title="К концу (End)" disabled={ply >= total && step === 'played'} onClick={() => go('last')}>
+      <button type="button" className="btn" aria-label={`К концу ${what}`} title="К концу (End)" disabled={last} onClick={() => go('last')}>
         <LastIcon />
       </button>
     </div>
@@ -187,9 +204,11 @@ export function ReviewPanel({
 }) {
   useReviewKeys();
   useReviewRetryInput();
+  useVariationInput();
   const viewer = own ? me : null;
   useEffect(() => useReviewStore.getState().setViewer(viewer), [viewer]);
   const nav = useReviewNav();
+  const variation = useVariationOn();
   const game = useReviewStore((s) => s.game);
   const ply = useReviewStore((s) => s.cursor.ply);
   const status = useReviewStore((s) => s.status);
@@ -295,7 +314,7 @@ export function ReviewPanel({
             <AnalysisBlock />
             <ReviewChips />
             <ReviewMoveList />
-            <CurrentMove players={players} openingStep={openingStep} />
+            {variation ? <VariationCard /> : <CurrentMove players={players} openingStep={openingStep} />}
             <NavRow />
           </>
         )}
@@ -313,7 +332,7 @@ export function ReviewPanel({
             </button>
           ) : (
             <div className="rv-foot-primary">
-              {nav.ownError && (
+              {nav.ownError && !variation && (
                 <button type="button" className="btn" data-testid="review-own-error" onClick={() => useReviewStore.getState().toOwnError()}>
                   К моей ошибке ({nav.ownError.index}/{nav.ownError.total})
                 </button>
@@ -321,12 +340,17 @@ export function ReviewPanel({
               <button
                 type="button"
                 className="btn primary"
-                data-testid="review-next"
-                onClick={() => (nav.atEnd ? useReviewStore.getState().setTab('summary') : useReviewStore.getState().go('next'))}
+                data-testid={variation ? 'variation-back' : 'review-next'}
+                onClick={() => {
+                  const store = useReviewStore.getState();
+                  if (variation) store.stopVariation();
+                  else if (nav.atEnd) store.setTab('summary');
+                  else store.go('next');
+                }}
               >
-                {nav.atEnd ? 'К сводке' : 'Дальше'}
+                {variation ? 'Вернуться к разбору' : nav.atEnd ? 'К сводке' : 'Дальше'}
               </button>
-              {canShare && (
+              {canShare && !variation && (
                 <button
                   ref={shareRef}
                   type="button"
