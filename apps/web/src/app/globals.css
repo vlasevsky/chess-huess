@@ -6,6 +6,8 @@
  */
 
 :root {
+  /* Знак в шапке; на узких экранах меньше: здесь ниже и в responsive.css. */
+  --mark: 46px;
   /* Шрифты подключает next/font (layout.tsx); здесь — подстановка в токены темы. */
   --font-display: var(--font-alegreya-sc), 'Rubik', system-ui, sans-serif;
   --font-ui: var(--font-alegreya-sans), 'Nunito', system-ui, sans-serif;
@@ -604,7 +606,8 @@ button { cursor: pointer; }
   text-decoration: none;
   white-space: nowrap;
 }
-.brand img { width: 26px; height: 26px; }
+/* Знак крупнее строки (CHE-241): отрицательный отступ не даёт ему растянуть шапку. */
+.brand img { flex: none; width: var(--mark); height: var(--mark); margin-block: -6px; }
 .guest {
   display: flex;
   min-width: 0;
@@ -2738,7 +2741,7 @@ h3.label { margin-top: 0; }
 .panel-head .brand { min-width: 0; white-space: nowrap; }
 .head-actions { flex: none; gap: 5px; }
 .head-actions > * { flex: none; }
-@media (max-width: 1360px) { .panel-head .brand { gap: 6px; font-size: 18px; } }
+@media (max-width: 1360px) { :root { --mark: 42px; } .panel-head .brand { gap: 6px; font-size: 18px; } }
 button.back { border: 0; background: none; cursor: pointer; }
 .player-who p:has(.fr-status) { justify-content: flex-start; }
 .friends-link { position: relative; }

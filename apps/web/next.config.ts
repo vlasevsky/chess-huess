@@ -2,6 +2,9 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Превью ссылок (CHE-241): Next отдаёт мета-теги в <head> только роботам из своего списка, остальным — позже, в <body>,
+  // где их не ищут. Отдаём в <head> всем.
+  htmlLimitedBots: /.*/,
   transpilePackages: ['@chess/contract', '@chess/chess-core'],
   // Правила агентов живут в корневом AGENTS.md, не даём next dev генерировать свои.
   agentRules: false,
