@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { NO_WEBGL, play, square } from './board2d';
+import { openReview } from './openReview';
 
 /**
  * Разбор с первого хода и своя ошибка по шагам (CHE-253, docs/design/review.md). Партия против ИИ подложена
@@ -21,28 +22,6 @@ const arrows = async (page: Page) => ({
   best: await page.getByTestId('best-arrow').count(),
   reply: await page.getByTestId('reply-arrow').count(),
 });
-
-/** Сдаться в подложенной партии, дождаться разбора и нажать «Начать разбор». */
-async function openReview(page: Page, moves: string[], me: 'w' | 'b' = 'w') {
-  const save = JSON.stringify({ v: 1, level: 1, colorChoice: me, me, moves });
-  await page.addInitScript((value) => {
-    if (sessionStorage.getItem('seeded')) return;
-    sessionStorage.setItem('seeded', '1');
-    localStorage.setItem('chess.ai', value);
-    addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: 'nextjs-portal{display:none}' })));
-  }, save);
-  await page.goto('/ai');
-  page.setDefaultTimeout(15_000);
-  const phone = (page.viewportSize()?.width ?? 0) <= 600;
-  if (phone) await page.locator('.ph-bar').getByRole('button', { name: 'Ещё' }).click();
-  await page.getByRole('button', { name: 'Сдаться' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Да' }).click();
-  if (phone) await page.getByRole('button', { name: 'Дальше' }).click();
-  await page.getByRole('button', { name: 'Разобрать партию' }).click();
-  await expect(page.getByTestId('review-w').locator('.acc')).toContainText('%', { timeout: 60_000 });
-  await page.getByTestId('review-start').click();
-  await expect(card(page)).toContainText('Начальная позиция');
-}
 
 test('партия со своим зевком проходится кнопкой «Дальше» от первого хода до последнего', async ({ page }) => {
   test.setTimeout(120_000);

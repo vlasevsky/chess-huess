@@ -424,7 +424,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .level-step { min-width: 40px; min-height: 40px; }
   .field.link .btn, .offer .row .btn, .rv-nav .btn, .fr-acts .btn, .fr-notice .btn, .rv-preview-btns .btn,
   .panel-foot:has(> .rv-foot) .btn, .panel-body:has(> .rv-tabs) .rv-keybar .btn { min-height: 40px; }
-  .play-moves .m { min-height: 40px; min-width: 40px; }
+  .play-moves .m, .rv-var-mv { min-height: 40px; min-width: 40px; }
+  .rv-var-moves { flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: none; } /* одна строка вбок: листание остаётся на экране */
   .x, .result-x { width: 40px; height: 40px; }
   /* Мелкие ссылки и значки выглядят как раньше, но нажимаются с запасом. */
   :is(.link-btn, .quiet-link, .back, .brand, .panel-notes a, .legal a, .brain-pill) { position: relative; }

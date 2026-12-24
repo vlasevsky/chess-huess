@@ -8,11 +8,12 @@ import {
   type KeyMoment,
   type SideSummary,
 } from '@chess/chess-core';
-import type { Analysis, Color } from '@chess/contract';
+import type { Analysis, Color, UCI } from '@chess/contract';
 import { create } from 'zustand';
 import { boardPly, moveCursor, nextOwnError, START_CURSOR, stepsAt, type ReviewCursor } from './cursor';
 import type { NavTarget, ReviewGame } from './model';
 import { useReviewRetry } from './retry';
+import { useVariation, variationBase } from './variation';
 
 /** idle — нечего разбирать; loading — движок считает; done — готово; error — движок упал. */
 export type ReviewStatus = 'idle' | 'loading' | 'done' | 'error';
@@ -59,7 +60,7 @@ export interface ReviewState {
   /** Уход с экрана, новая партия: отменить разбор и забыть партию. */
   reset: () => void;
   setViewer: (viewer: Color | null) => void;
-  /** «Дальше» и «Назад»: на соседний шаг, а после последнего шага — на соседний ход. */
+  /** «Дальше» и «Назад»: на соседний шаг, а после последнего шага — на соседний ход. В своём варианте — по его ходам. */
   go: (where: NavTarget) => void;
   /** Поставить разбор ровно на это место. */
   goTo: (cursor: ReviewCursor) => void;
@@ -74,6 +75,10 @@ export interface ReviewState {
   startPreviewLine: (moves: { uci: string; san: string }[]) => void;
   stepPreviewLine: (delta: -1 | 1) => void;
   stopPreviewLine: () => void;
+  /** Ход на доске: начать свой вариант с этого места или продолжить его (CHE-255). */
+  playVariation: (uci: UCI) => void;
+  /** «Вернуться к разбору»: ход, шаг, линия движка и вкладка — те, с которых начался вариант. */
+  stopVariation: () => void;
   setShareOpen: (open: boolean) => void;
 }
 
@@ -94,13 +99,16 @@ const empty = {
 };
 
 let running: AbortController | null = null;
+/** Вкладка, на которой начался вариант. */
+let variationTab: ReviewState['tab'] = 'moves';
 
 /** Место в конце партии. */
 const endOf = (game: ReviewGame): ReviewCursor => ({ ply: game.plies.length, step: 'played' });
 
 export const useReviewStore = create<ReviewState>((set, get) => {
-  /** Любой переход по разбору идёт через эту функцию: линия движка и «Найти лучший ход» закрываются. */
+  /** Любой переход по разбору идёт через эту функцию: свой вариант, линия движка и «Найти лучший ход» закрываются. */
   const jump = (cursor: ReviewCursor) => {
+    useVariation.getState().close();
     useReviewRetry.getState().close();
     set({ cursor, tab: 'moves', previewLine: null });
   };
@@ -146,6 +154,7 @@ export const useReviewStore = create<ReviewState>((set, get) => {
     prepare: (game) => {
       if (get().game?.key === game.key) return;
       useReviewRetry.getState().close();
+      useVariation.getState().dispose();
       set({ ...empty, game, cursor: endOf(game) });
       run(game);
     },
@@ -163,16 +172,19 @@ export const useReviewStore = create<ReviewState>((set, get) => {
       const { game } = get();
       if (!game) return;
       jump(endOf(game));
+      useVariation.getState().dispose();
       set({ open: false, shareOpen: false });
     },
     reset: () => {
       running?.abort();
       running = null;
       useReviewRetry.getState().close();
+      useVariation.getState().dispose();
       set(empty);
     },
     setViewer: (viewer) => set({ viewer }),
     go: (where) => {
+      if (useVariation.getState().base) return useVariation.getState().go(where);
       if (get().game) jump(moveCursor(get(), get().cursor, where));
     },
     goTo: (cursor) => {
@@ -184,6 +196,7 @@ export const useReviewStore = create<ReviewState>((set, get) => {
     },
     setTab: (tab) => {
       useReviewRetry.getState().close();
+      useVariation.getState().close();
       set({ tab, previewLine: null });
     },
     startReview: () => {
@@ -204,6 +217,19 @@ export const useReviewStore = create<ReviewState>((set, get) => {
       set({ previewLine: { ...previewLine, step: next } });
     },
     stopPreviewLine: () => set({ previewLine: null }),
+    playVariation: (uci) => {
+      const from = variationBase(get());
+      if (!from) return;
+      const started = useVariation.getState().base !== null;
+      useVariation.getState().play(from, uci);
+      if (started || !useVariation.getState().base) return;
+      variationTab = get().tab;
+      set({ tab: 'moves' });
+    },
+    stopVariation: () => {
+      useVariation.getState().close();
+      set({ tab: variationTab });
+    },
     setShareOpen: (shareOpen) => set({ shareOpen }),
   };
 });

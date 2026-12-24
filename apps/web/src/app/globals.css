@@ -1860,6 +1860,26 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-preview-seq b.on { color: var(--gold-hi); font-weight: 700; }
 .rv-preview-btns { display: flex; gap: 4px; flex: none; }
 .rv-preview-btns .btn { min-height: 30px; padding: 4px 8px; font-size: 13px; }
+
+/* «Ваш вариант» (CHE-255): на месте карточки хода. */
+.rv-var-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.rv-var-head .l1 { margin: 0; }
+.rv-var-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 14px/1.2 var(--font-ui); color: var(--fg-muted); }
+.rv-var-note.end { color: var(--fg); }
+.rv-var-eval { margin-left: auto; font: 700 16px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--fg); }
+.rv-var-moves { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; max-height: 58px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.rv-var-moves li { display: flex; flex: none; align-items: center; gap: 2px; }
+.rv-var-moves .no { padding-inline: 4px 2px; font-size: 14px; font-variant-numeric: var(--num); color: var(--fg-faint); }
+.rv-var-mv { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; padding: 2px 6px; border: 1.5px solid transparent; border-radius: 8px; background: none; font: 700 15px/1.2 var(--font-ui); font-variant-numeric: var(--num); color: var(--fg); cursor: pointer; }
+@media (hover: hover) { .rv-var-mv:hover { background: var(--surface-3); } }
+.rv-var-mv.cur { border-color: #f0b429; background: #fff4c2; }
+.rv-var-mv.ahead { color: var(--fg-faint); }
+.rv-var-mv .rmark, .rv-var-mv .rv-var-wait { flex: none; width: 18px; height: 18px; font-size: 11px; }
+.rv-var-wait { display: grid; place-items: center; color: var(--fg-muted); }
+.rv-var-wait .spin { width: 14px; height: 14px; border-width: 2px; }
+/* На клетке индикатор стоит там же, где потом появится значок. */
+.rv-sq-badge .rv-var-wait { position: absolute; top: 0; right: 0; width: 42%; height: 42%; border-radius: 50%; background: #ffffff; box-shadow: 0 0.5cqw 1.2cqw rgba(0, 0, 0, 0.35); font-weight: 700; }
+.rv-sq-badge .rv-var-wait .spin { width: 60%; height: 60%; }
 .rv-foot-primary { display: flex; gap: 8px; align-items: stretch; }
 .rv-foot-primary > .btn { flex: 1 0 auto; padding-inline: 8px; white-space: nowrap; } /* «К моей ошибке (10/12)» не сжимается */
 .rv-foot-primary > .btn.primary { flex: 1 1 40%; min-width: 0; }

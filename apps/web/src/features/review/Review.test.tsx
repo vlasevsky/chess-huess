@@ -7,6 +7,7 @@ import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel } from './Revie
 import { RETRY_SHOW_MS, useReviewRetry } from './retry';
 import { setReviewAnalyzer, useReviewStore } from './reviewStore';
 import { scholarAnalysis, scholarGame } from './testing';
+import { setVariationEngineFactory, useVariation } from './variation';
 
 let finish: ((a: Analysis) => void) | null = null;
 let fail: ((e: unknown) => void) | null = null;
@@ -163,21 +164,68 @@ describe('экран разбора', () => {
     await openDone('b');
     act(() => useReviewStore.getState().startReview());
     act(() => useReviewStore.getState().toOwnError());
-    expect(useBoardStore.getState().onSquare).toBeNull();
     fireEvent.click(screen.getByTestId('retry-start'));
     vi.useFakeTimers();
     act(() => useBoardStore.getState().onSquare!('d8'));
     act(() => useBoardStore.getState().onSquare!('e7'));
+    expect(useVariation.getState().base).toBeNull(); // это ответ на задание, а не вариант
     expect(useBoardStore.getState().lastMove).toEqual(['d8', 'e7']); // ход стоит на доске, пока проверяем
     await act(async () => vi.advanceTimersByTimeAsync(RETRY_SHOW_MS));
     vi.useRealTimers();
     expect(current()).toHaveTextContent('Верно!');
     expect(useBoardStore.getState().ply).toBe(5);
-    expect(useBoardStore.getState().onSquare).toBeNull();
     expect(screen.getByTestId('best-arrow')).toHaveAttribute('data-to', 'e7');
     fireEvent.click(screen.getByTestId('review-next'));
     expect(current()).toHaveTextContent('Вы сыграли ♘f6');
     expect(useReviewRetry.getState().ply).toBeNull();
+  });
+
+  it('ход на доске начинает «Ваш вариант»: стрелок нет, у хода значок, возврат — на тот же шаг', async () => {
+    setVariationEngineFactory(() => ({ evaluate: async () => ({ eval: { type: 'cp', value: 0 }, lines: [] }), dispose: vi.fn(), bestMove: vi.fn() }));
+    await openDone('b');
+    act(() => useReviewStore.getState().goTo({ ply: 6, step: 'better' }));
+    expect(screen.getByTestId('best-arrow')).toBeInTheDocument();
+    const press = (sq: string) => act(async () => useBoardStore.getState().onSquare!(sq));
+    await press('g7');
+    expect(useBoardStore.getState().input.targets).toEqual(['g6', 'g5']); // точки ходов — как в партии
+    await press('g6');
+    const card = screen.getByTestId('review-variation');
+    expect(card).toHaveTextContent('Ваш вариант3…g6');
+    expect(useBoardStore.getState()).toMatchObject({ ply: 6, lastMove: ['g7', 'g6'], live: true });
+    expect(screen.queryByTestId('review-current')).toBeNull();
+    expect(screen.queryByTestId('best-arrow')).toBeNull();
+    expect(screen.queryByTestId('review-own-error')).toBeNull();
+    expect(screen.queryByTestId('variation-wait')).toBeNull();
+    expect(screen.getByTestId('review-layer')).toHaveAttribute('data-square', 'g6');
+    await press('h5'); // теперь очередь белых
+    await press('f3');
+    expect(card).toHaveTextContent('4.♕f3');
+    key('ArrowLeft');
+    expect(useBoardStore.getState().ply).toBe(6);
+    expect(screen.getByLabelText('Номер хода')).toHaveTextContent('1 / 2');
+    fireEvent.click(screen.getByRole('button', { name: 'Вернуться к разбору' }));
+    expect(useReviewStore.getState().cursor).toEqual({ ply: 6, step: 'better' });
+    expect(useBoardStore.getState().ply).toBe(5);
+    expect(screen.getByTestId('best-arrow')).toBeInTheDocument();
+    setVariationEngineFactory(null);
+  });
+
+  it('превращение в варианте: меню, отказ снимает выбор', async () => {
+    setVariationEngineFactory(() => ({ evaluate: async () => ({ eval: { type: 'cp', value: 0 }, lines: [] }), dispose: vi.fn(), bestMove: vi.fn() }));
+    await openDone();
+    act(() => useReviewStore.getState().startReview());
+    act(() => ['a2a4', 'b7b5', 'a4b5', 'a7a6', 'b5a6', 'c8b7', 'a6b7', 'h7h6'].forEach((uci) => useReviewStore.getState().playVariation(uci)));
+    const press = (sq: string) => act(async () => useBoardStore.getState().onSquare!(sq));
+    await press('b7');
+    await press('a8');
+    expect(useBoardStore.getState().promotion).toMatchObject({ to: 'a8', color: 'w' });
+    await act(async () => useBoardStore.getState().answerPromotion(null));
+    expect(useBoardStore.getState().input.selected).toBeNull();
+    await press('b7');
+    await press('a8');
+    await act(async () => useBoardStore.getState().answerPromotion('n'));
+    expect(useVariation.getState().moves.at(-1)!.san).toBe('bxa8=N');
+    setVariationEngineFactory(null);
   });
 
   it('зевок: клетка цветом оценки, бейдж и стрелка лучшего хода; лучший ход — без стрелки', async () => {

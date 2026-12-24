@@ -3,7 +3,7 @@
 import type { OpeningStep } from '@chess/chess-core';
 import type { Color } from '@chess/contract';
 import { useEffect, useRef, type PointerEvent, type ReactNode, type RefObject } from 'react';
-import { CloseIcon, PlayLineIcon, PrevIcon, ShareIcon } from '@/components/ui/icons';
+import { CloseIcon, NextIcon, PlayLineIcon, PrevIcon, ShareIcon } from '@/components/ui/icons';
 import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
 import { AnalysisBlock, Duel, MissedMoveCard, ReviewChips, ReviewMoveList } from './blocks';
@@ -13,6 +13,8 @@ import { analysisAt, type reviewHeadline } from './model';
 import { useMoveCard, useReviewNav } from './moveCard';
 import { RateMark, type ReviewPlayer } from './parts';
 import { useReviewStore } from './reviewStore';
+import { useVariation } from './variation';
+import { VariationCard } from './VariationCard';
 
 /** Экран открывается с начала: сводку могли прокрутить. */
 function useScrollTop() {
@@ -90,6 +92,7 @@ export function PhoneMoves({ players, openingStep }: { players: Record<Color, Re
   const line = useReviewStore((s) => s.previewLine);
   const store = useReviewStore.getState();
   // Пока показано продолжение, «‹» и «Дальше» листают его; после последнего хода линии идём дальше по партии.
+  const variation = useVariation();
   const lineLeft = line !== null && line.step < line.moves.length;
   const done = atEnd && !lineLeft;
   const step = (delta: -1 | 1) => {
@@ -97,16 +100,31 @@ export function PhoneMoves({ players, openingStep }: { players: Record<Color, Re
     if (lineLeft) return store.stepPreviewLine(1);
     store.go(delta < 0 ? 'prev' : 'next');
   };
+  if (variation.base) {
+    return (
+      <>
+        <VariationCard phone />
+        <PhoneMore />
+        <div className="ph-foot ph-review-bar" role="group" aria-label="Навигация по варианту">
+          <button type="button" className="btn ph-nav" aria-label="Предыдущий ход" disabled={variation.step === 0} onClick={() => store.go('prev')}>
+            <PrevIcon size={24} />
+          </button>
+          <button type="button" className="btn ph-nav" aria-label="Следующий ход" disabled={variation.step >= variation.moves.length} onClick={() => store.go('next')}>
+            <NextIcon size={24} />
+          </button>
+          <button type="button" className="btn primary" data-testid="variation-back" onClick={() => store.stopVariation()}>
+            Вернуться к разбору
+          </button>
+        </div>
+      </>
+    );
+  }
   return (
     <>
       <MoveCard players={players} openingStep={openingStep} onStep={step} />
-      <div className="ph-more">
-        <AnalysisBlock />
-        <ReviewChips />
-        <ReviewMoveList />
-      </div>
+      <PhoneMore />
       <div className="ph-foot ph-review-bar" role="group" aria-label="Навигация по ходам">
-        <button type="button" className="btn" aria-label="Предыдущий ход" disabled={!line && cursor.ply === 0} onClick={() => step(-1)}>
+        <button type="button" className="btn ph-nav" aria-label="Предыдущий ход" disabled={!line && cursor.ply === 0} onClick={() => step(-1)}>
           <PrevIcon size={24} />
         </button>
         {ownError && (
@@ -125,6 +143,17 @@ export function PhoneMoves({ players, openingStep }: { players: Record<Color, Re
         )}
       </div>
     </>
+  );
+}
+
+/** Под карточкой, прокруткой: график, чипы и список ходов партии. */
+function PhoneMore() {
+  return (
+    <div className="ph-more">
+      <AnalysisBlock />
+      <ReviewChips />
+      <ReviewMoveList />
+    </div>
   );
 }
 
