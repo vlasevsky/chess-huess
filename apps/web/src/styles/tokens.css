@@ -61,6 +61,7 @@
   --clock-low-ring: rgba(226, 76, 75, 0.45);
   --clock-crit-bg: #d63b3a;
   --clock-crit-fg: #ffffff;
+  --turn-bg: #d9f5fb; /* чей ход: плашка на телефоне (CHE-245) */
   --clock-mon-idle: #c9dbe8;
   --clock-mon-bell: #f8c63d;
 

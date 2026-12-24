@@ -160,7 +160,7 @@ export function HomeScreen() {
         <>
           <PanelBody>
             <DailyQuests onAction={startQuest} disabled={busy || searchBusy} />
-            <div>
+            <div className="home-title">
               <h1 className="h2">Новая партия</h1>
               <p className="lede">Выберите, с кем играть.</p>
             </div>

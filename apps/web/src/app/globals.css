@@ -1765,6 +1765,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-evalbar.flipped { justify-content: flex-start; }
 .rv-evalbar-w {
   width: 100%;
+  height: var(--white);
   background: var(--color-board-light);
   transition: height 300ms var(--ease-out);
 }
@@ -2907,6 +2908,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 }
 .hud-icon-btn img { width: 78px; height: 78px; object-fit: contain; display: block; }
 .hud-icon-lbl { font-size: 12.5px; white-space: nowrap; } /* «Подарок дня» в одну строку */
+.hud-lbl-album { display: none; } /* подпись альбома — только на телефоне (phone.css), на табличке она нарисована */
 .hud-dot {
   position: absolute;
   top: -4px;
@@ -3528,10 +3530,10 @@ button.back { border: 0; background: none; cursor: pointer; }
 
 /* ════════ Скины досок из Инвентаря (CHE-164): рамка и клетки — одна картинка под сеткой ════════ */
 /* Отступ сетки от края картинки. Им же пользуются затемнение, итог партии и слой разбора. */
-:root[data-board-skin='classic'] { --frame-inset: 2.85%; --skin-sq-light: #f9f0df; --skin-sq-dark: #cb9968; --skin-coord-dark: #232b3d; }
-:root[data-board-skin='magic'] { --frame-inset: 1.93%; --skin-sq-light: #f2f0fe; --skin-sq-dark: #ad89eb; --skin-coord-dark: #232b3d; }
-:root[data-board-skin='factory'] { --frame-inset: 2.89%; --skin-sq-light: #f0f1f6; --skin-sq-dark: #7288a0; }
-:root[data-board-skin='stickers'] { --frame-inset: 8.64%; --skin-sq-light: #f7f2e6; --skin-sq-dark: #93d2c2; --skin-coord-dark: #232b3d; }
+:root[data-board-skin='classic'] { --frame-inset: 2.85%; --frame-k: 0.0285; --skin-sq-light: #f9f0df; --skin-sq-dark: #cb9968; --skin-coord-dark: #232b3d; }
+:root[data-board-skin='magic'] { --frame-inset: 1.93%; --frame-k: 0.0193; --skin-sq-light: #f2f0fe; --skin-sq-dark: #ad89eb; --skin-coord-dark: #232b3d; }
+:root[data-board-skin='factory'] { --frame-inset: 2.89%; --frame-k: 0.0289; --skin-sq-light: #f0f1f6; --skin-sq-dark: #7288a0; }
+:root[data-board-skin='stickers'] { --frame-inset: 8.64%; --frame-k: 0.0864; --skin-sq-light: #f7f2e6; --skin-sq-dark: #93d2c2; --skin-coord-dark: #232b3d; }
 .cb-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(var(--shadow-board)); }
 .cb.cb-skinned { background: none; border: 0; border-radius: 0; box-shadow: none; }
 .cb-skinned .cb-grid { border: 0; border-radius: 0; box-shadow: none; }

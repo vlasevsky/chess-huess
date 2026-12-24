@@ -13,6 +13,7 @@ import { useDailyTasksStore } from '@/features/dailyTasks/dailyTasksStore';
 import { applySkinsToDocument, useInventoryStore } from '@/features/inventory/inventoryStore';
 import { InventoryModal } from '@/features/inventory/InventoryModal';
 import { BrainCounter } from '@/features/shop/BrainShopModal';
+import { isPhone } from './usePhone';
 
 let autoOpenedDailyForDate: string | null = null;
 
@@ -21,7 +22,7 @@ let autoOpenedDailyForDate: string | null = null;
  * - Счётчик Мозгов (всегда виден, открывает магазин);
  * - Когда не идёт партия (`!playing`, в том числе на итоге и разборе): вертикально под ним 3 кнопки — Подарок дня, Задача дня, Инвентарь;
  *   Альбом монстров — табличкой в левом нижнем углу, на узком экране четвёртой иконкой в том же ряду.
- * - При первом входе за день автоматически открывает Ежедневный бонус (в реальном браузере, не мешая автотестам);
+ * - При первом входе за день автоматически открывает Ежедневный бонус (в реальном браузере, не мешая автотестам), но не на телефоне;
  *   `hasPlates` (плашки игроков: итог, разбор, приглашение) — сам не открывается, на узком экране кнопки скрыты.
  */
 export function LeftHud({ playing = false, hasPlates = false }: { playing?: boolean; hasPlates?: boolean }) {
@@ -50,9 +51,9 @@ export function LeftHud({ playing = false, hasPlates = false }: { playing?: bool
     applySkinsToDocument({ board: boardSkin, pieces: pieceSkin, background: bgSkin });
   }, [boardSkin, pieceSkin, bgSkin]);
 
-  // Авто-открытие дейли-бонуса при первом входе за сутки (только в живом браузере и не во время партии).
+  // Авто-открытие дейли-бонуса при первом входе за сутки (только в живом браузере, не на телефоне и не во время партии).
   useEffect(() => {
-    if (!client || playing || hasPlates) return;
+    if (!client || playing || hasPlates || isPhone()) return; // на телефоне хватает красной точки (CHE-245)
     if (process.env.NODE_ENV === 'test') return;
     if (typeof navigator !== 'undefined' && navigator.webdriver) return;
     const key = localDateKey();
@@ -78,7 +79,9 @@ export function LeftHud({ playing = false, hasPlates = false }: { playing?: bool
               onClick={() => setDailyOpen(true)}
             >
               <img src="/assets/theme/monsters/icon-daily.png?v=3" alt="" width={78} height={78} draggable={false} />
-              <span className="hud-icon-lbl">Подарок дня</span>
+              <span className="hud-icon-lbl">
+                Подарок<span className="hud-lbl-day"> дня</span>
+              </span>
               {bonusAvailable && <span className="hud-dot" aria-label="Доступна награда" />}
             </button>
 
@@ -91,7 +94,9 @@ export function LeftHud({ playing = false, hasPlates = false }: { playing?: bool
               onClick={() => setTasksOpen(true)}
             >
               <img src="/assets/theme/monsters/icon-task-day.webp" alt="" width={78} height={78} draggable={false} />
-              <span className="hud-icon-lbl">Задача дня</span>
+              <span className="hud-icon-lbl">
+                Задача<span className="hud-lbl-day"> дня</span>
+              </span>
               {taskAvailable && <span className="hud-dot" aria-label="Доступна задача" />}
             </button>
 
@@ -117,6 +122,7 @@ export function LeftHud({ playing = false, hasPlates = false }: { playing?: bool
             >
               <img className="plaque" src="/assets/theme/album/button.webp" alt="" draggable={false} />
               <img className="icon" src="/assets/theme/album/icon.webp" alt="" draggable={false} />
+              <span className="hud-icon-lbl hud-lbl-album">Альбом</span>
               {client && albumUnseen && <span className="hud-dot" aria-label="Новый монстр" />}
             </button>
           </nav>

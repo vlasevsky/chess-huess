@@ -34,6 +34,8 @@ interface DragState {
    * Центр перетаскиваемой фигуры. null — не тащат.
    */
   point: BoardPoint | null;
+  /** Тащат пальцем: фигура крупнее и поднята над ним, клетка под пальцем подсвечена (CHE-245). */
+  touch: boolean;
 }
 
 export interface BoardPoint {
@@ -41,14 +43,14 @@ export interface BoardPoint {
   y: number;
 }
 
-const IDLE: DragState = { dragging: null, hover: null, pressed: false, point: null };
+const IDLE: DragState = { dragging: null, hover: null, pressed: false, point: null, touch: false };
 
 export const useDragStore = create<DragState>(() => IDLE);
 
 let press: Press | null = null;
 
 /** Нажатие на клетку (по фигуре или по доске). Возвращает true, если можно начинать перетаскивание. */
-export function pressSquare(square: string, pointer: { pointerId: number; x: number; y: number }): boolean {
+export function pressSquare(square: string, pointer: { pointerId: number; x: number; y: number; touch?: boolean }): boolean {
   const scene = useBoardStore.getState();
   const onSquare = scene.onSquare;
   if (!onSquare) return false;
@@ -61,7 +63,7 @@ export function pressSquare(square: string, pointer: { pointerId: number; x: num
   if (!wasSelected) onSquare(square);
   if (useBoardStore.getState().input.selected !== square) return false;
   press = { pointerId: pointer.pointerId, square, wasSelected, x: pointer.x, y: pointer.y };
-  useDragStore.setState({ pressed: true });
+  useDragStore.setState({ pressed: true, touch: pointer.touch ?? false });
   return true;
 }
 

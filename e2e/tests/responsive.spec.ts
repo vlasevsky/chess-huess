@@ -2,12 +2,15 @@ import { expect, test, type Page } from '@playwright/test';
 import { FRIEND_ID, GAME_ID, mockApi, type GameKind } from './mockApi';
 
 /**
- * Вёрстка на телефонах, планшетах и десктопе (CHE-234): все экраны и окна на восьми размерах.
+ * Вёрстка на телефонах, планшетах и десктопе (CHE-234): все экраны и окна на одиннадцати размерах.
  * Ничего не уезжает за край, текст кнопок не обрезан, окна помещаются, кнопки партии видны без прокрутки,
- * на сенсорных экранах нажимаемое не ниже 40px. Раскладки описаны в docs/design/responsive.md.
+ * на телефоне стоя нажимаемое не мельче 44px (CHE-245), на других сенсорных экранах — 40px. Раскладки описаны в docs/design/responsive.md.
  */
 const SIZES = [
+  { name: 'телефон 320 с панелями браузера', width: 320, height: 460 },
   { name: 'телефон 320', width: 320, height: 568 },
+  { name: 'телефон 360 с панелями браузера', width: 360, height: 560 },
+  { name: 'телефон 375 с панелями браузера', width: 375, height: 553 },
   { name: 'телефон 390 с панелями браузера', width: 390, height: 664 },
   { name: 'телефон 390', width: 390, height: 844 },
   { name: 'телефон боком 667', width: 667, height: 375 },
@@ -30,7 +33,25 @@ interface Screen {
   visible?: string[];
 }
 const hud = (id: string) => (page: Page) => page.getByTestId(id).click();
-const review = (page: Page) => page.getByRole('button', { name: /Разобрать|Разбор/ }).first().click();
+/** На телефоне стоя кнопки итога — на втором шаге, за «Дальше» (CHE-245). */
+const result = async (page: Page) => {
+  const strip = page.locator('.ph-strip');
+  await page.locator('.result').or(strip).waitFor();
+  if (await strip.isVisible()) await strip.getByRole('button', { name: 'Дальше' }).click();
+};
+const review = async (page: Page) => {
+  await result(page);
+  await page.getByRole('button', { name: /Разобрать|Разбор/ }).first().click();
+};
+/** Кнопки партии: панель или иконки телефона. */
+const ACTIONS = '.actions, .ph-bar';
+/** «Сдаться» на телефоне стоя — в меню «Ещё». */
+const resign = async (page: Page) => {
+  const more = page.locator('.ph-bar').getByRole('button', { name: 'Ещё' });
+  await page.locator(ACTIONS).or(more).first().waitFor();
+  if (await more.isVisible()) await more.click();
+  await page.getByRole('button', { name: 'Сдаться' }).click();
+};
 
 const SCREENS: Record<string, Screen> = {
   'главная': { url: '/', account: false, visible: ['.panel-foot .btn.primary'] },
@@ -41,12 +62,12 @@ const SCREENS: Record<string, Screen> = {
     visible: ['.panel-foot .btn.primary'],
   },
   'настройка ИИ': { url: '/ai', visible: ['.panel-foot .btn.primary'] },
-  'партия с ИИ': { url: '/ai', ai: ['e2e4', 'e7e5', 'g1f3', 'b8c6'], visible: ['.cb', '.actions'] },
-  'сдаться': { url: '/ai', ai: ['e2e4', 'e7e5'], open: (p) => p.getByRole('button', { name: 'Сдаться' }).click() },
+  'партия с ИИ': { url: '/ai', ai: ['e2e4', 'e7e5', 'g1f3', 'b8c6'], visible: ['.cb', ACTIONS] },
+  'сдаться': { url: '/ai', ai: ['e2e4', 'e7e5'], open: resign },
   'приглашение': { url: `/play/${GAME_ID}`, kind: 'waiting' },
-  'онлайн': { url: `/play/${GAME_ID}`, kind: 'active', visible: ['.cb', '.actions', '.plate-row.top', '.plate-row.bottom .plate'] },
-  'предложение ничьей': { url: `/play/${GAME_ID}`, kind: 'offer', visible: ['.play-offer', '.actions'] },
-  'итог партии': { url: `/play/${GAME_ID}`, kind: 'finished', visible: ['.result .btn.primary'] },
+  'онлайн': { url: `/play/${GAME_ID}`, kind: 'active', visible: ['.cb', ACTIONS, '.plate-row.top', '.plate-row.bottom .plate'] },
+  'предложение ничьей': { url: `/play/${GAME_ID}`, kind: 'offer', visible: ['.play-offer'] },
+  'итог партии': { url: `/play/${GAME_ID}`, kind: 'finished', open: result, visible: ['.result .btn.primary, .ph-end .btn.primary'] },
   'превращение у края доски': {
     url: '/ai',
     ai: ['h2h4', 'g7g5', 'h4g5', 'h7h6', 'g5h6', 'f8g7', 'h6g7', 'b8c6'],
@@ -71,14 +92,15 @@ const SCREENS: Record<string, Screen> = {
       await review(p);
       await p.getByTestId('review-start').click();
     },
-    visible: ['.cb', '.rv-nav'],
+    visible: ['.cb', '.rv-nav, .ph-review-bar'],
   },
   'окно: карточка итогов': {
     url: `/play/${GAME_ID}`,
     kind: 'finished',
     open: async (p) => {
       await review(p);
-      await p.getByTestId('review-start').click();
+      // На телефоне стоя карточка — в сводке.
+      if (!(await p.locator('.ph-summary').isVisible())) await p.getByTestId('review-start').click();
       await p.getByRole('button', { name: 'Поделиться карточкой' }).click();
     },
     visible: ['.share-head', '.share-prev'],
@@ -126,9 +148,9 @@ const SCREENS: Record<string, Screen> = {
 test.describe.configure({ mode: 'parallel' });
 
 /** Список нарушений вёрстки. Пустой: всё на месте. */
-const problems = (page: Page, visible: string[], touch: boolean) =>
+const problems = (page: Page, visible: string[], tap: number) =>
   page.evaluate(
-    ([visible, touch]) => {
+    ([visible, tap]) => {
       const found: string[] = [];
       const label = (el: Element) => (el.getAttribute('aria-label') || el.textContent || el.className).trim().slice(0, 30);
       const doc = document.documentElement;
@@ -145,7 +167,7 @@ const problems = (page: Page, visible: string[], touch: boolean) =>
         if (box.left < -1 || box.right > innerWidth + 1) found.push(`за краем: ${label(el)}`);
         if (!el.matches('.btn, .chip, .segment label, .inv-btn, .task-cta, .shop-buy, .rv-tab')) continue;
         if (el.scrollWidth > el.clientWidth + 2) found.push(`текст не влез: ${label(el)}`);
-        if (touch && box.height < 39.5) found.push(`мелко для пальца: ${label(el)} ${Math.round(box.height)}px`);
+        if (box.height < tap - 0.5) found.push(`мелко для пальца: ${label(el)} ${Math.round(box.height)}px`);
       }
       // Имена в сводке разбора не наезжают друг на друга.
       const [white, black] = [...document.querySelectorAll('.rv-pl .who')].map((el) => {
@@ -154,7 +176,7 @@ const problems = (page: Page, visible: string[], touch: boolean) =>
       if (white && black && (white.wide || black.wide || white.box.right > black.box.left)) found.push('имена в сводке разбора наезжают');
       // Фигуры превращения не мельче пальца и не за краем доски.
       const promo = document.querySelector('.promo-piece')?.getBoundingClientRect();
-      if (promo && touch && promo.width < 44) found.push(`мелкая фигура превращения: ${Math.round(promo.width)}px`);
+      if (promo && tap && promo.width < 44) found.push(`мелкая фигура превращения: ${Math.round(promo.width)}px`);
       if (promo && promo.right > document.querySelector('.cb')!.getBoundingClientRect().right) found.push('превращение за краем доски');
       for (const css of visible) {
         const box = document.querySelector(css)?.getBoundingClientRect();
@@ -163,7 +185,7 @@ const problems = (page: Page, visible: string[], touch: boolean) =>
       }
       return found;
     },
-    [visible, touch] as const,
+    [visible, tap] as const,
   );
 
 for (const { name, width, height, mouse } of SIZES) {
@@ -185,7 +207,7 @@ for (const { name, width, height, mouse } of SIZES) {
       const visible = [...(screen.visible ?? []), ...(title.startsWith('окно:') ? ['[role=dialog]'] : [])];
       // Экран дорисовывается после ответов сервера: ждём, пока нарушений не останется.
       await expect
-        .poll(async () => (report[title] = await problems(page, visible, !mouse)), { timeout: 4_000 })
+        .poll(async () => (report[title] = await problems(page, visible, mouse ? 0 : width <= 600 ? 44 : 40)), { timeout: 4_000 })
         .toEqual([])
         .then(() => delete report[title], () => undefined);
       await context.close();

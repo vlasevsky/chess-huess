@@ -1,0 +1,95 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useBoardStore } from '@/components/board/game/boardStore';
+
+vi.mock('@/components/board/GameBoard', () => ({ GameBoard: () => <div data-testid="scene-stub" /> }));
+const push = vi.fn();
+vi.mock('next/navigation', async (original) => ({ ...(await original()), useRouter: () => ({ push }) }));
+const bestMove = vi.fn<() => Promise<string>>();
+vi.mock('./engine', () => ({ aiEngine: () => ({ bestMove, evaluate: vi.fn(), dispose: vi.fn() }), disposeAiEngine: vi.fn() }));
+
+import { PHONE_QUERY } from '@/components/layout/usePhone';
+import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/settingsStore';
+import { AiGame, MAX_THINK_MS } from './AiGame';
+import { useAiStore } from './aiStore';
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === PHONE_QUERY, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  localStorage.clear();
+  push.mockReset();
+  useSettings.getState().setSettings(DEFAULT_SETTINGS);
+  useAiStore.getState().toSetup();
+  useAiStore.getState().setLevel(1);
+  useAiStore.getState().setColorChoice('w');
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+async function play(...moves: string[]) {
+  for (let i = 0; i < moves.length; i++) {
+    if (i % 2 === 0) {
+      act(() => useBoardStore.getState().onSquare?.(moves[i]!.slice(0, 2)));
+      act(() => useBoardStore.getState().onSquare?.(moves[i]!.slice(2, 4)));
+    } else {
+      await act(async () => vi.advanceTimersByTimeAsync(MAX_THINK_MS));
+    }
+  }
+}
+function start() {
+  render(<AiGame />);
+  click('Начать партию');
+}
+
+/** Телефон стоя (CHE-245): другая раскладка партии, логика та же. */
+describe('партия с ИИ на телефоне', () => {
+  it('своя шапка, четыре иконки, «Ваш ход» только скринридеру', () => {
+    start();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Против ИИ');
+    const bar = screen.getByRole('group', { name: 'Действия' });
+    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Отменить', '0Проверить', 'Ничья', 'Ещё']);
+    expect(within(bar).getByRole('button', { name: /Проверить ход/ })).toBeDisabled(); // проверять нечего
+    expect(screen.getByText('Ваш ход')).toHaveClass('visually-hidden');
+    expect(screen.queryByRole('link', { name: 'История и статистика' })).toBeNull();
+    click('Назад');
+    expect(push).toHaveBeenCalledWith('/');
+  });
+
+  it('«Ещё»: перевернуть доску и сдаться с вопросом', async () => {
+    start();
+    click('Ещё');
+    click('Перевернуть доску');
+    expect(useBoardStore.getState().orientation).toBe('b');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    click('Ещё');
+    click('Сдаться');
+    expect(screen.queryByRole('dialog', { name: 'Партия окончена' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Да' }));
+    expect(screen.getByRole('dialog', { name: 'Партия окончена' })).toHaveTextContent('Поражение');
+  });
+
+  it('мат: полоса под доской, по «Дальше» — экран итога, «К доске» возвращает полосу', async () => {
+    bestMove.mockResolvedValueOnce('e7e5').mockResolvedValueOnce('b8c6').mockResolvedValueOnce('g8f6');
+    start();
+    await play('e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7');
+    const strip = screen.getByRole('dialog', { name: 'Партия окончена' });
+    expect(strip).toHaveTextContent('Мат! Вы победили');
+    expect(screen.queryByRole('button', { name: 'Реванш' })).toBeNull();
+
+    click('Дальше');
+    const end = screen.getByRole('dialog', { name: 'Итог партии' });
+    expect(end).toHaveTextContent('4 хода');
+    expect(within(end).getByRole('button', { name: 'Разобрать партию' })).toHaveClass('primary');
+    click('К доске');
+    expect(screen.getByRole('dialog', { name: 'Партия окончена' })).toBeInTheDocument();
+
+    // Реванш начинает партию без остатков итога.
+    click('Дальше');
+    click('Реванш');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('group', { name: 'Действия' })).toBeInTheDocument();
+  });
+});

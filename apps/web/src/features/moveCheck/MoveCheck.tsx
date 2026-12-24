@@ -113,26 +113,8 @@ export function useMoveCheckGame(
   useEffect(() => () => useBoardStore.getState().setMarks([]), []);
 }
 
-/**
- * Кнопка «Проверить ход» в панели партии (docs/design/match.md, п. 4). `side` — чью проверку
- * тратим и чей последний ход проверяем: против ИИ и онлайн — свой цвет, на одном экране —
- * цвет стороны, сделавшей последний ход (до первого хода — null).
- */
-export function MoveCheckSlot({
-  side,
-  moves,
-  initialFen = START_FEN,
-  waitText = 'Станет доступна после вашего хода.',
-  shared = false,
-}: {
-  side: Color | null;
-  moves: readonly CheckableMove[];
-  initialFen?: FEN;
-  /** Подпись, пока проверять нечего. */
-  waitText?: string;
-  /** Играют вдвоём на одном экране: цена у каждой стороны своя, подпись называет сторону. */
-  shared?: boolean;
-}) {
+/** Проверка последнего хода стороны `side`: цена, состояние и запуск. Одна логика у кнопки в панели и у иконки на телефоне. */
+export function useMoveCheckAction(side: Color | null, moves: readonly CheckableMove[], initialFen: FEN = START_FEN) {
   const gameId = useMoveCheck((s) => s.gameId);
   const slot: CheckSlot | null = useMoveCheck((s) => (side ? s.slots[side] : null));
   const ply = side ? lastPlyOf(side, moves, initialFen) : -1;
@@ -161,6 +143,30 @@ export function MoveCheckSlot({
   };
 
   const usedBadge = slot?.result && badgeVisible(slot.result.ply, moves.length) ? MOVE_BADGE[slot.result.cls] : null;
+  return { ply, price, brains, canAfford, ready, checking, failed, checkedThisPly, usedBadge, usedCls: usedBadge ? slot!.result!.cls : null, onClick };
+}
+
+/**
+ * Кнопка «Проверить ход» в панели партии (docs/design/match.md, п. 4). `side` — чью проверку
+ * тратим и чей последний ход проверяем: против ИИ и онлайн — свой цвет, на одном экране —
+ * цвет стороны, сделавшей последний ход (до первого хода — null).
+ */
+export function MoveCheckSlot({
+  side,
+  moves,
+  initialFen = START_FEN,
+  waitText = 'Станет доступна после вашего хода.',
+  shared = false,
+}: {
+  side: Color | null;
+  moves: readonly CheckableMove[];
+  initialFen?: FEN;
+  /** Подпись, пока проверять нечего. */
+  waitText?: string;
+  /** Играют вдвоём на одном экране: цена у каждой стороны своя, подпись называет сторону. */
+  shared?: boolean;
+}) {
+  const { ply, price, brains, canAfford, ready, checking, failed, checkedThisPly, usedBadge, onClick } = useMoveCheckAction(side, moves, initialFen);
   const note = failed
     ? 'Не удалось проверить, попробуйте ещё раз.'
     : ply < 0

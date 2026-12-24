@@ -7,9 +7,22 @@ import { PanelPeekingMonster } from '@/components/board/PeekingMonsters';
 import { FriendNotices } from '@/components/friends/FriendNotices';
 import { FriendsLink } from '@/components/friends/FriendsLink';
 import { GuestBadge } from '@/components/profile/GuestBadge';
-import { useSettings } from '@/features/settings/settingsStore';
 import { Brand } from './Brand';
 import { LeftHud } from './LeftHud';
+import { PhoneHead } from './PhoneHead';
+import { SoundButton } from './SoundButton';
+import { usePhone } from './usePhone';
+
+/** Экран с доской на телефоне стоя (CHE-245): что показать и куда ведёт «Назад» в шапке 44px. */
+export interface PhoneScreen {
+  /** `match` — партия без прокрутки; `moves` — разбор по ходам; `summary` — сводка разбора, без доски. */
+  view: 'match' | 'moves' | 'summary';
+  title: string;
+  /** Свой возврат; без него «Назад» ведёт на главную. */
+  onBack?: () => void;
+  /** Вопрос перед уходом на главную: онлайн-часы продолжают идти. */
+  leaveNote?: string;
+}
 
 /**
  * Общая раскладка Home, Lobby и Match (docs/design/home.md): фон-стол, слева колонка доски
@@ -24,6 +37,7 @@ export function AppShell({
   dim = false,
   playing = false,
   boardRole = 'play',
+  phone,
   panel,
   panelLabel,
 }: {
@@ -45,11 +59,14 @@ export function AppShell({
    * (настройка партии), `decor` — скрыта (профиль, друзья: доска там только фон).
    */
   boardRole?: 'play' | 'preview' | 'decor';
+  /** Своя раскладка на телефоне стоя (styles/phone.css); без неё экран прокручивается, как на планшете. */
+  phone?: PhoneScreen;
   panel: ReactNode;
   panelLabel: string;
 }) {
+  const screen = usePhone() ? phone : undefined;
   return (
-    <main className={`app board-${boardRole}`}>
+    <main className={`app board-${boardRole}${screen ? ` phone phone-${screen.view}` : ''}`}>
       <BoardBackground />
       <LeftHud playing={playing} hasPlates={!!(top || bottom)} />
       <section className="stage" aria-label="Доска">
@@ -69,8 +86,9 @@ export function AppShell({
       </section>
       <aside className="panel" aria-label={panelLabel}>
         <PanelPeekingMonster />
-        <PanelHead />
-        <FriendNotices />
+        {screen ? <PhoneHead {...screen} /> : <PanelHead />}
+        {/* В партии на телефоне вызовы показывают меню «Ещё» и экран итога: доску и кнопки они не сдвигают. */}
+        {screen?.view !== 'match' && <FriendNotices />}
         {panel}
         {overlay && <div className="panel-over-layer">{overlay}</div>}
       </aside>
@@ -80,7 +98,6 @@ export function AppShell({
 
 /** Шапка панели, одна на всех экранах: знак (на главную), звук и плашка гостя (профиль). */
 export function PanelHead() {
-  const sound = useSettings((s) => s.sound);
   return (
     <header className="panel-head">
       <Brand />
@@ -92,29 +109,7 @@ export function PanelHead() {
             <polyline points="12 7 12 12 15.5 14" />
           </svg>
         </Link>
-        <button
-          type="button"
-          className={`sound-btn${sound ? '' : ' muted'}`}
-          aria-label={sound ? 'Выключить звук' : 'Включить звук'}
-          aria-pressed={!sound}
-          title={sound ? 'Выключить звук' : 'Включить звук'}
-          onClick={() => useSettings.getState().setSound(!sound)}
-        >
-          <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M11 5L6 9H2v6h4l5 4V5z" />
-            {sound ? (
-              <>
-                <path d="M15.5 8.5a5 5 0 0 1 0 7" />
-                <path d="M19 5a10 10 0 0 1 0 14" />
-              </>
-            ) : (
-              <>
-                <line x1="22" y1="9" x2="16" y2="15" />
-                <line x1="16" y1="9" x2="22" y2="15" />
-              </>
-            )}
-          </svg>
-        </button>
+        <SoundButton />
         <GuestBadge />
       </div>
     </header>

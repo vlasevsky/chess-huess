@@ -1,6 +1,7 @@
 'use client';
 
 import type { Eval } from '@chess/contract';
+import type { CSSProperties } from 'react';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { analysisAt } from './model';
 import { useReviewStore } from './reviewStore';
@@ -19,7 +20,7 @@ export function formatEvalLabel(ev: Eval): string {
 /**
  * Вертикальная шкала оценки слева от доски (CHE-99): только в Game Review.
  * 22 px, кость (белые) / чёрное дерево (чёрные), золотая риска 50%, подпись на стороне ведущего.
- * При развороте доски за чёрных шкала переворачивается.
+ * При развороте доски за чёрных шкала переворачивается. На телефоне — тонкая полоса над доской (phone.css), число — в карточке хода.
  */
 export function EvalBar() {
   const open = useReviewStore((s) => s.open);
@@ -50,7 +51,7 @@ export function EvalBar() {
       aria-valuetext={label || `${Math.round(whitePct)}%`}
       data-testid="eval-bar"
     >
-      <div className="rv-evalbar-w" style={{ height: `${whitePct}%` }} />
+      <div className="rv-evalbar-w" style={{ '--white': `${whitePct}%` } as CSSProperties} />
       <span className="rv-evalbar-mid" aria-hidden />
       {label && (
         <span className={`rv-evalbar-lbl ${labelAtBottom ? 'bot' : 'top'} ${whiteLeads ? 'on-w' : 'on-b'}`}>

@@ -100,7 +100,7 @@ test('панель слева: скрыта в партии с ИИ, возвр�
   await expect(page.getByTestId('hud-daily-btn')).toBeVisible();
 });
 
-for (const [width, height] of [[390, 844], [1024, 768], [1240, 900]] as const) {
+for (const [width, height] of [[768, 1024], [1024, 768], [1240, 900]] as const) {
   test(`панель слева не закрывает доску на ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/');

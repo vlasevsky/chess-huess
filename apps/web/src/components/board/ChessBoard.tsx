@@ -156,7 +156,7 @@ export function ChessBoard() {
     if (!square) return;
     // Без выделения текста и «призрака» картинки при перетаскивании.
     e.preventDefault();
-    if (pressSquare(square, { pointerId: e.pointerId, x: e.clientX, y: e.clientY })) setCursor('grabbing');
+    if (pressSquare(square, { pointerId: e.pointerId, x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' })) setCursor('grabbing');
   };
 
   const style = { '--coord': theme.board.coords } as CSSProperties;
@@ -231,6 +231,7 @@ function Squares({
   const premove = useBoardStore((s) => s.premove);
   const hover = useDragStore((s) => s.hover);
   const dragging = useDragStore((s) => s.dragging);
+  const touch = useDragStore((s) => s.touch);
   // «Показывать доступные ходы» выкл. — цели не рисуем, но ход в них по-прежнему проходит.
   const showMoves = useSettings((s) => s.showMoves);
   const showCoords = useSettings((s) => s.showCoords ?? true);
@@ -255,6 +256,7 @@ function Squares({
           input.premove && (input.selected === sq || isTarget) ? 'pre' : '',
           isTarget ? (piece ? 'target capture' : 'target') : '',
           dragging && hover === sq && hover !== dragging && input.targets.includes(sq) ? 'hover' : '',
+          touch && dragging && hover === sq ? 'finger' : '',
           piece?.kind === 'k' && piece.color === checked ? (mated ? 'check mate' : 'check') : '',
         ]
           .filter(Boolean)
@@ -497,6 +499,7 @@ const Piece = memo(function Piece({
   const selected = useBoardStore((s) => s.input.selected === piece.square);
   const held = useBoardStore((s) => (s.held?.square === piece.square ? s.held.point : null));
   const drag = useDragStore((s) => (s.dragging === piece.square ? s.point : null));
+  const touch = useDragStore((s) => s.touch && s.dragging === piece.square);
   const inCheck = useBoardStore((s) => !s.mated && piece.kind === 'k' && s.checked === piece.color);
   // Мат: король тускнеет, кренится и показывает глаза X_X.
   const fallen = useBoardStore((s) => s.mated && piece.kind === 'k' && s.checked === piece.color);
@@ -507,7 +510,7 @@ const Piece = memo(function Piece({
       ? { transform: translate(free.x - 0.5, free.y - 0.5), transitionDuration: '0ms' }
       : { transform: translate(col, row), transitionDuration: `${duration}ms`, ...(fallen && { '--fall-delay': `${duration}ms` }) }
   ) as CSSProperties;
-  const cls = ['cb-piece', selected ? 'lifted' : '', mover ? 'mover' : '', drag ? 'dragging' : '', fallen ? 'fallen' : '']
+  const cls = ['cb-piece', selected ? 'lifted' : '', mover ? 'mover' : '', drag ? 'dragging' : '', touch ? 'touch' : '', fallen ? 'fallen' : '']
     .filter(Boolean)
     .join(' ');
   const isSeventhPawn = piece.kind === 'p' && ((piece.color === 'w' && piece.square[1] === '7') || (piece.color === 'b' && piece.square[1] === '2'));

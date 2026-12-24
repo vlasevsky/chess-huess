@@ -144,6 +144,20 @@ export function ConfirmDialog({
   );
 }
 
+/** Вопрос о сдаче, один на все режимы и размеры экрана. */
+export function ResignDialog({ detail = 'Партия будет засчитана как поражение.', onYes, onNo }: { detail?: string; onYes: () => void; onNo: () => void }) {
+  return (
+    <ConfirmDialog
+      title="Вы уверены, что хотите сдаться?"
+      detail={detail}
+      fullArt="/assets/theme/monsters/surrender-full.png"
+      danger
+      onYes={onYes}
+      onNo={onNo}
+    />
+  );
+}
+
 /**
  * «Сдаться» (CHE-72): клик открывает вопрос «Вы уверены, что хотите сдаться?» с «Да» / «Нет».
  * Общая для всех режимов.
@@ -151,7 +165,7 @@ export function ConfirmDialog({
 export function ResignButton({
   onResign,
   disabled = false,
-  detail = 'Партия будет засчитана как поражение.',
+  detail,
 }: {
   onResign: () => void;
   disabled?: boolean;
@@ -171,11 +185,8 @@ export function ResignButton({
         Сдаться
       </button>
       {open && !disabled && (
-        <ConfirmDialog
-          title="Вы уверены, что хотите сдаться?"
+        <ResignDialog
           detail={detail}
-          fullArt="/assets/theme/monsters/surrender-full.png"
-          danger
           onYes={() => {
             setOpen(false);
             onResign();
@@ -184,6 +195,18 @@ export function ResignButton({
         />
       )}
     </>
+  );
+}
+
+/** Вопрос второму игроку за той же доской: согласен ли он на ничью. */
+export function AgreeDrawDialog({ turn, onYes, onNo }: { turn: Color; onYes: () => void; onNo: () => void }) {
+  return (
+    <ConfirmDialog
+      title={turn === 'b' ? 'Чёрные предлагают ничью. Белые, согласны?' : 'Белые предлагают ничью. Чёрные, согласны?'}
+      detail="Партия завершится вничью по согласию сторон."
+      onYes={onYes}
+      onNo={onNo}
+    />
   );
 }
 
@@ -198,10 +221,6 @@ export function AgreeDrawButton({
   turn?: Color;
 }) {
   const [open, setOpen] = useState(false);
-  const title =
-    turn === 'b'
-      ? 'Чёрные предлагают ничью. Белые, согласны?'
-      : 'Белые предлагают ничью. Чёрные, согласны?';
   return (
     <>
       <button
@@ -214,9 +233,8 @@ export function AgreeDrawButton({
         Ничья
       </button>
       {open && !disabled && (
-        <ConfirmDialog
-          title={title}
-          detail="Партия завершится вничью по согласию сторон."
+        <AgreeDrawDialog
+          turn={turn}
           onYes={() => {
             setOpen(false);
             onAgree();

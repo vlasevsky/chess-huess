@@ -4,16 +4,19 @@ import { AVATAR_IDS, type Color, type EndReason, type GameResult } from '@chess/
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
-import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene } from '@/features/review/hooks';
+import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene, useReviewScreen } from '@/features/review/hooks';
 import { useTabTitle } from '@/features/about/useTabTitle';
 import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
+import type { ReviewPlayer } from '@/features/review/parts';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { useMaterial } from '@/components/game/Material';
-import { AgreeDrawButton, ConfirmDialog, ResignButton } from '@/components/game/GameActions';
+import { AgreeDrawButton, AgreeDrawDialog, ConfirmDialog, ResignButton } from '@/components/game/GameActions';
+import { PhoneBarButton, PhoneCheckButton, PhoneMatch, PhoneMore } from '@/components/game/PhoneMatch';
+import { usePhone } from '@/components/layout/usePhone';
 import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ShowResultButton, useCheckedSide } from '@/components/game/Match';
 import { useResultShown, useResultView } from '@/components/game/resultView';
-import { BackIcon } from '@/components/ui/icons';
+import { BackIcon, DrawIcon, UndoIcon } from '@/components/ui/icons';
 import { TimePicker } from '@/features/home/pickers';
 import { choosePromotion } from '@/features/game/promotion';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
@@ -22,7 +25,7 @@ import { DEFAULT_LOCAL_PLAYERS, rulesOf, turnOf, useLocalStore } from './localSt
 import { localResignDetail, localResultText, sideName } from './texts';
 import { monsterByNo } from '@/features/album/albumStore';
 import { Avatar } from '@/components/profile/Avatar';
-import { colorOfPly, MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
+import { colorOfPly, MoveCheckSlot, useMoveCheckAction, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
 import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
 
 /** Как часто перерисовываем часы и проверяем флаг. */
@@ -60,6 +63,7 @@ export function LocalGame() {
   const hud = useLocalHud(!setup);
   // На разборе карточки итога нет: панель разбора вместо неё (CHE-45).
   const overShown = resultShown && !reviewOpen;
+  const reviewScreen = useReviewScreen();
 
   return (
     <AppShell
@@ -75,6 +79,7 @@ export function LocalGame() {
       banner={!setup && !reviewOpen && viewPly !== null ? <HistoryBanner /> : undefined}
       dim={overShown || (!setup && !reviewOpen && viewPly !== null)}
       playing={phase === 'playing'}
+      phone={setup ? undefined : reviewOpen ? reviewScreen : { view: 'match', title: 'На одном экране' }}
       overlay={overShown && <LocalResult />}
       panelLabel={setup ? 'Вдвоём на одном экране' : reviewOpen ? 'Разбор партии' : 'Партия'}
       panel={setup ? loaded && <SetupPanel /> : reviewOpen ? <LocalReviewPanel /> : <LocalPanel />}
@@ -300,6 +305,52 @@ function LocalPanel() {
     return () => window.removeEventListener('keydown', onKey);
   }, [canTakeback]);
 
+  const phone = usePhone();
+  const viewPly = useHistoryView((s) => s.viewPly);
+  const lastSide = moves.length > 0 ? colorOfPly(moves.length - 1) : null;
+  const moveCheck = useMoveCheckAction(lastSide, moves);
+  const [askDraw, setAskDraw] = useState(false);
+  const takebackDialog = askTakeback && canTakeback && (
+    <ConfirmDialog
+      title={`${turn === 'w' ? 'Белые' : 'Чёрные'}, разрешаете отменить ход?`}
+      detail="Последний ход будет возвращён, часы не откатятся."
+      onYes={() => {
+        setAskTakeback(false);
+        store.takeback();
+      }}
+      onNo={() => setAskTakeback(false)}
+    />
+  );
+
+  if (phone) {
+    if (over) return null; // полоса и экран итога — PhoneEnd
+    return (
+      <>
+        <PhoneMatch
+          status={check ? `Шах ${turn === 'w' ? 'белым' : 'чёрным'}! Защитите короля.` : `Ход ${turn === 'w' ? 'белых' : 'чёрных'}`}
+          sans={moves.map((m) => m.san)}
+          check={moveCheck}
+        >
+          <PhoneBarButton icon={<UndoIcon />} label="Отменить" disabled={!canTakeback} onClick={() => setAskTakeback(true)} />
+          <PhoneCheckButton check={moveCheck} />
+          <PhoneBarButton icon={<DrawIcon />} label="Ничья" menu onClick={() => setAskDraw(true)} />
+          <PhoneMore onResign={() => store.resign()} resignDetail={localResignDetail(turn)} />
+        </PhoneMatch>
+        {takebackDialog}
+        {askDraw && (
+          <AgreeDrawDialog
+            turn={turn}
+            onYes={() => {
+              setAskDraw(false);
+              store.agreeDraw();
+            }}
+            onNo={() => setAskDraw(false)}
+          />
+        )}
+      </>
+    );
+  }
+
   return (
     <>
       <PanelBody>
@@ -311,13 +362,13 @@ function LocalPanel() {
         />
         <MoveList
           sans={moves.map((m) => m.san)}
-          activePly={useHistoryView((s) => s.viewPly)}
+          activePly={viewPly}
           onSelectPly={over ? undefined : (p) => useHistoryView.getState().view(p, moves.length)}
         />
         {/* Проверяется последний ход; тратится проверка стороны, которая его сделала. */}
         {!over && (
           <MoveCheckSlot
-            side={moves.length > 0 ? colorOfPly(moves.length - 1) : null}
+            side={lastSide}
             moves={moves}
             waitText="Станет доступна после первого хода."
             shared
@@ -351,17 +402,7 @@ function LocalPanel() {
           </div>
         )}
       </PanelFoot>
-      {askTakeback && canTakeback && (
-        <ConfirmDialog
-          title={`${turn === 'w' ? 'Белые' : 'Чёрные'}, разрешаете отменить ход?`}
-          detail="Последний ход будет возвращён, часы не откатятся."
-          onYes={() => {
-            setAskTakeback(false);
-            store.takeback();
-          }}
-          onNo={() => setAskTakeback(false)}
-        />
-      )}
+      {takebackDialog}
     </>
   );
 }
@@ -390,6 +431,7 @@ function LocalResult() {
       ribbon
       detail={resultReason(localResultText(result, endReason, flaggedSide))}
       meta={meta}
+      summary={{ players: useLocalPlayers(), me: null, result, plies }}
     >
       <ReviewButton />
       <LocalAgainButtons primary={!canReview} />
@@ -421,16 +463,17 @@ function LocalAgainButtons({ primary = false }: { primary?: boolean }) {
   );
 }
 
+function useLocalPlayers(): Record<Color, ReviewPlayer> {
+  const players = useLocalStore((s) => s.players);
+  const player = (c: Color) => ({ name: players[c].name.trim() || DEFAULT_LOCAL_PLAYERS[c].name, avatar: players[c].avatar });
+  return { w: player('w'), b: player('b') };
+}
+
 /** Панель разбора на одном экране: выбранные имена и аватарки (CHE-130). */
 function LocalReviewPanel() {
   const plies = useLocalStore((s) => s.moves.length);
   const preset = useLocalStore((s) => s.preset);
-  const players = useLocalStore((s) => s.players);
-  const reviewPlayers = {
-    w: { name: players.w.name.trim() || DEFAULT_LOCAL_PLAYERS.w.name, avatar: players.w.avatar },
-    b: { name: players.b.name.trim() || DEFAULT_LOCAL_PLAYERS.b.name, avatar: players.b.avatar },
-  };
-  return <ReviewPanel players={reviewPlayers} me={null} meta={movesMeta(plies, presetById(preset)?.label)} actions={<LocalAgainButtons />} />;
+  return <ReviewPanel players={useLocalPlayers()} me={null} meta={movesMeta(plies, presetById(preset)?.label)} actions={<LocalAgainButtons />} />;
 }
 
 /** Заголовок ленты уже называет победителя: в подписи остаётся причина («Победа белых — мат» → «Мат»). */

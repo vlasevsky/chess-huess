@@ -52,6 +52,8 @@ export interface ReviewState {
   retry: () => void;
   /** «Разобрать партию»: открыть разбор на последнем ходе. */
   openReview: () => void;
+  /** «Назад» из разбора (телефон): вернуться к итогу партии. Разбор не теряется. */
+  closeReview: () => void;
   /** Уход с экрана, новая партия: отменить разбор и забыть партию. */
   reset: () => void;
   go: (where: NavTarget) => void;
@@ -139,6 +141,10 @@ export const useReviewStore = create<ReviewState>((set, get) => {
     openReview: () => {
       const { game } = get();
       if (game) set({ open: true, ply: game.plies.length, shareOpen: false, tab: 'summary', previewLine: null });
+    },
+    closeReview: () => {
+      const { game } = get();
+      if (game) set({ open: false, ply: game.plies.length, shareOpen: false, keyMode: false, previewLine: null });
     },
     reset: () => {
       running?.abort();

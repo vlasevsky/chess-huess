@@ -8,10 +8,19 @@ import { create } from 'zustand';
  * и затемнение, игрок смотрит финальную позицию; кнопка «Итог партии» в панели возвращает её.
  * Новая партия, уход со страницы — карточка снова открыта.
  */
-export const useResultView = create<{ closed: boolean; close: () => void; reopen: () => void }>((set) => ({
+export const useResultView = create<{
+  closed: boolean;
+  /** Телефон (CHE-245): «Дальше» нажато, вместо полосы под доской — экран итога. */
+  full: boolean;
+  setFull: (full: boolean) => void;
+  close: () => void;
+  reopen: () => void;
+}>((set) => ({
   closed: false,
+  full: false,
+  setFull: (full) => set({ full }),
   close: () => set({ closed: true }),
-  reopen: () => set({ closed: false }),
+  reopen: () => set({ closed: false, full: false }),
 }));
 
 /** Видна ли карточка итога. Сбрасывает «свёрнуто», как только партия перестала быть оконченной. */

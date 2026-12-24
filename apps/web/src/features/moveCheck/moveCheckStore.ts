@@ -11,6 +11,9 @@ const CHECK_PRICES = [0, 1, 3, 5, 7, 10] as const;
 /** Цена следующей проверки, если в этой партии этим цветом уже сделано `done` удачных. */
 export const checkPrice = (done: number): number => CHECK_PRICES[Math.min(done, CHECK_PRICES.length - 1)]!;
 
+/** Сколько мозгов ушло на `done` удачных проверок. */
+export const checksCost = (done: number): number => Array.from({ length: done }, (_, i) => checkPrice(i)).reduce((a, b) => a + b, 0);
+
 /**
  * localStorage: `chess.check.<gameId>.<color>` → `{ v: 1, ply, cls, all }`: последняя проверка и все
  * проверки партии. В записях до CHE-182 `all` нет. Серверный учёт — M4.

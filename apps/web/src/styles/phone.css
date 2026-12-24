@@ -1,0 +1,391 @@
+/*
+ * Телефон стоя (CHE-245): партия, итог, разбор и главная. Подключается после responsive.css и перекрывает его.
+ * Раскладка описана в docs/design/responsive.md. То же условие — PHONE_QUERY в components/layout/usePhone.ts.
+ *
+ * Высоты заданы числами и считаются от видимой области (100dvh): доска берёт меньшее из ширины экрана и остатка
+ * по высоте, поэтому ничего не прокручивается и доска не прыгает.
+ *   .phone         — экран со своей шапкой 44px, доска от края до края;
+ *   .phone-match   — партия; .phone-moves — разбор по ходам; .phone-summary — сводка разбора без доски.
+ */
+@media (max-width: 600px) and (min-height: 501px), (max-width: 600px) and (max-aspect-ratio: 5/4) {
+  /* ── Доска от края до края: без рамки, скруглений и тени ── */
+  .board-play .board-col { --frame-inset: 0%; }
+  .board-play:not(.phone) .stage { margin-inline: calc(-1 * var(--pad)); }
+  .board-play .cb { border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-touch-callout: none; }
+  .board-play .cb-grid { border: 0; border-radius: 0; box-shadow: none; }
+  /* Картинка купленной доски больше сетки ровно на свою рамку, рамка обрезана. */
+  .board-play .cb-art {
+    --out: calc(1 - 2 * var(--frame-k, 0));
+    inset: auto;
+    top: calc(-100% * var(--frame-k, 0) / var(--out));
+    left: calc(-100% * var(--frame-k, 0) / var(--out));
+    width: calc(100% / var(--out));
+    height: calc(100% / var(--out));
+    clip-path: inset(calc(100% * var(--frame-k, 0)));
+    filter: none;
+  }
+  .board-play :is(.cb-c-rank, .cb-c-file) { font-size: 10.5px; line-height: 1; padding: 0; border-radius: 0; }
+  .board-play .cb-c-rank { top: 2px; left: 2px; }
+  .board-play .cb-c-file { bottom: 2px; right: 2px; }
+
+  /* Палец закрывает клетку: фигура крупнее и стоит над ним, под пальцем — круг больше самого пальца. */
+  .board-play .cb-piece.dragging.touch { z-index: 5; }
+  .board-play .cb-piece.dragging.touch > * { scale: 1.9; translate: 0 -62%; }
+  .board-play .cb-sq.finger { z-index: 1; }
+  .board-play .cb-sq.finger::before { inset: -55%; border-radius: 50%; background: rgba(35, 43, 61, 0.2); box-shadow: none; }
+  .board-play .cb-sq.finger.hover::before { background: rgba(255, 220, 85, 0.6); box-shadow: inset 0 0 0 3px rgba(35, 43, 61, 0.35); }
+
+  /* ── Экран со своей шапкой ── */
+  .app.phone {
+    --head: 44px;
+    --bar: 56px;
+    --plate-h: 40px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    gap: 0;
+    padding: calc(var(--safe-t) + var(--head)) 0 0;
+  }
+  .phone .left-hud { display: none; }
+  .phone .panel { flex: none; border: 0 !important; border-radius: 0; background: none !important; box-shadow: none !important; }
+  .phone .stage { padding: 0; }
+  .phone .board-col { --board: inherit; width: 100%; row-gap: 0; }
+  .phone .board-box { margin-inline: auto; }
+
+  .ph-head {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    height: calc(var(--safe-t) + 44px);
+    padding: var(--safe-t) calc(var(--safe-r) + 4px) 0 calc(var(--safe-l) + 4px);
+    border-bottom: 1.5px solid var(--clock-line-soft);
+    background: var(--surface);
+  }
+  .ph-head-title { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; font: 700 16px/1.2 var(--font-display); color: var(--fg); }
+  .ph-head-btn, .ph-head .sound-btn { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--fg); transition: background-color var(--t-fast); }
+  .ph-head .sound-btn svg { width: 22px; height: 22px; }
+  :is(.ph-head-btn, .ph-head .sound-btn):active { background: var(--surface-3); }
+
+  /* Баннер связи и первого хода занимает место названия режима: «Назад» и звук открыты. */
+  .phone .banner-slot { top: calc(var(--safe-t) + 2px); right: calc(var(--safe-r) + 50px); left: calc(var(--safe-l) + 50px); }
+  .phone .banner-slot:has(.btn) { right: calc(var(--safe-r) + 4px); left: calc(var(--safe-l) + 4px); }
+  .phone .banner { min-height: 40px; padding: 2px 8px; gap: 8px; border-radius: 12px; font-size: 13px; line-height: 1.15; box-shadow: 0 2px 8px rgba(31, 38, 56, 0.16); }
+  .phone .banner:has(.btn) { height: 46px; margin-top: -3px; padding-block: 0; }
+  .phone .banner .btn { min-height: 44px; padding: 4px 12px; font-size: 14px; }
+
+  /* ── Плашки: всё в одну строку ── */
+  .phone .plate-row { gap: 8px; height: var(--plate-h); padding: 0 calc(var(--safe-r) + 8px) 0 calc(var(--safe-l) + 8px); background: rgba(255, 255, 255, 0.94); transition: background-color var(--t-base) var(--ease-out); }
+  .phone .plate-row:has(.plate.active) { background: var(--turn-bg); box-shadow: inset 0 0 0 2px var(--gold); }
+  .phone .plate { gap: 8px; height: 100%; padding: 0; border: 0 !important; background: none !important; box-shadow: none !important; }
+  .phone .plate .ava { width: 28px !important; height: 28px !important; }
+  .phone .plate .info { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; height: 100%; }
+  .phone .plate .name { flex: 0 1 auto; align-items: center; gap: 6px; font-size: 15px; }
+  .phone .plate .nm { min-width: 60px; }
+  .phone .plate .tag:not(.rating), .phone .play-presence { display: none; }
+  .phone .plate .tag.rating { font-size: 14px; font-weight: 700; }
+  .phone .plate .meta { flex: 1 1 0; min-width: 0; height: 100%; font-size: 13px; }
+  .phone .play-thinking { font-size: 0; }
+  .phone .play-material { max-height: 24px; }
+  .phone .play-material-row { --s: min(20px, calc(100cqi / var(--mat-u))); }
+  .phone :is(.play-advantage, .play-count) { font-size: max(13px, calc(var(--s) * 0.62)); color: var(--fg-muted); }
+  .phone .meta:has(.play-material) { min-width: 72px; }
+  .phone .meta:has(.react-bubble) .play-material { display: none; }
+  .phone .react-bubble { margin: 0; }
+  .phone .clock { width: 84px; height: calc(var(--plate-h) - 8px); padding: 0 8px 0 4px; border-radius: 10px; font-size: 17px; box-shadow: none; }
+  .phone .clock-mon { width: 22px; height: 22px; }
+
+  /* ── Партия: один экран, ничего не прокручивается ── */
+  html:has(.phone-match) { overscroll-behavior: none; }
+  body:has(.phone-match) { overflow: hidden; overscroll-behavior: none; }
+  .app.phone-match {
+    --avail: calc(100dvh - var(--safe-t) - var(--safe-b) - var(--head) - 2 * var(--plate-h) - var(--bar));
+    --board: min(100vw, var(--avail));
+    /* Строка ходов: 32px или ничего, если не помещается. Доску ради неё не уменьшаем. */
+    --line: clamp(0px, (var(--avail) - var(--board) - 31.5px) * 1000, 32px);
+    --spare: calc(var(--avail) - var(--board) - var(--line));
+    /* Сколько места под моей плашкой. */
+    --below: calc(var(--line) + var(--bar) + var(--spare) / 2);
+    position: fixed;
+    inset: 0;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  .phone-match .stage { flex: none; margin-top: calc(var(--spare) / 2); }
+  .phone-match .panel-over-layer { display: contents; }
+
+  .ph-line { height: var(--line); overflow: visible; background: rgba(255, 255, 255, 0.94); }
+  /* Ходы выглядят строкой 32px, а нажимаются на 44px: запас заходит на плашку и панель. */
+  .phone .ph-line .play-moves { position: relative; z-index: 1; flex: none; align-items: center; height: clamp(0px, var(--line) * 1000, 44px); min-height: 0; margin-top: -6px; padding: 0 8px; border: 0; background: none; box-shadow: none; }
+  .phone .ph-line { padding-top: clamp(0px, var(--line) * 1000, 0.02px); }
+  .ph-line .play-moves li { font-size: 15px; }
+  .ph-line .play-moves .m { min-width: 44px; min-height: 44px; justify-content: center; padding: 0 6px; background-clip: content-box; border: 0; }
+  .ph-line .play-moves .m.cur { background: none; box-shadow: none; text-decoration: none; }
+  .ph-line .play-moves .m.cur > span:first-child { padding: 3px 8px; margin: 0 -2px; border-radius: 8px; background: #fff4c2; box-shadow: inset 0 0 0 1.5px #f0b429; }
+
+  /* Оценка хода и короткие новости — на месте строки ходов; её нет — на месте названия режима в шапке. */
+  .ph-note {
+    --top-line: calc(var(--safe-t) + var(--head) + var(--spare) / 2 + 2 * var(--plate-h) + var(--board));
+    --side: clamp(0px, 50px - var(--line) * 1000, 50px);
+    position: fixed;
+    top: clamp(var(--safe-t) + 4px, (var(--line) - 0.5px) * 1000, var(--top-line));
+    right: calc(var(--safe-r) + var(--side));
+    left: calc(var(--safe-l) + var(--side));
+    z-index: 21;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 32px;
+    margin: 0;
+    padding: 0 8px;
+    background: var(--surface);
+    font-size: 15px;
+    line-height: 1.1;
+    color: var(--fg);
+    animation: fade-in var(--t-base) ease-out;
+  }
+
+  .ph-bar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 6;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    height: calc(var(--bar) + var(--safe-b));
+    padding: 0 calc(var(--safe-r) + 4px) var(--safe-b) calc(var(--safe-l) + 4px);
+    border-top: 1.5px solid var(--clock-line-soft);
+    background: var(--surface);
+  }
+  .ph-bar-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; padding: 0; border: 0; border-radius: 12px; background: none; font: 700 13px/1.2 var(--font-ui); color: var(--fg); white-space: nowrap; transition: background-color var(--t-fast), transform var(--t-fast) var(--ease-out); }
+  .ph-bar-btn:active:not(:disabled) { background: var(--surface-3); transform: scale(0.97); }
+  .ph-bar-btn:disabled { color: var(--fg-faint); }
+  .ph-bar-btn:disabled :is(svg, .ph-bar-badge) { opacity: 0.55; }
+  .ph-bar-icon { position: relative; display: grid; place-items: center; width: 24px; height: 24px; }
+  .ph-bar-badge { position: absolute; top: -5px; left: 17px; display: flex; align-items: center; gap: 1px; height: 18px; padding: 0 5px 0 3px; border-radius: 999px; background: var(--shop-gold); font: 700 13px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--fg); }
+  .ph-bar-dot { position: absolute; top: -2px; right: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); }
+
+  /* Ждёт ответа: занимает панель целиком, доску и часы не закрывает. */
+  .ph-bar > .offer { position: static; display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 0 6px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .ph-bar > .offer p { flex: 1; min-width: 0; font-size: 14px; line-height: 1.15; }
+  .ph-bar > .offer .row { flex: none; gap: 6px; }
+  .ph-bar > .offer .row .btn { min-height: 44px; padding-inline: 10px; font-size: 14px; }
+  .ph-bar .takeback-timer { position: absolute; top: 0; right: 0; left: 0; margin: 0; border-radius: 0; }
+
+  /* ── Меню снизу ── */
+  .ph-scrim { place-items: end stretch; padding: 0; backdrop-filter: none; }
+  .ph-sheet { max-height: calc(100dvh - var(--safe-t) - 44px); overflow-y: auto; padding: 4px calc(var(--safe-r) + 8px) calc(var(--safe-b) + 8px) calc(var(--safe-l) + 8px); border-radius: 20px 20px 0 0; background: var(--surface); outline: 0; animation: ph-sheet-in 240ms var(--ease-out); }
+  @keyframes ph-sheet-in { from { transform: translateY(100%); } }
+  .ph-sheet-head { display: flex; align-items: center; justify-content: space-between; padding-left: 8px; }
+  .ph-sheet-head h2 { margin: 0; font: 700 18px/1.2 var(--font-display); }
+  .ph-sheet-item { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 0 12px; border: 0; border-radius: 12px; background: none; text-align: left; font: 700 16px/1.2 var(--font-ui); color: var(--fg); transition: background-color var(--t-fast); }
+  .ph-sheet-item:active:not(:disabled) { background: var(--surface-3); }
+  .ph-sheet-item:disabled { color: var(--fg-faint); }
+  .ph-sheet-item.danger { color: #c93232; }
+  .ph-reactions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 4px 4px 8px; }
+  .ph-reactions .btn { min-height: 52px; padding-inline: 4px; font-size: 15px; }
+  .ph-sheet .fr-notices { gap: 6px; margin-bottom: 4px; }
+  .ph-sheet .fr-notice { border: 0; border-radius: 12px; }
+
+  /* ── Конец партии: полоса под доской, затем экран итога ── */
+  .ph-strip {
+    /* Полоса не выше места под плашкой. Его мало — накрывает и плашку, но не доску: под доской всегда ≥ 88px. */
+    --strip: min(120px, var(--below) + clamp(0px, (84px - var(--below)) * 1000, var(--plate-h)));
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: calc(var(--strip) + var(--safe-b));
+    padding: 0 calc(var(--safe-r) + 16px) calc(var(--safe-b) + 4px) calc(var(--safe-l) + 16px);
+    border-top: 2px solid var(--end-line, var(--gold));
+    background: var(--end-bg, var(--surface-3));
+    animation: ph-strip-in 280ms var(--ease-out);
+  }
+  @keyframes ph-strip-in { from { transform: translateY(100%); } }
+  .ph-strip.win { --end-bg: #e6faec; --end-line: #3db86a; }
+  .ph-strip.loss { --end-bg: #ffeaea; --end-line: #e24c4b; }
+  .ph-strip p { flex: 1; min-width: 0; margin: 0; }
+  .ph-strip b { display: block; font: 700 20px/1.15 var(--font-display); color: var(--fg); }
+  .ph-strip span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.2; color: var(--fg-muted); }
+  .ph-strip .btn { flex: none; min-width: 124px; }
+
+  .ph-end { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding-top: calc(var(--safe-t) + 44px); background: var(--surface); animation: fade-in var(--t-base) ease-out; }
+  .ph-end-body { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 16px calc(var(--safe-r) + 16px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 16px); text-align: center; }
+  .ph-end-players { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 8px; margin-top: auto; }
+  .ph-end-player { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+  .ph-end-player .avatar { width: min(84px, 13dvh) !important; height: min(84px, 13dvh) !important; border-radius: 50%; }
+  .ph-end-player.won .avatar { box-shadow: 0 0 0 4px var(--shop-gold); }
+  .ph-end-player b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+  .ph-end-acc { min-height: 24px; font: 700 20px/24px var(--font-display); font-variant-numeric: var(--num); color: var(--accent-text); }
+  .ph-end-vs { font-size: 13px; line-height: 24px; color: var(--fg-muted); }
+  .ph-end-text h2 { margin: 0; font: 800 28px/1.1 var(--font-display); }
+  .ph-end-text p { margin: 4px 0 0; font-size: 15px; color: var(--fg-muted); font-variant-numeric: var(--num); }
+  .ph-end-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 24px; }
+  .ph-end .rating-result { margin: 0; }
+  .ph-end-brains { display: flex; align-items: center; gap: 6px; font-size: 15px; color: var(--fg-muted); }
+  .ph-end-brains b { font: 700 18px/1 var(--font-display); color: var(--fg); }
+  .ph-end .acts { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
+  .ph-end .rv-bg-note { display: none; } /* точность над кнопками и так показывает, готов ли разбор */
+
+  /* ── Разбор: сводка ── */
+  .phone-summary .stage { display: none; }
+  .phone-summary .panel { flex: 1 0 auto; background: var(--surface) !important; }
+  .phone-summary .panel, .phone-moves .panel { padding-bottom: calc(var(--foot) + var(--safe-b)); }
+  .app.phone-summary { --foot: 68px; }
+  .app.phone-moves { --foot: var(--bar); }
+  .ph-foot { position: fixed; right: 0; bottom: 0; left: 0; z-index: 10; display: grid; align-items: center; height: calc(var(--foot) + var(--safe-b)); padding: 0 calc(var(--safe-r) + 12px) var(--safe-b) calc(var(--safe-l) + 12px); border-top: 1.5px solid var(--clock-line-soft); background: var(--surface); }
+  .ph-foot .btn.primary { margin-bottom: 4px; }
+  .ph-summary { display: flex; flex-direction: column; gap: 14px; padding: 16px calc(var(--safe-r) + 16px) 16px calc(var(--safe-l) + 16px); }
+  .ph-summary-head { text-align: center; }
+  .ph-summary-head h2 { margin: 0; font: 800 24px/1.1 var(--font-display); }
+  .ph-summary-head p { margin: 4px 0 0; font-size: 15px; color: var(--fg-muted); font-variant-numeric: var(--num); }
+  /* Порядок задачи: точность, график, таблица классов, главный промах. */
+  .ph-summary .rv-duel { display: contents; }
+  .ph-summary .rv-duel-head { order: 1; }
+  .ph-summary > :is(.rv-graph, .rv-progress, .notice) { order: 2; }
+  .ph-summary .cats { order: 3; flex: none; overflow: visible; margin: 0; padding: 8px 10px; border: 1.5px solid #d2e0ec; border-radius: var(--radius-m); background: var(--surface-2); }
+  .ph-summary .rv-miss-card { order: 4; }
+  .ph-summary-opening { order: 5; }
+  .ph-summary-more { order: 6; display: flex; flex-direction: column; gap: 10px; }
+  .ph-summary .rv-graph { height: 84px !important; }
+  .ph-summary .rv-duel :is(.cat-w, .cat-b, .cl) { padding-block: 3px; font-size: 15px; }
+  .ph-summary .rv-pl .who span:not(.ai-ava) { font-size: 15px; }
+  .ph-summary .rv-acc-pill { font-size: 22px; }
+  :is(.ph-summary, .ph-more) .rv-miss-tag, .rv-pl .acc-lbl { font-size: 13px; }
+
+  /* ── Разбор по ходам: шкала, доска, карточка и панель на одном экране, остальное ниже ── */
+  .app.phone-moves {
+    --eval: 8px;
+    --room: calc(100dvh - var(--safe-t) - var(--safe-b) - var(--head) - var(--eval) - var(--bar));
+    --board: min(100vw, var(--room) - 72px);
+    --card: clamp(72px, var(--room) - var(--board), 90px);
+  }
+  .phone-moves .plate-row { display: none; }
+  .phone-moves .board-box { margin-top: var(--eval); }
+  .phone-moves .cb-grid { touch-action: pan-y; } /* ходить здесь нельзя, доска не держит прокрутку */
+  .phone-moves .rv-sq-badge .rmark { top: 0; right: 0; }
+  .phone .rv-evalbar { inset: calc(-1 * var(--eval)) 0 auto; flex-direction: row; justify-content: flex-start; width: auto; height: var(--eval); border: 0; border-radius: 0; box-shadow: none; }
+  .phone .rv-evalbar.flipped { flex-direction: row-reverse; } /* моя сторона всегда слева */
+  .phone .rv-evalbar-w { width: var(--white); height: 100%; box-shadow: inset 0 0 0 1.5px var(--clock-line); transition: width 300ms var(--ease-out); }
+  .phone .rv-evalbar-mid { top: 0; right: auto; left: 50%; width: 2px; height: 100%; transform: translateX(-50%); }
+  .phone .rv-evalbar-lbl { display: none; }
+  .ph-card.rv-cur { display: grid; grid-template-columns: 32px minmax(0, 1fr) 48px; align-content: center; align-items: center; justify-items: center; gap: 0 10px; height: var(--card); min-height: 0; padding: 0 calc(var(--safe-r) + 4px) 0 calc(var(--safe-l) + 12px); border: 0; border-bottom: 1.5px solid var(--clock-line-soft); border-radius: 0; background: var(--surface); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .ph-card .rmark { width: 32px; height: 32px; }
+  .ph-card > .rmark, .ph-card-main { grid-row: 1 / span 2; }
+  .ph-card-main { justify-self: stretch; grid-column: 2; min-width: 0; }
+  .ph-card p { margin: 0; }
+  .ph-card.rv-cur .l1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; line-height: 20px; }
+  .ph-card-text { display: flex; flex-direction: column; font-size: 14px; line-height: 17px; color: var(--fg-muted); }
+  .ph-card-text b { color: var(--fg); font-variant-numeric: var(--num); }
+  .ph-card-why { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: #b3261e; }
+  .ph-card-eval { grid-column: 3; text-align: center; font: 700 16px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--fg); }
+  .ph-card-eval:last-child { grid-row: 1 / span 2; }
+  .ph-card-btn { grid-column: 3; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-3); color: var(--accent-text); }
+  .ph-card-btn:active { background: #d4f3fa; }
+  .ph-card .rv-preview-seq { font-size: 15px; }
+  .ph-card .rv-preview-seq b { color: var(--fg-faint); }
+  .ph-card .rv-preview-seq b.on { color: var(--accent-text); }
+  .ph-more { display: flex; flex-direction: column; gap: 12px; padding: 12px calc(var(--safe-r) + 12px) 16px calc(var(--safe-l) + 12px); background: var(--surface); }
+  .ph-more .rv-moves { max-height: none; overflow: visible; }
+  .ph-more .rv-moves li.cur-row { position: static; box-shadow: none; }
+  .phone-moves .panel { display: flex; flex-direction: column; }
+  .phone-moves .fr-notices { order: 1; }
+  .ph-review-bar { --btn-primary-h: 44px; --btn-primary-size: 16px; grid-template-columns: 48px 48px minmax(0, 1fr); gap: 8px; }
+  .ph-review-bar .btn { min-width: 0; padding-inline: 6px; }
+  .ph-review-bar .btn small { font-size: 14px; font-weight: 600; opacity: 0.85; }
+
+  /* ── Главная и настройка партии: без доски, главная кнопка закреплена ── */
+  .app:not(.phone):is(.board-preview:not(:has(.plate)), :has(.panel-form)) .stage { display: none; }
+  .app:not(.phone):is(:has(.modes, .panel-form), .board-preview:not(:has(.plate))) { gap: 8px; padding-inline: 0; padding-bottom: 0; }
+  .app:not(.phone, :has(> .has-plates)) .left-hud { align-self: stretch; justify-content: space-between; gap: 4px; }
+  .app:not(.phone):is(:has(.modes, .panel-form), .board-preview:not(:has(.plate))) .left-hud { padding: 0 calc(var(--safe-r) + 10px) 0 calc(var(--safe-l) + 10px); }
+  .app:not(.phone, :has(> .has-plates)) .left-hud-nav { flex: 1; justify-content: space-evenly; gap: 0; max-width: 300px; }
+  .app:not(.phone, :has(> .has-plates)) .brain-pill { padding: 4px 10px 4px 6px; }
+  .app:not(.phone, :has(> .has-plates)) .brain-plus { display: none; }
+  .app:not(.phone, :has(> .has-plates)) :is(.hud-icon-btn, .hud-album-btn) { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; width: auto; min-width: 48px; height: auto; padding: 0; border: 0; border-radius: 12px; background: none; box-shadow: none; color: var(--fg); }
+  .app:not(.phone, :has(> .has-plates)) :is(.hud-icon-btn img, .hud-album-btn .icon) { width: 38px; height: 38px; }
+  .app:not(.phone, :has(> .has-plates)) .hud-icon-lbl { display: block; font: 700 13px/1.2 var(--font-ui); }
+  .hud-lbl-day { display: none; }
+  .app:not(.phone, :has(> .has-plates)) .hud-dot { top: 0; right: 4px; }
+  .app:not(.phone):is(:has(.modes, .panel-form), .board-preview:not(:has(.plate))) .panel { border-width: 2.5px 0 0 !important; border-radius: 20px 20px 0 0; box-shadow: none !important; }
+  .home-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .panel-body:has(> .modes) { gap: 10px; padding: 12px calc(var(--safe-r) + 12px) 12px calc(var(--safe-l) + 12px); }
+  .panel-body:has(> .modes) > .quests { order: 1; }
+  .panel-body:has(> .modes) .modes { gap: 6px; }
+  .panel-body:has(> .modes) .mode { min-height: 52px; padding-block: 5px; }
+  .panel-body:has(> .modes) .medal { width: 36px; height: 36px; }
+  .panel-body:has(> .modes) .medal svg { width: 20px; height: 20px; }
+  .panel-body:has(> .modes) .mode { grid-template-columns: 36px 1fr 18px; }
+  .panel-body:has(> .modes) .level-card { height: 88px; padding-block: 0; }
+  .panel-body:has(> .modes) .level-center .avatar { width: 60px !important; height: 60px !important; }
+  /* Сами плашки понятны без подписей «Сложность» и «Цвет», место нужнее. Скринридер их читает. */
+  .panel-body:has(> .modes) .group:not(:has(.chips)) > legend { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .panel-body:has(> .modes) .hint-text { font-size: 13px; }
+  .resume-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 6px 48px 6px 12px; }
+  .resume-card p { font-size: 15px; line-height: 1.2; }
+  .resume-card .row .hint-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .resume-card .row .btn { flex: none; min-width: 0; padding-inline: 16px; font-size: 15px; }
+  .resume-card .resume-x { top: 50%; right: 2px; width: 44px; height: 44px; transform: translateY(-50%); }
+  .panel:has(.modes) .panel-foot { order: 1; border-radius: 0; }
+  .panel-notes a::after, .panel-notes .link-btn::after { content: none; }
+  .panel-notes :is(a, .link-btn) { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+  .panel:has(.modes) .panel-notes { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 0 14px; padding: 0 12px 10px; }
+
+  /* ── Палец и чтение на всех экранах: нажимаемое не мельче 44×44, текст не мельче 13px ── */
+  .btn, .chip, .segment label, .rv-chip, .rv-mv, .field-act, .inv-btn, .inv-tab, .task-cta, .shop-buy, .link-btn, .profile-tabs a, .resume-card .row .btn, .mpick-one,
+  .modal .btn, .fr-acts .btn, .fr-notice .btn, .field.link .btn, .rematch-wait .btn, .rv-foot .btn, .panel-foot:has(> .rv-foot) .btn { min-height: 44px; }
+  .btn, .btn.level-step, .chip, .field-act { min-width: 44px; }
+  .x, .result-x, .modal .meta-close, .mpick-one { flex: none; width: 44px; height: 44px; }
+  .level-card { grid-template-columns: 44px 1fr 44px; }
+  .level-dot { pointer-events: none; } /* здесь только указатель: уровень меняют стрелки */
+  .rv-graph button.gdot::before { inset: -16px; }
+  .surrender-hit::after { inset: -8px; }
+  .sound-btn:not(.ph-head *), .guest-icon { justify-content: center; width: 44px; height: 44px; min-width: 44px; border-color: transparent; background: none; }
+  .badge-count { top: 0; right: 0; min-width: 18px; height: 18px; font-size: 13px; }
+  :is(.quests-time, .hist-res, .rv-chip, .task-pill, .task-rec, .inv-btn, .daily-secret, .album-how, .album-hint) { font-size: 13px; }
+  .quests p, .score thead th, .daily-card.grand .daily-card-head { font-size: 13px; }
+  .daily-badge-today { font-size: 13px !important; padding: 2px 12px 2px 6px; }
+  .album-modal em, .album-modal .album-mark b, .album-stars { font-size: 13px; }
+}
+
+/* Невысокий экран: на 360×560 партия и строка ходов помещаются впритык. */
+@media (max-width: 600px) and (max-height: 620px) and (max-aspect-ratio: 5/4) {
+  .app.phone { --bar: 52px; --plate-h: 36px; }
+}
+
+@media (max-width: 350px) {
+  .ph-review-bar { --btn-primary-size: 15px; }
+  .ph-review-bar .btn small { display: none; }
+  .ph-reactions .btn { font-size: 14px; }
+  .ph-bar > .offer p { font-size: 13px; }
+  .app:not(.phone, :has(> .has-plates)) :is(.hud-icon-btn, .hud-album-btn) { min-width: 44px; }
+  .hud-icon-lbl { letter-spacing: -0.04em; }
+  .app:not(.phone, :has(> .has-plates)) .brain-pill { gap: 4px; padding: 4px 8px 4px 4px; }
+}
+
+/* 320×460 и ниже: окна с одной главной кнопкой помещаются целиком. */
+@media (max-width: 600px) and (max-height: 520px) and (max-aspect-ratio: 5/4) {
+  .daily-card { height: 70px; }
+  .daily-card-body img { height: 24px; }
+  .daily-grid { gap: 7px; }
+  .task-card { padding-block: 6px; }
+  .task-desc { display: none; }
+  .tasks-grid { gap: 10px; }
+  .buy-confirm-card > img { width: 84px; height: 84px; }
+  .buy-confirm-modal .meta-header-img { width: 80%; }
+}
