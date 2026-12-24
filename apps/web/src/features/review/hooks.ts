@@ -3,6 +3,7 @@
 import type { EndReason, FEN, GameResult, UCI } from '@chess/contract';
 import { useEffect, useMemo, useRef } from 'react';
 import { useBoardStore } from '@/components/board/game/boardStore';
+import type { PhoneScreen } from '@/components/layout/AppShell';
 import { buildReviewGame, canReview, navKey, type ReviewGame } from './model';
 import { useReviewStore } from './reviewStore';
 
@@ -36,6 +37,22 @@ export function useReviewGame(over: boolean, ucis: readonly UCI[], result: GameR
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   useReviewSource(game);
+}
+
+/**
+ * Экран разбора на телефоне (CHE-245): сводка без доски и ходы. «Назад» из ходов ведёт в сводку,
+ * из сводки — `onExit`: по умолчанию к итогу партии, доска снова показывает финальную позицию.
+ */
+export function useReviewScreen(onExit: () => void = exitReview): PhoneScreen {
+  const tab = useReviewStore((s) => s.tab);
+  if (tab === 'summary') return { view: 'summary', title: 'Разбор партии', onBack: onExit };
+  return { view: 'moves', title: 'Разбор по ходам', onBack: () => useReviewStore.getState().setTab('summary') };
+}
+
+function exitReview() {
+  const { game, closeReview } = useReviewStore.getState();
+  if (game) useBoardStore.getState().loadMoves(game.plies.map((p) => [p.uci, p.san] as const));
+  closeReview();
 }
 
 /** Открыт ли экран разбора. */

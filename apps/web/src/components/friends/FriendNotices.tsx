@@ -9,6 +9,7 @@ import { useFriends, type Notice } from '@/features/friends/friendStore';
 import { timeControlText } from '@/features/online/clock';
 import { useOnlineStore } from '@/features/online/onlineStore';
 import { colorName } from '@/features/online/texts';
+import { useRated } from '@/features/rated/ratedStore';
 import { SearchNotice } from './SearchNotice';
 import { useAction } from './useAction';
 import { useCountdown } from './useCountdown';
@@ -32,6 +33,14 @@ export function FriendNotices() {
       )}
     </div>
   );
+}
+
+/** Есть ли что показать: точка на «Ещё» в партии на телефоне (CHE-245). */
+export function useHasNotices(): boolean {
+  const friends = useFriends((s) => s.data.challenges.length + s.notices.length > 0);
+  const here = useOnlineStore((s) => s.game?.id ?? null);
+  const rated = useRated((s) => s.search !== null || (s.gameId !== null && s.gameId !== here));
+  return friends || rated;
 }
 
 /** «вы играете белыми» — цвет в вызове всегда цвет вызвавшего. */

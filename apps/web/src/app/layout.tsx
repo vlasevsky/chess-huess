@@ -5,6 +5,7 @@ import { FriendsHost } from '@/components/friends/FriendsHost';
 import { HOME_TITLE, linkPreview, pageTitle, SITE_NAME } from '@/features/about/brand';
 import './globals.css';
 import '../styles/responsive.css';
+import '../styles/phone.css';
 
 // Округлые живые шрифты с кириллицей (как на референсе).
 const display = Rubik({

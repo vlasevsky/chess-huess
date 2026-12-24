@@ -1,0 +1,258 @@
+'use client';
+
+import { REACTION_LABELS, type ReactionId } from '@chess/contract';
+import { useState, type ReactNode } from 'react';
+import { useBoardStore } from '@/components/board/game/boardStore';
+import { FriendNotices, useHasNotices } from '@/components/friends/FriendNotices';
+import { FlagIcon, FlipIcon, LensIcon, MoreIcon, SmileIcon } from '@/components/ui/icons';
+import { Sheet } from '@/components/ui/Sheet';
+import { formatSan } from '@/features/game/notation';
+import { useHistoryView } from '@/features/game/historyView';
+import type { useMoveCheckAction } from '@/features/moveCheck/MoveCheck';
+import { CLASS_LABEL } from '@/features/review/blocks';
+import { useSettings } from '@/features/settings/settingsStore';
+import { brainsText } from '@/features/shop/brainsText';
+import { ResignDialog } from './GameActions';
+import { MoveList } from './Match';
+
+type Check = ReturnType<typeof useMoveCheckAction>;
+
+/**
+ * Панель партии на телефоне стоя (CHE-245): строка ходов и четыре иконки внизу. Высоты постоянные,
+ * поэтому доска не прыгает: оценка хода встаёт на место списка ходов, предложение соперника — на место иконок.
+ */
+export function PhoneMatch({
+  status,
+  sans,
+  check,
+  note,
+  prompt,
+  children,
+}: {
+  /** Чей ход и шах — только скринридеру: на экране это показывают подсветка плашки и клетка короля. */
+  status: string;
+  sans: readonly string[];
+  check?: Check;
+  /** Короткая новость вместо списка ходов: «ИИ отклонил ничью». */
+  note?: string | null;
+  /** Ждёт ответа: предложение ничьей, запрос отмены хода, сбой движка. */
+  prompt?: ReactNode;
+  /** Кнопки панели (`PhoneBarButton`, `PhoneCheckButton`, `PhoneMore`). */
+  children: ReactNode;
+}) {
+  const viewPly = useHistoryView((s) => s.viewPly);
+  const notation = useSettings((s) => s.notation);
+  const san = check && check.ply >= 0 ? sans[check.ply] : undefined;
+  return (
+    <>
+      <p className="visually-hidden" aria-live="polite">
+        {status}
+      </p>
+      <div className="ph-line">
+        <MoveList sans={sans} activePly={viewPly} onSelectPly={(p) => useHistoryView.getState().view(p, sans.length)} />
+      </div>
+      {note || check?.failed ? (
+        <p className="ph-note" role="status">
+          {note ?? 'Не удалось проверить, попробуйте ещё раз'}
+        </p>
+      ) : (
+        check?.usedCls &&
+        check.checkedThisPly &&
+        san && (
+          <p className="ph-note" role="status" data-testid="move-check-verdict">
+            <img src={`/assets/badges/${check.usedCls}.png?v=2`} alt="" width={22} height={22} draggable={false} />
+            <span>
+              <b>{formatSan(san, notation)}</b> · {CLASS_LABEL[check.usedCls]}
+            </span>
+          </p>
+        )
+      )}
+      <div className="ph-bar" role="group" aria-label="Действия">
+        {prompt || children}
+      </div>
+    </>
+  );
+}
+
+export function PhoneBarButton({
+  icon,
+  label,
+  onClick,
+  disabled,
+  busy,
+  badge,
+  dot,
+  ariaLabel,
+  menu,
+}: {
+  icon: ReactNode;
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+  badge?: ReactNode;
+  dot?: boolean;
+  /** Полное имя, если в подписи не всё: цена проверки. */
+  ariaLabel?: string;
+  menu?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className="ph-bar-btn"
+      disabled={disabled}
+      aria-busy={busy || undefined}
+      aria-label={ariaLabel}
+      aria-haspopup={menu ? 'dialog' : undefined}
+      onClick={onClick}
+    >
+      <span className="ph-bar-icon">
+        {busy ? <span className="spin" aria-hidden /> : icon}
+        {badge !== undefined && (
+          <span className="ph-bar-badge" aria-hidden>
+            {badge}
+          </span>
+        )}
+        {dot && <span className="ph-bar-dot" aria-hidden />}
+      </span>
+      {label}
+    </button>
+  );
+}
+
+/** «Проверить» с ценой следующей проверки. Мозгов не хватает — касание открывает магазин, как и на широком экране. */
+export function PhoneCheckButton({ check }: { check: Check }) {
+  return (
+    <PhoneBarButton
+      icon={<LensIcon size={24} />}
+      label="Проверить"
+      ariaLabel={`Проверить ход, ${check.price === 0 ? 'бесплатно' : `цена: ${brainsText(check.price)}`}`}
+      disabled={!check.ready}
+      busy={check.checking}
+      badge={
+        <>
+          <img src="/assets/theme/monsters/brain-icon.png" alt="" width={14} height={14} draggable={false} />
+          {check.price}
+        </>
+      }
+      onClick={check.onClick}
+    />
+  );
+}
+
+export function SheetItem({
+  icon,
+  label,
+  onClick,
+  disabled,
+  danger,
+}: {
+  icon: ReactNode;
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  danger?: boolean;
+}) {
+  return (
+    <button type="button" className={`ph-sheet-item${danger ? ' danger' : ''}`} disabled={disabled} onClick={onClick}>
+      {icon}
+      {label}
+    </button>
+  );
+}
+
+/** «Ещё»: перевернуть доску, действия режима, вызовы друзей и «Сдаться» с вопросом. */
+export function PhoneMore({
+  onResign,
+  resignDetail,
+  children,
+}: {
+  onResign: () => void;
+  resignDetail?: string;
+  /** Действия режима; `close` закрывает меню. */
+  children?: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const notices = useHasNotices();
+  const close = () => setOpen(false);
+  return (
+    <>
+      <PhoneBarButton
+        icon={<MoreIcon />}
+        label="Ещё"
+        ariaLabel={notices ? 'Ещё, есть уведомление' : undefined}
+        dot={notices}
+        menu
+        onClick={() => setOpen(true)}
+      />
+      {open && (
+        <Sheet title="Ещё" onClose={close}>
+          <FriendNotices />
+          <SheetItem
+            icon={<FlipIcon size={24} />}
+            label="Перевернуть доску"
+            onClick={() => {
+              flipBoard();
+              close();
+            }}
+          />
+          {children?.(close)}
+          <SheetItem
+            icon={<FlagIcon size={24} />}
+            label="Сдаться"
+            danger
+            onClick={() => {
+              close();
+              setAsking(true);
+            }}
+          />
+        </Sheet>
+      )}
+      {asking && (
+        <ResignDialog
+          detail={resignDetail}
+          onYes={() => {
+            setAsking(false);
+            onResign();
+          }}
+          onNo={() => setAsking(false)}
+        />
+      )}
+    </>
+  );
+}
+
+export function flipBoard() {
+  const s = useBoardStore.getState();
+  s.setOrientation(s.orientation === 'w' ? 'b' : 'w');
+}
+
+/** «Реакция»: три быстрые фразы сопернику, пауза между ними та же, что у строки реакций. */
+export function PhoneReaction({ codes, cooling, onSend }: { codes: readonly ReactionId[]; cooling: boolean; onSend: (code: ReactionId) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <PhoneBarButton icon={<SmileIcon />} label="Реакция" disabled={cooling} menu onClick={() => setOpen(true)} />
+      {open && (
+        <Sheet title="Реакция" onClose={() => setOpen(false)}>
+          <div className="ph-reactions" data-testid="reaction-bar">
+            {codes.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className="btn"
+                onClick={() => {
+                  onSend(id);
+                  setOpen(false);
+                }}
+              >
+                {REACTION_LABELS[id]}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}

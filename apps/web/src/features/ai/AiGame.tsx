@@ -6,14 +6,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useTabTitle } from '@/features/about/useTabTitle';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
-import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene } from '@/features/review/hooks';
+import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene, useReviewScreen } from '@/features/review/hooks';
 import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
+import type { ReviewPlayer } from '@/features/review/parts';
 import { useReviewStore } from '@/features/review/reviewStore';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { useProfile } from '@/features/profile/profileStore';
 import { useMaterial } from '@/components/game/Material';
 import { ResignButton } from '@/components/game/GameActions';
+import { PhoneBarButton, PhoneCheckButton, PhoneMatch, PhoneMore } from '@/components/game/PhoneMatch';
+import { usePhone } from '@/components/layout/usePhone';
 import {
   Clock,
   FlipBoardButton,
@@ -26,7 +29,7 @@ import {
   useCheckedSide,
 } from '@/components/game/Match';
 import { useResultShown, useResultView } from '@/components/game/resultView';
-import { BackIcon } from '@/components/ui/icons';
+import { BackIcon, DrawIcon, UndoIcon } from '@/components/ui/icons';
 import { ColorPicker, LevelPicker, TimePicker } from '@/features/home/pickers';
 import { presetById, remaining } from '@/features/local/clock';
 import { choosePromotion } from '@/features/game/promotion';
@@ -36,7 +39,7 @@ import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
 import { isAiTurn, rulesOf, turnOf, useAiStore } from './aiStore';
 import { aiEngine, disposeAiEngine } from './engine';
 import { aiResultText } from './texts';
-import { MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
+import { MoveCheckSlot, useMoveCheckAction, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
 import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
 import { recordHistoryGame } from '@/features/history/historyStore';
 import { START_FEN } from '@chess/chess-core';
@@ -106,6 +109,7 @@ export function AiGame() {
   const overShown = resultShown && !reviewOpen;
   // Игрок всегда внизу; на настройке доска уже повёрнута к выбранному цвету.
   const orientation: Color = setup ? (colorChoice === 'b' ? 'b' : 'w') : me;
+  const reviewScreen = useReviewScreen();
 
   return (
     <AppShell
@@ -121,6 +125,7 @@ export function AiGame() {
       dim={overShown || (!setup && !reviewOpen && viewPly !== null)}
       playing={phase === 'playing'}
       boardRole={setup ? 'preview' : 'play'}
+      phone={setup ? undefined : reviewOpen ? reviewScreen : { view: 'match', title: `Против ИИ · ${AI_LEVEL_NAMES[level]}` }}
       overlay={overShown && <AiResult />}
       panelLabel={setup ? 'Против ИИ' : reviewOpen ? 'Разбор партии' : 'Партия'}
       panel={setup ? loaded && <SetupPanel /> : reviewOpen ? <AiReviewPanel /> : <AiPanel />}
@@ -444,6 +449,38 @@ function AiPanel() {
   }, [canTakeback]);
 
   const status = over ? 'Партия окончена' : engineError ? 'ИИ не смог сделать ход' : turn === me ? 'Ваш ход' : 'ИИ думает…';
+  const phone = usePhone();
+  const moveCheck = useMoveCheckAction(me, moves);
+  const viewPly = useHistoryView((s) => s.viewPly);
+
+  if (phone) {
+    if (over) return null; // полоса и экран итога — PhoneEnd
+    return (
+      <PhoneMatch
+        status={check ? `${status}. Шах! Защитите короля.` : status}
+        sans={moves.map((m) => m.san)}
+        check={moveCheck}
+        note={drawDeclined ? 'ИИ отклонил ничью' : null}
+        prompt={
+          engineError && (
+            <div className="offer" role="alert">
+              <p>Движок не ответил</p>
+              <div className="row">
+                <button type="button" className="btn" onClick={() => store.retryEngine()}>
+                  Повторить
+                </button>
+              </div>
+            </div>
+          )
+        }
+      >
+        <PhoneBarButton icon={<UndoIcon />} label="Отменить" disabled={!canTakeback} onClick={() => store.takeback()} />
+        <PhoneCheckButton check={moveCheck} />
+        <PhoneBarButton icon={<DrawIcon />} label="Ничья" disabled={!canOfferDraw} busy={drawBusy} onClick={() => void offerDraw()} />
+        <PhoneMore onResign={() => store.resign()} />
+      </PhoneMatch>
+    );
+  }
 
   return (
     <>
@@ -468,7 +505,7 @@ function AiPanel() {
         )}
         <MoveList
           sans={moves.map((m) => m.san)}
-          activePly={useHistoryView((s) => s.viewPly)}
+          activePly={viewPly}
           onSelectPly={over ? undefined : (p) => useHistoryView.getState().view(p, moves.length)}
         />
         {!over && drawDeclined && (
@@ -530,7 +567,13 @@ function AiResult() {
   const controlLabel = preset === 'none' ? 'без часов' : (presetById(preset)?.label ?? 'без часов');
   const meta = [movesMeta(plies, controlLabel), takebacks > 0 ? `Отмен: ${takebacks}` : null].filter(Boolean).join(' · ');
   return (
-    <ResultCard title={title} ribbon={title !== 'Поражение'} detail={detail} meta={meta}>
+    <ResultCard
+      title={title}
+      ribbon={title !== 'Поражение'}
+      detail={detail}
+      meta={meta}
+      summary={{ players: useAiPlayers(), me, result, plies }}
+    >
       {newMonster && <NewMonsterNote no={newMonster} />}
       {brilliantMonster && <NewMonsterNote no={brilliantMonster} />}
       <ReviewButton />
@@ -546,6 +589,7 @@ function AiResult() {
  */
 function AiAgainButtons({ primary = false }: { primary?: boolean }) {
   const store = useAiStore.getState();
+  const phone = usePhone(); // уровень и цвет на телефоне меняют на главной
   return (
     <>
       <div className="row">
@@ -556,25 +600,31 @@ function AiAgainButtons({ primary = false }: { primary?: boolean }) {
           Новая партия
         </button>
       </div>
-      <button type="button" className="btn ghost block" onClick={() => store.toSetup()}>
-        Изменить
-      </button>
+      {!phone && (
+        <button type="button" className="btn ghost block" onClick={() => store.toSetup()}>
+          Изменить
+        </button>
+      )}
     </>
   );
+}
+
+/** Я и ИИ по цветам: итог на телефоне и разбор. */
+function useAiPlayers(): Record<Color, ReviewPlayer> {
+  const me = useAiStore((s) => s.me);
+  const level = useAiStore((s) => s.level);
+  const mine = { name: useProfile((s) => s.displayName), avatar: useProfile((s) => s.avatar) };
+  const ai = { name: AI_LEVEL_NAMES[level], avatar: { aiLevel: level } as const };
+  return me === 'w' ? { w: mine, b: ai } : { w: ai, b: mine };
 }
 
 /** Панель разбора партии против ИИ: белые слева, чёрные справа. */
 function AiReviewPanel() {
   const me = useAiStore((s) => s.me);
-  const level = useAiStore((s) => s.level);
   const plies = useAiStore((s) => s.moves.length);
-  const myName = useProfile((s) => s.displayName);
-  const myAvatar = useProfile((s) => s.avatar);
-  const mine = { name: myName, avatar: myAvatar };
-  const ai = { name: AI_LEVEL_NAMES[level], avatar: { aiLevel: level } as const };
   return (
     <ReviewPanel
-      players={me === 'w' ? { w: mine, b: ai } : { w: ai, b: mine }}
+      players={useAiPlayers()}
       me={me}
       meta={movesMeta(plies)}
       actions={<AiAgainButtons />}

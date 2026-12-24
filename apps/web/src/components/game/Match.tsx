@@ -6,6 +6,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useSkinnedTheme } from '@/components/board/theme';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AiAvatar, Avatar } from '@/components/profile/Avatar';
+import { usePhone } from '@/components/layout/usePhone';
 import { CloseIcon, FlipIcon } from '@/components/ui/icons';
 import { CRITICAL_TIME_MS, formatClock, LOW_TIME_MS } from '@/features/local/clock';
 import { formatSan } from '@/features/game/notation';
@@ -13,6 +14,7 @@ import { useMoveCheck } from '@/features/moveCheck/moveCheckStore';
 import { useSettings } from '@/features/settings/settingsStore';
 import { ClockMonster, type ClockMood } from './ClockMonster';
 import { PlateMaterial } from './Material';
+import { PhoneEnd, type PhoneEndSummary } from './PhoneEnd';
 import { useResultView } from './resultView';
 
 /**
@@ -247,6 +249,7 @@ export function ResultCard({
   detail,
   meta,
   rating,
+  summary,
   children,
 }: {
   title: string;
@@ -254,6 +257,38 @@ export function ResultCard({
   detail?: string;
   meta?: string;
   /** Новый рейтинг и изменение после рейтинговой партии. */
+  rating?: ReactNode;
+  /** Данные экрана итога на телефоне (CHE-245). Нет — партия отменена, итог открывается сразу и без аватаров. */
+  summary?: PhoneEndSummary;
+  children: ReactNode;
+}) {
+  const phone = usePhone();
+  if (phone) {
+    return (
+      <PhoneEnd title={title} detail={detail} meta={meta} rating={rating} summary={summary}>
+        {children}
+      </PhoneEnd>
+    );
+  }
+  return (
+    <ResultPanel title={title} ribbon={ribbon} detail={detail} meta={meta} rating={rating}>
+      {children}
+    </ResultPanel>
+  );
+}
+
+function ResultPanel({
+  title,
+  ribbon,
+  detail,
+  meta,
+  rating,
+  children,
+}: {
+  title: string;
+  ribbon: boolean;
+  detail?: string;
+  meta?: string;
   rating?: ReactNode;
   children: ReactNode;
 }) {
@@ -318,9 +353,13 @@ export function ShowResultButton() {
 
 /** «16 ходов · 5+0»: ходы — полные (по ходу белых). */
 export function movesMeta(plies: number, control?: string | null): string {
+  return [movesText(plies), control].filter(Boolean).join(' · ');
+}
+
+function movesText(plies: number): string {
   const n = Math.ceil(plies / 2);
   const mod10 = n % 10;
   const mod100 = n % 100;
   const word = mod10 === 1 && mod100 !== 11 ? 'ход' : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? 'хода' : 'ходов';
-  return [`${n} ${word}`, control].filter(Boolean).join(' · ');
+  return `${n} ${word}`;
 }

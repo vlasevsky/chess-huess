@@ -8,7 +8,7 @@ import { useMaterial } from '@/components/game/Material';
 import { AppShell } from '@/components/layout/AppShell';
 import { BackIcon } from '@/components/ui/icons';
 import { useTabTitle } from '@/features/about/useTabTitle';
-import { useReviewFen, useReviewScene } from '@/features/review/hooks';
+import { useReviewFen, useReviewScene, useReviewScreen } from '@/features/review/hooks';
 import { buildReviewGame } from '@/features/review/model';
 import { ReviewBoardLayer, ReviewPanel } from '@/features/review/Review';
 import { useReviewStore } from '@/features/review/reviewStore';
@@ -68,8 +68,11 @@ export function HistoryReview({ entry, own = true, onBack }: { entry: HistoryEnt
 
   const plates = useHistoryReviewPlates(entry, own);
 
+  const phone = useReviewScreen(onBack);
+
   return (
     <AppShell
+      phone={phone}
       board={
         <>
           <GameBoard orientation={entry.me} />

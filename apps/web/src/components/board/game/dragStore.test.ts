@@ -121,6 +121,17 @@ describe('drag-and-drop фигуры', () => {
     expect(useBoardStore.getState().input.selected).toBe('e2');
   });
 
+  it('палец отличается от мыши: доска рисует фигуру над ним (CHE-245)', () => {
+    wire('w');
+    pressSquare('e2', { ...ptr(), touch: true });
+    movePointer(ptr(30, -40), at('e4'), 'e4');
+    expect(useDragStore.getState()).toMatchObject({ dragging: 'e2', hover: 'e4', touch: true });
+    releasePointer(ptr(), 'e4');
+    expect(useDragStore.getState().touch).toBe(false);
+    pressSquare('d2', ptr());
+    expect(useDragStore.getState().touch).toBe(false);
+  });
+
   it('без обработчика (демо) нажатия ничего не делают', () => {
     expect(pressSquare('e2', ptr())).toBe(false);
   });

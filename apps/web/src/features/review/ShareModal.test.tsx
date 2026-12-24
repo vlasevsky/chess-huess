@@ -110,7 +110,7 @@ describe('карточка итогов', () => {
 
   it('на телефоне — «Поделиться» и «Скопировать»', async () => {
     withClipboard({ share: true });
-    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('coarse') }));
     await openShare();
     expect(screen.getByRole('button', { name: 'Поделиться' })).toHaveClass('primary');
     expect(screen.getByRole('button', { name: 'Скопировать' })).not.toHaveClass('primary');

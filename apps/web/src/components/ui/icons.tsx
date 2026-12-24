@@ -176,3 +176,44 @@ export const RetryIcon = ({ size = 18 }: P) => (
     <path d="M20 4v7h-7" />
   </Svg>
 );
+
+/* Панель партии на телефоне (CHE-245). */
+export const UndoIcon = ({ size = 24 }: P) => (
+  <Svg size={size} width={2}>
+    <path d="M9 5 4 10l5 5" />
+    <path d="M4 10h10a5.5 5.5 0 0 1 0 11h-3" />
+  </Svg>
+);
+/** Ничья: «½». */
+export const DrawIcon = ({ size = 24 }: P) => (
+  <Svg size={size} width={2}>
+    <path d="M5 6.5 7.5 5v7" />
+    <path d="M18 4 6 20" />
+    <path d="M14.5 15.2a2.2 2.2 0 0 1 4.3.6c0 1.6-4.3 2.6-4.3 4.2h4.5" />
+  </Svg>
+);
+export const SmileIcon = ({ size = 24 }: P) => (
+  <Svg size={size} width={2}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M8.5 14.2c.8 1.3 2 2 3.5 2s2.7-.7 3.5-2" />
+    <path d="M9 9.2v.6M15 9.2v.6" />
+  </Svg>
+);
+export const MoreIcon = ({ size = 24 }: P) => (
+  <Svg size={size} width={3}>
+    <path d="M5 12h.01M12 12h.01M19 12h.01" />
+  </Svg>
+);
+export const HomeIcon = ({ size = 24 }: P) => (
+  <Svg size={size} width={2}>
+    <path d="m4 11 8-7 8 7" />
+    <path d="M6 9.5V20h12V9.5" />
+  </Svg>
+);
+/** «Показать продолжение»: дальше по ходам. */
+export const PlayLineIcon = ({ size = 24 }: P) => (
+  <Svg size={size} width={2}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m10 8.5 5 3.5-5 3.5z" />
+  </Svg>
+);

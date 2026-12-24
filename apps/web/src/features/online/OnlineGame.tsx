@@ -10,14 +10,16 @@ import {
   type ReactionId,
 } from '@chess/contract';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useSkinnedTheme } from '@/components/board/theme';
-import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene } from '@/features/review/hooks';
+import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene, useReviewScreen } from '@/features/review/hooks';
 import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
 import type { ReviewPlayer } from '@/features/review/parts';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
+import { usePhone } from '@/components/layout/usePhone';
 import { BRAND_LOGO } from '@/features/about/brand';
 import { useTabTitle } from '@/features/about/useTabTitle';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
@@ -27,9 +29,10 @@ import { useProfile } from '@/features/profile/profileStore';
 import { useMaterial } from '@/components/game/Material';
 import type { Material } from '@chess/chess-core';
 import { DrawOfferNotice, OfferDrawButton, ResignButton } from '@/components/game/GameActions';
+import { flipBoard, PhoneBarButton, PhoneCheckButton, PhoneMatch, PhoneMore, PhoneReaction, SheetItem } from '@/components/game/PhoneMatch';
 import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ShowResultButton, useCheckedSide } from '@/components/game/Match';
 import { useResultShown, useResultView } from '@/components/game/resultView';
-import { AlertIcon, BackIcon, CheckIcon, CopyIcon, HourglassIcon, ShareIcon } from '@/components/ui/icons';
+import { AlertIcon, BackIcon, CheckIcon, CopyIcon, DrawIcon, FlipIcon, HomeIcon, HourglassIcon, ShareIcon, UndoIcon } from '@/components/ui/icons';
 import { choosePromotion } from '@/features/game/promotion';
 import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
 import { NewRatedGame } from '@/features/rated/NewRatedGame';
@@ -45,7 +48,7 @@ import { OnlineRematchRow, useRematchBanner, useRematchRedirect } from './Rematc
 import { subscribeGame, trackActivity } from './socket';
 import { colorName, ERRORS, resultText } from './texts';
 import { INVITE_SHARE_TEXT, telegramShareUrl, whatsappShareUrl } from './inviteShare';
-import { MoveCheckSlot, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
+import { MoveCheckSlot, useMoveCheckAction, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
 import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
 import { recordHistoryGame } from '@/features/history/historyStore';
 import { formatSeriesScore, getSeriesScore, recordSeriesResult } from './seriesStore';
@@ -109,6 +112,8 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
   return (
     <AppShell
       boardRole={view.top ? 'preview' : 'play'}
+      // Доска на телефоне сразу стоит там же, где в партии: после загрузки она не прыгает.
+      phone={phase === 'error' || view.top ? undefined : { view: 'match', title: 'Загрузка' }}
       board={<GameBoard orientation={orientation} />}
       top={view.top}
       bottom={view.bottom}
@@ -529,10 +534,21 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
   // «Проверка хода» (CHE-44): только у участника, соперник ничего не видит, сервер не участвует.
   const checkSides = useMemo(() => (color ? [color] : []), [color]);
   useMoveCheckGame(color ? game.id : null, moves, game.initialFen, checkSides);
+  const reviewScreen = useReviewScreen();
+  const phone = usePhone();
 
   return (
     <AppShell
       playing={!over}
+      phone={
+        reviewOpen
+          ? reviewScreen
+          : {
+              view: 'match',
+              title: `${game.rated ? 'Рейтинговая' : 'С другом'} · ${timeControlText(game.timeControl)}`,
+              leaveNote: over || !color ? undefined : game.timeControl ? 'Партия не остановится: часы продолжат идти.' : 'Партия не закончится, соперник будет ждать вашего хода.',
+            }
+      }
       board={
         <>
           <GameBoard orientation={orientation} />
@@ -558,7 +574,7 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
       bottom={
         <>
           <Plate info={player(me)} rated={game.rated} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={reviewOpen ? null : myMs} running={running && turn === me} material={material} />
-          {!over && !reviewOpen && color && <ReactionBar onReact={onReact} />}
+          {!phone && !over && !reviewOpen && color && <ReactionBar onReact={onReact} />}
         </>
       }
       dim={resultShown || (!over && !reviewOpen && viewPly !== null)}
@@ -568,7 +584,7 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
         reviewOpen ? (
           <OnlineReviewPanel color={color} />
         ) : (
-          <GamePanel color={color} lowTime={!over && myMs !== null && myMs < LOW_TIME_MS && turn === me} />
+          <GamePanel color={color} onReact={onReact} lowTime={!over && myMs !== null && myMs < LOW_TIME_MS && turn === me} />
         )
       }
     />
@@ -626,7 +642,8 @@ function TakebackOfferNotice({
 
 const BOTTOM_REACTIONS: readonly ReactionId[] = ['gl', 'sorry', 'noob'];
 
-function ReactionBar({ onReact }: { onReact: (code: ReactionId) => void }) {
+/** Отправка реакции с паузой 3 с между ними. */
+function useReactionSend(onReact: (code: ReactionId) => void) {
   const [cooling, setCooling] = useState(false);
   const send = (code: ReactionId) => {
     if (cooling) return;
@@ -634,6 +651,11 @@ function ReactionBar({ onReact }: { onReact: (code: ReactionId) => void }) {
     setCooling(true);
     window.setTimeout(() => setCooling(false), 3000);
   };
+  return { cooling, send };
+}
+
+function ReactionBar({ onReact }: { onReact: (code: ReactionId) => void }) {
+  const { cooling, send } = useReactionSend(onReact);
   return (
     <div className="react-bar react-bar-bottom" role="group" aria-label="Быстрые реакции" data-testid="reaction-bar">
       {BOTTOM_REACTIONS.map((id) => (
@@ -660,7 +682,7 @@ function ReactionBubble({ color }: { color: Color }) {
   );
 }
 
-function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }) {
+function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: boolean; onReact: (code: ReactionId) => void }) {
   const game = useOnlineStore((s) => s.game)!;
   const moves = useOnlineStore((s) => s.moves);
   const phase = useOnlineStore((s) => s.phase);
@@ -705,40 +727,95 @@ function GamePanel({ color, lowTime }: { color: Color | null; lowTime: boolean }
     }
   }, [over, game, color, moves]);
 
+  const viewPly = useHistoryView((s) => s.viewPly);
+  const phone = usePhone();
+  const router = useRouter();
+  const moveCheck = useMoveCheckAction(color, moves, game.initialFen);
+  const reaction = useReactionSend(onReact);
+  const title = aborted ? 'Партия отменена' : over ? 'Партия окончена' : !color ? `Ход ${turn === 'w' ? 'белых' : 'чёрных'}` : turn === me ? 'Ваш ход' : 'Ход соперника';
+  const drawOffer = offerByOpp && !over && (
+    <DrawOfferNotice onAccept={() => void store.draw('accept')} onDecline={() => void store.draw('decline')} />
+  );
+  const takebackOffer = takebackByOpp && !over && (
+    <TakebackOfferNotice
+      oppName={oppName}
+      startedAt={takebackOfferAt}
+      busy={takebackBusy}
+      onAccept={() => void store.takeback('accept')}
+      onDecline={() => void store.takeback('decline')}
+    />
+  );
+  const takebackWait = takebackByMe && !over && (
+    <div className="offer" role="status" data-testid="takeback-wait">
+      <p>Запрошена отмена хода — ждём ответа…</p>
+      <div className="row">
+        <button type="button" className="btn" disabled={takebackBusy} onClick={() => void store.takeback('cancel')}>
+          Отменить запрос
+        </button>
+      </div>
+    </div>
+  );
+
+  if (phone) {
+    if (over) return null; // полоса и экран итога — PhoneEnd
+    return (
+      <PhoneMatch
+        status={check ? `${title}. Шах! Защитите короля.` : lowTime ? `${title}. Осталось меньше 30 секунд` : title}
+        sans={moves.map((m) => m.san)}
+        check={color ? moveCheck : undefined}
+        prompt={drawOffer || takebackOffer || takebackWait}
+      >
+        {color ? (
+          <>
+            <PhoneCheckButton check={moveCheck} />
+            <PhoneBarButton
+              icon={<DrawIcon />}
+              label={offerByMe ? 'Предложено' : 'Ничья'}
+              disabled={moves.length < 2 || offerByMe || offerByOpp}
+              onClick={() => void store.draw('offer')}
+            />
+            <PhoneReaction codes={BOTTOM_REACTIONS} cooling={reaction.cooling} onSend={reaction.send} />
+            <PhoneMore onResign={() => void store.resign()}>
+              {(close) =>
+                !game.rated && (
+                  <SheetItem
+                    icon={<UndoIcon />}
+                    label="Попросить отменить ход"
+                    disabled={!canTakeback}
+                    onClick={() => {
+                      close();
+                      void store.takeback('offer');
+                    }}
+                  />
+                )
+              }
+            </PhoneMore>
+          </>
+        ) : (
+          <>
+            <PhoneBarButton icon={<FlipIcon size={24} />} label="Перевернуть" onClick={flipBoard} />
+            <PhoneBarButton icon={<HomeIcon />} label="На главную" onClick={() => router.push('/')} />
+          </>
+        )}
+      </PhoneMatch>
+    );
+  }
+
   return (
     <>
       <PanelBody>
         <MatchStatus
           turn={over ? me : turn}
-          title={aborted ? 'Партия отменена' : over ? 'Партия окончена' : !color ? `Ход ${turn === 'w' ? 'белых' : 'чёрных'}` : turn === me ? 'Ваш ход' : 'Ход соперника'}
+          title={title}
           detail={aborted ? resultText(game, color).detail : check ? 'Шах! Защитите короля.' : lowTime ? 'Осталось меньше 30 секунд' : control}
           alert={check || lowTime}
         />
-        {offerByOpp && !over && (
-          <DrawOfferNotice onAccept={() => void store.draw('accept')} onDecline={() => void store.draw('decline')} />
-        )}
-        {takebackByOpp && !over && (
-          <TakebackOfferNotice
-            oppName={oppName}
-            startedAt={takebackOfferAt}
-            busy={takebackBusy}
-            onAccept={() => void store.takeback('accept')}
-            onDecline={() => void store.takeback('decline')}
-          />
-        )}
-        {takebackByMe && !over && (
-          <div className="offer" role="status" data-testid="takeback-wait">
-            <p>Запрошена отмена хода — ждём ответа…</p>
-            <div className="row">
-              <button type="button" className="btn" disabled={takebackBusy} onClick={() => void store.takeback('cancel')}>
-                Отменить запрос
-              </button>
-            </div>
-          </div>
-        )}
+        {drawOffer}
+        {takebackOffer}
+        {takebackWait}
         <MoveList
           sans={moves.map((m) => m.san)}
-          activePly={useHistoryView((s) => s.viewPly)}
+          activePly={viewPly}
           onSelectPly={over ? undefined : (p) => useHistoryView.getState().view(p, moves.length)}
         />
         {!over && color && <MoveCheckSlot side={color} moves={moves} initialFen={game.initialFen} />}
@@ -787,6 +864,7 @@ function OnlineResult({ color }: { color: Color | null }) {
   const ribbon = !aborted && title !== 'Вы проиграли';
   const inviteGone = aborted && (!game.white || !game.black);
   const canReview = useCanReview();
+  const players = useOnlinePlayers(color);
   if (!aborted) {
     // Законченная партия: «Разобрать партию» (если есть разбор), ряд реванша, строка о разборе.
     // Короткая партия без разбора — главной становится «Реванш».
@@ -796,6 +874,7 @@ function OnlineResult({ color }: { color: Color | null }) {
         ribbon={ribbon}
         detail={detail}
         meta={movesMeta(plies, timeControlText(game.timeControl))}
+        summary={{ players, me: color, result: game.result, plies }}
         rating={
           color &&
           game.ratingChange && (
@@ -835,28 +914,34 @@ function OnlineResult({ color }: { color: Color | null }) {
   );
 }
 
+/** Игроки по цветам: свой ник и аватар — из профиля, соперника — из PlayerInfo. */
+function useOnlinePlayers(color: Color | null): Record<Color, ReviewPlayer> {
+  const game = useOnlineStore((s) => s.game)!;
+  const mine = { name: useProfile((s) => s.displayName), avatar: useProfile((s) => s.avatar) };
+  const player = (c: Color): ReviewPlayer => {
+    if (c === color) return mine;
+    const info = c === 'w' ? game.white : game.black;
+    return { name: info?.displayName || 'Соперник', avatar: info?.avatar };
+  };
+  return { w: player('w'), b: player('b') };
+}
+
 /** Панель разбора онлайн-партии: свой ник — из профиля, соперника — из PlayerInfo + статус (CHE-117). */
 function OnlineReviewPanel({ color }: { color: Color | null }) {
   const game = useOnlineStore((s) => s.game)!;
   const presence = useOnlineStore((s) => s.presence);
   const socket = useOnlineStore((s) => s.socket);
   const plies = useOnlineStore((s) => s.moves.length);
-  const myName = useProfile((s) => s.displayName);
-  const myAvatar = useProfile((s) => s.avatar);
+  const players = useOnlinePlayers(color);
   const oppStatus = (c: Color): string | null => {
     if (!color || c === color) return null;
     if (game.rematchOfferBy === c) return 'ждёт реванша';
     if (socket === 'online' && presence?.[c] === 'offline') return 'ушёл';
     return 'смотрит разбор';
   };
-  const player = (c: Color): ReviewPlayer => {
-    if (c === color) return { name: myName, avatar: myAvatar };
-    const info = c === 'w' ? game.white : game.black;
-    return { name: info?.displayName || 'Соперник', avatar: info?.avatar, status: oppStatus(c) };
-  };
   return (
     <ReviewPanel
-      players={{ w: player('w'), b: player('b') }}
+      players={{ w: { ...players.w, status: oppStatus('w') }, b: { ...players.b, status: oppStatus('b') } }}
       me={color}
       meta={movesMeta(plies, timeControlText(game.timeControl))}
       actions={<OnlineRematchRow />}
