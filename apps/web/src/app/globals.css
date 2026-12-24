@@ -3019,7 +3019,8 @@ button.back { border: 0; background: none; cursor: pointer; }
   .react-bar-bottom { flex-wrap: wrap; width: 116px; }
   .plate[data-emote] { gap: 8px; }
   .plate[data-emote] .tag:not(.rating) { display: none; }
-  .emote-hide { right: 2px; padding-inline: 5px; font-size: 13px; }
+  /* Не помещается справа от аватара — в две строки. */
+  .emote-hide { right: 2px; max-width: calc(100% - var(--plate-h)); padding-inline: 5px; font-size: 13px; white-space: normal; }
   .react-bar-bottom .react-chip { padding: 4px 8px; }
 }
 /* ════════ Общая мультяшная обёртка модалок (Дейли / Задачи / Инвентарь / Подтверждение) ════════ */
