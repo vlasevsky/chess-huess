@@ -1,6 +1,6 @@
-import type { Game } from '@chess/contract';
+import { API_ERROR_CODES, type Game } from '@chess/contract';
 import { describe, expect, it } from 'vitest';
-import { resultText } from './texts';
+import { linkError, resultText } from './texts';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1';
@@ -28,9 +28,26 @@ describe('resultText: причина отмены', () => {
     expect(resultText(g, null).detail).toBe('Чёрные не сделали первый ход за 30\u00a0секунд');
   });
 
-  it('второй цвет свободен — отменено приглашение', () => {
-    const g = aborted({ blackId: null, black: null });
-    expect(resultText(g, 'w')).toEqual({ title: 'Партия отменена', detail: 'Приглашение больше не действует.' });
+  it('второй цвет свободен — своё приглашение: отменил сам или вышел срок (CHE-288)', () => {
+    const invite = (updatedAt: string) =>
+      resultText(aborted({ blackId: null, black: null, createdAt: '2026-01-01T10:00:00Z', updatedAt }), 'w').title;
+    expect(invite('2026-01-01T10:05:00Z')).toBe('Приглашение отменено');
+    expect(invite('2026-01-02T09:59:59.999Z')).toBe('Приглашение отменено');
+    expect(invite('2026-01-02T10:00:00Z')).toBe('Приглашение устарело');
+  });
+});
+
+describe('linkError: почему ссылка не открылась (CHE-288)', () => {
+  it('у каждой причины свой заголовок', () => {
+    const codes = ['expired', 'cancelled', 'aborted', 'already_full', 'foreign_game', 'not_found', 'session_expired', 'network', 'too_many_requests'];
+    expect(new Set(codes.map((c) => linkError(c).title)).size).toBe(codes.length);
+  });
+
+  it('технический код на экран не попадает, повтор — только где он поможет', () => {
+    for (const c of [...API_ERROR_CODES, 'internal_error', 'expired', 'cancelled', 'aborted', 'network', null])
+      expect(linkError(c).title + linkError(c).text).not.toMatch(/[a-z]/i);
+    expect(linkError('internal_error').retry && linkError('network').retry).toBe(true);
+    for (const c of ['expired', 'cancelled', 'already_full', 'not_found']) expect(linkError(c).retry).toBeUndefined();
   });
 });
 

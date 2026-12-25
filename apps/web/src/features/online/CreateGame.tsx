@@ -1,26 +1,24 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AlertIcon, BackIcon } from '@/components/ui/icons';
+import { WaitNote } from '@/components/ui/WaitNote';
 import { useHome } from '@/features/home/homeStore';
 import { ColorPicker, TimePicker } from '@/features/home/pickers';
 import { presetById } from '@/features/game/clock';
 import { rehydrate } from '@/features/shop/syncTabs';
-import { createOnlineGame } from './createGame';
+import { useCreateLink } from './useCreateLink';
 
 /** /play — настройка онлайн-партии (цвет и время) → создать → лобби с ссылкой. Те же настройки, что на главной. */
 export function CreateGame() {
-  const router = useRouter();
   const color = useHome((s) => s.friendColor);
   const preset = useHome((s) => s.friendPreset);
   const set = useHome((s) => s.set);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, create } = useCreateLink();
 
   useEffect(() => {
     rehydrate(useHome);
@@ -28,17 +26,6 @@ export function CreateGame() {
     board.setOnSquare(null);
     board.loadMoves([]);
   }, []);
-
-  const submit = async () => {
-    setBusy(true);
-    setError(null);
-    const r = await createOnlineGame(color, presetById(preset)?.timeControl ?? null);
-    if (r.ok) router.push(`/play/${r.id}`);
-    else {
-      setError(r.error);
-      setBusy(false);
-    }
-  };
 
   return (
     <AppShell
@@ -69,8 +56,15 @@ export function CreateGame() {
             )}
           </PanelBody>
           <PanelFoot>
-            <button type="button" className="btn primary block" disabled={busy} aria-busy={busy} onClick={() => void submit()}>
-              {error ? 'Попробовать ещё раз' : 'Создать ссылку'}
+            <WaitNote text={busy ? 'Создаём ссылку…' : null} />
+            <button
+              type="button"
+              className="btn primary block"
+              disabled={busy}
+              aria-busy={busy}
+              onClick={() => void create(color, presetById(preset)?.timeControl ?? null)}
+            >
+              {error ? 'Повторить' : 'Создать ссылку'}
             </button>
           </PanelFoot>
         </div>

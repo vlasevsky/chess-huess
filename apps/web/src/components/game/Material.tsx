@@ -74,8 +74,8 @@ export function PlateMaterial({ color, material }: { color: Color; material: Mat
     '--mat-text-gap': TEXT_GAP,
   } as CSSProperties;
   return (
-    <span className="play-material" role="img" aria-label={materialLabel(captured, advantage)} data-testid={`material-${color}`}>
-      <span className="play-material-row" style={style}>
+    <span className="play-material" role="img" aria-label={materialLabel(captured, advantage)} data-testid={`material-${color}`} style={style}>
+      <span className="play-material-row">
         {group(captured).map(([k, n]) => (
           <span key={k} className={`play-captured ${pieceColor}`} data-piece={k} data-count={n} aria-hidden>
             {Array.from({ length: n > STACK_MAX ? 1 : n }, (_, i) => (

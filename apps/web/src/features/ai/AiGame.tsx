@@ -350,6 +350,7 @@ function AiPlate() {
         material={material}
         thinking={thinking}
         testId="plate-ai"
+        turnLabel="Ход ИИ"
         pos="top"
       />
       {ms !== null && (
@@ -382,6 +383,7 @@ function MyPlate() {
         color={me}
         material={material}
         testId="plate-me"
+        mine
         pos="bottom"
       />
       {ms !== null && (

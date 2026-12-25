@@ -1,5 +1,5 @@
 /**
- * Общие типы проекта. Источник истины — docs/contract.md (v0.17), §1–4.
+ * Общие типы проекта. Источник истины — docs/contract.md (v0.18), §1–4.
  * Любое изменение — отдельным PR с префиксом `contract:` (см. AGENTS.md).
  *
  * Перечисления заданы как `as const`-массивы: из них выводятся типы,
@@ -17,7 +17,7 @@ import type {
   ProgressActionResult,
 } from './progress';
 
-export const CONTRACT_VERSION = '0.17' as const;
+export const CONTRACT_VERSION = '0.18' as const;
 
 /** Прогресс аккаунта, перенос прогресса гостя, настройки игры (§3). */
 export * from './progress';
@@ -384,13 +384,20 @@ export const IDLE_AFTER_MS = 60_000;
 /** Клиент шлёт сигнал активности не чаще этого интервала. */
 export const ACTIVITY_THROTTLE_MS = 15_000;
 
+/** Почему приглашение закрыто, хотя вызов никто не принял: создатель отменил или прошло `INVITE_TTL_MS`. */
+export const INVITE_CLOSE_REASONS = ['cancelled', 'expired'] as const;
+export type InviteCloseReason = (typeof INVITE_CLOSE_REASONS)[number];
+
 /** Ответ `GET /games/{id}/invite?code=...`: видно до входа в партию. */
 export interface InvitePreview {
   gameId: UUID;
+  /** О приглашении, а не о партии: `active` — место занято, даже если партия уже кончилась. */
   status: GameStatus;
   creator: PlayerInfo;
   creatorColor: Color;
   timeControl: TimeControl | null;
+  /** Только у `aborted`; нет поля — сервер причину ещё не отдаёт. */
+  closeReason?: InviteCloseReason | null;
 }
 
 /** Путь ссылки-приглашения в вебе: `/play/{id}?code={inviteCode}`. */

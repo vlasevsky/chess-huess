@@ -688,6 +688,7 @@ fieldset.group > legend.label { margin-bottom: 8px; }
 }
 @media (hover: hover) { .mode:hover { background: var(--surface-3); border-color: var(--gold-line); } }
 .mode:active { transform: scale(0.99); }
+.mode.pending { cursor: progress; opacity: 0.6; }
 .mode[aria-checked='true'] {
   border-color: var(--gold);
   background: linear-gradient(180deg, rgba(110, 80, 36, 0.62), rgba(64, 44, 22, 0.72));
@@ -868,9 +869,10 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .btn.primary:focus-visible { outline: 3px solid var(--btn-primary-focus); outline-offset: 2px; }
 .btn.primary:disabled { filter: none; opacity: 1; }
 .btn.primary:disabled:not([aria-busy='true']) { color: var(--btn-primary-off-fg); background: var(--btn-primary-off); box-shadow: none; }
-/* Загрузка: текст остаётся в кнопке невидимым и держит ширину, поверх него индикатор. */
-.btn.primary[aria-busy='true'] { color: transparent; cursor: progress; }
-.btn.primary[aria-busy='true']::after {
+/* Загрузка: текст остаётся в кнопке невидимым и держит ширину, поверх него индикатор. Белые кнопки во всю ширину — так же (CHE-266). */
+.btn.block[aria-busy='true']:not(.primary) { position: relative; opacity: 1; filter: none; }
+.btn:is(.primary, .block)[aria-busy='true'] { color: transparent !important; cursor: progress; }
+.btn:is(.primary, .block)[aria-busy='true']::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -882,6 +884,11 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
+.btn.block[aria-busy='true']:not(.primary)::after { border-color: var(--accent-text); border-right-color: transparent; }
+/* Что сейчас делаем — строкой над кнопкой у нижнего края: кнопка на месте, поднимается содержимое. */
+.wait-note { margin: 0; text-align: center; font-size: 15px; line-height: 1.3; color: var(--fg-muted); }
+.wait-note:empty { position: absolute; } /* места и отступа не занимает */
+.wait-note small { display: block; font-size: 14px; }
 .btn.gold {
   color: var(--fg-on-gold);
   background: linear-gradient(180deg, #f8e1a0, #d6ac55);
@@ -938,6 +945,9 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .notice b { display: block; color: #ffe0d6; }
 .notice p { margin: 2px 0 0; color: #f3c9bd; }
 .notice .row { margin-top: 10px; }
+/* Ссылка не сработала: объяснение — главный текст экрана, на низких экранах не прячется (в отличие от .lede). */
+.link-error p { margin: 8px 0 0; font-size: 16px; line-height: 1.45; color: var(--fg); text-wrap: pretty; }
+.link-error-mine { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 15px; }
 
 .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -1681,6 +1691,10 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-progress .bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); transition: width var(--t-base) var(--ease-out); }
 .rv-progress .t { display: flex; justify-content: space-between; font-size: 14px; color: var(--fg-muted); font-variant-numeric: var(--num); }
 .rv-progress .t b { color: var(--fg); }
+.rv-progress small { font-size: 14px; color: var(--fg-muted); }
+.rv-progress .bar.starting i { width: 30%; animation: rv-starting 1.4s ease-in-out infinite alternate; }
+@keyframes rv-starting { to { transform: translateX(233%); } }
+@media (prefers-reduced-motion: reduce) { .rv-progress .bar.starting i { width: 100%; opacity: 0.35; animation: none; } } /* без движения треть полосы читалась бы как 30% */
 
 /* Карточка итога: строка о разборе в фоне, ряд второстепенных действий. */
 .rv-bg-note { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 0 0; font-size: 13.5px; color: var(--fg-faint); }
@@ -2074,7 +2088,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   .panel-body:has(> .resume-card) { --full: 750px; --body-top: 14px; --body-side: 16px; --body-end: 16px; --body-gap: 12px; --medal: 40px; --mode-pad: 7px; }
   .panel-body:has(> .resume-card):has(.mode:nth-child(3)) { --rated: 62px; }
 }
-/* Задачи дня — строкой в самой панели (условие обратное полю между доской и панелью, см. .quests). */
+/* Цели дня — строкой в самой панели (условие обратное полю между доской и панелью, см. .quests). */
 @media (max-width: 1279px), (max-aspect-ratio: 1599/1000) { .panel-body:has(> .resume-card) { --quests: 80px; } }
 @media (pointer: coarse) { .panel-body:has(> .resume-card) { --touch: 8px; } }
 
@@ -2300,6 +2314,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-duel { background: #f6fafd; border: 1.5px solid #d2e0ec; box-shadow: none; }
 .rv-acc-pill.w { background: #ffffff; color: #1f2638; border: 2px solid #232b3d; }
 .rv-acc-pill.b { background: #7b52dc; color: #ffffff; border: 2px solid #232b3d; }
+.rv-acc-pill.w .skel { background: #dbe7f0; }
+.rv-acc-pill.b .skel { background: rgba(255, 255, 255, 0.45); }
 .rv-graph { background: #6b46c8; border: 1.5px solid #232b3d; }
 .rv-graph .gw { fill: #ffffff; opacity: 0.95; }
 .rv-evalbar { background: #5c3dc4; border: 2px solid #232b3d; }
@@ -3784,7 +3800,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   .inv-tab { font-size: 13px; }
 }
 
-/* ════════ Ежедневные задачи на главной (CHE-213) ════════
+/* ════════ Цели дня на главной (CHE-213) ════════
    Узкий экран: строка в начале правой панели, раскрывается. Широкий: блок в поле между доской и панелью. */
 .quests { container: quests / inline-size; }
 .quests-box { border: 2px solid var(--clock-line); border-radius: var(--radius-m); background: var(--surface); }
@@ -3797,6 +3813,20 @@ button.back { border: 0; background: none; cursor: pointer; }
 .quests-count { flex: none; padding: 4px 9px; border-radius: 999px; background: var(--surface-sunk); font: 700 14px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--fg-muted); }
 .quests-count.ready { background: var(--quest-ok-lo); color: var(--surface); }
 .quests-toggle { flex: none; display: grid; place-items: center; width: 20px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-s); background: none; color: var(--fg-muted); }
+/* Невзятые награды одной суммой (CHE-263): только в строке, условие как у --quests выше. */
+.quests-sum { display: none; }
+@media (max-width: 1279px), (max-aspect-ratio: 1599/1000) {
+  .quests-sum { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border-radius: 999px; background: var(--quest-ok-lo); font: 700 14px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--surface); white-space: nowrap; }
+  .quests-count.ready { background: var(--surface-sunk); color: var(--fg-muted); }
+  .quests.take .quests-count { display: none; }
+  .quests-head h2 { white-space: nowrap; }
+  /* Рядом с суммой тесно: вместо «Обновление через:» — «Ещё», высота строки не меняется. */
+  @container quests (max-width: 400px) {
+    .quests-head:has(.quests-sum) p::before { content: 'Ещё '; content: 'Ещё ' / ''; }
+    .quests-head:has(.quests-sum) p > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  }
+  @container quests (max-width: 310px) { .quests.take .quests-head > img { display: none; } }
+}
 /* Нажимается вся строка. */
 .quests-toggle::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .quests-toggle svg { transition: transform var(--t-fast) var(--ease-out); }
@@ -3938,4 +3968,22 @@ button.back { border: 0; background: none; cursor: pointer; }
   .album-modal::before { inset: 5px; }
   .album-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 4px; }
   .album-card.worn .album-state { padding-inline: 5px; }
+}
+
+/* Подарок дня: подсказка об автополучении и неблокирующий тост после закрытия (CHE-294). */
+.daily-auto-hint {
+  font: 700 13px/1.25 var(--font-ui);
+  color: #475569;
+  text-align: center;
+}
+.daily-hud-toast {
+  pointer-events: none;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 2px solid #16A34A;
+  background: #DCFCE7;
+  color: #166534;
+  font: 800 13px/1.2 var(--font-ui);
+  box-shadow: 0 6px 16px rgba(22, 101, 52, 0.16);
+  white-space: nowrap;
 }
