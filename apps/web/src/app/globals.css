@@ -3922,3 +3922,39 @@ button.back { border: 0; background: none; cursor: pointer; }
   .album-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 4px; }
   .album-card.worn .album-state { padding-inline: 5px; }
 }
+
+/* График разбора: подписи сторон, нулевой линии и выбранного полухода (CHE-289). */
+.rv-graph-wrap { display: flex; flex-direction: column; gap: 4px; }
+.rv-graph-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font: 700 13px/1.2 var(--font-ui);
+}
+.rv-graph-move { color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-graph-eval {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: var(--num);
+  background: var(--surface-3);
+  color: var(--fg);
+}
+.rv-graph-eval.side-w { background: #E0F2FE; color: #0C4A6E; }
+.rv-graph-eval.side-b { background: #EDE9FE; color: #4C1D95; }
+.rv-graph-eval.side-none { background: #F1F5F9; color: #64748B; }
+.rv-graph.interactive { touch-action: none; }
+.rv-graph .gaxis {
+  position: absolute;
+  left: 6px;
+  pointer-events: none;
+  font: 800 10px/1 var(--font-ui);
+  letter-spacing: 0.02em;
+  opacity: 0.78;
+}
+.rv-graph .gaxis-b { top: 4px; color: #EDE9FE; text-shadow: 0 1px 2px rgba(15, 23, 42, 0.75); }
+.rv-graph .gaxis-zero { top: 50%; transform: translateY(-50%); right: 6px; left: auto; color: #CBD5E1; text-shadow: 0 1px 2px rgba(15, 23, 42, 0.75); }
+.rv-graph .gaxis-w { bottom: 4px; color: #1E293B; text-shadow: 0 1px 1px rgba(255, 255, 255, 0.8); }

@@ -2,8 +2,8 @@
 
 // Общие части экрана разбора и карточки итогов (CHE-45).
 import { MOVE_BADGE, TITLES, type MoveRate, type TitleId } from '@chess/chess-core';
-import type { AiLevel, Color, MoveClass } from '@chess/contract';
-import { useMemo, useRef, type PointerEvent } from 'react';
+import type { AiLevel, Color, Eval, MoveClass } from '@chess/contract';
+import { useMemo, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { squareToView } from '@/components/board/game/coords';
 import { classColor, classIcon } from '@/components/game/moveClass';
 import { AiAvatar, Avatar } from '@/components/profile/Avatar';
@@ -122,6 +122,24 @@ export interface GraphDot {
   label: string;
 }
 
+/** Форматирует оценку для подписи графика разбора (CHE-289): отличает мат от чисел и пропуск от нуля. */
+export function formatGraphEval(ev: Eval | null | undefined): {
+  side: 'w' | 'b' | 'even' | 'none';
+  text: string;
+  short: string;
+} {
+  if (!ev) return { side: 'none', text: 'Нет оценки', short: '—' };
+  if (ev.type === 'mate') {
+    if (ev.value > 0) return { side: 'w', text: `Мат белых в ${ev.value}`, short: `М${ev.value}` };
+    if (ev.value < 0) return { side: 'b', text: `Мат чёрных в ${Math.abs(ev.value)}`, short: `М${Math.abs(ev.value)}` };
+    return { side: 'even', text: 'Мат', short: '#' };
+  }
+  if (Math.abs(ev.value) < 15) return { side: 'even', text: 'Равенство 0.0', short: '0.0' };
+  const pawns = (Math.abs(ev.value) / 100).toFixed(1);
+  if (ev.value > 0) return { side: 'w', text: `Белые +${pawns}`, short: `+${pawns}` };
+  return { side: 'b', text: `Чёрные −${pawns}`, short: `−${pawns}` };
+}
+
 /**
  * График перелома: шанс белых по ходам (светлая заливка снизу — перевес белых), пунктир —
  * равенство, точки — ключевые моменты. На разборе точки — кнопки, текущий ход — золотая вертикаль.
@@ -131,12 +149,18 @@ export function EvalGraph({
   dots,
   cur,
   onPick,
+  currentMoveLabel,
+  currentEval,
   className,
 }: {
   curve: readonly number[];
   dots: readonly GraphDot[];
   cur?: number;
   onPick?: (ply: number) => void;
+  /** Подпись выбранного полухода (например, «3… ♘f6» или «Начальная позиция»). */
+  currentMoveLabel?: string;
+  /** Оценка на выбранном полуходе (`null` — пропуск оценки, не путать с 0.0). */
+  currentEval?: Eval | null;
   className?: string;
 }) {
   const n = Math.max(1, curve.length - 1);
@@ -144,6 +168,7 @@ export function EvalGraph({
   const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
   const boxRef = useRef<HTMLDivElement>(null);
   const scrubbing = useRef(false);
+  const evalInfo = currentEval !== undefined ? formatGraphEval(currentEval) : null;
 
   const pickAt = (e: PointerEvent<HTMLDivElement>) => {
     if (!onPick || !boxRef.current) return;
@@ -153,54 +178,103 @@ export function EvalGraph({
     onPick(Math.round(ratio * n));
   };
 
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!onPick) return;
+    const now = cur ?? 0;
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      e.stopPropagation();
+      onPick(Math.max(0, now - 1));
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      e.stopPropagation();
+      onPick(Math.min(n, now + 1));
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      e.stopPropagation();
+      onPick(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      e.stopPropagation();
+      onPick(n);
+    }
+  };
+
+  const valueText = [currentMoveLabel, evalInfo?.text].filter(Boolean).join(' · ') || undefined;
+
   return (
-    <div
-      ref={boxRef}
-      className={`rv-graph${onPick ? ' interactive' : ''}${className ? ` ${className}` : ''}`}
-      role="group"
-      aria-label="График перелома партии"
-      onPointerDown={(e) => {
-        if (!onPick || (e.target instanceof Element && e.target.closest('button'))) return;
-        scrubbing.current = true;
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-        pickAt(e);
-      }}
-      onPointerMove={(e) => {
-        if (scrubbing.current) pickAt(e);
-      }}
-      onPointerUp={() => {
-        scrubbing.current = false;
-      }}
-      onPointerCancel={() => {
-        scrubbing.current = false;
-      }}
-    >
-      <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden>
-        {line && <path className="gw" d={`${line}L1000,100L0,100Z`} />}
-        <path className="gmid" d="M0,50H1000" />
-        {line && <path className="gline" d={line} />}
-      </svg>
-      {cur !== undefined && <span className="gcur" style={{ left: `${(cur / n) * 100}%` }} aria-hidden />}
-      {dots.map((d) => {
-        const pt = pts[d.ply];
-        if (!pt) return null;
-        const style = { ...classColor(d.cls), left: `${pt[0] / 10}%`, top: `${pt[1]}%` };
-        return onPick ? (
-          <button
-            key={d.ply}
-            type="button"
-            className={`gdot${d.ply === cur ? ' cur' : ''}`}
-            data-class={d.cls}
-            data-ply={d.ply}
-            style={style}
-            aria-label={d.label}
-            title={d.label}
-            onClick={() => onPick(d.ply)}
-          />
-        ) : (
-          <span key={d.ply} className="gdot" data-class={d.cls} style={style} aria-hidden />
-        );
-      })}
+    <div className={`rv-graph-wrap${className ? ` ${className}` : ''}`}>
+      {onPick && (currentMoveLabel || evalInfo) && (
+        <div className="rv-graph-head" data-testid="rv-graph-readout">
+          <span className="rv-graph-move">{currentMoveLabel ?? `Полуход ${cur ?? 0}`}</span>
+          {evalInfo && (
+            <span className={`rv-graph-eval side-${evalInfo.side}`} data-eval-side={evalInfo.side}>
+              {evalInfo.text}
+            </span>
+          )}
+        </div>
+      )}
+      <div
+        ref={boxRef}
+        className={`rv-graph${onPick ? ' interactive' : ''}`}
+        role={onPick ? 'slider' : 'group'}
+        tabIndex={onPick ? 0 : undefined}
+        aria-label="График перелома партии"
+        aria-valuemin={onPick ? 0 : undefined}
+        aria-valuemax={onPick ? n : undefined}
+        aria-valuenow={onPick ? (cur ?? 0) : undefined}
+        aria-valuetext={onPick ? valueText : undefined}
+        onKeyDown={onKeyDown}
+        onPointerDown={(e) => {
+          if (!onPick || (e.target instanceof Element && e.target.closest('button'))) return;
+          scrubbing.current = true;
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          pickAt(e);
+        }}
+        onPointerMove={(e) => {
+          if (scrubbing.current) pickAt(e);
+        }}
+        onPointerUp={() => {
+          scrubbing.current = false;
+        }}
+        onPointerCancel={() => {
+          scrubbing.current = false;
+        }}
+      >
+        <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden>
+          {line && <path className="gw" d={`${line}L1000,100L0,100Z`} />}
+          <path className="gmid" d="M0,50H1000" />
+          {line && <path className="gline" d={line} />}
+        </svg>
+        {onPick && (
+          <>
+            <span className="gaxis gaxis-b" aria-hidden>Чёрные</span>
+            <span className="gaxis gaxis-zero" aria-hidden>0.0</span>
+            <span className="gaxis gaxis-w" aria-hidden>Белые</span>
+          </>
+        )}
+        {cur !== undefined && <span className="gcur" style={{ left: `${(cur / n) * 100}%` }} aria-hidden />}
+        {dots.map((d) => {
+          const pt = pts[d.ply];
+          if (!pt) return null;
+          const style = { ...classColor(d.cls), left: `${pt[0] / 10}%`, top: `${pt[1]}%` };
+          return onPick ? (
+            <button
+              key={d.ply}
+              type="button"
+              className={`gdot${d.ply === cur ? ' cur' : ''}`}
+              data-class={d.cls}
+              data-ply={d.ply}
+              style={style}
+              aria-label={d.label}
+              title={d.label}
+              onClick={() => onPick(d.ply)}
+            />
+          ) : (
+            <span key={d.ply} className="gdot" data-class={d.cls} style={style} aria-hidden />
+          );
+        })}
+      </div>
     </div>
   );
 }

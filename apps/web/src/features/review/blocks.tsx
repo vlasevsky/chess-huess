@@ -144,10 +144,25 @@ export function AnalysisBlock() {
   const done = useReviewStore((s) => s.done);
   const total = useReviewStore((s) => s.total);
   const curve = useReviewStore((s) => s.curve);
+  const game = useReviewStore((s) => s.game);
+  const analysis = useReviewStore((s) => s.analysis);
   const ply = useReviewStore((s) => s.cursor.ply);
+  const notation = useSettings((s) => s.notation);
   const dots = useGraphDots();
   if (status === 'done') {
-    return <EvalGraph curve={curve} dots={dots} cur={ply} onPick={(p) => useReviewStore.getState().setPly(p)} />;
+    const p = ply > 0 ? game?.plies[ply - 1] : null;
+    const moveLabel = p ? `${p.moveNumber}${p.color === 'w' ? '.' : '…'} ${formatSan(p.san, notation)}` : 'Начальная позиция';
+    const currentEval = ply === 0 ? { type: 'cp' as const, value: 0 } : (analysisAt(analysis, ply)?.evalAfter ?? null);
+    return (
+      <EvalGraph
+        curve={curve}
+        dots={dots}
+        cur={ply}
+        currentMoveLabel={moveLabel}
+        currentEval={currentEval}
+        onPick={(nextPly) => useReviewStore.getState().setPly(nextPly)}
+      />
+    );
   }
   if (status === 'error') {
     return (
