@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { trapFocus } from '@/components/ui/focusTrap';
 import { DailyRibbon } from '@/components/ui/ModalRibbon';
+import { trapFocus } from '@/components/ui/focusTrap';
 import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { playCoinSound } from '@/features/sound/sounds';
