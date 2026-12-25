@@ -194,7 +194,7 @@ test('сервер не ответил с первого раза: режим п
   let asked = 0;
   await page.route('**/api/v1/config', (route) => (asked++ === 0 ? route.abort() : route.continue()));
   await page.goto('/');
-  await expect(page.getByRole('radio', { name: 'Рейтинговая игра' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Рейтинговая игра' })).toBeEnabled(); // место карточки занято сразу (CHE-266)
   expect(asked).toBeGreaterThan(1);
 });
 

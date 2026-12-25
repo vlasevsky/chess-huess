@@ -12,9 +12,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Collections;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -144,6 +146,67 @@ class GameApiTest extends IntegrationTest {
                 .isEqualTo(moved.path("game").path("currentFen"));
         assertThat(body(post(creator, path, join).andExpect(status().isOk())).path("whiteId").asText()).isEqualTo(creator.id());
         post(guest(), path, join).andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("already_full"));
+    }
+
+    /** CHE-288: занятая ссылка чужому не открывает партию и не говорит, идёт она или чем кончилась. */
+    @Test
+    void takenInviteTellsStrangerNothingAboutTheGame() throws Exception {
+        Online g = online();
+        Player stranger = guest();
+        String invite = "/api/v1/games/" + g.id() + "/invite?code=" + g.code();
+        String before = get(stranger, invite).andExpect(jsonPath("$.status").value("active"))
+                .andExpect(jsonPath("$.closeReason").isEmpty()).andReturn().getResponse().getContentAsString();
+        assertThat(before).doesNotContain(g.black().id());
+        get(stranger, "/api/v1/games/" + g.id()).andExpect(status().isNotFound());
+
+        post(g.white(), "/api/v1/games/" + g.id() + "/resign", "").andExpect(status().isOk());
+        assertThat(get(stranger, invite).andReturn().getResponse().getContentAsString()).isEqualTo(before);
+        // Участник возвращается в ту же партию, его повторный вход ничего не меняет.
+        for (Player p : new Player[] {g.white(), g.black()}) {
+            get(p, "/api/v1/games/" + g.id()).andExpect(jsonPath("$.game.status").value("finished"));
+            post(p, "/api/v1/games/" + g.id() + "/join", "{\"inviteCode\":\"" + g.code() + "\"}")
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(g.id()))
+                    .andExpect(jsonPath("$.status").value("finished"));
+        }
+    }
+
+    /** CHE-288: создатель отменяет, а друг в тот же миг принимает: срабатывает одно, второму — точная причина. */
+    @RepeatedTest(10)
+    void cancelAndJoinAtOnce() throws Exception {
+        Player creator = guest();
+        Player friend = guest();
+        JsonNode g = body(post(creator, "/api/v1/games", "{\"mode\":\"online\",\"color\":\"w\"}"));
+        String url = "/api/v1/games/" + g.path("id").asText();
+        String code = g.path("inviteCode").asText();
+        String join = "{\"inviteCode\":\"" + code + "\"}";
+        CyclicBarrier start = new CyclicBarrier(2);
+        int cancelled;
+        int joined;
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<Integer> a = pool.submit(() -> {
+                start.await();
+                return post(creator, url + "/abort", "").andReturn().getResponse().getStatus();
+            });
+            Future<Integer> b = pool.submit(() -> {
+                start.await();
+                return post(friend, url + "/join", join).andReturn().getResponse().getStatus();
+            });
+            cancelled = a.get();
+            joined = b.get();
+        }
+        if (joined == 200) {
+            assertThat(cancelled).isEqualTo(403);
+            for (Player p : new Player[] {creator, friend}) {
+                get(p, url).andExpect(jsonPath("$.game.status").value("active"))
+                        .andExpect(jsonPath("$.game.blackId").value(friend.id()));
+            }
+        } else {
+            assertThat(cancelled).isEqualTo(200);
+            assertThat(joined).isEqualTo(409);
+            get(friend, url).andExpect(status().isNotFound());
+            get(friend, url + "/invite?code=" + code).andExpect(jsonPath("$.status").value("aborted"))
+                    .andExpect(jsonPath("$.closeReason").value("cancelled"));
+        }
     }
 
     @Test

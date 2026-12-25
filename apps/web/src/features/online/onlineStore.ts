@@ -40,10 +40,8 @@ export interface OnlineState {
   game: Game | null;
   moves: Move[];
   preview: InvitePreview | null;
-  /** Код ошибки из контракта (not_found, already_full …) для экрана ошибки. */
+  /** Код для экрана ошибки: из контракта (not_found, already_full …) или причина закрытого приглашения (expired, cancelled). */
   error: string | null;
-  /** Вызов принять не вышло, но приглашение ещё может действовать: код ошибки, кнопка снова доступна. */
-  joinError: string | null;
   /** Статус игроков из события `presence` (контракт §4, «Присутствие»); `null` — события ещё не было. */
   presence: { w: PresenceStatus; b: PresenceStatus } | null;
   /**
@@ -62,6 +60,8 @@ export interface OnlineState {
   synced: number;
   socket: SocketStatus;
   busy: boolean;
+  /** Отменить приглашение не вышло: оно всё ещё действует, автор может повторить. */
+  abortFailed: boolean;
   /** Ход отправлен, ждём ответа сервера. */
   sending: boolean;
   /** Запрос реванша летит на сервер: кнопки реванша неактивны. */
@@ -86,9 +86,11 @@ export interface OnlineState {
 
   /** Партия с другом сыграна: открыть Ушастика. */
   playedWithFriend: () => void;
-  /** Партия доиграна до конца: зачесть её в ежедневных задачах (CHE-213). */
+  /** Партия доиграна до конца: зачесть её в целях дня (CHE-213). */
   countForQuests: () => void;
   open: (gameId: string, code: string | null) => Promise<void>;
+  /** Ещё раз с экрана ошибки: он остаётся на месте, пока ответа нет. */
+  retry: () => Promise<void>;
   clearReaction: (by: Color, at: number) => void;
   /** Скрыть эмоции соперника до конца этой партии. На сервер ничего не уходит. */
   hideEmotes: () => void;
@@ -117,7 +119,6 @@ const initial = {
   moves: [],
   preview: null,
   error: null,
-  joinError: null as string | null,
   presence: null as { w: PresenceStatus; b: PresenceStatus } | null,
   opponentAway: null as 'away' | 'gone' | null,
   rematchExpired: false,
@@ -125,6 +126,7 @@ const initial = {
   synced: 0,
   socket: 'connecting' as SocketStatus,
   busy: false,
+  abortFailed: false,
   sending: false,
   newMonster: null as number | null,
   rematchBusy: false,
@@ -164,12 +166,40 @@ function errorCode(e: unknown): string {
 export const AWAY_MS = 30_000;
 let awayTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** После этих ответов то же приглашение уже не принять. */
-const JOIN_CLOSED = ['not_found', 'already_full', 'session_expired'];
-
 /** Монотонный счётчик мутаций состояния: защищает свежие события/реванш от устаревшего `resync()`. */
 let stateVersion = 0;
 const bumpVersion = () => ++stateVersion;
+
+/** Растёт при каждом открытии и уходе с партии: ответ на прежний запрос уже не про этот экран (CHE-266). */
+let visit = 0;
+
+/** Спрашивает сервер, что стоит за ссылкой: своя партия, действующий вызов или причина, почему войти нельзя. */
+async function load(gameId: string, code: string | null): Promise<void> {
+  const { getState, setState } = useOnlineStore;
+  const mine = visit;
+  const show = (next: Partial<OnlineState>) => {
+    if (mine === visit) setState({ busy: false, error: null, ...next });
+  };
+  const fail = (error: string, preview: InvitePreview | null = null) => show({ phase: 'error', error, preview });
+  try {
+    const me = await api.me();
+    // Ник и аватар из localStorage — на сервер до входа в партию, чтобы соперник их увидел.
+    await syncProfile();
+    try {
+      const { game, moves } = await api.getGame(gameId);
+      show({ me, game, moves, phase: phaseOf(game), synced: getState().synced + 1 });
+    } catch (e) {
+      if (errorCode(e) !== 'not_found') throw e;
+      if (!code) return fail('foreign_game');
+      // Не участник: показываем превью приглашения.
+      const preview = await api.invite(gameId, code);
+      if (preview.status === 'waiting') show({ me, phase: 'invite', preview });
+      else fail(preview.status === 'aborted' ? (preview.closeReason ?? 'aborted') : 'already_full', preview);
+    }
+  } catch (e) {
+    fail(errorCode(e));
+  }
+}
 
 export const useOnlineStore = create<OnlineState>((set, get) => ({
   ...initial,
@@ -190,62 +220,53 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
 
   open: async (gameId, code) => {
     bumpVersion();
+    visit++;
     clearTimeout(awayTimer);
     set({ ...initial, gameId, code, emotesHidden: emotesHiddenIn(gameId) });
-    try {
-      const me = await api.me();
-      set({ me });
-      // Ник и аватар из localStorage — на сервер до входа в партию, чтобы соперник их увидел.
-      await syncProfile();
-      try {
-        const { game, moves } = await api.getGame(gameId);
-        set({ game, moves, phase: phaseOf(game), synced: get().synced + 1 });
-      } catch (e) {
-        if (errorCode(e) === 'not_found' && !code) {
-          set({ phase: 'error', error: 'foreign_game' });
-          return;
-        }
-        if (errorCode(e) !== 'not_found' || !code) throw e;
-        // Не участник: показываем превью приглашения.
-        const preview = await api.invite(gameId, code);
-        if (preview.status === 'aborted') set({ phase: 'error', error: 'aborted', preview });
-        else if (preview.status !== 'waiting') set({ phase: 'error', error: 'already_full', preview });
-        else set({ phase: 'invite', preview });
-      }
-    } catch (e) {
-      set({ phase: 'error', error: errorCode(e) });
-    }
+    await load(gameId, code);
+  },
+
+  retry: async () => {
+    const { gameId, code, phase, busy } = get();
+    if (!gameId || phase !== 'error' || busy) return;
+    set({ busy: true });
+    await load(gameId, code);
   },
 
   join: async () => {
     const { gameId, code, busy } = get();
     if (!gameId || !code || busy) return;
-    set({ busy: true, joinError: null });
+    const mine = visit;
+    set({ busy: true, error: null });
     try {
       const game = await api.join(gameId, code);
-      if (get().gameId !== gameId) return; // пока летел ответ, игрок ушёл с этой страницы
+      if (mine !== visit) return;
       set({ game, moves: [], phase: phaseOf(game), busy: false });
       // Партия могла начаться раньше: ответ потерялся или вызов приняли в соседней вкладке.
       if (game.status !== 'waiting' && game.currentFen !== game.initialFen) void get().resync();
     } catch (e) {
-      if (get().gameId !== gameId) return;
+      if (mine !== visit) return;
       const error = errorCode(e);
-      // Повтор безопасен: участнику сервер вернёт ту же партию (контракт §3, «Вход»).
-      if (JOIN_CLOSED.includes(error)) set({ phase: 'error', error, busy: false });
-      else set({ joinError: error, busy: false });
+      // Нет связи — приглашение в силе, экран остаётся. Если ответ пропал после входа, повтор вернёт ту же партию (контракт §3).
+      if (error === 'network') set({ error, busy: false });
+      // Заняли, отменили или вышел срок — `join` отвечает одинаково, точную причину знает превью (контракт §3, «Вход»).
+      else if (error === 'already_full') await load(gameId, code);
+      else set({ phase: 'error', error, busy: false });
     }
   },
 
   abort: async () => {
     const { gameId } = get();
     if (!gameId) return;
-    set({ busy: true });
+    set({ busy: true, abortFailed: false });
     try {
       const game = await api.abort(gameId);
+      if (get().gameId !== gameId) return;
       set({ game, phase: 'over', busy: false });
     } catch {
-      set({ busy: false });
+      // Друг успел войти, вышел срок или потерялся ответ — сверка это покажет. Иначе отмена не дошла.
       await get().resync();
+      if (get().gameId === gameId) set({ busy: false, abortFailed: get().phase === 'waiting' });
     }
   },
 
@@ -265,6 +286,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     });
     try {
       const res = await api.move(gameId, uci, local.ply);
+      // Ушли из партии раньше ответа: на другом экране она не «идёт».
+      if (get().gameId !== gameId) return;
       const cur = get().moves;
       set({
         game: res.game,
@@ -284,6 +307,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     set({ resignBusy: true });
     try {
       const game = await api.resign(gameId);
+      if (get().gameId !== gameId) return;
       set({ game, phase: phaseOf(game) });
     } catch {
       await get().resync();
@@ -297,6 +321,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     if (!gameId) return;
     try {
       const game = await api.draw(gameId, action);
+      if (get().gameId !== gameId) return;
       set({ game, phase: phaseOf(game) });
     } catch {
       await get().resync();
@@ -479,6 +504,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
   },
   reset: () => {
     bumpVersion();
+    visit++;
     clearTimeout(awayTimer);
     set(initial);
   },

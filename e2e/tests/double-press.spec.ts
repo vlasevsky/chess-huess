@@ -51,7 +51,7 @@ for (const [name, width, height] of SIZES) {
       return route.fulfill({ json: { id: GAME_ID } });
     });
     await page.goto('/play');
-    const button = page.getByRole('button', { name: /Создать ссылку|Попробовать ещё раз/ });
+    const button = page.getByRole('button', { name: /Создать ссылку|Повторить/ });
     await button.dblclick();
     await expect(button).toBeDisabled();
     await expect(page.locator('.notice[role=alert]')).toContainText('Проверьте интернет и попробуйте ещё раз');
@@ -85,10 +85,10 @@ for (const [name, width, height] of SIZES) {
       return route.fulfill({ json: game });
     });
     await page.goto(`/play/${GAME_ID}?code=AbCd1234`);
-    const accept = page.getByRole('button', { name: 'Принять вызов' });
+    const accept = page.getByRole('button', { name: /Принять вызов|Повторить/ });
     await accept.dblclick();
     await expect(accept).toBeDisabled();
-    await expect(page.locator('.notice[role=alert]')).toContainText('нажмите «Принять вызов» ещё раз');
+    await expect(page.locator('.notice[role=alert]')).toContainText('Приглашение в силе, проверьте интернет и повторите');
     expect(posts).toBe(1);
     for (const l of [accept, page.locator('.notice[role=alert]')]) await expect(l).toBeInViewport({ ratio: 1 });
     await shot(page, `join-error-${name}`);
@@ -187,7 +187,7 @@ test('настоящий сервер: ответ на принятие поте
   // Вторая вкладка того же игрока с тем же приглашением.
   const tab = await black.context.newPage();
   await tab.goto(url);
-  const accept = (p: Page) => p.getByRole('button', { name: 'Принять вызов' });
+  const accept = (p: Page) => p.getByRole('button', { name: /Принять вызов|Повторить/ });
   await expect(accept(tab)).toBeVisible();
   await accept(black.page).dblclick();
   await expect(black.page.locator('.notice[role=alert]')).toContainText('Сервер не ответил');

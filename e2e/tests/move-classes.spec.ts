@@ -58,7 +58,7 @@ async function seen(page: Page, square: string) {
 }
 
 test('все 11 классов в партии: компьютер и телефон показывают одно и то же', async ({ browser, baseURL }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000); // 22 запуска партии: на медленном раннере CI это дольше двух минут
   const colors = new Set<string>();
   for (const [cls, label] of Object.entries(LABEL) as [Cls, string][]) {
     const got = [];

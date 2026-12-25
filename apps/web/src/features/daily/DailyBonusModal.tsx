@@ -154,6 +154,7 @@ export function DailyBonusModal() {
           >
             {claimedToday ? 'Закрыть' : 'Забрать награду'}
           </button>
+          {!claimedToday && <span className="daily-auto-hint">Подарок начислится и при закрытии</span>}
           <span className="meta-timer">Следующая награда через {countdown}</span>
         </div>
       </div>
