@@ -101,7 +101,7 @@ test('без лимита: отменённое приглашение прин�
     await white.page.getByRole('button', { name: 'Отменить приглашение' }).click();
     await expect(white.page).not.toHaveURL(/code=/);
     await black.page.goto(link);
-    await expect(black.page.getByText('Приглашение устарело')).toBeVisible();
+    await expect(black.page.getByRole('heading', { name: 'Приглашение отменено' })).toBeVisible();
     await expect(black.page.getByRole('button', { name: 'Принять вызов' })).toHaveCount(0);
   } finally {
     await white.context.close();

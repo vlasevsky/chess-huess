@@ -1,10 +1,9 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { NO_WEBGL, play } from './board2d';
 import { mockApi } from './mockApi';
 
 /**
- * Дневные награды на главной (CHE-217, правила — docs/design/home.md): победа +5, партия с другом +5.
- * Блок ищем по data-testid, а не по названию: его переименует CHE-263.
+ * «Цели дня» на главной (CHE-217, CHE-263, правила — docs/design/home.md): победа +5, партия с другом +5.
  * Партия с другом — против настоящего сервера, без `E2E_API_URL` эти сценарии пропускаются.
  */
 
@@ -38,6 +37,7 @@ const balance = (page: Page) => page.locator('.brain-val');
 async function expectQuests(page: Page, states: Record<Quest, State>, brains: number) {
   for (const id of ['win', 'friend'] as const) await expect(button(page, id)).toHaveText(LABEL[id][states[id]]);
   await expect(balance(page)).toHaveText(String(brains));
+  await expect(block(page).getByRole('heading', { name: 'Цели дня', exact: true })).toBeVisible();
 }
 
 async function claim(page: Page, id: Quest) {
@@ -360,3 +360,105 @@ test.describe('телефон 390×844', () => {
     });
   }
 });
+
+/** Кнопка целиком на экране, и под пальцем именно она. */
+async function expectOnTop(button: Locator) {
+  await expect(button).toBeInViewport({ ratio: 1 });
+  expect(
+    await button.evaluate((el) => {
+      const { left, right, top, bottom } = el.getBoundingClientRect();
+      return [top + 5, bottom - 5].every((y) => el.contains(document.elementFromPoint((left + right) / 2, y)));
+    }),
+    'кнопку ничего не накрывает',
+  ).toBe(true);
+}
+
+/** Строка «Цели дня» там, где блок сворачивается (CHE-263). */
+for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1024, 768]] as const) {
+  test.describe(`строка целей ${width}×${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    for (const ai of [undefined, MATE_IN_ONE]) {
+      const variant = ai ? 'с «Продолжить»' : 'без «Продолжить»';
+      const open = async (page: Page, context: BrowserContext, done?: Quest[]) => {
+        await mockApi(page);
+        await seed(context, { ai, done });
+        await page.goto('/');
+        await expect(page.getByTestId('resume-card')).toHaveCount(ai ? 1 : 0);
+        const row = block(page).getByRole('button', { name: /^Цели дня/ });
+        const toggle = async (expanded: boolean) => {
+          await row.tap();
+          await expect(row).toHaveAttribute('aria-expanded', String(expanded));
+        };
+        return { row, toggle, count: block(page).locator('.quests-count'), sum: page.getByTestId('quests-sum'), start: page.getByRole('button', { name: 'Начать партию' }) };
+      };
+      const snap = (page: Page, name: string) => shot(page, `row-${name}${ai ? '-resume' : ''}-${width}x${height}`);
+
+      test(`прогресс 0/2 и сумма +5 за одну цель, ${variant}`, async ({ page, context }) => {
+        const { row, toggle, count, sum, start } = await open(page, context);
+        await expect(row).toHaveAccessibleName('Цели дня');
+        await expect(row).toHaveAttribute('aria-expanded', 'false');
+        await expect(count).toHaveText(/0\/2$/);
+        await expect(count).toBeVisible();
+        await expect(sum).toHaveCount(0);
+        await toggle(true);
+        await expectOnTop(start);
+        await snap(page, 'todo');
+
+        const other = await context.newPage(); // победа в соседней вкладке
+        await other.goto('/');
+        await other.evaluate(() => {
+          const saved = JSON.parse(localStorage.getItem('chess.dailyQuests')!);
+          saved.state.done = ['win'];
+          localStorage.setItem('chess.dailyQuests', JSON.stringify(saved));
+        });
+        await other.close();
+        await expect(row).toHaveAccessibleName('Цели дня, можно забрать 5 мозгов');
+        await toggle(false);
+        await expect(count).toHaveText(/1\/2$/);
+        await expect(count).toBeVisible();
+        await expect(sum).toHaveText('+5');
+        await expect(sum).toBeVisible();
+        await snap(page, 'one');
+      });
+
+      test(`«Забрать +10», потом остаток +5, без повтора после перезагрузки, ${variant}`, async ({ page, context }) => {
+        const { row, toggle, count, sum, start } = await open(page, context, ['win', 'friend']);
+        await expectOnTop(start); // с наградой строка открыта сразу
+        await toggle(false);
+        await expect(sum).toHaveText('Забрать +10');
+        await expect(sum).toBeVisible();
+        await expect(count).toBeHidden();
+        expect((await boxOf(page, '.quests-head p')).height, 'таймер в одну строку').toBeLessThanOrEqual(20);
+        const [head, pill] = [await boxOf(page, '.quests-head'), await boxOf(page, '.quests-sum')];
+        expect(pill.height, 'подпись в одну строку').toBeLessThanOrEqual(30);
+        expect(pill.x + pill.width).toBeLessThanOrEqual(head.x + head.width);
+        expect(overlap(pill, await boxOf(page, '.quests-head h2'))).toBe(false);
+        await snap(page, 'both');
+
+        await toggle(true);
+        await expect(sum).toHaveText('+10');
+        await claim(page, 'win');
+        await expect(balance(page)).toHaveText(String(START + 5));
+        await expect(sum).toHaveText('+5');
+        await page.reload();
+        await expect(row).toHaveAttribute('aria-expanded', 'true');
+        await toggle(false);
+        await expect(sum).toHaveText('Забрать +5');
+        await toggle(true);
+        await claim(page, 'friend');
+        await expect(sum).toHaveCount(0);
+        await page.reload();
+        await expect(row).toHaveAttribute('aria-expanded', 'false');
+        await expect(count).toHaveText(/2\/2$/);
+        await expect(balance(page)).toHaveText(String(START + 10));
+
+        await toggle(true);
+        await expectOnTop(start);
+        await start.tap();
+        if (ai) await expect(page.getByRole('alertdialog', { name: 'Начать новую партию?' })).toBeVisible();
+        else await expect(page).toHaveURL(/\/ai$/);
+      });
+    }
+  });
+}

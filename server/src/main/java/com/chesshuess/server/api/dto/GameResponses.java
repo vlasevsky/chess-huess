@@ -25,7 +25,8 @@ public final class GameResponses {
     public record WithMoves(GameDto game, List<MoveDto> moves) {
     }
 
+    /** {@code status} и {@code closeReason} — о приглашении, а не о партии (contract §3 «Превью»). */
     public record InvitePreview(UUID gameId, String status, PlayerInfoDto creator, String creatorColor,
-                                TimeControlDto timeControl) {
+                                TimeControlDto timeControl, String closeReason) {
     }
 }
