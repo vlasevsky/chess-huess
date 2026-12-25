@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { AccountDialogs } from '@/components/account/AccountDialogs';
 import { BoardBackground } from '@/components/board/BoardBackground';
 import { PanelPeekingMonster } from '@/components/board/PeekingMonsters';
 import { FriendNotices } from '@/components/friends/FriendNotices';
@@ -95,6 +96,8 @@ export function AppShell({
         {panel}
         {overlay && <div className="panel-over-layer">{overlay}</div>}
       </aside>
+      {/* Не в шапке: при повороте телефона она меняется, а окно с набранным текстом должно остаться. */}
+      <AccountDialogs />
     </main>
   );
 }

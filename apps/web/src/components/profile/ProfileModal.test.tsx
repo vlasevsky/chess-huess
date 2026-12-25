@@ -7,10 +7,19 @@ import { useAlbumStore } from '@/features/album/albumStore';
 import { syncProfile } from '@/features/profile/sync';
 import { useProfile } from '@/features/profile/profileStore';
 import { DEFAULT_SETTINGS, SETTINGS_KEY, useSettings } from '@/features/settings/settingsStore';
+import { AccountDialogs } from '@/components/account/AccountDialogs';
 import { GuestBadge } from './GuestBadge';
 
+const renderBadge = () =>
+  render(
+    <>
+      <GuestBadge />
+      <AccountDialogs />
+    </>,
+  );
+
 const open = () => {
-  render(<GuestBadge />);
+  renderBadge();
   fireEvent.click(screen.getByRole('button', { name: /Профиль/ }));
   return screen.getByRole('dialog', { name: 'Профиль и настройки' });
 };
@@ -25,7 +34,7 @@ describe('модалка профиля', () => {
   });
 
   it('плашка гостя показывает ник и аватар', () => {
-    render(<GuestBadge />);
+    renderBadge();
     expect(screen.getByRole('button', { name: 'Профиль: Игрок #482' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Аватар: Рожок' })).toBeInTheDocument();
   });

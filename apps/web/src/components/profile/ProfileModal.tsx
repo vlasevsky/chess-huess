@@ -16,6 +16,7 @@ import { usernameError, USERNAME_MAX } from '@/features/account/validate';
 import { errorCode } from '@/features/online/api';
 import { MonsterPicker } from './MonsterPicker';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { keyboardOpen } from '@/components/ui/keyboard';
 
 /**
  * Модалка профиля и настроек (docs/design/profile.md): аватарка, ник, аккаунт, «доступные ходы», «автоферзь»,
@@ -41,8 +42,6 @@ export function ProfileModal({ welcome = false, onClose }: { welcome?: boolean; 
   const [saving, setSaving] = useState(false);
   const loginError = !account ? null : username === takenName ? 'Это имя уже занято.' : usernameError(username);
   const titleId = useId();
-  const nameId = useId();
-  const hintId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -100,7 +99,7 @@ export function ProfileModal({ welcome = false, onClose }: { welcome?: boolean; 
 
   // Портал: модалка поверх всего экрана, независимо от того, где стоит кнопка.
   return createPortal(
-    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && !keyboardOpen() && onClose()}>
       <div
         ref={dialogRef}
         className="modal profile-modal"
@@ -132,36 +131,23 @@ export function ProfileModal({ welcome = false, onClose }: { welcome?: boolean; 
             )}
             <MonsterPicker value={avatar} onChange={setAvatar} />
 
-            <div className="group">
-              <label className="label" htmlFor={nameId}>
-                Ник
-              </label>
-              <div className={`field${error ? ' invalid' : ''}`}>
-                <input
-                  ref={inputRef}
-                  id={nameId}
-                  value={name}
-                  maxLength={24}
-                  onChange={(e) => setName(e.target.value)}
-                  aria-invalid={error ? true : undefined}
-                  aria-describedby={hintId}
-                  autoComplete="nickname"
-                  spellCheck={false}
-                />
+            <TextField
+              ref={inputRef}
+              label="Ник"
+              autoComplete="nickname"
+              spellCheck={false}
+              enterKeyHint="done"
+              maxLength={24}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              error={error}
+              hint={`Его видят соперники на плашке. От 1 до ${NAME_MAX} символов.`}
+              after={
                 <span className="count" aria-hidden>
                   {nameLength(name.trim())}/{NAME_MAX}
                 </span>
-              </div>
-              {error ? (
-                <p id={hintId} className="err" role="alert">
-                  {error}
-                </p>
-              ) : (
-                <p id={hintId} className="hint-text">
-                  Его видят соперники на плашке. От 1 до {NAME_MAX} символов.
-                </p>
-              )}
-            </div>
+              }
+            />
 
             {account && (
               <TextField
@@ -169,6 +155,7 @@ export function ProfileModal({ welcome = false, onClose }: { welcome?: boolean; 
                 autoComplete="off"
                 autoCapitalize="none"
                 spellCheck={false}
+                enterKeyHint="done"
                 maxLength={USERNAME_MAX}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
