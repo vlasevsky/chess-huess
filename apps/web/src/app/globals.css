@@ -2692,11 +2692,25 @@ button.emote::after { content: ''; position: absolute; inset: -7px -6px; }
   .shop-buy:disabled:not(:has(img)) { font-size: 16px; }
   .shop-buy img { width: 26px; height: 26px; }
 }
+/* Слово «Случайный» не уже своей ширины: место ему отдаёт кнопка, на 320px ещё и картинка. */
+@media (max-width: 400px) {
+  .shop-pack.monster .shop-buy { width: 88px; }
+  .shop-pack.monster .shop-buy:not(:has(img)) { padding-inline: 2px; }
+}
 @media (max-width: 374px) {
   .shop-pack .shop-pack-art, .shop-pack.monster .shop-pack-art { width: 60px; }
-  .shop-pack .shop-buy, .shop-pack.monster .shop-buy { width: 90px; }
+  .shop-pack .shop-buy { width: 90px; }
   .shop-confirm-acts { grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
-  .shop-confirm-acts > .shop-buy { font-size: 16px; }
+  .shop-confirm-acts > .shop-buy { gap: 4px; font-size: 16px; }
+  .shop-confirm-acts > .shop-buy img { width: 22px; height: 22px; }
+}
+@media (max-width: 350px) {
+  .shop-pack.monster { gap: 8px; padding: 8px 8px 8px 6px; }
+  .shop-pack.monster .shop-pack-art { width: 48px; }
+  .shop-pack.monster .shop-buy { width: 78px; gap: 4px; }
+  .shop-pack.monster .shop-buy img { width: 22px; height: 22px; }
+  .shop-pack.monster .shop-pack-title { font-size: 15px; }
+  .shop-pack.monster .shop-buy:not(:has(img)) { font-size: 14px; }
 }
 @media (max-height: 600px) {
   .shop-modal .shop-confirm { gap: 10px; padding-block: 12px; }
