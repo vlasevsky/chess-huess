@@ -82,6 +82,12 @@ const scrollers = (page: Page) =>
       .filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1)
       .map((el) => el.className),
   );
+/** Через три кадра: показ поля, которое только что коснулись, приходит на кадр позже и вернул бы прокрутку назад. */
+const scrollToEnd = (page: Page) =>
+  page.locator('.scrim').evaluate(async (el) => {
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    el.scrollTo(0, el.scrollHeight);
+  });
 const signUp = async (page: Page) => {
   await page.getByRole('button', { name: 'Войти в аккаунт' }).tap();
   await page.getByRole('dialog').getByRole('button', { name: 'Создать' }).tap();
@@ -120,7 +126,7 @@ for (const size of SIZES) {
 
     // До последней кнопки можно докрутить, крутится только подложка.
     expect((await scrollers(page)).filter((c) => !c.includes('scrim'))).toEqual([]);
-    await page.locator('.scrim').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await scrollToEnd(page);
     await expectSeen(dialog.locator('.auth-switch'), top, 'последняя кнопка');
 
     // Касание мимо прячет клавиатуру, окно и текст на месте.
@@ -146,7 +152,7 @@ for (const size of SIZES) {
     await page.getByLabel('Ник', { exact: true }).fill('');
     await expectSeen(group(page, 'Ник').getByRole('alert'), top, 'ошибка ника');
     await tapField(page, size, 'Имя для друзей');
-    await page.locator('.scrim').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await scrollToEnd(page);
     await expectSeen(page.getByRole('button', { name: 'Сохранить' }), top, '«Сохранить»');
     await keyboard(page, 0);
     await page.getByRole('dialog').getByRole('button', { name: 'Закрыть' }).tap();
