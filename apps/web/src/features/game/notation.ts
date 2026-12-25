@@ -1,5 +1,7 @@
+import type { NotationStyle } from '@chess/contract';
+
 /** Стиль нотации ходов (CHE-87): значки фигур (по умолчанию) или русские буквы. */
-export type NotationStyle = 'figurine' | 'ru';
+export type { NotationStyle };
 
 const FIGURINE: Readonly<Record<string, string>> = {
   K: '♔',

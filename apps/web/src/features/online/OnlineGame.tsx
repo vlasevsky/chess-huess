@@ -46,6 +46,7 @@ import { firstMoveBanner, firstMoveDeadline, type FirstMoveBanner } from './firs
 import { clickSquare, EMPTY_INPUT } from './moveInput';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { myColor, rulesFor, useOnlineStore } from './onlineStore';
+import { PhoneRematch } from './PhoneRematch';
 import { OnlineRematchRow, useRematchBanner, useRematchRedirect } from './Rematch';
 import { subscribeGame, trackActivity } from './socket';
 import { colorName, ERRORS, resultText, START_NOTE } from './texts';
@@ -867,6 +868,7 @@ function OnlineResult({ color }: { color: Color | null }) {
         detail={detail}
         meta={movesMeta(plies, timeControlText(game.timeControl))}
         summary={{ players, me: color, result: game.result, plies }}
+        rematch={<PhoneRematch />}
         rating={
           color &&
           game.ratingChange && (

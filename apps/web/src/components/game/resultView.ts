@@ -10,7 +10,7 @@ import { create } from 'zustand';
  */
 export const useResultView = create<{
   closed: boolean;
-  /** Телефон (CHE-245): «Дальше» нажато, вместо полосы под доской — экран итога. */
+  /** Телефон (CHE-245): «Итоги и разбор» нажато, вместо полосы под доской — экран итога. */
   full: boolean;
   setFull: (full: boolean) => void;
   close: () => void;

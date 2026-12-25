@@ -1,17 +1,6 @@
-import type { Color, EndReason, Game } from '@chess/contract';
+import type { Color, Game } from '@chess/contract';
+import { capital, reviewHeadline } from '@/features/review/model';
 import { fenTurn } from './clock';
-
-const REASONS: Record<EndReason, string> = {
-  checkmate: 'Мат',
-  resign: 'Сдача',
-  timeout: 'Время вышло',
-  stalemate: 'Пат',
-  insufficient_material: 'Недостаточно материала',
-  threefold: 'Троекратное повторение',
-  fifty_moves: 'Правило 50 ходов',
-  agreement: 'По согласию',
-  abandoned: 'Соперник ушёл',
-};
 
 /**
  * Итог онлайн-партии для карточки «Итог партии» (UX/UI §3.4): заголовок и причина
@@ -19,7 +8,8 @@ const REASONS: Record<EndReason, string> = {
  */
 export function resultText(game: Game, me: Color | null): { title: string; detail: string } {
   if (game.status === 'aborted') return { title: 'Партия отменена', detail: abortDetail(game, me) };
-  const reason = game.endReason ? REASONS[game.endReason] : '';
+  // Теми же словами, что разбор и карточка «Поделиться» (CHE-287): «Соперник сдался», «У вас вышло время».
+  const reason = game.endReason === 'abandoned' ? 'Соперник ушёл' : capital(reviewHeadline(game.result, game.endReason, me).reason);
   if (game.result === '1/2-1/2') return { title: 'Ничья', detail: reason };
   const winner: Color | null = game.result === '1-0' ? 'w' : game.result === '0-1' ? 'b' : null;
   if (!winner) return { title: 'Партия идёт', detail: '' };
