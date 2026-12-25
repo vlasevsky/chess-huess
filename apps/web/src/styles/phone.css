@@ -495,7 +495,8 @@
   .daily-card.today:not(.grand) .daily-card-body { padding-bottom: 4px; }
   .daily-card:not(.grand) .daily-card-body { justify-content: flex-end; }
   .daily-card:not(.grand) .daily-card-body img { display: none; }
-  .ph-end-body { gap: 10px; padding-top: 10px; }
+  .ph-end-body { gap: 8px; padding-top: 10px; padding-bottom: calc(var(--safe-b) + 8px); }
+  .ph-end .album-new { padding-block: 4px; }
   .ph-end-player { gap: 4px; }
   .ph-end-player .avatar { width: 44px !important; height: 44px !important; }
   .ph-end-text h2 { font-size: 24px; }
