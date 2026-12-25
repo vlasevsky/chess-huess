@@ -1029,6 +1029,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .review.busy[disabled] { cursor: progress; color: var(--color-text-primary); border-color: color-mix(in srgb, var(--color-gold-primary) 65%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--color-gold-primary) 18%, var(--color-surface-wood)), color-mix(in srgb, var(--color-gold-primary) 8%, var(--color-surface-wood))); }
 .review.busy .spin { color: var(--color-gold-primary); }
 .review-note { margin: 0; font-size: 13.5px; color: var(--fg-faint); }
+.review-note.verdict { display: flex; align-items: center; gap: 6px; }
 .review-note.error { color: var(--fg-muted); }
 .offer { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: var(--radius-m); background: rgba(226, 191, 106, 0.12); border: 1px solid var(--gold-line); animation: fade-in var(--t-base) ease-out; }
 .offer p { margin: 0; font-weight: 700; }
@@ -1565,17 +1566,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-duel .cat-w, .rv-duel .cat-b { padding: 1px 6px; font: 700 14px/1.25 var(--font-ui); font-variant-numeric: var(--num); }
 .rv-duel .cat-b { text-align: right; }
 .rv-duel .zero { color: var(--fg-faint); font-weight: 500; }
-.rv-duel [data-class='brilliant'] { color: var(--color-class-brilliant); }
-.rv-duel [data-class='great'] { color: var(--color-class-great-text); }
-.rv-duel [data-class='best'] { color: var(--color-class-best); }
-.rv-duel [data-class='excellent'] { color: var(--color-class-excellent); }
-.rv-duel [data-class='good'] { color: var(--color-class-good); }
-.rv-duel [data-class='book'] { color: var(--color-class-book-text); }
-.rv-duel [data-class='inaccuracy'] { color: var(--color-class-inaccuracy); }
-.rv-duel [data-class='miss'] { color: var(--color-class-miss-text); }
-.rv-duel [data-class='mistake'] { color: var(--color-class-mistake); }
-.rv-duel [data-class='blunder'] { color: var(--color-class-blunder-text); }
-.rv-duel [data-class='forced'] { color: var(--color-class-forced-text); }
+.rv-duel [data-class] { color: var(--rate-text); }
 .rv-duel .cl { display: flex; align-items: center; gap: 7px; padding: 1px 0; font-size: 13.5px; color: var(--fg-muted); }
 .rv-duel .cat-zero > * { opacity: 0.42; }
 .rv-duel .cl .rmark { width: 20px; height: 20px; font-size: 12px; }
@@ -1623,19 +1614,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-cur .rmark { width: 32px; height: 32px; font-size: 15px; }
 .rv-cur .l1 { font: 700 17px/1.2 var(--font-ui); font-variant-numeric: var(--num); }
 .rv-cur .l1 .no { color: var(--fg-faint); font-weight: 500; margin-right: 4px; }
-.rv-cur .l1 .word { color: var(--rate); margin-left: 6px; }
+.rv-cur .l1 .word { color: var(--rate-text); margin-left: 6px; }
 .rv-cur .l1.phrase .word { margin-left: 0; }
-.rv-cur .l1 .word[data-class='brilliant'] { color: var(--color-class-brilliant); }
-.rv-cur .l1 .word[data-class='great'] { color: var(--color-class-great-text); }
-.rv-cur .l1 .word[data-class='best'] { color: var(--color-class-best); }
-.rv-cur .l1 .word[data-class='excellent'] { color: var(--color-class-excellent); }
-.rv-cur .l1 .word[data-class='good'] { color: var(--color-class-good); }
-.rv-cur .l1 .word[data-class='book'] { color: var(--color-class-book-text); }
-.rv-cur .l1 .word[data-class='inaccuracy'] { color: var(--color-class-inaccuracy); }
-.rv-cur .l1 .word[data-class='miss'] { color: var(--color-class-miss-text); }
-.rv-cur .l1 .word[data-class='mistake'] { color: var(--color-class-mistake); }
-.rv-cur .l1 .word[data-class='blunder'] { color: var(--color-class-blunder-text); }
-.rv-cur .l1 .word[data-class='forced'] { color: var(--color-class-forced-text); }
 .rv-cur .l2 { font-size: 14px; color: var(--fg-muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .rv-cur .l2 b { color: var(--fg); font-variant-numeric: var(--num); }
 .rv-cur .l2 .arr { width: 16px; height: 3px; border-radius: 2px; background: var(--arrow-best); position: relative; flex: none; }

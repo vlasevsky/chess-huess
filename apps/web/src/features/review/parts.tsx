@@ -5,6 +5,7 @@ import { MOVE_BADGE, TITLES, type MoveRate, type TitleId } from '@chess/chess-co
 import type { AiLevel, Color, MoveClass } from '@chess/contract';
 import { useMemo, useRef, type PointerEvent } from 'react';
 import { squareToView } from '@/components/board/game/coords';
+import { classColor, classIcon } from '@/components/game/moveClass';
 import { AiAvatar, Avatar } from '@/components/profile/Avatar';
 import { momentLabel } from './model';
 import { useReviewStore } from './reviewStore';
@@ -24,7 +25,7 @@ export function RateMark({ rate, mark, cls, className }: { rate: MoveRate; mark:
   if (cls) {
     return (
       <span className={`rmark rmark-img${className ? ` ${className}` : ''}`} data-rate={rate} data-class={cls} aria-hidden>
-        <img src={`/assets/badges/${cls}.png?v=2`} alt="" draggable={false} />
+        <img src={classIcon(cls)} alt="" draggable={false} />
         <span className="visually-hidden">{mark}</span>
       </span>
     );
@@ -117,7 +118,7 @@ export function arrowPath(from: string, to: string, orientation: Color): string 
 /** Точка графика: ключевой момент партии. */
 export interface GraphDot {
   ply: number;
-  rate: MoveRate;
+  cls: MoveClass;
   label: string;
 }
 
@@ -183,13 +184,13 @@ export function EvalGraph({
       {dots.map((d) => {
         const pt = pts[d.ply];
         if (!pt) return null;
-        const style = { left: `${pt[0] / 10}%`, top: `${pt[1]}%` };
+        const style = { ...classColor(d.cls), left: `${pt[0] / 10}%`, top: `${pt[1]}%` };
         return onPick ? (
           <button
             key={d.ply}
             type="button"
             className={`gdot${d.ply === cur ? ' cur' : ''}`}
-            data-rate={d.rate}
+            data-class={d.cls}
             data-ply={d.ply}
             style={style}
             aria-label={d.label}
@@ -197,7 +198,7 @@ export function EvalGraph({
             onClick={() => onPick(d.ply)}
           />
         ) : (
-          <span key={d.ply} className="gdot" data-rate={d.rate} style={style} aria-hidden />
+          <span key={d.ply} className="gdot" data-class={d.cls} style={style} aria-hidden />
         );
       })}
     </div>
@@ -217,7 +218,7 @@ export function useGraphDots(): GraphDot[] {
       const p = game.plies[m.ply - 1] ?? game.plies[i];
       if (!p) return [];
       const badge = MOVE_BADGE[m.classification];
-      return [{ ply: p.ply, rate: badge.rate, label: momentLabel(p, badge) }];
+      return [{ ply: p.ply, cls: m.classification, label: momentLabel(p, badge) }];
     });
   }, [moments, game]);
 }

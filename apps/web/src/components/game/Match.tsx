@@ -14,6 +14,7 @@ import { useMoveCheck } from '@/features/moveCheck/moveCheckStore';
 import { useSettings } from '@/features/settings/settingsStore';
 import { ClockMonster, type ClockMood } from './ClockMonster';
 import { PlateMaterial } from './Material';
+import { classIcon } from './moveClass';
 import { PhoneEnd, type PhoneEndSummary } from './PhoneEnd';
 import { useResultView } from './resultView';
 
@@ -191,8 +192,8 @@ export function MoveList({
             title={badge.label}
             data-testid={`move-badge-${ply}`}
           >
-            <img src={`/assets/badges/${checked.cls}.png?v=2`} alt="" draggable={false} />
-            <span className="visually-hidden">{badge.mark}</span>
+            <img src={classIcon(checked.cls)} alt="" draggable={false} />
+            <span className="visually-hidden">{badge.label}</span>
           </span>
         )}
       </>

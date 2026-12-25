@@ -76,10 +76,10 @@ describe('«Проверка хода» против ИИ', () => {
     // Бейдж над e4 (проверенный ход), хотя ИИ уже ответил.
     const cell = document.querySelector('[data-mark-square="e4"]')!;
     expect(cell).not.toBeNull();
-    expect(cell.querySelector('.rate-badge')).toHaveTextContent('!Отличный');
+    expect(cell.querySelector('.rate-badge')).toHaveTextContent('✓Отличный');
     expect(reviewButton()).toBeDisabled();
     expect(reviewButton()).toHaveTextContent('Проверить ходПроверено');
-    expect(screen.getByTestId('move-check-verdict')).toHaveTextContent('Оценка хода: ! Отличный');
+    expect(screen.getByTestId('move-check-verdict')).toHaveTextContent(/^Оценка хода: ?Отличный$/);
     expect(screen.getByText('Следующая проверка: 1 мозг.')).toBeInTheDocument();
 
     // Лучший ход движка не утекает: ни в DOM, ни в aria, ни в localStorage, ни в консоль.

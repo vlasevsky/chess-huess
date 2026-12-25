@@ -1,12 +1,13 @@
 'use client';
 
 // Что написано в карточке хода (CHE-253): одно содержание для широкого экрана и телефона.
-import type { OpeningStep } from '@chess/chess-core';
+import { MOVE_BADGE, type OpeningStep } from '@chess/chess-core';
 import type { Color, MoveClass, SAN, UCI } from '@chess/contract';
 import { useMemo, type ReactNode } from 'react';
+import { classColor } from '@/components/game/moveClass';
 import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
-import { CLASS_LABEL, openingStepText, useVerdict } from './blocks';
+import { openingStepText, useVerdict } from './blocks';
 import { atEnd, nextOwnError, stepsAt, type ReviewContext, type ReviewStep } from './cursor';
 import { analysisAt, betterLineOf, verdictNote, type PlyVerdict } from './model';
 import type { ReviewPlayer } from './parts';
@@ -81,8 +82,8 @@ export interface MoveCardView {
 }
 
 const Word = ({ cls }: { cls: MoveClass }) => (
-  <span className="word" data-class={cls}>
-    {CLASS_LABEL[cls]}
+  <span className="word" data-class={cls} style={classColor(cls)}>
+    {MOVE_BADGE[cls].label}
   </span>
 );
 
