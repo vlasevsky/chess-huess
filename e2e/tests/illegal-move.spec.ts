@@ -46,6 +46,19 @@ async function open(browser: Browser, baseURL: string | undefined, viewport: { w
 const hint = (page: Page) => page.getByTestId('move-hint');
 const position = (page: Page) => page.locator('.cb-sq.has-piece').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')).sort());
 const targets = (page: Page) => page.locator('.cb-sq.target').evaluateAll((els) => els.map((el) => el.getAttribute('data-square')).sort());
+/** Место доски, когда загрузка кончилась: шрифты на месте и два замера подряд совпали. */
+async function boardPlace(page: Page) {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  let last = '';
+  await expect
+    .poll(async () => {
+      const prev = last;
+      last = JSON.stringify(await page.locator('.cb').boundingBox());
+      return last === prev;
+    })
+    .toBe(true);
+  return JSON.parse(last) as unknown;
+}
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('chess.ai')!).moves as string[]);
 const price = (page: Page) => page.getByRole('button', { name: /Проверить ход/ }).evaluate((el) => `${el.getAttribute('aria-label')} ${el.textContent}`);
 
@@ -93,7 +106,7 @@ for (const [size, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as const
       const press = (sq: string) => (size === 'phone' ? square(page, sq).tap() : square(page, sq).click());
       await expect(square(page, g.piece)).toBeEnabled();
       const [before, cost] = [await position(page), await price(page)];
-      const board = await page.locator('.cb').boundingBox();
+      const board = await boardPlace(page);
       const kept = async () => {
         await expect(square(page, g.piece)).toHaveAttribute('aria-pressed', 'true');
         expect(await targets(page)).toEqual(g.targets.filter((sq) => !before.some((name) => name!.startsWith(sq))));
@@ -222,7 +235,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
   test(`подсказка видна и не закрывает доску (${viewport.width}×${viewport.height})`, async ({ browser, baseURL }) => {
     const page = await open(browser, baseURL, viewport, { me: 'w', moves: CHECKS.w.moves });
     await expect(square(page, 'h2')).toBeEnabled();
-    const board = await page.locator('.cb').boundingBox();
+    const board = await boardPlace(page);
     await square(page, 'h2').click();
     await expect(hint(page)).toHaveText('Пешка h2 не спасёт от шаха');
     await expectClear(page);
@@ -238,7 +251,7 @@ for (const viewport of [DESKTOP, { width: 768, height: 1024 }, { width: 844, hei
     await page.goto('/');
     const status = page.getByTestId('free-board').getByRole('status');
     await expect(square(page, 'e7')).toBeEnabled();
-    const board = await page.locator('.cb').boundingBox();
+    const board = await boardPlace(page);
     await square(page, 'e7').click();
     await expect(status).toHaveText('Сейчас ход белых');
     await expectClear(page, status);
@@ -269,7 +282,7 @@ for (const [size, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as const
     test.setTimeout(120_000);
     const page = await open(browser, baseURL, viewport);
     await openReview(page, ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'h5f7', 'e8f7', 'g1f3', 'g8f6']);
-    const board = await page.locator('.cb').boundingBox();
+    const board = await boardPlace(page);
     await square(page, 'e7').click();
     await expect(hint(page)).toHaveText('Сейчас ход белых');
     await expectClear(page);
