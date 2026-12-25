@@ -358,7 +358,7 @@ function InvitePanel() {
           <b>{preview.creator.displayName || 'Соперник'}</b>
         </div>
         <Facts color={mine} control={timeControlText(preview.timeControl)} />
-        <p className="hint-text">{timeControlNote(preview.timeControl)}</p>
+        <p className="hint-text time-note">{timeControlNote(preview.timeControl)}</p>
         <p className="start-note">{START_NOTE}</p>
         {failed && (
           <div className="notice" role="alert">

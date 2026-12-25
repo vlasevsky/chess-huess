@@ -675,6 +675,8 @@ button { cursor: pointer; }
 .group > .label { margin-bottom: 0; }
 fieldset.group > legend.label { margin-bottom: 8px; }
 .hint-text { margin: 0; font-size: 14px; color: var(--fg-muted); }
+/* Контроль времени словами (CHE-281): самая длинная фраза — в одну строку в панели от 344px. */
+.time-note { font-size: 13px; line-height: 1.4; text-wrap: balance; }
 .back {
   align-self: flex-start;
   display: inline-flex;
