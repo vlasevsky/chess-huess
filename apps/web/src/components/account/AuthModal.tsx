@@ -1,13 +1,14 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Avatar } from '@/components/profile/Avatar';
 import { AlertIcon, CloseIcon } from '@/components/ui/icons';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { keyboardOpen } from '@/components/ui/keyboard';
 import { TextField } from '@/components/ui/TextField';
 import { login, register, signInWithGoogle, useAccountLocked } from '@/features/account/account';
-import type { AuthMode } from '@/features/account/accountDialog';
+import { useAccountDialog, type AuthMode } from '@/features/account/accountDialog';
 import { accountError } from '@/features/account/errors';
 import { googleEnabled } from '@/features/account/google';
 import { useSession } from '@/features/account/useSession';
@@ -16,7 +17,8 @@ import { errorCode } from '@/features/online/api';
 import { useProfile } from '@/features/profile/profileStore';
 import { GoogleButton } from './GoogleButton';
 
-type Field = 'email' | 'password' | 'username';
+const FIELDS = ['email', 'password', 'username'] as const;
+type Field = (typeof FIELDS)[number];
 
 /** Вход и регистрация (docs/design/profile.md, «Аккаунт»): сначала Google, ниже почта с паролем. */
 export function AuthModal({
@@ -30,9 +32,9 @@ export function AuthModal({
   onDone: (created: boolean) => void;
 }) {
   const [mode, setMode] = useState(initialMode);
-  const [email, setEmail] = useState('');
+  const { email, username } = useAccountDialog((s) => s.draft);
+  const { setDraft } = useAccountDialog.getState();
   const [password, setPassword] = useState('');
-  const [username, setUsername] = useState('');
   const [shown, setShown] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<Field, string | null>>>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -55,16 +57,33 @@ export function AuthModal({
     };
   }, []);
 
+  const nextEmpty = (field: string) => {
+    const values = { email, password, username };
+    return FIELDS.slice(FIELDS.findIndex((f) => f === field) + 1).find((f) => !values[f] && (creating || f !== 'username'));
+  };
+  const keyHint = (field: Field) => (nextEmpty(field) ? 'next' : 'go');
+
   const switchTo = (next: AuthMode) => {
     setMode(next);
     setErrors({});
     setFailure(null);
   };
 
+  const focusField = (field: Field) => dialogRef.current?.querySelector<HTMLInputElement>(`input[name="${field}"]`)?.focus();
+
+  /** «Далее» на клавиатуре телефона: Enter ведёт к следующему пустому полю, пустых нет — отправляет форму. */
+  const onEnter = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing || !(e.target instanceof HTMLInputElement)) return;
+    const next = nextEmpty(e.target.name);
+    if (!next) return;
+    e.preventDefault();
+    focusField(next);
+  };
+
   const showFieldErrors = (found: Partial<Record<Field, string | null>>) => {
     setErrors(found);
-    const first = (['email', 'password', 'username'] as const).find((f) => found[f]);
-    if (first) dialogRef.current?.querySelector<HTMLInputElement>(`input[name="${first}"]`)?.focus();
+    const first = FIELDS.find((f) => found[f]);
+    if (first) focusField(first);
     return !!first;
   };
 
@@ -74,6 +93,7 @@ export function AuthModal({
     setFailure(null);
     try {
       const created = await action();
+      setDraft({ email: '', username: '' });
       if (alive.current) onDone(created);
     } catch (e) {
       if (!alive.current) return;
@@ -115,9 +135,13 @@ export function AuthModal({
   const close = () => {
     if (!busy) onClose();
   };
+  /** Касание мимо окна при открытой клавиатуре прячет её, а не форму. */
+  const tapOutside = () => {
+    if (!keyboardOpen()) close();
+  };
 
   return createPortal(
-    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && close()}>
+    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && tapOutside()}>
       <div
         ref={dialogRef}
         tabIndex={-1}
@@ -146,6 +170,7 @@ export function AuthModal({
         </header>
         <form
           noValidate
+          onKeyDown={onEnter}
           onSubmit={(e) => {
             e.preventDefault();
             submit();
@@ -175,7 +200,8 @@ export function AuthModal({
               inputMode="email"
               maxLength={254}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => setDraft({ email: e.target.value })}
+              enterKeyHint={keyHint('email')}
               error={errors.email}
             />
             <TextField
@@ -185,6 +211,7 @@ export function AuthModal({
               autoComplete={creating ? 'new-password' : 'current-password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              enterKeyHint={keyHint('password')}
               error={errors.password}
               hint={creating ? 'Не короче 8 символов. Сохраните его: восстановить пароль пока нельзя.' : undefined}
               after={
@@ -202,7 +229,8 @@ export function AuthModal({
                 spellCheck={false}
                 maxLength={USERNAME_MAX}
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onChange={(e) => setDraft({ username: e.target.value })}
+                enterKeyHint={keyHint('username')}
                 error={errors.username}
                 hint="По нему вас найдут. Латинские буквы, цифры и _."
               />

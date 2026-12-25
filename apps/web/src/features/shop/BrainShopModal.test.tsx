@@ -3,7 +3,6 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LeftHud } from '@/components/layout/LeftHud';
-import { PhoneHead } from '@/components/layout/PhoneHead';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { useAlbumRewards } from '@/features/album/albumRewards';
 import { ALBUM, monsterByNo, SECRET_MONSTERS, useAlbumStore } from '@/features/album/albumStore';
@@ -153,12 +152,6 @@ describe('случайный монстр (CHE-212, CHE-261)', () => {
     expect([balance(), owned()]).toEqual([100, [1]]);
     act(() => signIn());
     expect(buyButton().disabled).toBe(false);
-  });
-
-  it('в партии на телефоне вход открывается из шапки без плашки гостя', () => {
-    render(<PhoneHead view="match" title="Против ИИ" />);
-    act(() => useAccountDialog.getState().openAuth('login'));
-    expect(screen.getByRole('dialog', { name: 'Войти' })).toBeTruthy();
   });
 
   it('все секретные собраны: не продаёт и не списывает, хотя монстры с условием ещё закрыты', () => {

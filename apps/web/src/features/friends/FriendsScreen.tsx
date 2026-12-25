@@ -95,6 +95,7 @@ function FriendsPanel({ onPlay }: { onPlay: (p: PlayerInfo) => void }) {
         <TextField
           label="Найти игрока"
           type="search"
+          enterKeyHint="search"
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}

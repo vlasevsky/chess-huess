@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
+import { watchKeyboard } from '@/components/ui/keyboard';
 import { useSession } from '@/features/account/useSession';
 import { startFriends, useFriends } from '@/features/friends/friendStore';
 import { api } from '@/features/online/api';
@@ -9,12 +10,14 @@ import { useOnlineStore } from '@/features/online/onlineStore';
 import { startRated, useRated } from '@/features/rated/ratedStore';
 import { playChallengeSound } from '@/features/sound/sounds';
 
-/** Личный канал и переход в принятую или найденную партию. Живёт в корневой раскладке: соединение одно на все страницы. */
+/** Личный канал, переход в принятую или найденную партию и экранная клавиатура. Живёт в корневой раскладке: один на все страницы. */
 export function FriendsHost() {
   const session = useSession();
   const account = session.status === 'account' ? session.profile.id : null;
   const openGame = useFriends((s) => s.openGame);
   const router = useRouter();
+
+  useEffect(watchKeyboard, []);
 
   useEffect(() => {
     if (!account) return;
