@@ -1,0 +1,82 @@
+/*
+ * Главная на широком экране (CHE-277, docs/design/home.md): режим, настройки и запуск — один блок сверху панели,
+ * цели дня — строка под ним. Условие то же, что в features/home/useWideHome.ts.
+ * Планшет и телефон — responsive.css и phone.css.
+ */
+@media (min-width: 1280px) and (min-height: 501px) and (orientation: landscape) {
+  .panel:has(.panel-body > .modes) {
+    /* Ниже 900px отступы и карточка уровня ужимаются, на 640px — до конца. Шрифты и кнопки прежние. */
+    --gap: clamp(6px, 6px + (100dvh - 640px) * 0.035, 14px);
+    --level-h: clamp(88px, 88px + (100dvh - 640px) * 0.1, 112px);
+    --side-pad: 18px;
+  }
+
+  /* Заголовок повторяет кнопку запуска и подпись группы: остаётся скринридеру, как на телефоне. */
+  .home-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .panel-body:has(> .modes) .group:not(:has(.chips)) > legend { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+
+  /* Высота по содержимому: кнопка запуска стоит сразу под настройками. */
+  .panel-body:has(> .modes) {
+    flex: 0 1 auto;
+    display: grid;
+    grid-template: repeat(5, auto) 1fr / minmax(0, 1fr);
+    gap: 0;
+    padding: 14px var(--side-pad) var(--gap);
+  }
+  .panel-body:has(> .modes) > * { grid-column: 1; }
+  .panel-body > .resume-card { grid-row: 1; margin-bottom: var(--gap); }
+  .panel-body > .modes { grid-row: 2; }
+  .panel-body > .modes + * { grid-row: 3; margin-top: var(--gap); }
+  .panel-body > .modes + * + * { grid-row: 4; margin-top: var(--gap); }
+  .panel-body > .modes + * + * + * { grid-row: 5; margin-top: var(--gap); }
+  /* Ошибка сразу под режимами: в низком окне настройки уходят в прокрутку, а она видна. */
+  .panel-body:has(> .modes) > .notice { grid-row: 3; }
+  .panel-body:has(> .notice) > .modes + .group { grid-row: 4; }
+  .panel-body:has(> .notice) > .modes + .group + .group { grid-row: 5; }
+  /* Место под самые высокие настройки (уровень и цвет): при смене режима кнопка запуска не прыгает. */
+  .panel-body:has(> .modes)::before { content: ''; grid-area: 3 / 1 / 7 / 2; height: calc(2 * var(--gap) + var(--level-h) + 48px); pointer-events: none; }
+  /* До гидрации строка целей ещё в начале панели. */
+  .panel-body:has(> .modes) > .quests { display: none; }
+
+  .panel-body > .modes { gap: 6px; }
+  .panel-body > .modes .mode { padding-block: clamp(6px, 6px + (100dvh - 640px) * 0.015, 10px); }
+  .panel-body:has(> .modes) .group .level-card { height: var(--level-h); padding-block: 0; border-color: transparent; background: var(--surface-2); }
+
+  /* «Продолжить партию» — плотная строка, кнопка справа. Длинное имя соперника переносится, а не обрезается. */
+  .panel-body > .resume-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 1px; padding: 6px 38px 6px 12px; }
+  .resume-card > .row { display: contents; }
+  .resume-card > p { grid-column: 1; align-self: end; font-size: 15px; line-height: 1.2; white-space: nowrap; }
+  .resume-card > .row > .hint-text { grid-column: 1; align-self: start; font-size: 13px; line-height: 1.2; text-wrap: balance; }
+  .resume-card > .row > .btn { grid-column: 2; grid-row: 1 / span 2; min-width: 0; padding-inline: 10px; font-size: 14px; }
+  .resume-card > .resume-x { top: 50%; transform: translateY(-50%); }
+
+  .panel:has(> .panel-body > .modes) > .panel-foot { padding: 4px var(--side-pad) 14px; border-top: 0; }
+  /* Строка ожидания под кнопкой: появляется и не сдвигает её. */
+  .panel:has(> .panel-body > .modes) > .panel-foot > .wait-note { order: 1; }
+
+  /* Цели дня: строка без рамки, тише запуска. */
+  .quests.under { flex: none; margin: 0 var(--side-pad) 12px; }
+  .quests.under .quests-box { border: 0; background: var(--surface-sunk); }
+  .quests.under .quests-head { padding: 6px 10px; }
+  .quests.under .quests-head > img { width: 28px; }
+  .quests.under .quests-head h2 { font-size: 15px; }
+  .quests.under .quests-count { background: var(--surface); }
+  .quests.under .quests-list { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px 8px 8px; border-top: 0; }
+  .quests.under .quest { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto minmax(92px, auto); gap: 8px; padding: 4px 6px; text-align: left; }
+  .quests.under .quest-text p { display: none; }
+  .quests.under .quest-art { width: 30px; height: 30px; }
+  .quests.under .quest h3 { font-size: 14px; }
+  .quests.under .quest-btn { min-height: 36px; padding-inline: 6px; font-size: 14px; }
+  @container quests (max-width: 335px) {
+    .quests.under .quest { grid-template-columns: 26px minmax(0, 1fr) auto 88px; gap: 6px; }
+    .quests.under .quest-art { width: 26px; }
+    .quests.under .quest h3 { font-size: 13px; }
+    .quests.under .quest-btn { font-size: 13px; }
+  }
+  .quests.under .quest-reward { font-size: 16px; }
+  .quests.under .quest-reward img { width: 20px; height: 20px; }
+  /* Выполнено или нет, говорят цвет и кнопка; скринридеру — как раньше. */
+  .quests.under :is(.quest-badge, .quest-bar) { position: absolute; top: 0; left: 0; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); transform: none; }
+
+  .panel:has(> .panel-body > .modes) > .panel-notes { margin-top: auto; }
+}
