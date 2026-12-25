@@ -408,7 +408,7 @@
   .rv-graph button.gdot::before { inset: -16px; }
   .sound-btn:not(.ph-head *), .guest-icon { justify-content: center; width: 44px; height: 44px; min-width: 44px; border-color: transparent; background: none; }
   .badge-count { top: 0; right: 0; min-width: 18px; height: 18px; font-size: 13px; }
-  :is(.quests-time, .hist-res, .rv-chip, .task-pill, .task-rec, .inv-btn, .daily-secret, .album-how, .album-hint) { font-size: 13px; }
+  :is(.quests-time, .hist-res, .rv-chip, .task-pill, .task-rec, .inv-btn, .daily-secret, .album-how, .album-state, .album-hint) { font-size: 13px; }
   .quests p, .score thead th, .daily-card.grand .daily-card-head { font-size: 13px; }
   .daily-badge-today { font-size: 13px !important; padding: 2px 12px 2px 6px; }
   .album-modal em, .album-modal .album-mark b, .album-stars { font-size: 13px; }
