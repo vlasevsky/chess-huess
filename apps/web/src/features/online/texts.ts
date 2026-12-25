@@ -45,6 +45,7 @@ export const ERRORS: Record<string, string> = {
   aborted: 'Приглашение отменено.',
   session_expired: 'Сессия закончилась. Войдите в аккаунт снова, и партия откроется.',
   network: 'Сервер недоступен. Проверьте соединение и обновите страницу.',
+  join_network: 'Сервер не ответил. Проверьте интернет и нажмите «Принять вызов» ещё раз.',
 };
 
 export const colorName = (c: Color, form: 'nom' | 'inst' = 'nom') =>

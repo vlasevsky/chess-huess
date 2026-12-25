@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { usePressGuard } from '@/components/ui/pressGuard';
 import { useInventoryStore } from '@/features/inventory/inventoryStore';
 import { playCoinSound } from '@/features/sound/sounds';
 import { ALBUM_REWARDS, FULL_ALBUM, useAlbumRewards, type AlbumReward } from './albumRewards';
@@ -33,9 +34,16 @@ function RewardDialog({ reward }: { reward: AlbumReward }) {
     playCoinSound();
   }, [reward]);
 
+  // Кнопки те же у всей очереди: двойное нажатие не должно закрыть следующую награду непрочитанной.
+  const repeated = usePressGuard();
   const { skin } = reward;
+  const take = (e: MouseEvent, equip: boolean) => {
+    if (repeated(e)) return;
+    if (equip && skin) useInventoryStore.getState().equip(skin.category, skin.id);
+    next();
+  };
   return createPortal(
-    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && next()}>
+    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && !repeated(e) && next()}>
       <div
         ref={dialogRef}
         tabIndex={-1}
@@ -70,15 +78,12 @@ function RewardDialog({ reward }: { reward: AlbumReward }) {
             <button
               type="button"
               className="btn primary"
-              onClick={() => {
-                useInventoryStore.getState().equip(skin.category, skin.id);
-                next();
-              }}
+              onClick={(e) => take(e, true)}
             >
               Надеть сейчас
             </button>
           )}
-          <button type="button" className={skin ? 'btn' : 'btn primary'} onClick={next}>
+          <button type="button" className={skin ? 'btn' : 'btn primary'} onClick={(e) => take(e, false)}>
             Забрать
           </button>
         </div>

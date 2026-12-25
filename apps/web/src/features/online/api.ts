@@ -34,6 +34,8 @@ import {
 import { noteServerNow } from './clock';
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1').replace(/\/$/, '');
+/** Дольше ответа не ждём: это обрыв, действие снова доступно. */
+export const REQUEST_TIMEOUT_MS = 20_000;
 const AUTH_KEY = 'chess.auth';
 const EXPIRED_KEY = 'chess.auth.expired';
 
@@ -142,8 +144,11 @@ async function raw<T>(method: string, path: string, body?: unknown, token?: stri
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
+  // Одноразовый refresh-токен и вход не обрываем: сервер мог уже сменить токены, и сессия пропала бы.
+  const patient = path.startsWith('/auth/') && path !== '/auth/guest';
   const res = await fetch(API_URL + path, {
     method,
+    signal: patient ? undefined : AbortSignal.timeout?.(REQUEST_TIMEOUT_MS),
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
