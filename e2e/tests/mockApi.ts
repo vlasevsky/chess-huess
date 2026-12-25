@@ -59,7 +59,7 @@ export async function mockApi(page: Page, { kind = 'active', account = true, rat
     const url = new URL(route.request().url());
     const path = url.pathname.replace(/^.*\/api\/v1/, '');
     const answers: Record<string, unknown> = {
-      'GET /config': { rated },
+      'GET /config': { rated, searchWindow: { start: 100, step: 25, everyMs: 5_000, max: 300 } },
       'POST /auth/guest': tokens,
       'GET /me': mine,
       'PATCH /me': mine,

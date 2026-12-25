@@ -20,6 +20,12 @@ public record RatedProperties(boolean enabled, Duration rdPeriod, double minDevi
                               Duration searchOfflineTimeout, Window window, Ai ai) {
 
     public record Window(int start, int step, Duration every, int max) {
+
+        /** На сколько соперник может отличаться по рейтингу после такого ожидания. */
+        public int after(Duration waited) {
+            long steps = Math.max(0, waited.toMillis()) / every.toMillis();
+            return (int) Math.min(max, start + steps * step);
+        }
     }
 
     /**

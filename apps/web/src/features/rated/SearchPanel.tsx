@@ -14,8 +14,13 @@ export function SearchPanel({ search }: { search: MatchSearch }) {
   const elapsed = useSearchTime(search);
   const { profile } = useSession();
   const offline = useRated((s) => s.offline);
+  const rule = useRated((s) => s.searchWindow);
   const busy = useRated((s) => s.busy);
   const error = useRated((s) => s.error);
+  // Вкладка могла быть открыта давно, а обрыв связи бывает и от перезапуска сервера с новыми числами.
+  useEffect(() => {
+    if (!offline) void useRated.getState().loadConfig();
+  }, [offline]);
   // Кнопка, с которой начали поиск, исчезла: фокус переходит на заголовок, клавиатура не теряется.
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -43,8 +48,8 @@ export function SearchPanel({ search }: { search: MatchSearch }) {
           <p className="search-range">
             {offline
               ? 'Соединение потеряно, переподключаемся…'
-              : profile
-                ? <>Ищем соперника <b>{searchRange(profile.rating, elapsed)}</b></>
+              : profile && rule
+                ? <>Ищем соперника <b>{searchRange(profile.rating, elapsed, rule)}</b></>
                 : 'Ищем соперника вашего уровня'}
           </p>
           <p className="hint-text">Если никого нет, сыграете с ИИ-игроком клуба.</p>
