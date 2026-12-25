@@ -228,7 +228,7 @@ describe('экран разбора', () => {
     setVariationEngineFactory(null);
   });
 
-  it('зевок: клетка цветом оценки, бейдж и стрелка лучшего хода; лучший ход — без стрелки', async () => {
+  it('зевок одним экраном: клетка цветом оценки, бейдж и одна красная стрелка, лучший ход — текстом; лучший ход — без стрелки', async () => {
     await openDone();
     expect(screen.getByTestId('review-layer')).toHaveAttribute('data-rate', 'great');
     expect(screen.queryByTestId('best-arrow')).toBeNull();
@@ -237,7 +237,9 @@ describe('экран разбора', () => {
     expect(layer).toHaveAttribute('data-rate', 'blunder');
     expect(layer).toHaveAttribute('data-square', 'f6');
     expect(layer).toHaveTextContent('??');
-    expect(screen.getByTestId('best-arrow')).toHaveAttribute('data-to', 'e7');
+    expect(screen.getAllByTestId('reply-arrow')).toHaveLength(1);
+    expect(screen.queryByTestId('best-arrow')).toBeNull();
+    expect(current()).toHaveTextContent('Лучше было ♕e7');
     key('Home');
     expect(screen.queryByTestId('review-layer')).toBeNull();
   });

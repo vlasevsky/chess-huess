@@ -52,8 +52,9 @@ export function useReviewStep() {
     single,
     /** Стоит ли на доске сам ход: тогда на нём значок оценки. */
     moveShown: step === 'played' || step === 'punish',
+    /** На доске не больше одной стрелки: у хода одним экраном — ответ, лучший ход там только текстом. */
     showReply: single || step === 'punish',
-    showBest: single || step === 'better' || (step === 'before' && revealed),
+    showBest: step === 'better' || (step === 'before' && revealed),
   };
 }
 
