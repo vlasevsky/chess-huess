@@ -90,7 +90,7 @@ const analysis = await analyzeGame(pgn, {
 const sides = summarizeGame(analysis, pgn); // { w, b }: точность, счётчики, промах, лучший ход, титул
 evalCurve(analysis);                        // win% белых: старт + после каждого полухода
 keyMoments(analysis);                       // brilliant/mistake/blunder + самый большой перелом в каждую сторону
-MOVE_BADGE[m.classification];               // { mark: '??', label: 'Зевок', rate: 'blunder' } → токен --rate-blunder
+MOVE_BADGE[m.classification];               // { mark: '??', label: 'Зевок', plural: 'Зевки', color: '--color-class-blunder', rate: 'blunder' }
 ```
 
 `analyzeGame` делает один `evaluate(fen, { depth, multiPv: 1 })` на позицию (N ходов → N + 1 позиция), чужой движок не закрывает. Детерминизм (контракт §5): только `go depth`, движок всегда `Threads=1` и `Hash=16` МБ (`ENGINE_THREADS`, `ENGINE_HASH_MB`, ставятся сразу после `uci`), перед первой позицией — `ucinewgame` (`evaluate(fen, { newGame: true })`), в том числе для чужого движка. Ход и позиция до/после берутся из PGN (chess.js), поддерживается `[FEN]`. Итоги считаются на клиенте из `Analysis` + PGN и детерминированы, поэтому онлайн оба игрока видят одно и то же; на сервере хранится только `Analysis`.
@@ -114,7 +114,7 @@ MOVE_BADGE[m.classification];               // { mark: '??', label: 'Зевок'
 - `classifyMove(before, after, color)` без `ctx` даёт максимум `excellent`.
 - `analyzeGame` по умолчанию запрашивает `multiPv: 2` (`DEFAULT_MULTI_PV`).
 - `classifyPlayed(move, before, after, { prev, isBook, prevOpponentLoss })` собирает `ctx` из двух ответов `evaluate`: им пользуются `analyzeGame` и свой вариант в разборе (CHE-255).
-- Таблица `MOVE_BADGE` покрывает все 11 классов (финальные иконки и токены `--color-class-*` — в `CHE-97`).
+- `MOVE_BADGE` — единственный справочник 11 классов (CHE-249): название (на экране и для скринридера), множественное число для счётчиков, знак текстом и токен цвета. Своих таблиц названий и цветов в интерфейсе нет. `rate` — группа для `SideSummary.counts`.
 
 ### «Блестящий» (`!!`)
 

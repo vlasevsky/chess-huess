@@ -1,4 +1,4 @@
-import type { Analysis, Color, Eval, MoveClass, UCI } from '@chess/contract';
+import { MOVE_CLASSES, type Analysis, type Color, type Eval, type MoveClass, type UCI } from '@chess/contract';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   MOVE_BADGE,
@@ -200,23 +200,25 @@ describe('точность', () => {
 });
 
 describe('MOVE_BADGE', () => {
-  it('11 классов покрыты в MOVE_BADGE', () => {
-    const marks = Object.fromEntries(Object.entries(MOVE_BADGE).map(([k, v]) => [k, v.mark]));
-    expect(marks).toEqual({
-      brilliant: '!!',
-      great: '!',
-      best: '!',
-      excellent: '!',
-      good: '✓',
-      book: '✓',
-      inaccuracy: '✓',
-      mistake: '?',
-      miss: '?',
-      blunder: '??',
-      forced: '✓',
-    });
-    expect(MOVE_BADGE.blunder).toEqual({ mark: '??', label: 'Зевок', rate: 'blunder' });
-    expect(MOVE_BADGE.best.rate).toBe('great');
+  it.each([
+    ['brilliant', '!!', 'Блестящий', 'Блестящие'],
+    ['great', '!', 'Великолепный', 'Великолепные'],
+    ['best', '★', 'Лучший', 'Лучшие'],
+    ['excellent', '✓', 'Отличный', 'Отличные'],
+    ['good', '✓', 'Хороший', 'Хорошие'],
+    ['book', '≡', 'Книжный', 'Книжные'],
+    ['inaccuracy', '?!', 'Неточность', 'Неточности'],
+    ['mistake', '?', 'Ошибка', 'Ошибки'],
+    ['miss', '✕', 'Промах', 'Промахи'],
+    ['blunder', '??', 'Зевок', 'Зевки'],
+    ['forced', '→', 'Вынужденный', 'Вынужденные'],
+  ] as [MoveClass, string, string, string][])('%s: %s %s', (cls, mark, label, plural) => {
+    expect(MOVE_BADGE[cls]).toMatchObject({ mark, label, plural, color: `--color-class-${cls}` });
+  });
+
+  it('все классы контракта, у каждого своё название (CHE-249)', () => {
+    expect(Object.keys(MOVE_BADGE).sort()).toEqual([...MOVE_CLASSES].sort());
+    expect(new Set(MOVE_CLASSES.map((cls) => MOVE_BADGE[cls].label)).size).toBe(MOVE_CLASSES.length);
   });
 });
 

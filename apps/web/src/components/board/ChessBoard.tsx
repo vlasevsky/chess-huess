@@ -1,6 +1,7 @@
 'use client';
 
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { classColor, classIcon } from '@/components/game/moveClass';
 import { PromotionBackdrop, PromotionPicker } from '@/components/game/PromotionPicker';
 import { arrowPath } from '@/features/review/parts';
 import { useSettings } from '@/features/settings/settingsStore';
@@ -299,7 +300,7 @@ function Squares({
 }
 
 /**
- * Бейджи оценки над клетками (CHE-44): кружок со значком + слово, цвет — токен `--rate-*`.
+ * Бейджи оценки над клетками (CHE-44): значок и слово, цвет — токен класса хода.
  * Появление 360 мс ease-out и вспышка цвета оценки (у `!!` ярче); при reduced-motion — сразу.
  * Ввод не перекрывают (`pointer-events: none`).
  */
@@ -316,17 +317,17 @@ function Marks() {
             key={m.key}
             className="cb-mark-cell"
             data-mark-square={m.square}
-            style={{ '--rate': `var(--rate-${m.rate})`, transform: `translate(${col * 100}%, ${row * 100}%)` } as CSSProperties}
+            style={{ ...(m.cls ? classColor(m.cls) : { '--rate': `var(--rate-${m.rate})` }), transform: `translate(${col * 100}%, ${row * 100}%)` } as CSSProperties}
           >
             <span className={`cb-mark-flash${m.rate === 'brilliant' ? ' bright' : ''}`} aria-hidden />
             <div
               className={`rate-badge ${m.rate}${m.cls ? ' rate-badge-img' : ''}`}
               role="status"
-              title={`${m.mark} ${m.label}`}
+              title={m.label}
             >
               {m.cls ? (
                 <>
-                  <img src={`/assets/badges/${m.cls}.png?v=2`} alt="" draggable={false} />
+                  <img src={classIcon(m.cls)} alt="" draggable={false} />
                   <b className="visually-hidden" aria-hidden>
                     {m.mark}
                   </b>
