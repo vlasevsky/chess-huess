@@ -9,6 +9,7 @@ export {
   type ChessGame,
   type GameStatusInfo,
   type LegalMove,
+  type PieceInfo,
   type Promotion,
 } from './rules';
 export { PIECE_VALUES, materialOf, type CapturedPiece, type Material } from './material';

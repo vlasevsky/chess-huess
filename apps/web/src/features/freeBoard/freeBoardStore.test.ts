@@ -8,7 +8,7 @@ const board = useBoardStore.getState;
 const play = (...ucis: string[]) => ucis.forEach((uci) => expect(free().move(uci), uci).toBe(true));
 const sans = () => free().moves.map(([, san]) => san);
 const at = (square: string) => board().pieces.find((p) => p.square === square);
-const click = (...squares: string[]) => squares.forEach(onFreeSquare);
+const click = (...squares: string[]) => squares.forEach((sq) => onFreeSquare(sq));
 
 beforeEach(() => {
   localStorage.clear();

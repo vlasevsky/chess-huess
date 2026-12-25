@@ -43,6 +43,7 @@ export function PhoneMatch({
 }) {
   const viewPly = useHistoryView((s) => s.viewPly);
   const notation = useSettings((s) => s.notation);
+  const hint = useBoardStore((s) => s.hint);
   const san = check && check.ply >= 0 ? sans[check.ply] : undefined;
   return (
     <>
@@ -52,7 +53,12 @@ export function PhoneMatch({
       <div className="ph-line">
         <MoveList sans={sans} activePly={viewPly} onSelectPly={(p) => useHistoryView.getState().view(p, sans.length)} />
       </div>
-      {note || check?.failed ? (
+      {/* Почему хода не будет (CHE-282): ненадолго поверх прочих новостей. */}
+      {hint ? (
+        <p key={hint.id} className="ph-note" role="status" data-testid="move-hint">
+          <b>{hint.text}</b>
+        </p>
+      ) : note || check?.failed ? (
         <p className="ph-note" role="status">
           {note ?? 'Не удалось проверить, попробуйте ещё раз'}
         </p>

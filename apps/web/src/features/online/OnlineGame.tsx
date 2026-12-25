@@ -35,6 +35,7 @@ import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, 
 import { useResultShown, useResultView } from '@/components/game/resultView';
 import { AlertIcon, BackIcon, CheckIcon, CopyIcon, DrawIcon, FlipIcon, HomeIcon, HourglassIcon, ShareIcon, UndoIcon } from '@/components/ui/icons';
 import { choosePromotion } from '@/features/game/promotion';
+import { applyClick } from '@/features/game/moveHint';
 import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
 import { NewRatedGame } from '@/features/rated/NewRatedGame';
 import { RatingResult } from '@/features/rated/RatingChange';
@@ -186,20 +187,20 @@ function useSceneSync() {
   }, [premoves, phase, socket]);
 }
 
-function onSquare(square: string) {
+function onSquare(square: string, drop?: boolean) {
   const { game, moves, me, move, sending, socket } = useOnlineStore.getState();
   if (!game) return;
   const color = myColor(game, me);
   const rules = rulesFor(game, moves);
   // Очередь соперника (в том числе пока свой ход ещё летит на сервер) — предход.
-  if (color && rules.turn() !== color) {
-    if (premovesEnabled() && socket !== 'reconnecting' && !rules.status().over) premoveClick(rules.fen(), color, square);
+  const waiting = color !== null && rules.turn() !== color;
+  if (waiting && premovesEnabled() && socket !== 'reconnecting' && !rules.status().over) {
+    premoveClick(rules.fen(), color, square, drop);
     return;
   }
-  if (sending) return;
-  const scene = useBoardStore.getState();
-  const r = clickSquare(rules, color, scene.input, square);
-  scene.setInput(r.input);
+  if (sending && !waiting) return;
+  const r = clickSquare(rules, color, useBoardStore.getState().input, square, drop);
+  applyClick(r);
   if (r.kind === 'move') void move(r.uci);
   if (r.kind === 'promote' && color) void promote(r.from, r.to, color);
 }

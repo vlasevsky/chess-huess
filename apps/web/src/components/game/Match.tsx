@@ -136,13 +136,21 @@ export function MatchStatus({
   alert?: boolean;
 }) {
   const pieces = useSkinnedTheme().pieces;
+  const hint = useBoardStore((s) => s.hint);
   return (
     <div className="status play-status" aria-live="polite">
       <span className="turn-orb" aria-hidden>
         {turn && <img src={pieces.src(turn, 'k')} alt="" />}
       </span>
       <p className="s1">{title}</p>
-      {detail && <p className={`s2${alert ? ' alert' : ''}`}>{detail}</p>}
+      {/* Почему хода не будет (CHE-282) — на месте подписи, строка та же: панель не сдвигается. */}
+      {hint ? (
+        <p key={hint.id} className="s2 move-hint" data-testid="move-hint">
+          {hint.text}
+        </p>
+      ) : (
+        detail && <p className={`s2${alert ? ' alert' : ''}`}>{detail}</p>
+      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useSettings } from '@/features/settings/settingsStore';
 import { useBoardStore } from './game/boardStore';
-import { ChessBoard, pieceAriaName } from './ChessBoard';
+import { ChessBoard, HINT_MS, pieceAriaName } from './ChessBoard';
 import { BoardBackground } from './BoardBackground';
 import { GameBoard } from './GameBoard';
 import { cancelDrag } from './game/dragStore';
@@ -64,6 +64,34 @@ describe('ChessBoard', () => {
     expect(useBoardStore.getState().premove).toEqual(['e4', 'e5']); // ход соперника предход не трогает
     act(() => useBoardStore.getState().loadMoves([['e2e4', 'e4']]));
     expect(useBoardStore.getState().premove).toBeNull(); // реконнект, восстановление
+  });
+
+  it('Esc снимает выбор и подсказку, но не под открытым окном; подсказка исчезает сама (CHE-282)', () => {
+    vi.useFakeTimers();
+    const board = useBoardStore.getState;
+    board().setOnSquare(vi.fn());
+    render(<ChessBoard />);
+    const select = () =>
+      act(() => {
+        board().setInput({ selected: 'g1', targets: ['f3', 'h3'] });
+        board().setHint('Этой фигурой сюда нельзя');
+      });
+    select();
+    const dialog = document.createElement('div');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.append(dialog);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(board().input.selected).toBe('g1');
+    dialog.remove();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(board().input).toEqual({ selected: null, targets: [] });
+    expect(board().hint).toBeNull();
+
+    select();
+    act(() => void vi.advanceTimersByTime(HINT_MS));
+    expect(board().hint).toBeNull();
+    expect(board().input.selected).toBe('g1'); // выбор остаётся
+    vi.useRealTimers();
   });
 
   it('показывает выбор и цели хода', () => {

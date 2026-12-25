@@ -82,6 +82,8 @@ test('правила: нелегальный ход, шах, рокировка 
   await square(page, 'e2').click();
   await square(page, 'e5').click();
   await expect(square(page, 'e2')).toHaveAccessibleName('e2, белая пешка');
+  await expect(status(page)).toHaveText('Этой фигурой сюда нельзя');
+  await page.keyboard.press('Escape');
   await expect(status(page)).toHaveText('Пробуйте ходы за обе стороны');
 
   await line(page, ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'e1f1', 'g8f6']);

@@ -1,3 +1,4 @@
+import { createGame } from '@chess/chess-core';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBoardStore } from '@/components/board/game/boardStore';
@@ -56,6 +57,31 @@ describe('/tasks', () => {
     expect(screen.getByText('Задача дня выполнена!')).toBeTruthy();
     expect(useBrainStore.getState().balance).toBe(105);
     expect(useDailyTasksStore.getState().markSolved()).toBe(0);
+  });
+
+  it('недопустимый ход — не ошибка в задаче: подсказка о правиле, выбор остаётся, решение не раскрыто (CHE-282)', () => {
+    useDailyTasksStore.setState({ date: DAY, chosenDifficulty: 'easy' });
+    render(<DailyPuzzleScreen />);
+    const puzzle = getDailyPuzzle(DAY, 'easy');
+    const g = createGame(puzzle.fen);
+    const legal = g.legalMoves();
+    const from = puzzle.solution[0]!.slice(0, 2);
+    const targets = legal.filter((m) => m.from === from).map((m) => m.to);
+    const bad = 'abcdefgh'.split('').flatMap((f) => [1, 2, 3, 4, 5, 6, 7, 8].map((r) => `${f}${r}`)).find((sq) => !g.pieceAt(sq) && !targets.includes(sq))!;
+    click(from);
+    click(bad);
+    const feedback = () => screen.getByTestId('puzzle-feedback');
+    expect(feedback()).toHaveClass('rule');
+    expect(feedback()).toHaveAttribute('role', 'status');
+    expect(feedback()).not.toHaveTextContent('Не тот ход');
+    expect(useBoardStore.getState().input.selected).toBe(from);
+    // Допустимый неверный ход — прежняя ошибка, она заменяет подсказку.
+    const wrong = legal.find((m) => m.from === from && m.uci !== puzzle.solution[0] && !m.san.includes('#') && !m.promotion)!;
+    click(wrong.to);
+    expect(feedback()).toHaveClass('error');
+    expect(feedback()).toHaveTextContent('Не тот ход — попробуй найти сильнее!');
+    expect(useBrainStore.getState().balance).toBe(100);
+    expect(useDailyTasksStore.getState().hintUsed).toBe(false);
   });
 
   it('сложная задача один раз даёт секретного монстра', () => {

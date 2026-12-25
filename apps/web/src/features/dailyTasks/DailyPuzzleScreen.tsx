@@ -11,7 +11,8 @@ import { usePhone } from '@/components/layout/usePhone';
 import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { useToday } from '@/features/daily/useToday';
-import { clickSquare, EMPTY_INPUT, type InputState } from '@/features/online/moveInput';
+import { refusalText } from '@/features/game/moveHint';
+import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
 import { playChessSound, playCoinSound } from '@/features/sound/sounds';
 import { useDailyTasksStore } from './dailyTasksStore';
 import { getDailyPuzzle, goalText, isMatePuzzle, TASK_DIFFICULTIES, type DailyPuzzle, type TaskDifficulty } from './puzzlesDb';
@@ -85,9 +86,8 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
 
   const [step, setStep] = useState(() => (solved ? puzzle.solution.length : 0)); // индекс хода в puzzle.solution (чётный — ход игрока)
   const [played, setPlayed] = useState<BoardMove[]>(() => (solved ? solutionMoves(puzzle) : []));
-  const [feedback, setFeedback] = useState<{ kind: 'info' | 'error' | 'ok'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: 'info' | 'error' | 'ok' | 'rule'; text: string } | null>(null);
   const [hintSquare, setHintSquare] = useState<string | null>(null);
-  const inputRef = useRef<InputState>(EMPTY_INPUT);
   const replyTimerRef = useRef<number | null>(null);
 
   const isSolvedNow = solved || step >= puzzle.solution.length;
@@ -102,7 +102,6 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
     const board = useBoardStore.getState();
     board.loadFen(puzzle.fen, played);
     board.setMarks([]);
-    inputRef.current = EMPTY_INPUT;
   }, [puzzle.fen, played]);
 
   useEffect(() => {
@@ -134,7 +133,6 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
         const nextPlayed: BoardMove[] = [...played, [uci, mv.san]];
         setPlayed(nextPlayed);
         setHintSquare(null);
-        inputRef.current = EMPTY_INPUT;
         board.setInput(EMPTY_INPUT);
 
         if (isMateNow || isFinalStep) {
@@ -162,16 +160,17 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
         }
       } else {
         setFeedback({ kind: 'error', text: 'Не тот ход — попробуй найти сильнее!' });
-        inputRef.current = EMPTY_INPUT;
         board.setInput(EMPTY_INPUT);
       }
     };
 
     const g = createGame(currentFen);
-    board.setOnSquare((sq) => {
-      const res = clickSquare(g, puzzle.side, inputRef.current, sq);
-      inputRef.current = res.input;
+    board.setOnSquare((sq, drop) => {
+      const res = clickSquare(g, puzzle.side, useBoardStore.getState().input, sq, drop);
       board.setInput(res.input);
+      // Недопустимый ход (CHE-282) — не ошибка в задаче: текст там же, вид другой. Держится до следующего действия.
+      if (res.kind === 'reject') setFeedback({ kind: 'rule', text: refusalText(res.refusal) });
+      else setFeedback((f) => (f?.kind === 'rule' ? null : f));
       if (res.kind === 'move') {
         handleMove(res.uci);
       } else if (res.kind === 'promote') {
@@ -191,7 +190,6 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
     setHintSquare(fromSq);
     const g = createGame(currentFen);
     const targets = g.legalMoves(fromSq).map((m) => m.to);
-    inputRef.current = { selected: fromSq, targets };
     useBoardStore.getState().setInput({ selected: fromSq, targets });
     setFeedback({ kind: 'info', text: `Подсказка: походи фигурой с клетки ${fromSq.toUpperCase()}.` });
   };
