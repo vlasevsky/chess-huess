@@ -2,11 +2,12 @@
 // Настоящий Stockfish WASM (в дочернем процессе Node) против случайного игрока через стор режима.
 import { createNodeEngine } from '@chess/chess-core/node';
 import { AI_LEVELS, type AiLevel } from '@chess/contract';
-import { afterAll, describe, expect, it } from 'vitest';
-import { isAiTurn, rulesOf, useAiStore } from './aiStore';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { memoryStorage } from '@/test/memoryStorage';
 
-const engine = createNodeEngine();
-afterAll(() => engine.dispose());
+// Своё хранилище, чтобы тест не зависел от того, есть ли localStorage в Node. Сторы ищут его при загрузке модуля.
+vi.stubGlobal('localStorage', memoryStorage());
+const { isAiTurn, rulesOf, useAiStore } = await import('./aiStore');
 
 /** Детерминированный «случайный» игрок. */
 function rng(seed: number) {
@@ -15,6 +16,13 @@ function rng(seed: number) {
     return seed / 2 ** 31;
   };
 }
+
+// Случайные ходы младших уровней повторяемы. Сам Stockfish на низком уровне — нет, поэтому исход партии не проверяем.
+const engine = createNodeEngine({ random: rng(251) });
+afterAll(() => {
+  engine.dispose();
+  vi.unstubAllGlobals();
+});
 
 async function playOut(level: AiLevel, maxPlies: number, random: () => number) {
   const store = useAiStore.getState;
