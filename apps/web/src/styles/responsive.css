@@ -457,6 +457,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (max-height: 500px) {
   .empty-card.with-art { --art: 72px; }
   .wait { --art: 56px; }
+  .empty-card.with-art:has(.btn) .state-art { display: none; }
 }
 /* 320×568 и ниже: «Пригласить друга» видна сразу, поэтому рисунка нет. */
 @media (max-width: 600px) and (max-height: 600px) {
