@@ -1,15 +1,13 @@
 'use client';
 
+import type { BackgroundSkinId, BoardSkinId, PieceSkinId, SkinCategory } from '@chess/contract';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { syncAcrossTabs } from '@/features/shop/syncTabs';
 
-export type BoardSkinId = 'cyan' | 'classic' | 'magic' | 'factory' | 'stickers';
-export type PieceSkinId = 'fluffy' | 'workers' | 'aliens' | 'dragons' | 'album';
-export type BgSkinId = 'light' | 'lab' | 'space' | 'castle' | 'album';
-
-export type SkinCategory = 'board' | 'pieces' | 'background';
+export type { BoardSkinId, PieceSkinId, SkinCategory };
+export type BgSkinId = BackgroundSkinId;
 
 export interface SkinItem<T extends string = string> {
   id: T;
