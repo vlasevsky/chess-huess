@@ -8,7 +8,6 @@ import nextConfig from '../../next.config';
 import { metadata as aboutMeta } from './about/page';
 import { metadata as aiMeta } from './ai/page';
 import { metadata as rootMeta } from './layout';
-import { metadata as localMeta } from './local/page';
 import { metadata as playMeta } from './play/page';
 import { metadata as playerMeta } from './player/[id]/page';
 import { metadata as profileMeta } from './profile/page';
@@ -26,8 +25,11 @@ describe('Метаданные и иконки (CHE-114, CHE-241)', () => {
     expect(aboutMeta.title).toBe('About');
     expect(profileMeta.title).toBe('Profile');
     expect(aiMeta.title).toBe('Play vs AI');
-    expect(localMeta.title).toBe('Pass & Play');
     expect(playMeta.title).toBe('Play with a Friend');
+  });
+
+  it('старая ссылка /local ведёт на главную (CHE-222)', async () => {
+    expect(await nextConfig.redirects?.()).toContainEqual({ source: '/local', destination: '/', permanent: false });
   });
 
   it('мета-теги отдаются в <head> любому роботу, а не только из списка Next', () => {

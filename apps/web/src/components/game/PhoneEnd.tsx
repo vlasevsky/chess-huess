@@ -13,7 +13,7 @@ import { useResultView } from './resultView';
 
 export interface PhoneEndSummary {
   players: Record<Color, ReviewPlayer>;
-  /** Мой цвет; null — на одном экране или зритель. */
+  /** Мой цвет; null — зритель. */
   me: Color | null;
   result: GameResult;
   plies: number;

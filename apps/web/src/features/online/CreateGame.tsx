@@ -9,7 +9,7 @@ import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AlertIcon, BackIcon } from '@/components/ui/icons';
 import { useHome } from '@/features/home/homeStore';
 import { ColorPicker, TimePicker } from '@/features/home/pickers';
-import { presetById } from '@/features/local/clock';
+import { presetById } from '@/features/game/clock';
 import { rehydrate } from '@/features/shop/syncTabs';
 import { createOnlineGame } from './createGame';
 

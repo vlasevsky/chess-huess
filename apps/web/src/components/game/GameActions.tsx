@@ -1,6 +1,5 @@
 'use client';
 
-import type { Color } from '@chess/contract';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FlagIcon } from '@/components/ui/icons';
@@ -45,7 +44,7 @@ function useQuestion(onNo: () => void) {
 }
 
 /**
- * Общая модалка «Вопрос» (CHE-72, CHE-122): ничья в Pass & Play, отмена хода (CHE-106) и др.
+ * Общая модалка «Вопрос» (CHE-72, CHE-122): новая партия поверх незаконченной, уход из онлайн-партии.
  * У сдачи своё окно с иллюстрацией — `ResignDialog`.
  */
 export function ConfirmDialog({
@@ -104,7 +103,7 @@ const ART = '/assets/theme/monsters';
  * Вопрос о сдаче, один на все режимы и размеры экрана (CHE-267). Текст и кнопки — настоящие, картинки только украшают:
  * на невысоком экране сначала уходят монстры на ленте, потом уменьшается пешка.
  */
-export function ResignDialog({ detail = 'Партия будет засчитана как поражение.', onYes, onNo }: { detail?: string; onYes: () => void; onNo: () => void }) {
+export function ResignDialog({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
   const { titleId, detailId, noRef, scrim, dialog } = useQuestion(onNo);
   return createPortal(
     <div {...scrim}>
@@ -121,7 +120,7 @@ export function ResignDialog({ detail = 'Партия будет засчита�
         </button>
         <img className="resign-art" src={`${ART}/surrender-pawn.webp`} alt="" width={480} height={460} draggable={false} />
         <p className="confirm-detail" id={detailId}>
-          {detail}
+          Партия будет засчитана как поражение.
         </p>
         <div className="confirm-acts">
           <button ref={noRef} type="button" className="btn primary" onClick={onNo}>
@@ -141,15 +140,7 @@ export function ResignDialog({ detail = 'Партия будет засчита�
  * «Сдаться» (CHE-72): клик открывает вопрос «Сдаться?» — `ResignDialog`.
  * Общая для всех режимов.
  */
-export function ResignButton({
-  onResign,
-  disabled = false,
-  detail,
-}: {
-  onResign: () => void;
-  disabled?: boolean;
-  detail?: string;
-}) {
+export function ResignButton({ onResign, disabled = false }: { onResign: () => void; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -165,58 +156,9 @@ export function ResignButton({
       </button>
       {open && !disabled && (
         <ResignDialog
-          detail={detail}
           onYes={() => {
             setOpen(false);
             onResign();
-          }}
-          onNo={() => setOpen(false)}
-        />
-      )}
-    </>
-  );
-}
-
-/** Вопрос второму игроку за той же доской: согласен ли он на ничью. */
-export function AgreeDrawDialog({ turn, onYes, onNo }: { turn: Color; onYes: () => void; onNo: () => void }) {
-  return (
-    <ConfirmDialog
-      title={turn === 'b' ? 'Чёрные предлагают ничью. Белые, согласны?' : 'Белые предлагают ничью. Чёрные, согласны?'}
-      detail="Партия завершится вничью по согласию сторон."
-      onYes={onYes}
-      onNo={onNo}
-    />
-  );
-}
-
-/** Ничья по согласию за одной доской («Вдвоём», CHE-122): модалка «Вопрос» с «Да» / «Нет», без автосброса. */
-export function AgreeDrawButton({
-  onAgree,
-  disabled = false,
-  turn = 'w',
-}: {
-  onAgree: () => void;
-  disabled?: boolean;
-  turn?: Color;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        className="btn"
-        disabled={disabled}
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        Ничья
-      </button>
-      {open && !disabled && (
-        <AgreeDrawDialog
-          turn={turn}
-          onYes={() => {
-            setOpen(false);
-            onAgree();
           }}
           onNo={() => setOpen(false)}
         />

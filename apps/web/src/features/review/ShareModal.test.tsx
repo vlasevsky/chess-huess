@@ -63,7 +63,7 @@ const game = (result: '1-0' | '0-1' | '1/2-1/2', endReason: 'resign' | 'agreemen
   buildReviewGame(`g-${result}`, SCHOLAR.slice(0, 6), result, endReason);
 const RATING = { w: { before: 1200, after: 1214 }, b: { before: 1300, after: 1286 } };
 
-async function openLocal(g: ReturnType<typeof game>) {
+async function openForeign(g: ReturnType<typeof game>) {
   setReviewAnalyzer(() => Promise.resolve(scholarAnalysis(g)));
   useReviewStore.getState().prepare(g);
   await act(async () => {});
@@ -119,12 +119,12 @@ describe('карточка итогов', () => {
     expect(screen.queryByTestId('card-advantage')).toBeNull();
   });
 
-  it('на одном экране: победа — от лица победителя, ничья — оба и без точности', async () => {
-    const { unmount } = await openLocal(game('0-1', 'timeout'));
+  it('чужая партия: победа — от лица победителя, ничья — оба и без точности', async () => {
+    const { unmount } = await openForeign(game('0-1', 'timeout'));
     expect(screen.getByTestId('share-card')).toHaveTextContent('Победа!над Игрок #482');
     expect(screen.getByTestId('share-card')).toHaveTextContent('у соперника вышло время');
     unmount();
-    await openLocal(game('1/2-1/2', 'agreement'));
+    await openForeign(game('1/2-1/2', 'agreement'));
     const card = screen.getByTestId('share-card');
     expect(card).toHaveTextContent('НичьяИгрок #482 и ЧародейХодов3по согласию');
     expect(card.querySelectorAll('.avatar')).toHaveLength(2);

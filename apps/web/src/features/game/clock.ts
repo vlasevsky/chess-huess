@@ -33,7 +33,7 @@ export const LOW_TIME_MS = 30_000;
 export const CRITICAL_TIME_MS = 10_000;
 
 /**
- * Часы Pass & Play. `w`/`b` — остаток в мс на момент `runningSince`.
+ * Часы партии без сервера. `w`/`b` — остаток в мс на момент `runningSince`.
  * Если `runningSince !== null`, идут часы стороны, чей ход; иначе часы стоят.
  */
 export interface Clock {

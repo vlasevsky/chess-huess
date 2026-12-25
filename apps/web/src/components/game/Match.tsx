@@ -8,7 +8,7 @@ import { useBoardStore } from '@/components/board/game/boardStore';
 import { AiAvatar, Avatar } from '@/components/profile/Avatar';
 import { usePhone } from '@/components/layout/usePhone';
 import { CloseIcon, FlipIcon } from '@/components/ui/icons';
-import { CRITICAL_TIME_MS, formatClock, LOW_TIME_MS } from '@/features/local/clock';
+import { CRITICAL_TIME_MS, formatClock, LOW_TIME_MS } from '@/features/game/clock';
 import { formatSan } from '@/features/game/notation';
 import { useMoveCheck } from '@/features/moveCheck/moveCheckStore';
 import { useSettings } from '@/features/settings/settingsStore';

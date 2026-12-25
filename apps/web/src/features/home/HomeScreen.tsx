@@ -14,7 +14,7 @@ import { useAiStore } from '@/features/ai/aiStore';
 import { DailyQuests } from '@/features/dailyQuests/DailyQuests';
 import type { QuestId } from '@/features/dailyQuests/questsStore';
 import { FreeBoardBar, useFreeBoardScene } from '@/features/freeBoard/FreeBoard';
-import { presetById } from '@/features/local/clock';
+import { presetById } from '@/features/game/clock';
 import { api } from '@/features/online/api';
 import { createOnlineGame } from '@/features/online/createGame';
 import { RATED_PRESETS, useRated } from '@/features/rated/ratedStore';
@@ -22,6 +22,7 @@ import { SearchPanel } from '@/features/rated/SearchPanel';
 import { useRatedEnabled } from '@/features/rated/useRatedEnabled';
 import { rehydrate } from '@/features/shop/syncTabs';
 import { DEFAULT_HOME, useHome, type HomeMode } from './homeStore';
+import { dropOldSaves } from './oldSaves';
 import { ColorPicker, LevelPicker, TimePicker } from './pickers';
 import { clearSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot, subscribeSavedGames } from './savedGame';
 
@@ -42,9 +43,7 @@ export function HomeScreen() {
 
   useEffect(() => {
     rehydrate(useHome);
-    if (useHome.getState().mode === 'local') {
-      useHome.getState().set({ mode: 'ai' });
-    }
+    dropOldSaves();
   }, []);
 
   const rated = useRatedEnabled();
