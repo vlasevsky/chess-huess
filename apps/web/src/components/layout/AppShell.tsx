@@ -15,8 +15,8 @@ import { usePhone } from './usePhone';
 
 /** Экран с доской на телефоне стоя (CHE-245): что показать и куда ведёт «Назад» в шапке 44px. */
 export interface PhoneScreen {
-  /** `match` — партия без прокрутки; `moves` — разбор по ходам; `summary` — сводка разбора, без доски. */
-  view: 'match' | 'moves' | 'summary';
+  /** `match` — партия без прокрутки; `moves` — разбор по ходам; `summary` — сводка разбора, без доски; `puzzle` — задача дня. */
+  view: 'match' | 'moves' | 'summary' | 'puzzle';
   title: string;
   /** Свой возврат; без него «Назад» ведёт на главную. */
   onBack?: () => void;

@@ -59,4 +59,4 @@ Google Cloud → **Google Auth Platform → Clients** → клиент типа 
 
 - **Включить** наборы «Получить для теста»: `NEXT_PUBLIC_TEST_SHOP=1` в `apps/web/.env.local` или в Vercel **только для Preview**. Значение вшивается при сборке: после изменения нужен новый деплой.
 - **В Production не задавать:** наборы начисляют мозги бесплатно.
-- Тестовые мозги учитываются отдельно (`testGranted` в `chess.brains.v1`), перенос в аккаунт их исключает: `apps/web/README.md`, «Магазин мозгов».
+- Тестовые мозги учитываются отдельно (`testGranted` в `chess.brains.v1`), стартовая сумма — в `startBalance`; перенос в аккаунт их исключает: `apps/web/README.md`, «Магазин мозгов».

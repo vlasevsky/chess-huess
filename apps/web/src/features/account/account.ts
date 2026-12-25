@@ -5,6 +5,7 @@ import { useOnlineStore } from '@/features/online/onlineStore';
 import { DEFAULT_AVATAR, randomGuestName } from '@/features/profile/profile';
 import { PROFILE_KEY, useProfile } from '@/features/profile/profileStore';
 import { adoptServer, inProfileQueue, profileDiff } from '@/features/profile/sync';
+import { rehydrate } from '@/features/shop/syncTabs';
 
 /**
  * Вход, регистрация и выход вместе с локальным профилем (контракт §3, «Источник истины»):
@@ -80,7 +81,7 @@ export async function deleteAccount(onDeleted: () => void): Promise<void> {
 /** Ник и аватар, сохранённые в соседней вкладке (в т. ч. при входе и выходе), видны и здесь. */
 export function watchProfile(): () => void {
   const onStorage = (e: StorageEvent) => {
-    if (e.key === PROFILE_KEY && e.newValue) void useProfile.persist.rehydrate();
+    if (e.key === PROFILE_KEY && e.newValue) rehydrate(useProfile);
   };
   window.addEventListener('storage', onStorage);
   return () => window.removeEventListener('storage', onStorage);

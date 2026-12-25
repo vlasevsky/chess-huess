@@ -4,12 +4,14 @@
 import { MOVE_BADGE, type OpeningStep } from '@chess/chess-core';
 import type { Color, MoveClass, OpeningInfo } from '@chess/contract';
 import { useEffect, useMemo, useRef } from 'react';
+import { classColor } from '@/components/game/moveClass';
 import { AlertIcon, RetryIcon } from '@/components/ui/icons';
 import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
-import { analysisAt, CLASS_TOOLTIP, plyVerdict, punishmentOf, type PlyVerdict, type PunishmentInfo, type ReviewPly } from './model';
+import { analysisAt, classTooltip, plyVerdict, punishmentOf, type PlyVerdict, type PunishmentInfo, type ReviewPly } from './model';
 import { EvalGraph, formatAccuracy, RateMark, ReviewAvatar, SIDE_NAME, useGraphDots, type ReviewPlayer } from './parts';
 import { useReviewStore } from './reviewStore';
+import { noAccuracyReason } from './accuracy';
 
 /** Полуход с оценкой и объяснением наказания (если это ошибка). */
 export function useVerdict(ply: number): { p: ReviewPly | null; v: PlyVerdict | null; punishment: PunishmentInfo | null } {
@@ -28,19 +30,7 @@ export function useVerdict(ply: number): { p: ReviewPly | null; v: PlyVerdict | 
 }
 
 /** Сводка всех 11 классов ходов в разборе (CHE-97): белые слева, чёрные справа. */
-const CATS: { cls: MoveClass; label: string }[] = [
-  { cls: 'brilliant', label: 'Блестящие' },
-  { cls: 'great', label: 'Великолепные' },
-  { cls: 'best', label: 'Лучшие' },
-  { cls: 'excellent', label: 'Отличные' },
-  { cls: 'good', label: 'Хорошие' },
-  { cls: 'book', label: 'Книжные' },
-  { cls: 'inaccuracy', label: 'Неточности' },
-  { cls: 'miss', label: 'Промахи' },
-  { cls: 'mistake', label: 'Ошибки' },
-  { cls: 'blunder', label: 'Зевки' },
-  { cls: 'forced', label: 'Вынужденные' },
-];
+const CATS: readonly MoveClass[] = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'miss', 'mistake', 'blunder', 'forced'];
 
 /** Карточка главного упущенного хода (вкладка «Сводка»): клик открывает ход в пошаговом разборе. */
 export function MissedMoveCard({ me }: { me: Color | null }) {
@@ -79,27 +69,13 @@ export function MissedMoveCard({ me }: { me: Color | null }) {
   );
 }
 
-/** Точные русские названия всех 11 классов ходов для карточки текущего хода. */
-export const CLASS_LABEL: Record<MoveClass, string> = {
-  brilliant: 'Блестящий',
-  great: 'Великолепный',
-  best: 'Лучший',
-  excellent: 'Отличный',
-  good: 'Хороший',
-  book: 'Книжный',
-  inaccuracy: 'Неточность',
-  miss: 'Промах',
-  mistake: 'Ошибка',
-  blunder: 'Зевок',
-  forced: 'Вынужденный',
-};
-
 /** Сравнение игроков: контрастные плашки точности и 11 классов ходов (без титулов, они — на карточке «Поделиться»). */
 export function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
   const status = useReviewStore((s) => s.status);
   const summary = useReviewStore((s) => s.summary);
   const col = (c: Color) => {
     const s = summary?.[c];
+    const reason = s && noAccuracyReason(s);
     return (
       <div className={`rv-pl ${c}`} data-testid={`review-${c}`}>
         <div className="who">
@@ -114,17 +90,18 @@ export function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
           </div>
         </div>
         <div className={`acc rv-acc-pill ${c}`} aria-label={`Точность · ${SIDE_NAME[c]}`}>
-          {s ? (
+          {s && s.accuracy !== null ? (
             <>
               {formatAccuracy(s.accuracy)}
               <small>%</small>
             </>
-          ) : status === 'error' ? (
+          ) : s || status === 'error' ? (
             <span className="none">—</span>
           ) : (
             <span className="skel" aria-label="считаем" />
           )}
         </div>
+        {reason && <div className="acc-lbl">{reason}</div>}
       </div>
     );
   };
@@ -136,18 +113,18 @@ export function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
       </div>
       {summary && (
         <div className="cats" aria-label="Ходы по категориям: белые — слева, чёрные — справа">
-          {CATS.filter(({ cls }) => summary.w.classCounts[cls] > 0 || summary.b.classCounts[cls] > 0).map(({ cls, label }) => {
+          {CATS.filter((cls) => summary.w.classCounts[cls] > 0 || summary.b.classCounts[cls] > 0).map((cls) => {
             const wCount = summary.w.classCounts[cls];
             const bCount = summary.b.classCounts[cls];
             const badge = MOVE_BADGE[cls];
             return (
-              <div key={cls} data-testid={`cat-${cls}`} title={CLASS_TOOLTIP[cls]}>
+              <div key={cls} style={classColor(cls)} data-testid={`cat-${cls}`} title={classTooltip(cls)}>
                 <span className={`cat-w${wCount ? '' : ' zero'}`} data-class={wCount ? cls : undefined}>
                   {wCount}
                 </span>
                 <span className="cl">
                   <RateMark rate={badge.rate} mark={badge.mark} cls={cls} />
-                  {label}
+                  {badge.plural}
                 </span>
                 <span className={`cat-b${bCount ? '' : ' zero'}`} data-class={bCount ? cls : undefined}>
                   {bCount}
@@ -208,20 +185,14 @@ export function AnalysisBlock() {
 }
 
 /** Кликабельные чипы ключевых моментов в разборе (CHE-102): Зевки, Промахи, Ошибки, Блестящие. */
-const KEY_CHIPS: { cls: MoveClass; label: string }[] = [
-  { cls: 'blunder', label: 'Зевки' },
-  { cls: 'miss', label: 'Промахи' },
-  { cls: 'mistake', label: 'Ошибки' },
-  { cls: 'brilliant', label: 'Блестящие' },
-];
+const KEY_CHIPS: readonly MoveClass[] = ['blunder', 'miss', 'mistake', 'brilliant'];
 
 export function ReviewChips() {
   const analysis = useReviewStore((s) => s.analysis);
   const ply = useReviewStore((s) => s.cursor.ply);
   if (!analysis) return null;
-  const items = KEY_CHIPS.map(({ cls, label }) => ({
+  const items = KEY_CHIPS.map((cls) => ({
     cls,
-    label,
     plies: analysis.moves.filter((m) => m.classification === cls).map((m) => m.ply),
   })).filter((x) => x.plies.length > 0);
   if (items.length === 0) return null;
@@ -231,13 +202,13 @@ export function ReviewChips() {
   };
   return (
     <div className="rv-chips" role="group" aria-label="Ключевые моменты" data-testid="review-chips">
-      {items.map(({ cls, label, plies }) => {
+      {items.map(({ cls, plies }) => {
         const badge = MOVE_BADGE[cls];
         return (
           <button key={cls} type="button" className="rv-chip" data-class={cls} onClick={() => jump(plies)}>
             <RateMark rate={badge.rate} mark={badge.mark} cls={cls} />
             <span>
-              {label} <b>{plies.length}</b>
+              {badge.plural} <b>{plies.length}</b>
             </span>
           </button>
         );

@@ -83,7 +83,7 @@ button { cursor: pointer; }
   user-select: none;
   -webkit-user-select: none;
 }
-/* Координаты внутри крайних клеток (CHE-115): тёмные на светлых, светлые на тёмных. */
+/* Координаты внутри крайних клеток (CHE-115): тёмные на обеих клетках, контраст ≥ 4.5:1 (CHE-259). */
 .cb-c-rank, .cb-c-file {
   position: absolute;
   z-index: 1;
@@ -1029,6 +1029,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .review.busy[disabled] { cursor: progress; color: var(--color-text-primary); border-color: color-mix(in srgb, var(--color-gold-primary) 65%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--color-gold-primary) 18%, var(--color-surface-wood)), color-mix(in srgb, var(--color-gold-primary) 8%, var(--color-surface-wood))); }
 .review.busy .spin { color: var(--color-gold-primary); }
 .review-note { margin: 0; font-size: 13.5px; color: var(--fg-faint); }
+.review-note.verdict { display: flex; align-items: center; gap: 6px; }
 .review-note.error { color: var(--fg-muted); }
 .offer { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: var(--radius-m); background: rgba(226, 191, 106, 0.12); border: 1px solid var(--gold-line); animation: fade-in var(--t-base) ease-out; }
 .offer p { margin: 0; font-weight: 700; }
@@ -1208,7 +1209,9 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   clip-path: polygon(0 0, 100% 0, 50% 50%, 100% 100%, 0 100%, 50% 50%);
 }
 .banner.urgent .play-hourglass { color: #ff8f7a; opacity: 1; }
-.history-banner { pointer-events: auto; gap: 12px; }
+.history-banner { gap: 12px; }
+/* Слот пропускает нажатия к доске; баннер с кнопками («Принять» реванш, «Вернуться») забирает их себе (CHE-252). */
+.banner:has(.btn) { pointer-events: auto; }
 .history-back { min-height: 30px; padding: 4px 12px; font-size: 14px; }
 @keyframes banner-in { from { transform: translateY(-40%); opacity: 0; } }
 
@@ -1531,7 +1534,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   letter-spacing: -0.01em;
 }
 .rv-acc-pill small { font-size: 13px; opacity: 0.78; margin-left: 1px; }
-.rv-acc-pill .none { opacity: 0.55; }
+.rv-acc-pill .none { opacity: 0.85; }
 .rv-acc-pill.w {
   background: var(--color-text-primary);
   color: var(--color-bg-table);
@@ -1565,17 +1568,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-duel .cat-w, .rv-duel .cat-b { padding: 1px 6px; font: 700 14px/1.25 var(--font-ui); font-variant-numeric: var(--num); }
 .rv-duel .cat-b { text-align: right; }
 .rv-duel .zero { color: var(--fg-faint); font-weight: 500; }
-.rv-duel [data-class='brilliant'] { color: var(--color-class-brilliant); }
-.rv-duel [data-class='great'] { color: var(--color-class-great-text); }
-.rv-duel [data-class='best'] { color: var(--color-class-best); }
-.rv-duel [data-class='excellent'] { color: var(--color-class-excellent); }
-.rv-duel [data-class='good'] { color: var(--color-class-good); }
-.rv-duel [data-class='book'] { color: var(--color-class-book-text); }
-.rv-duel [data-class='inaccuracy'] { color: var(--color-class-inaccuracy); }
-.rv-duel [data-class='miss'] { color: var(--color-class-miss-text); }
-.rv-duel [data-class='mistake'] { color: var(--color-class-mistake); }
-.rv-duel [data-class='blunder'] { color: var(--color-class-blunder-text); }
-.rv-duel [data-class='forced'] { color: var(--color-class-forced-text); }
+.rv-duel [data-class] { color: var(--rate-text); }
 .rv-duel .cl { display: flex; align-items: center; gap: 7px; padding: 1px 0; font-size: 13.5px; color: var(--fg-muted); }
 .rv-duel .cat-zero > * { opacity: 0.42; }
 .rv-duel .cl .rmark { width: 20px; height: 20px; font-size: 12px; }
@@ -1623,19 +1616,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-cur .rmark { width: 32px; height: 32px; font-size: 15px; }
 .rv-cur .l1 { font: 700 17px/1.2 var(--font-ui); font-variant-numeric: var(--num); }
 .rv-cur .l1 .no { color: var(--fg-faint); font-weight: 500; margin-right: 4px; }
-.rv-cur .l1 .word { color: var(--rate); margin-left: 6px; }
+.rv-cur .l1 .word { color: var(--rate-text); margin-left: 6px; }
 .rv-cur .l1.phrase .word { margin-left: 0; }
-.rv-cur .l1 .word[data-class='brilliant'] { color: var(--color-class-brilliant); }
-.rv-cur .l1 .word[data-class='great'] { color: var(--color-class-great-text); }
-.rv-cur .l1 .word[data-class='best'] { color: var(--color-class-best); }
-.rv-cur .l1 .word[data-class='excellent'] { color: var(--color-class-excellent); }
-.rv-cur .l1 .word[data-class='good'] { color: var(--color-class-good); }
-.rv-cur .l1 .word[data-class='book'] { color: var(--color-class-book-text); }
-.rv-cur .l1 .word[data-class='inaccuracy'] { color: var(--color-class-inaccuracy); }
-.rv-cur .l1 .word[data-class='miss'] { color: var(--color-class-miss-text); }
-.rv-cur .l1 .word[data-class='mistake'] { color: var(--color-class-mistake); }
-.rv-cur .l1 .word[data-class='blunder'] { color: var(--color-class-blunder-text); }
-.rv-cur .l1 .word[data-class='forced'] { color: var(--color-class-forced-text); }
 .rv-cur .l2 { font-size: 14px; color: var(--fg-muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .rv-cur .l2 b { color: var(--fg); font-variant-numeric: var(--num); }
 .rv-cur .l2 .arr { width: 16px; height: 3px; border-radius: 2px; background: var(--arrow-best); position: relative; flex: none; }
@@ -2158,8 +2140,6 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 }
 .cb-sq.light { background-color: #ffffff; background-image: none !important; }
 .cb-sq.dark { background-color: #38c9e0; background-image: none !important; }
-.cb-sq.light .cb-c-rank, .cb-sq.light .cb-c-file { color: #232b3d; text-shadow: none; }
-.cb-sq.dark .cb-c-rank, .cb-sq.dark .cb-c-file { color: #ffffff; text-shadow: 0 1px 2px rgba(31, 38, 56, 0.35); }
 
 /* Правая панель: чистая белая карточка с тёмной комикс-обводкой */
 .panel {
@@ -2712,11 +2692,25 @@ button.emote::after { content: ''; position: absolute; inset: -7px -6px; }
   .shop-buy:disabled:not(:has(img)) { font-size: 16px; }
   .shop-buy img { width: 26px; height: 26px; }
 }
+/* Слово «Случайный» не уже своей ширины: место ему отдаёт кнопка, на 320px ещё и картинка. */
+@media (max-width: 400px) {
+  .shop-pack.monster .shop-buy { width: 88px; }
+  .shop-pack.monster .shop-buy:not(:has(img)) { padding-inline: 2px; }
+}
 @media (max-width: 374px) {
   .shop-pack .shop-pack-art, .shop-pack.monster .shop-pack-art { width: 60px; }
-  .shop-pack .shop-buy, .shop-pack.monster .shop-buy { width: 90px; }
+  .shop-pack .shop-buy { width: 90px; }
   .shop-confirm-acts { grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
-  .shop-confirm-acts > .shop-buy { font-size: 16px; }
+  .shop-confirm-acts > .shop-buy { gap: 4px; font-size: 16px; }
+  .shop-confirm-acts > .shop-buy img { width: 22px; height: 22px; }
+}
+@media (max-width: 350px) {
+  .shop-pack.monster { gap: 8px; padding: 8px 8px 8px 6px; }
+  .shop-pack.monster .shop-pack-art { width: 48px; }
+  .shop-pack.monster .shop-buy { width: 78px; gap: 4px; }
+  .shop-pack.monster .shop-buy img { width: 22px; height: 22px; }
+  .shop-pack.monster .shop-pack-title { font-size: 15px; }
+  .shop-pack.monster .shop-buy:not(:has(img)) { font-size: 14px; }
 }
 @media (max-height: 600px) {
   .shop-modal .shop-confirm { gap: 10px; padding-block: 12px; }
@@ -3652,7 +3646,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 /* Отступ сетки от края картинки. Им же пользуются затемнение, итог партии и слой разбора. */
 :root[data-board-skin='classic'] { --frame-inset: 2.85%; --frame-k: 0.0285; --skin-sq-light: #f9f0df; --skin-sq-dark: #cb9968; --skin-coord-dark: #232b3d; }
 :root[data-board-skin='magic'] { --frame-inset: 1.93%; --frame-k: 0.0193; --skin-sq-light: #f2f0fe; --skin-sq-dark: #ad89eb; --skin-coord-dark: #232b3d; }
-:root[data-board-skin='factory'] { --frame-inset: 2.89%; --frame-k: 0.0289; --skin-sq-light: #f0f1f6; --skin-sq-dark: #7288a0; }
+:root[data-board-skin='factory'] { --frame-inset: 2.89%; --frame-k: 0.0289; --skin-sq-light: #f0f1f6; --skin-sq-dark: #7288a0; --skin-coord-dark: #0d111a; }
 :root[data-board-skin='stickers'] { --frame-inset: 8.64%; --frame-k: 0.0864; --skin-sq-light: #f7f2e6; --skin-sq-dark: #93d2c2; --skin-coord-dark: #232b3d; }
 .cb-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(var(--shadow-board)); }
 .cb.cb-skinned { background: none; border: 0; border-radius: 0; box-shadow: none; }
@@ -3663,7 +3657,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 .cb-skinned .cb-c-rank { top: 4%; left: 4%; }
 .cb-skinned .cb-c-file { bottom: 4%; right: 4%; }
 .cb-skinned .cb-sq.light :is(.cb-c-rank, .cb-c-file) { background: var(--skin-sq-light); }
-.cb-skinned .cb-sq.dark :is(.cb-c-rank, .cb-c-file) { background: var(--skin-sq-dark); color: var(--skin-coord-dark, #ffffff); }
+.cb-skinned .cb-sq.dark :is(.cb-c-rank, .cb-c-file) { background: var(--skin-sq-dark); color: var(--skin-coord-dark); }
 /* Подсказки ходов: тёмная руна на светлой клетке, светлая на тёмной. */
 .cb-skinned .cb-sq.light { --sq-hint: rgba(35, 43, 61, 0.5); }
 .cb-skinned .cb-sq.dark { --sq-hint: rgba(255, 255, 255, 0.72); }

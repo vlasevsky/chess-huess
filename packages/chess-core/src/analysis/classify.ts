@@ -117,34 +117,33 @@ export function classifyMove(evalBefore: Eval, evalAfter: Eval, color: Color, ct
   return 'blunder';
 }
 
-/** Пять бейджей интерфейса; имена совпадают с токенами `--rate-*`. */
+/** Пять групп классов для счётчиков; имена совпадают с токенами `--rate-*`. */
 export type MoveRate = 'brilliant' | 'great' | 'good' | 'mistake' | 'blunder';
-export type BadgeMark = '!!' | '!' | '✓' | '?' | '??';
 export interface MoveBadge {
-  mark: BadgeMark;
+  /** Знак текстом — для мест без картинки. */
+  mark: string;
+  /** Название на экране и для скринридера. */
   label: string;
+  /** Название для счётчиков: «Неточности 2». */
+  plural: string;
+  /** Токен цвета класса из `tokens.css`. */
+  color: `--color-class-${MoveClass}`;
   rate: MoveRate;
 }
 
-const BRILLIANT: MoveBadge = { mark: '!!', label: 'Блестящий', rate: 'brilliant' };
-const GREAT: MoveBadge = { mark: '!', label: 'Отличный', rate: 'great' };
-const GOOD: MoveBadge = { mark: '✓', label: 'Хороший', rate: 'good' };
-const MISTAKE: MoveBadge = { mark: '?', label: 'Ошибка', rate: 'mistake' };
-const BLUNDER: MoveBadge = { mark: '??', label: 'Зевок', rate: 'blunder' };
-
-/** Класс хода → бейдж (11 классов по контракту v0.7; финальные иконки и токены — CHE-97). */
+/** Единственный справочник классов хода: подпись, знак и цвет во всех местах приложения (CHE-249). */
 export const MOVE_BADGE: Readonly<Record<MoveClass, MoveBadge>> = {
-  brilliant: BRILLIANT,
-  great: GREAT,
-  best: GREAT,
-  excellent: GREAT,
-  good: GOOD,
-  book: GOOD,
-  inaccuracy: GOOD,
-  mistake: MISTAKE,
-  miss: MISTAKE,
-  blunder: BLUNDER,
-  forced: GOOD,
+  brilliant: { mark: '!!', label: 'Блестящий', plural: 'Блестящие', color: '--color-class-brilliant', rate: 'brilliant' },
+  great: { mark: '!', label: 'Великолепный', plural: 'Великолепные', color: '--color-class-great', rate: 'great' },
+  best: { mark: '★', label: 'Лучший', plural: 'Лучшие', color: '--color-class-best', rate: 'great' },
+  excellent: { mark: '✓', label: 'Отличный', plural: 'Отличные', color: '--color-class-excellent', rate: 'great' },
+  good: { mark: '✓', label: 'Хороший', plural: 'Хорошие', color: '--color-class-good', rate: 'good' },
+  book: { mark: '≡', label: 'Книжный', plural: 'Книжные', color: '--color-class-book', rate: 'good' },
+  inaccuracy: { mark: '?!', label: 'Неточность', plural: 'Неточности', color: '--color-class-inaccuracy', rate: 'good' },
+  mistake: { mark: '?', label: 'Ошибка', plural: 'Ошибки', color: '--color-class-mistake', rate: 'mistake' },
+  miss: { mark: '✕', label: 'Промах', plural: 'Промахи', color: '--color-class-miss', rate: 'mistake' },
+  blunder: { mark: '??', label: 'Зевок', plural: 'Зевки', color: '--color-class-blunder', rate: 'blunder' },
+  forced: { mark: '→', label: 'Вынужденный', plural: 'Вынужденные', color: '--color-class-forced', rate: 'good' },
 };
 
 export const MOVE_RATES: readonly MoveRate[] = ['brilliant', 'great', 'good', 'mistake', 'blunder'];

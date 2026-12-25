@@ -1,6 +1,7 @@
 package com.chesshuess.server.api.dto;
 
 import com.chesshuess.server.domain.User;
+import com.chesshuess.server.service.ProfileService;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.UUID;
@@ -11,7 +12,7 @@ public record ProfileDto(
         String username,
         boolean isGuest,
         String displayName,
-        @Schema(allowableValues = {"1", "2", "3"}) int avatar,
+        @Schema(minimum = "" + ProfileService.AVATAR_MIN, maximum = "" + ProfileService.AVATAR_MAX) int avatar,
         String avatarUrl,
         int rating,
         boolean ratingProvisional,

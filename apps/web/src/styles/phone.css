@@ -5,7 +5,8 @@
  * Высоты заданы числами и считаются от видимой области (100dvh): доска берёт меньшее из ширины экрана и остатка
  * по высоте, поэтому ничего не прокручивается и доска не прыгает.
  *   .phone         — экран со своей шапкой 44px, доска от края до края;
- *   .phone-match   — партия; .phone-moves — разбор по ходам; .phone-summary — сводка разбора без доски.
+ *   .phone-match   — партия; .phone-moves — разбор по ходам; .phone-summary — сводка разбора без доски;
+ *   .phone-puzzle  — задача дня.
  */
 @media (max-width: 600px) and (min-height: 501px), (max-width: 600px) and (max-aspect-ratio: 5/4) {
   /* ── Доска от края до края: без рамки, скруглений и тени ── */
@@ -240,6 +241,9 @@
   .ph-end-player.won .avatar { box-shadow: 0 0 0 4px var(--shop-gold); }
   .ph-end-player b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
   .ph-end-acc { min-height: 24px; font: 700 20px/24px var(--font-display); font-variant-numeric: var(--num); color: var(--accent-text); }
+  .ph-end-why { grid-row: 2; margin: 0; font-size: 13px; line-height: 1.25; color: var(--fg-muted); text-wrap: balance; }
+  .ph-end-why.mine { grid-column: 1; }
+  .ph-end-why.theirs { grid-column: 3; }
   .ph-end-vs { font-size: 13px; line-height: 24px; color: var(--fg-muted); }
   .ph-end-text h2 { margin: 0; font: 800 28px/1.1 var(--font-display); }
   .ph-end-text p { margin: 4px 0 0; font-size: 15px; color: var(--fg-muted); font-variant-numeric: var(--num); }
@@ -253,9 +257,9 @@
   /* ── Разбор: сводка ── */
   .phone-summary .stage { display: none; }
   .phone-summary .panel { flex: 1 0 auto; background: var(--surface) !important; }
-  .phone-summary .panel, .phone-moves .panel { padding-bottom: calc(var(--foot) + var(--safe-b)); }
+  :is(.phone-summary, .phone-moves, .phone-puzzle) .panel { padding-bottom: calc(var(--foot) + var(--safe-b)); }
   .app.phone-summary { --foot: 68px; }
-  .app.phone-moves { --foot: var(--bar); }
+  :is(.app.phone-moves, .app.phone-puzzle) { --foot: var(--bar); }
   .ph-foot { position: fixed; right: 0; bottom: 0; left: 0; z-index: 10; display: grid; align-items: center; height: calc(var(--foot) + var(--safe-b)); padding: 0 calc(var(--safe-r) + 12px) var(--safe-b) calc(var(--safe-l) + 12px); border-top: 1.5px solid var(--clock-line-soft); background: var(--surface); }
   .ph-foot .btn.primary { margin-bottom: 4px; }
   .ph-summary { display: flex; flex-direction: column; gap: 14px; padding: 16px calc(var(--safe-r) + 16px) 16px calc(var(--safe-l) + 16px); }
@@ -280,13 +284,15 @@
   .app.phone-moves {
     --eval: 8px;
     --room: calc(100dvh - var(--safe-t) - var(--safe-b) - var(--head) - var(--eval) - var(--bar));
-    --board: min(100vw, var(--room) - 72px);
+    /* Ширина .stage, а не 100vw: в 100vw входит обычная полоса прокрутки, и край доски уходил под неё (CHE-258).
+       Карточка вне .stage, там 100cqw = ширине окна: с такой полосой она бывает ниже на её толщину, но не меньше 72px. */
+    --board: min(100cqw, var(--room) - 72px);
     --card: clamp(72px, var(--room) - var(--board), 90px);
   }
-  .phone-moves .plate-row { display: none; }
+  :is(.phone-moves, .phone-puzzle) .plate-row { display: none; }
   .phone-moves .board-box { margin-top: var(--eval); }
-  .phone-moves .cb-grid { touch-action: pan-y; } /* за пустую клетку страница листается к графику и ходам… */
-  .phone-moves .cb.interactive .cb-sq.has-piece { touch-action: none; } /* …а за фигуру — ход (CHE-255) */
+  :is(.phone-moves, .phone-puzzle) .cb-grid { touch-action: pan-y; } /* за пустую клетку страница листается к графику и ходам… */
+  :is(.phone-moves, .phone-puzzle) .cb.interactive .cb-sq.has-piece { touch-action: none; } /* …а за фигуру — ход (CHE-255) */
   .phone-moves .rv-sq-badge .rmark { top: 0; right: 0; }
   .phone .rv-evalbar { inset: calc(-1 * var(--eval)) 0 auto; flex-direction: row; justify-content: flex-start; width: auto; height: var(--eval); border: 0; border-radius: 0; box-shadow: none; }
   .phone .rv-evalbar.flipped { flex-direction: row-reverse; } /* моя сторона всегда слева */
@@ -326,14 +332,34 @@
   .ph-more { display: flex; flex-direction: column; gap: 12px; padding: 12px calc(var(--safe-r) + 12px) 16px calc(var(--safe-l) + 12px); background: var(--surface); }
   .ph-more .rv-moves { max-height: none; overflow: visible; }
   .ph-more .rv-moves li.cur-row { position: static; box-shadow: none; }
-  .phone-moves .panel { display: flex; flex-direction: column; }
-  .phone-moves .fr-notices { order: 1; }
+  :is(.phone-moves, .phone-puzzle) .panel { display: flex; flex-direction: column; }
+  :is(.phone-moves, .phone-puzzle) .fr-notices { order: 1; }
   .ph-review-bar { --btn-primary-h: 44px; --btn-primary-size: 16px; display: flex; gap: 8px; }
   .ph-review-bar .btn { flex: 1 1 0; min-width: 0; padding-inline: 6px; white-space: nowrap; }
   .ph-review-bar .btn.ph-nav { flex: 0 0 48px; }
   .ph-review-bar .btn.primary { min-width: 104px; }
   .ph-review-bar .btn:nth-child(2):not(:last-child, .ph-nav) { flex: 0 1 auto; padding-inline: 10px; font-size: 15px; }
   .ph-review-bar .btn small { font-size: 14px; font-weight: 600; opacity: 0.85; }
+
+  /* ── Задача дня (CHE-257): цель и ответ сразу под доской, место постоянное; остальное ниже, прокруткой ── */
+  .app.phone-puzzle {
+    --info: 76px;
+    /* svh: страница прокручивается, и доска не должна расти, когда браузер прячет свои панели. */
+    --board: min(100cqw, 100svh - var(--safe-t) - var(--safe-b) - var(--head) - var(--info) - var(--bar));
+  }
+  .phone-puzzle .panel { flex: 1 0 auto; background: var(--surface) !important; }
+  .ph-puzzle { flex: none; display: grid; grid-template-rows: 24px minmax(0, 1fr); gap: 2px; height: var(--info); padding: 4px calc(var(--safe-r) + 8px) 2px calc(var(--safe-l) + 8px); }
+  .ph-puzzle > * { min-width: 0; margin: 0; }
+  .ph-puzzle .puzzle-goal { justify-content: center; padding: 0; border: 0; background: none; text-align: center; }
+  .ph-puzzle .puzzle-goal b { line-height: 1.2; }
+  .ph-puzzle .puzzle-feedback { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 8px; border-radius: 12px; font-size: 15px; line-height: 1.2; text-align: center; text-wrap: balance; }
+  .ph-puzzle .puzzle-feedback.idle { font-weight: 600; color: #475569; }
+  .ph-puzzle-more { display: flex; flex-direction: column; gap: 10px; padding: 10px calc(var(--safe-r) + 12px) 12px calc(var(--safe-l) + 12px); }
+  .ph-puzzle-more > * { margin: 0; }
+  .ph-puzzle-more h2 { margin: 0 0 4px; font: 700 17px/1.2 var(--font-display); color: var(--fg); }
+  .ph-puzzle-more .puzzle-head p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; font-size: 14px; color: var(--fg-muted); }
+  .ph-puzzle-more .task-pill { padding: 3px 10px; }
+  .ph-puzzle-bar .btn { white-space: normal; line-height: 1.1; text-wrap: balance; }
 
   /* ── Главная и настройка партии: без доски, главная кнопка закреплена ── */
   .app:not(.phone):is(.board-preview:not(:has(.plate)), :has(.panel-form)) .stage { display: none; }
@@ -401,6 +427,8 @@
   .ph-reactions .btn { font-size: 14px; }
   .phone .emote-hide { padding-inline: 6px; font-size: 13px; }
   .ph-bar > .offer p { font-size: 13px; }
+  .ph-puzzle .puzzle-goal b { font-size: 14px; }
+  .ph-puzzle .puzzle-feedback { font-size: 14px; }
   .app:not(.phone, :has(> .has-plates)) :is(.hud-icon-btn, .hud-album-btn) { min-width: 44px; }
   .hud-icon-lbl { letter-spacing: -0.04em; }
   .app:not(.phone, :has(> .has-plates)) .brain-pill { gap: 4px; padding: 4px 8px 4px 4px; }
@@ -416,4 +444,81 @@
   .tasks-grid { gap: 10px; }
   .buy-confirm-card > img { width: 84px; height: 84px; }
   .buy-confirm-modal .meta-header-img { width: 80%; }
+}
+
+/* ════════ Маленькие экраны (CHE-268) ════════
+   Сначала меньше декор, потом прокрутка внутри окна. Крестик и нижние кнопки на месте при любой видимой высоте. */
+@media (max-width: 600px) and (min-height: 501px), (max-width: 600px) and (max-aspect-ratio: 5/4) {
+  /* Прокрутка одна: пока открыто окно, страница под ним стоит. */
+  body:has(.scrim) { overflow: hidden; }
+
+  /* Бонус: лента с крестиком и кнопка с таймером закреплены, прокручивается только сетка дней.
+     --over-t и --over-b — насколько лента и кнопка с таймером выступают за окно. */
+  .scrim:has(> .daily-modal) { --scrim-y: 8px; padding-block: calc(var(--safe-t) + var(--scrim-y)) calc(var(--safe-b) + var(--scrim-y)); }
+  .modal.daily-modal {
+    --over-t: 40px;
+    --over-b: 52px;
+    max-height: calc(100dvh - var(--safe-t) - var(--safe-b) - 2 * var(--scrim-y) - var(--over-t) - var(--over-b));
+    margin-block: var(--over-t) var(--over-b);
+  }
+  .daily-modal > :not(.daily-grid) { flex: none; }
+  /* Отступы — запас под «СЕГОДНЯ!», галочку и тень: прокрутка обрезает всё, что выступает. */
+  .daily-modal .daily-grid { flex: 0 1 auto; min-height: 0; margin: -6px -10px 0; padding: 6px 10px 14px; overflow: hidden auto; overscroll-behavior: contain; scroll-padding: 6px 0 14px; scrollbar-width: none; }
+  .daily-modal .meta-foot { margin: 4px 0 calc(-1 * var(--over-b)); }
+  .daily-modal .meta-timer { white-space: nowrap; }
+  .daily-modal:has(.daily-toast) .daily-slogan { display: none; } /* плашка «Начислено» стоит на его месте */
+}
+
+@media (max-width: 600px) and (max-height: 620px) and (max-aspect-ratio: 5/4) {
+  .modal.daily-modal { padding-top: 24px; }
+  .daily-slogan { display: none; }
+  .daily-grid { gap: 8px; }
+  .daily-card { height: 78px; }
+  .daily-card-body { gap: 2px; padding: 2px 6px 7px; }
+  .daily-card-body img { height: 22px; }
+  .daily-card:not(.grand) .daily-check { top: -5px; bottom: auto; left: -5px; margin: 0; } /* в углу: внизу закрывала бы награду */
+  .daily-card.today:not(.grand) .daily-card-body { justify-content: flex-end; }
+  .daily-card.today:not(.grand) .daily-card-body img { display: none; } /* её место занимает «СЕГОДНЯ!» */
+  .daily-secret { margin-bottom: -5px; }
+  .daily-card.grand { aspect-ratio: 2.6; }
+  .daily-grand-art { height: 112%; }
+
+  .modal-head { padding-block: 8px; }
+  .shop-modal .modal-head { padding-block: 8px; }
+  .shop-modal .modal-body { padding-top: 16px; }
+  .shop-pack-art { width: min(100%, 100px); }
+  .shop-pack-text { margin: 2px 0 8px; }
+  .modal-foot:not(.auth-foot) { padding-block: 8px 10px; row-gap: 4px; }
+}
+
+/* 320×460: в карточках бонуса остаются день и награда, на экране итога меньше аватары и отступы. */
+@media (max-width: 600px) and (max-height: 520px) and (max-aspect-ratio: 5/4) {
+  .daily-card { height: 64px; }
+  .daily-card.today .daily-badge-today { top: 25px; }
+  .daily-card.today:not(.grand) .daily-card-body { padding-bottom: 4px; }
+  .daily-card:not(.grand) .daily-card-body { justify-content: flex-end; }
+  .daily-card:not(.grand) .daily-card-body img { display: none; }
+  .ph-end-body { gap: 8px; padding-top: 10px; padding-bottom: calc(var(--safe-b) + 8px); }
+  .ph-end .album-new { padding-block: 4px; }
+  .ph-end-player { gap: 4px; }
+  .ph-end-player .avatar { width: 44px !important; height: 44px !important; }
+  .ph-end-text h2 { font-size: 24px; }
+  .ph-end .acts { gap: 8px; }
+}
+
+/* 320–380px: описание уровня ИИ целиком, точки не вылезают за карточку, заголовок окна в одну строку. */
+@media (max-width: 380px) and (min-height: 501px), (max-width: 380px) and (max-aspect-ratio: 5/4) {
+  .level-card, .panel-body:has(> .modes) .level-card { gap: 4px; padding: 0 6px; }
+  .level-center { gap: 8px; }
+  .level-center .avatar, .panel-body:has(> .modes) .level-center .avatar { width: 52px !important; height: 52px !important; }
+  .level-desc { font-size: 13px; }
+  .modal-head .h2 { font-size: 18px; white-space: nowrap; }
+  .shop-head-title { gap: 8px; }
+  .shop-head-title > img { width: 36px; height: 36px; }
+}
+@media (max-width: 350px) {
+  .panel-body:has(> .modes) .level-card { height: 102px; } /* самое длинное описание — в три строки */
+  .panel:has(.modes) .panel-notes { gap: 0 10px; }
+  .daily-card.grand .daily-card-head { letter-spacing: -0.04em; }
+  .panel-notes :is(a, .link-btn) { font-size: 13px; white-space: nowrap; }
 }

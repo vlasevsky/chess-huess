@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useBoardStore, type BoardMove } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
+import { usePhone } from '@/components/layout/usePhone';
 import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { useToday } from '@/features/daily/useToday';
@@ -77,6 +78,7 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
   const consumeHint = useDailyTasksStore((s) => s.consumeHint);
   const markSolved = useDailyTasksStore((s) => s.markSolved);
   const setModalOpen = useDailyTasksStore((s) => s.setModalOpen);
+  const phone = usePhone();
 
   const meta = TASK_DIFFICULTIES.find((d) => d.id === difficulty) ?? TASK_DIFFICULTIES[0]!;
   const puzzle = useMemo(() => getDailyPuzzle(today, difficulty), [today, difficulty]);
@@ -206,82 +208,133 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
   const withMonster = difficulty === 'hard' && !isSolvedNow && monsterLeft;
   const mate = useMemo(() => isMatePuzzle(puzzle), [puzzle]);
 
+  const subtitle = isSolvedNow ? 'Задача дня выполнена!' : mate ? 'Соперник не сможет защититься' : 'Другие ходы перевеса не дают';
+
+  const hintButton = (
+    <button
+      type="button"
+      className={phone ? 'btn' : 'btn block'}
+      disabled={isSolvedNow || hintUsed || step % 2 === 1}
+      onClick={onHint}
+      data-testid="puzzle-hint-btn"
+    >
+      {hintUsed ? (hintSquare ? `Подсказка: клетка ${hintSquare.toUpperCase()}` : 'Подсказка использована') : 'Подсказка (1)'}
+    </button>
+  );
+  const restartButton = !isSolvedNow && played.length > 0 && (
+    <button type="button" className="btn block" onClick={onRestart}>
+      Начать задачу заново
+    </button>
+  );
+  const reward = (
+    <span>
+      {isSolvedNow ? 'Начислено' : 'Награда'}: <b>
+        +{meta.reward} мозгов{withMonster && ' и монстр в альбом'}
+      </b>
+    </span>
+  );
+  const monsterNote = isSolvedNow && lastMonster && <NewMonsterNote no={lastMonster} />;
+  const solutionNote = isSolvedNow && puzzle.note && <p className="hint-text">{puzzle.note}</p>;
+  const feedbackProps = feedback && {
+    className: `puzzle-feedback ${feedback.kind}`,
+    role: feedback.kind === 'error' ? 'alert' : 'status',
+    'data-testid': 'puzzle-feedback',
+  };
+
+  // Телефон стоя (CHE-257): цель и ответ сразу под доской, кнопки у нижнего края, возврат в шапке.
+  const phonePanel = (
+    <>
+      <div className="ph-puzzle">
+        <div className="puzzle-goal">
+          <b>{isSolvedNow ? subtitle : goalText(puzzle)}</b>
+        </div>
+        {/* Место постоянное: ошибка, подсказка и результат сменяют друг друга, доска не прыгает. */}
+        {isSolvedNow ? (
+          <div className="puzzle-feedback ok" role="status" data-testid="puzzle-feedback">
+            {feedback?.kind === 'ok' && <span>{feedback.text}</span>}
+            {reward}
+          </div>
+        ) : feedbackProps ? (
+          <div {...feedbackProps}>{feedback.text}</div>
+        ) : (
+          <p className="puzzle-feedback idle">{subtitle}</p>
+        )}
+      </div>
+      <div className="ph-puzzle-more">
+        {monsterNote}
+        {solutionNote}
+        <div className="puzzle-head">
+          <img src={meta.avatar} alt="" width={44} height={44} className="avatar" draggable={false} />
+          <div>
+            <h2>{puzzle.title}</h2>
+            <p>
+              <span className={`task-pill task-pill-${meta.id}`}>{meta.label}</span>
+              {!isSolvedNow && reward}
+            </p>
+          </div>
+        </div>
+        {restartButton}
+      </div>
+      <div className="ph-foot ph-review-bar ph-puzzle-bar" role="group" aria-label="Действия с задачей">
+        {!isSolvedNow && hintButton}
+        <button type="button" className={isSolvedNow ? 'btn primary' : 'btn'} onClick={() => setModalOpen(true)}>
+          Другие задачи
+        </button>
+      </div>
+    </>
+  );
+
+  const panel = (
+    <>
+      <PanelBody>
+        <div className="puzzle-head">
+          <img src={meta.avatar} alt="" width={54} height={54} className="avatar" draggable={false} />
+          <div>
+            <span className={`task-pill task-pill-${meta.id}`}>{meta.label}</span>
+            <h1 className="h2" style={{ marginTop: 6 }}>
+              {puzzle.title}
+            </h1>
+          </div>
+        </div>
+
+        <div className="puzzle-goal">
+          <b>{goalText(puzzle)}</b>
+          <span>{subtitle}</span>
+        </div>
+
+        {solutionNote}
+
+        <div className="puzzle-reward-bar">
+          <img src="/assets/theme/monsters/brain-icon.png" alt="" width={24} height={24} draggable={false} />
+          {reward}
+        </div>
+
+        {feedbackProps && <div {...feedbackProps}>{feedback.text}</div>}
+
+        {monsterNote}
+
+        <div className="puzzle-actions">
+          {hintButton}
+          {restartButton}
+          <button type="button" className="btn block" onClick={() => setModalOpen(true)}>
+            Карточки задач дня
+          </button>
+        </div>
+      </PanelBody>
+      <PanelFoot>
+        <Link className="btn primary block" href="/">
+          На главную
+        </Link>
+      </PanelFoot>
+    </>
+  );
+
   return (
     <AppShell
       panelLabel="Ежедневная задача"
+      phone={{ view: 'puzzle', title: 'Ежедневная задача' }}
       board={<GameBoard orientation={puzzle.side} />}
-      panel={
-        <>
-          <PanelBody>
-            <div className="puzzle-head">
-              <img src={meta.avatar} alt="" width={54} height={54} className="avatar" draggable={false} />
-              <div>
-                <span className={`task-pill task-pill-${meta.id}`}>{meta.label}</span>
-                <h1 className="h2" style={{ marginTop: 6 }}>
-                  {puzzle.title}
-                </h1>
-              </div>
-            </div>
-
-            <div className="puzzle-goal">
-              <b>{goalText(puzzle)}</b>
-              <span>{isSolvedNow ? 'Задача дня выполнена!' : mate ? 'Соперник не сможет защититься' : 'Другие ходы перевеса не дают'}</span>
-            </div>
-
-            {isSolvedNow && puzzle.note && <p className="hint-text">{puzzle.note}</p>}
-
-            <div className="puzzle-reward-bar">
-              <img src="/assets/theme/monsters/brain-icon.png" alt="" width={24} height={24} draggable={false} />
-              <span>
-                {isSolvedNow ? 'Начислено' : 'Награда'}: <b>
-                  +{meta.reward} мозгов{withMonster && ' и монстр в альбом'}
-                </b>
-              </span>
-            </div>
-
-            {feedback && (
-              <div
-                className={`puzzle-feedback ${feedback.kind}`}
-                role={feedback.kind === 'error' ? 'alert' : 'status'}
-                data-testid="puzzle-feedback"
-              >
-                {feedback.text}
-              </div>
-            )}
-
-            {isSolvedNow && lastMonster && <NewMonsterNote no={lastMonster} />}
-
-            <div className="puzzle-actions">
-              <button
-                type="button"
-                className="btn block"
-                disabled={isSolvedNow || hintUsed || step % 2 === 1}
-                onClick={onHint}
-                data-testid="puzzle-hint-btn"
-              >
-                {hintUsed
-                  ? hintSquare
-                    ? `Подсказка: клетка ${hintSquare.toUpperCase()}`
-                    : 'Подсказка использована'
-                  : 'Подсказка (1)'}
-              </button>
-              {!isSolvedNow && played.length > 0 && (
-                <button type="button" className="btn block" onClick={onRestart}>
-                  Начать задачу заново
-                </button>
-              )}
-              <button type="button" className="btn block" onClick={() => setModalOpen(true)}>
-                Карточки задач дня
-              </button>
-            </div>
-          </PanelBody>
-          <PanelFoot>
-            <Link className="btn primary block" href="/">
-              На главную
-            </Link>
-          </PanelFoot>
-        </>
-      }
+      panel={phone ? phonePanel : panel}
     />
   );
 }

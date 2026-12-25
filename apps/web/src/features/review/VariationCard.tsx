@@ -8,7 +8,6 @@ import { squareToView } from '@/components/board/game/coords';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
-import { CLASS_LABEL } from './blocks';
 import { formatEvalLabel } from './EvalBar';
 import { RateMark } from './parts';
 import { useVariation, variationClasses, variationEval } from './variation';
@@ -105,7 +104,7 @@ export function VariationCard({ phone = false }: { phone?: boolean }) {
                 type="button"
                 className={`rv-var-mv${i + 1 === step ? ' cur' : ''}${i + 1 > step ? ' ahead' : ''}`}
                 aria-current={i + 1 === step ? 'step' : undefined}
-                aria-label={`${san}, ${c ? CLASS_LABEL[c].toLowerCase() : failed ? 'без оценки' : 'считаем'}`}
+                aria-label={`${san}, ${c ? MOVE_BADGE[c].label.toLowerCase() : failed ? 'без оценки' : 'считаем'}`}
                 onClick={() => variation.goTo(i + 1)}
               >
                 {san}
@@ -116,7 +115,7 @@ export function VariationCard({ phone = false }: { phone?: boolean }) {
         })}
       </ol>
       <p className="visually-hidden" aria-live="polite">
-        {current ? [formatSan(current.san, notation), cls && CLASS_LABEL[cls], end].filter(Boolean).join('. ') : 'Начало варианта'}
+        {current ? [formatSan(current.san, notation), cls && MOVE_BADGE[cls].label, end].filter(Boolean).join('. ') : 'Начало варианта'}
       </p>
     </section>
   );

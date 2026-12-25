@@ -53,6 +53,11 @@ export const isTestShop = (): boolean => process.env.NEXT_PUBLIC_TEST_SHOP === '
 interface BrainState {
   balance: number;
   /**
+   * С какой суммы начал этот игрок: 50 или прежние 100 (CHE-242). Заработанное считают от неё, а не от
+   * `START_BRAINS`. `null` — баланс записан без старта: он неизвестен, по сумме не угадываем (CHE-219).
+   */
+  startBalance: number | null;
+  /**
    * Сколько мозгов за всё время выдал тестовый магазин. Они входят в `balance`, но не в прогресс, который
    * переносится в аккаунт: переносить можно не больше `balance − testGranted` (меньше нуля — тестовые уже потрачены).
    */
@@ -72,6 +77,7 @@ export const useBrainStore = create<BrainState>()(
   persist(
     (set, get) => ({
       balance: START_BRAINS,
+      startBalance: START_BRAINS,
       testGranted: 0,
       testUnknown: false,
       shopOpen: false,
@@ -98,11 +104,16 @@ export const useBrainStore = create<BrainState>()(
     {
       name: BRAINS_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ balance: s.balance, testGranted: s.testGranted, testUnknown: s.testUnknown }),
+      partialize: ({ balance, startBalance, testGranted, testUnknown }) => ({ balance, startBalance, testGranted, testUnknown }),
       merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<Pick<BrainState, 'balance' | 'testGranted' | 'testUnknown'>>;
-        const old = p.balance !== undefined && p.testGranted === undefined;
-        return { ...current, ...p, testUnknown: old || (p.testUnknown ?? current.testUnknown) };
+        const p = (persisted ?? {}) as Partial<Pick<BrainState, 'balance' | 'startBalance' | 'testGranted' | 'testUnknown'>>;
+        if (p.balance === undefined) return { ...current, ...p };
+        return {
+          ...current,
+          ...p,
+          startBalance: p.startBalance ?? null,
+          testUnknown: p.testGranted === undefined || (p.testUnknown ?? current.testUnknown),
+        };
       },
     },
   ),
@@ -118,7 +129,8 @@ function saveStartBalance() {
   try {
     if (localStorage.getItem(BRAINS_KEY) !== null) return;
     const played = Object.keys(localStorage).some((key) => key.startsWith('chess.'));
-    useBrainStore.setState({ balance: played ? OLD_START_BRAINS : START_BRAINS });
+    const start = played ? OLD_START_BRAINS : START_BRAINS;
+    useBrainStore.setState({ balance: start, startBalance: start });
   } catch {
     // localStorage закрыт: играем со стартовым балансом до закрытия вкладки.
   }

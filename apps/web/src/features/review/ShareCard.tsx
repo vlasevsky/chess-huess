@@ -4,7 +4,7 @@ import type { Color, Game } from '@chess/contract';
 import { forwardRef } from 'react';
 import { BRAND_MARK, SITE_DOMAIN, SITE_NAME } from '@/features/about/brand';
 import { ratingDelta } from '@/features/rated/RatingChange';
-import { advantageText, cardAccuracy, cardSubject, controlOf, fullMoves, needsCrown } from './card';
+import { advantageText, cardSubject, controlOf, fullMoves, needsCrown } from './card';
 import { reviewHeadline } from './model';
 import { formatAccuracy, ReviewAvatar, titleOf, type ReviewPlayer } from './parts';
 import { useReviewStore } from './reviewStore';
@@ -37,7 +37,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(function Sha
   const opponent = players[subject === 'w' ? 'b' : 'w'].name;
   const reason = reviewHeadline(game.result, game.endReason, both ? null : subject).reason;
   const rating = both ? null : ratingChange?.[subject];
-  const accuracy = { w: cardAccuracy(summary.w), b: cardAccuracy(summary.b) };
+  const accuracy = { w: summary.w.accuracy, b: summary.b.accuracy };
   const own = both ? null : accuracy[subject];
   const crown = !draw && !both && needsCrown(players[subject].avatar);
 

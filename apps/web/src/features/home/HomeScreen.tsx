@@ -20,6 +20,7 @@ import { createOnlineGame } from '@/features/online/createGame';
 import { RATED_PRESETS, useRated } from '@/features/rated/ratedStore';
 import { SearchPanel } from '@/features/rated/SearchPanel';
 import { useRatedEnabled } from '@/features/rated/useRatedEnabled';
+import { rehydrate } from '@/features/shop/syncTabs';
 import { DEFAULT_HOME, useHome, type HomeMode } from './homeStore';
 import { ColorPicker, LevelPicker, TimePicker } from './pickers';
 import { clearSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot, subscribeSavedGames } from './savedGame';
@@ -40,7 +41,7 @@ export function HomeScreen() {
   const saved = useSyncExternalStore(subscribeSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot);
 
   useEffect(() => {
-    void useHome.persist.rehydrate();
+    rehydrate(useHome);
     if (useHome.getState().mode === 'local') {
       useHome.getState().set({ mode: 'ai' });
     }

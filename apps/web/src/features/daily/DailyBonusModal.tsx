@@ -40,6 +40,8 @@ export function DailyBonusModal() {
     if (!open) return;
     const back = document.activeElement as HTMLElement | null;
     dialogRef.current?.focus();
+    // На маленьком экране сетка дней прокручивается: сегодняшний день виден сразу (CHE-268).
+    dialogRef.current?.querySelector('.daily-card.today')?.scrollIntoView?.({ block: 'nearest' });
     const id = window.setInterval(() => setCountdown(formatCountdown(secondsUntilMidnight())), 1000);
     return () => {
       window.clearInterval(id);
