@@ -16,7 +16,9 @@ public class ProfileService {
 
     public static final int DISPLAY_NAME_MAX = 16;
     public static final int AVATAR_MIN = 1;
-    public static final int AVATAR_MAX = 3;
+    public static final int AVATAR_MAX = 20;
+    public static final String AVATAR_ERROR =
+            "avatar must be an integer from " + AVATAR_MIN + " to " + AVATAR_MAX;
 
     public static final String USERNAME_PATTERN = "^[A-Za-z0-9_]{3,20}$";
 
@@ -59,7 +61,7 @@ public class ProfileService {
     public User update(UUID userId, String displayName, Integer avatar, String username) {
         String name = displayName == null ? null : normalizeDisplayName(displayName);
         if (avatar != null && (avatar < AVATAR_MIN || avatar > AVATAR_MAX)) {
-            throw invalid("avatar must be one of 1, 2, 3");
+            throw invalid(AVATAR_ERROR);
         }
         User user = users.findById(userId).orElseThrow(ApiException::unauthorized);
         if (username != null) {
