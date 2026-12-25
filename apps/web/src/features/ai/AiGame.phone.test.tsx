@@ -46,16 +46,29 @@ function start() {
 
 /** Телефон стоя (CHE-245): другая раскладка партии, логика та же. */
 describe('партия с ИИ на телефоне', () => {
-  it('своя шапка, четыре иконки, «Ваш ход» только скринридеру', () => {
+  it('своя шапка, четыре иконки, очередь хода — указателем у имени', () => {
     start();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Против ИИ');
     const bar = screen.getByRole('group', { name: 'Действия' });
-    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Отменить', '0Проверить', 'Ничья', 'Ещё']);
+    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Отменить', 'БесплатноПроверить', 'Ничья', 'Ещё']);
     expect(within(bar).getByRole('button', { name: /Проверить ход/ })).toBeDisabled(); // проверять нечего
     expect(screen.getByText('Ваш ход')).toHaveClass('visually-hidden');
+    // Отдельного блока «Ваш ход» нет: указатель стоит в плашке того, чей ход (CHE-262).
+    expect(within(screen.getByTestId('plate-me')).getByRole('img', { name: 'Ваш ход' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('plate-ai')).queryByTestId('turn-mark')).toBeNull();
     expect(screen.queryByRole('link', { name: 'История и статистика' })).toBeNull();
     click('Назад');
     expect(push).toHaveBeenCalledWith('/');
+  });
+
+  it('ход соперника: указатель переходит на его плашку', () => {
+    bestMove.mockReturnValueOnce(new Promise(() => {}));
+    start();
+    act(() => useBoardStore.getState().onSquare?.('e2'));
+    act(() => useBoardStore.getState().onSquare?.('e4'));
+    expect(within(screen.getByTestId('plate-ai')).getByRole('img', { name: 'Ход ИИ' })).toBeInTheDocument();
+    expect(screen.getAllByTestId('turn-mark')).toHaveLength(1);
+    expect(screen.queryByTestId('turn-text')).toBeNull();
   });
 
   it('«Ещё»: перевернуть доску и сдаться с вопросом', async () => {

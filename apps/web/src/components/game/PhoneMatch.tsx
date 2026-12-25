@@ -5,7 +5,7 @@ import { REACTION_IDS, REACTION_LABELS, type ReactionId } from '@chess/contract'
 import { useState, type ReactNode } from 'react';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { FriendNotices, useHasNotices } from '@/components/friends/FriendNotices';
-import { FlagIcon, FlipIcon, LensIcon, MoreIcon, SmileIcon } from '@/components/ui/icons';
+import { CheckIcon, FlagIcon, FlipIcon, LensIcon, MoreIcon, SmileIcon } from '@/components/ui/icons';
 import { Sheet } from '@/components/ui/Sheet';
 import { formatSan } from '@/features/game/notation';
 import { useHistoryView } from '@/features/game/historyView';
@@ -26,6 +26,7 @@ export function PhoneMatch({
   status,
   sans,
   check,
+  checkSide,
   note,
   prompt,
   children,
@@ -34,6 +35,8 @@ export function PhoneMatch({
   status: string;
   sans: readonly string[];
   check?: Check;
+  /** Вдвоём цена у каждой стороны своя: чья следующая проверка («белых»). */
+  checkSide?: string;
   /** Короткая новость вместо списка ходов: «ИИ отклонил ничью». */
   note?: string | null;
   /** Ждёт ответа: предложение ничьей, запрос отмены хода, сбой движка. */
@@ -60,12 +63,18 @@ export function PhoneMatch({
         check?.usedCls &&
         check.checkedThisPly &&
         san && (
-          <p className="ph-note" role="status" data-testid="move-check-verdict">
-            <img src={classIcon(check.usedCls)} alt="" width={22} height={22} draggable={false} />
-            <span>
-              <b>{formatSan(san, notation)}</b> · {MOVE_BADGE[check.usedCls].label}
+          <div className="ph-note" role="status">
+            <span className="ph-verdict" data-testid="move-check-verdict">
+              <img src={classIcon(check.usedCls)} alt="" width={22} height={22} draggable={false} />
+              <span>
+                <b>{formatSan(san, notation)}</b> · {MOVE_BADGE[check.usedCls].label}
+              </span>
             </span>
-          </p>
+            <span className="ph-next-price" data-testid="next-check-price">
+              Следующая<span className="visually-hidden"> проверка</span>
+              {checkSide && ` ${checkSide}`}: {brainsText(check.price)}
+            </span>
+          </div>
         )
       )}
       <div className="ph-bar" role="group" aria-label="Действия">
@@ -82,6 +91,7 @@ export function PhoneBarButton({
   disabled,
   busy,
   badge,
+  badgeKind,
   dot,
   ariaLabel,
   menu,
@@ -92,6 +102,8 @@ export function PhoneBarButton({
   disabled?: boolean;
   busy?: boolean;
   badge?: ReactNode;
+  /** «Бесплатно» шире числа, «проверено» — не цена и не жёлтое. */
+  badgeKind?: 'free' | 'done';
   dot?: boolean;
   /** Полное имя, если в подписи не всё: цена проверки. */
   ariaLabel?: string;
@@ -110,7 +122,7 @@ export function PhoneBarButton({
       <span className="ph-bar-icon">
         {busy ? <span className="spin" aria-hidden /> : icon}
         {badge !== undefined && (
-          <span className="ph-bar-badge" aria-hidden>
+          <span className={`ph-bar-badge${badgeKind ? ` ${badgeKind}` : ''}`} aria-hidden>
             {badge}
           </span>
         )}
@@ -121,20 +133,36 @@ export function PhoneBarButton({
   );
 }
 
-/** «Проверить» с ценой следующей проверки. Мозгов не хватает — касание открывает магазин, как и на широком экране. */
+/**
+ * «Проверить» с ценой этой проверки: «Бесплатно» или число с мозгом. Ход уже проверен — «Проверено» без цены:
+ * цена следующей стоит в строке с оценкой (CHE-262). Мозгов не хватает — касание открывает магазин.
+ */
 export function PhoneCheckButton({ check }: { check: Check }) {
+  const { price, checkedThisPly: done } = check;
+  const short = check.ready && !check.canAfford ? `, у вас ${check.brains}. Откроется магазин` : '';
   return (
     <PhoneBarButton
       icon={<LensIcon size={24} />}
-      label="Проверить"
-      ariaLabel={`Проверить ход, ${check.price === 0 ? 'бесплатно' : `цена: ${brainsText(check.price)}`}`}
+      label={done ? 'Проверено' : 'Проверить'}
+      ariaLabel={
+        done
+          ? `Проверено. Следующая проверка: ${brainsText(price)}`
+          : `Проверить ход, ${price === 0 ? 'бесплатно' : `цена: ${brainsText(price)}${short}`}`
+      }
       disabled={!check.ready}
       busy={check.checking}
+      badgeKind={done ? 'done' : price === 0 ? 'free' : undefined}
       badge={
-        <>
-          <img src="/assets/theme/monsters/brain-icon.png" alt="" width={14} height={14} draggable={false} />
-          {check.price}
-        </>
+        done ? (
+          <CheckIcon size={13} />
+        ) : price === 0 ? (
+          'Бесплатно'
+        ) : (
+          <>
+            <img src="/assets/theme/monsters/brain-icon.png" alt="" width={14} height={14} draggable={false} />
+            {price}
+          </>
+        )
       }
       onClick={check.onClick}
     />

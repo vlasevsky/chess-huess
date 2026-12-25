@@ -236,9 +236,9 @@ test('проверка хода: оценка встаёт на место сп�
   await bar(page, /Проверить/).tap();
   await expect(page.getByTestId('move-check-verdict')).toBeVisible({ timeout: 30_000 });
   const line = await box(page, '.ph-line');
-  const verdict = await box(page, '[data-testid=move-check-verdict]');
+  const verdict = await box(page, '.ph-note');
   expect(Math.abs(verdict.top - line.top)).toBeLessThan(2);
   expect(await box(page, '.cb')).toEqual(start);
-  await expect(bar(page, /Проверить/)).toBeDisabled();
+  await expect(bar(page, /Проверено/)).toBeDisabled();
   await page.context().close();
 });

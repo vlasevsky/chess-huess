@@ -37,6 +37,8 @@ export function PlayerPlate({
   pos,
   emote,
   bubble,
+  turnLabel = 'Ход соперника',
+  mine = false,
   children,
 }: {
   /** Аватарка, 'ai' — портрет уровня ИИ, null — пустое гнездо. */
@@ -58,9 +60,15 @@ export function PlayerPlate({
   emote?: ReactionId;
   /** Облачко эмоции: справа, у края плашки. */
   bubble?: ReactNode;
+  /** Телефон стоя: что читает скринридер на указателе хода (CHE-262). */
+  turnLabel?: string;
+  /** Моя плашка: рядом с указателем ещё и «Ваш ход», если есть место. */
+  mine?: boolean;
   /** Дополнительная строка (присутствие текстом). */
   children?: ReactNode;
 }) {
+  const showTurn = usePhone() && active;
+  const label = mine ? 'Ваш ход' : turnLabel;
   return (
     <div className={`plate ${pos}${active ? ' active' : ''}`} data-testid={testId} data-color={color} data-emote={emote}>
       {avatar === 'ai' ? (
@@ -70,6 +78,13 @@ export function PlayerPlate({
       )}
       <div className="info">
         <div className="name">
+          {showTurn && (
+            <span className="ph-turn" role="img" aria-label={label} data-testid="turn-mark">
+              <svg width={10} height={14} viewBox="0 0 10 14" aria-hidden focusable="false">
+                <path d="M1.5 1.5v11L9 7z" fill="currentColor" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" />
+              </svg>
+            </span>
+          )}
           <span className="nm">{name}</span>
           {rating && (
             <span className="tag rating" data-testid="plate-rating">
@@ -80,6 +95,8 @@ export function PlayerPlate({
           {tag && <span className="tag">{tag}</span>}
           {presence && <span className={`presence ${presence}`} aria-hidden />}
         </div>
+        {/* Текст рисует CSS: его уже прочитал указатель. Не помещается целиком — не виден совсем. */}
+        {showTurn && mine && <span className="ph-turn-text" data-text={label} data-testid="turn-text" aria-hidden />}
         <div className="meta">
           {material && <PlateMaterial color={color} material={material} />}
           {children}

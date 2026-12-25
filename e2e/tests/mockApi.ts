@@ -22,13 +22,13 @@ const rival = player(FRIEND_ID, 'Александра Велик', 2);
 const profile = { ...me, avatarUrl: null, createdAt: NOW, email: 'maximilian.grozny@example.com', hasPassword: true, hasGoogle: false };
 
 /** 1. e4 d5 2. exd5 Qxd5 3. Nc3 Qxg2 4. Bxg2: взятые фигуры у обоих; 4… Nc6, ход белых. */
-const MOVES = [
+export const MOVES = [
   ['e2e4', 'e4'], ['d7d5', 'd5'], ['e4d5', 'exd5'], ['d8d5', 'Qxd5'], ['b1c3', 'Nc3'], ['d5g2', 'Qxg2'], ['f1g2', 'Bxg2'], ['b8c6', 'Nc6'],
 ] as const;
 
 export type GameKind = 'waiting' | 'active' | 'offer' | 'finished';
 
-function game(kind: GameKind) {
+export function game(kind: GameKind) {
   const waiting = kind === 'waiting';
   const finished = kind === 'finished';
   return {

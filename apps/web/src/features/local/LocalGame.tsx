@@ -266,6 +266,7 @@ function useLocalHud(shown: boolean) {
           color={color}
           material={material}
           testId={`plate-${color}`}
+          turnLabel={color === 'w' ? 'Ход белых' : 'Ход чёрных'}
           pos={pos}
         />
         {ms !== null && (
@@ -330,6 +331,7 @@ function LocalPanel() {
           status={check ? `Шах ${turn === 'w' ? 'белым' : 'чёрным'}! Защитите короля.` : `Ход ${turn === 'w' ? 'белых' : 'чёрных'}`}
           sans={moves.map((m) => m.san)}
           check={moveCheck}
+          checkSide={lastSide === 'w' ? 'белых' : 'чёрных'}
         >
           <PhoneBarButton icon={<UndoIcon />} label="Отменить" disabled={!canTakeback} onClick={() => setAskTakeback(true)} />
           <PhoneCheckButton check={moveCheck} />

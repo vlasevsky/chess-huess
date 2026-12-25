@@ -982,6 +982,7 @@ export function Plate({
         bubble={<EmoteBubble color={color} mine={you} />}
         testId={`plate-${pos}`}
         pos={pos}
+        mine={you}
       >
         {!you && presence !== 'online' && <span className="muted play-presence">{PRESENCE_TEXT[presence]}</span>}
       </PlayerPlate>
