@@ -31,7 +31,9 @@ for (const account of [false, true]) {
     await expect(status(page)).toHaveText('Пробуйте ходы за обе стороны');
     await expect(bar(page).getByRole('button')).toHaveCount(0);
     await expect(square(page, 'e2')).toBeEnabled();
-    await page.waitForLoadState('networkidle');
+    // Ответы сервера при входе (профиль, доступность рейтинга) тоже пишутся в хранилище: снимок — после них.
+    await expect.poll(() => storage(page)).toContain('chess.rated');
+    if (account) await expect.poll(() => storage(page)).toContain('Максимилиан Грозн');
     const before = await storage(page);
     page.on('request', (r) => r.url().includes('/api/v1/') && r.method() !== 'GET' && writes.push(`${r.method()} ${r.url()}`));
 
