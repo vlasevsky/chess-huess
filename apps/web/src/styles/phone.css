@@ -5,7 +5,8 @@
  * Высоты заданы числами и считаются от видимой области (100dvh): доска берёт меньшее из ширины экрана и остатка
  * по высоте, поэтому ничего не прокручивается и доска не прыгает.
  *   .phone         — экран со своей шапкой 44px, доска от края до края;
- *   .phone-match   — партия; .phone-moves — разбор по ходам; .phone-summary — сводка разбора без доски.
+ *   .phone-match   — партия; .phone-moves — разбор по ходам; .phone-summary — сводка разбора без доски;
+ *   .phone-puzzle  — задача дня.
  */
 @media (max-width: 600px) and (min-height: 501px), (max-width: 600px) and (max-aspect-ratio: 5/4) {
   /* ── Доска от края до края: без рамки, скруглений и тени ── */
@@ -253,9 +254,9 @@
   /* ── Разбор: сводка ── */
   .phone-summary .stage { display: none; }
   .phone-summary .panel { flex: 1 0 auto; background: var(--surface) !important; }
-  .phone-summary .panel, .phone-moves .panel { padding-bottom: calc(var(--foot) + var(--safe-b)); }
+  :is(.phone-summary, .phone-moves, .phone-puzzle) .panel { padding-bottom: calc(var(--foot) + var(--safe-b)); }
   .app.phone-summary { --foot: 68px; }
-  .app.phone-moves { --foot: var(--bar); }
+  :is(.app.phone-moves, .app.phone-puzzle) { --foot: var(--bar); }
   .ph-foot { position: fixed; right: 0; bottom: 0; left: 0; z-index: 10; display: grid; align-items: center; height: calc(var(--foot) + var(--safe-b)); padding: 0 calc(var(--safe-r) + 12px) var(--safe-b) calc(var(--safe-l) + 12px); border-top: 1.5px solid var(--clock-line-soft); background: var(--surface); }
   .ph-foot .btn.primary { margin-bottom: 4px; }
   .ph-summary { display: flex; flex-direction: column; gap: 14px; padding: 16px calc(var(--safe-r) + 16px) 16px calc(var(--safe-l) + 16px); }
@@ -285,10 +286,10 @@
     --board: min(100cqw, var(--room) - 72px);
     --card: clamp(72px, var(--room) - var(--board), 90px);
   }
-  .phone-moves .plate-row { display: none; }
+  :is(.phone-moves, .phone-puzzle) .plate-row { display: none; }
   .phone-moves .board-box { margin-top: var(--eval); }
-  .phone-moves .cb-grid { touch-action: pan-y; } /* за пустую клетку страница листается к графику и ходам… */
-  .phone-moves .cb.interactive .cb-sq.has-piece { touch-action: none; } /* …а за фигуру — ход (CHE-255) */
+  :is(.phone-moves, .phone-puzzle) .cb-grid { touch-action: pan-y; } /* за пустую клетку страница листается к графику и ходам… */
+  :is(.phone-moves, .phone-puzzle) .cb.interactive .cb-sq.has-piece { touch-action: none; } /* …а за фигуру — ход (CHE-255) */
   .phone-moves .rv-sq-badge .rmark { top: 0; right: 0; }
   .phone .rv-evalbar { inset: calc(-1 * var(--eval)) 0 auto; flex-direction: row; justify-content: flex-start; width: auto; height: var(--eval); border: 0; border-radius: 0; box-shadow: none; }
   .phone .rv-evalbar.flipped { flex-direction: row-reverse; } /* моя сторона всегда слева */
@@ -328,14 +329,34 @@
   .ph-more { display: flex; flex-direction: column; gap: 12px; padding: 12px calc(var(--safe-r) + 12px) 16px calc(var(--safe-l) + 12px); background: var(--surface); }
   .ph-more .rv-moves { max-height: none; overflow: visible; }
   .ph-more .rv-moves li.cur-row { position: static; box-shadow: none; }
-  .phone-moves .panel { display: flex; flex-direction: column; }
-  .phone-moves .fr-notices { order: 1; }
+  :is(.phone-moves, .phone-puzzle) .panel { display: flex; flex-direction: column; }
+  :is(.phone-moves, .phone-puzzle) .fr-notices { order: 1; }
   .ph-review-bar { --btn-primary-h: 44px; --btn-primary-size: 16px; display: flex; gap: 8px; }
   .ph-review-bar .btn { flex: 1 1 0; min-width: 0; padding-inline: 6px; white-space: nowrap; }
   .ph-review-bar .btn.ph-nav { flex: 0 0 48px; }
   .ph-review-bar .btn.primary { min-width: 104px; }
   .ph-review-bar .btn:nth-child(2):not(:last-child, .ph-nav) { flex: 0 1 auto; padding-inline: 10px; font-size: 15px; }
   .ph-review-bar .btn small { font-size: 14px; font-weight: 600; opacity: 0.85; }
+
+  /* ── Задача дня (CHE-257): цель и ответ сразу под доской, место постоянное; остальное ниже, прокруткой ── */
+  .app.phone-puzzle {
+    --info: 76px;
+    /* svh: страница прокручивается, и доска не должна расти, когда браузер прячет свои панели. */
+    --board: min(100cqw, 100svh - var(--safe-t) - var(--safe-b) - var(--head) - var(--info) - var(--bar));
+  }
+  .phone-puzzle .panel { flex: 1 0 auto; background: var(--surface) !important; }
+  .ph-puzzle { flex: none; display: grid; grid-template-rows: 24px minmax(0, 1fr); gap: 2px; height: var(--info); padding: 4px calc(var(--safe-r) + 8px) 2px calc(var(--safe-l) + 8px); }
+  .ph-puzzle > * { min-width: 0; margin: 0; }
+  .ph-puzzle .puzzle-goal { justify-content: center; padding: 0; border: 0; background: none; text-align: center; }
+  .ph-puzzle .puzzle-goal b { line-height: 1.2; }
+  .ph-puzzle .puzzle-feedback { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 8px; border-radius: 12px; font-size: 15px; line-height: 1.2; text-align: center; text-wrap: balance; }
+  .ph-puzzle .puzzle-feedback.idle { font-weight: 600; color: #475569; }
+  .ph-puzzle-more { display: flex; flex-direction: column; gap: 10px; padding: 10px calc(var(--safe-r) + 12px) 12px calc(var(--safe-l) + 12px); }
+  .ph-puzzle-more > * { margin: 0; }
+  .ph-puzzle-more h2 { margin: 0 0 4px; font: 700 17px/1.2 var(--font-display); color: var(--fg); }
+  .ph-puzzle-more .puzzle-head p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; font-size: 14px; color: var(--fg-muted); }
+  .ph-puzzle-more .task-pill { padding: 3px 10px; }
+  .ph-puzzle-bar .btn { white-space: normal; line-height: 1.1; text-wrap: balance; }
 
   /* ── Главная и настройка партии: без доски, главная кнопка закреплена ── */
   .app:not(.phone):is(.board-preview:not(:has(.plate)), :has(.panel-form)) .stage { display: none; }
@@ -403,6 +424,8 @@
   .ph-reactions .btn { font-size: 14px; }
   .phone .emote-hide { padding-inline: 6px; font-size: 13px; }
   .ph-bar > .offer p { font-size: 13px; }
+  .ph-puzzle .puzzle-goal b { font-size: 14px; }
+  .ph-puzzle .puzzle-feedback { font-size: 14px; }
   .app:not(.phone, :has(> .has-plates)) :is(.hud-icon-btn, .hud-album-btn) { min-width: 44px; }
   .hud-icon-lbl { letter-spacing: -0.04em; }
   .app:not(.phone, :has(> .has-plates)) .brain-pill { gap: 4px; padding: 4px 8px 4px 4px; }
