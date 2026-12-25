@@ -57,6 +57,7 @@ public class GameService {
     private final GameAccessService access;
     private final RatingService ratings;
     private final RatedProperties rated;
+    private final ProgressService progress;
     private final SearchService searches;
     private final AiPlayerRepository ai;
     private final GameEvents events;
@@ -65,6 +66,7 @@ public class GameService {
 
     public GameService(GameRepository games, GameMoveRepository moves, UserRepository users,
                        GameAccessService access, RatingService ratings, RatedProperties rated,
+                       ProgressService progress,
                        SearchService searches, AiPlayerRepository ai, GameEvents events, Clock clock) {
         this.games = games;
         this.moves = moves;
@@ -72,6 +74,7 @@ public class GameService {
         this.access = access;
         this.ratings = ratings;
         this.rated = rated;
+        this.progress = progress;
         this.searches = searches;
         this.ai = ai;
         this.events = events;
@@ -478,7 +481,7 @@ public class GameService {
                 return false;
             }
             case ABORT -> g.abort(now);
-            case FLAG -> ratings.finish(g, () -> g.flag(
+            case FLAG -> finish(g, () -> g.flag(
                     ChessRules.canMate(g.getCurrentFen(), Game.opposite(g.sideToMove())), now), now);
         }
         events.publish(g.getId(), new GameEventDto.GameOver(dto(g)));
@@ -490,9 +493,14 @@ public class GameService {
         searches.drop(List.of(g.getWhiteId(), g.getBlackId()), SearchOutcome.OTHER_GAME);
     }
 
-    /** Конец партии и пересчёт рейтинга в одной транзакции. */
     private void finish(Game g, String result, String endReason, Instant now) {
-        ratings.finish(g, () -> g.finish(result, endReason, now), now);
+        finish(g, () -> g.finish(result, endReason, now), now);
+    }
+
+    /** Конец партии, пересчёт рейтинга и награды в одной транзакции. */
+    private void finish(Game g, Runnable end, Instant now) {
+        ratings.finish(g, end, now);
+        progress.gameFinished(g);
     }
 
     /** Участник онлайн-партии с цветом, иначе not_found / forbidden. */
