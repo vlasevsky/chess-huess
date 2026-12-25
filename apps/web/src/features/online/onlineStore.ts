@@ -86,7 +86,7 @@ export interface OnlineState {
 
   /** Партия с другом сыграна: открыть Ушастика. */
   playedWithFriend: () => void;
-  /** Партия доиграна до конца: зачесть её в ежедневных задачах (CHE-213). */
+  /** Партия доиграна до конца: зачесть её в целях дня (CHE-213). */
   countForQuests: () => void;
   open: (gameId: string, code: string | null) => Promise<void>;
   /** Ещё раз с экрана ошибки: он остаётся на месте, пока ответа нет. */
