@@ -135,8 +135,8 @@ test.describe('две сессии с настоящим сервером', () =
         // Вернулся и согласился двойным щелчком.
         await f.goto(link);
         await f.getByRole('button', { name: 'Принять вызов' }).dblclick();
-        await expect(a.getByText('Ваш ход')).toBeVisible({ timeout: 30_000 });
-        await expect(f.getByText('Ход соперника')).toBeVisible();
+        await expect(a.getByText('Ваш ход', { exact: true })).toBeVisible({ timeout: 30_000 });
+        await expect(f.getByText('Ход соперника', { exact: true })).toBeVisible();
         expect(joins).toBe(1);
         for (const p of [a, f]) expect(new URL(p.url()).pathname).toBe(`/play/${id}`);
 
@@ -157,7 +157,7 @@ test.describe('две сессии с настоящим сервером', () =
         }
         // Повторное открытие ссылки возвращает в ту же партию.
         await f.goto(link);
-        await expect(f.getByText('Ход соперника')).toBeVisible();
+        await expect(f.getByText('Ход соперника', { exact: true })).toBeVisible();
         expect(joins).toBe(1);
       } finally {
         await close();
