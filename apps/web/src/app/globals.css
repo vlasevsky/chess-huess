@@ -83,7 +83,7 @@ button { cursor: pointer; }
   user-select: none;
   -webkit-user-select: none;
 }
-/* Координаты внутри крайних клеток (CHE-115): тёмные на светлых, светлые на тёмных. */
+/* Координаты внутри крайних клеток (CHE-115): тёмные на обеих клетках, контраст ≥ 4.5:1 (CHE-259). */
 .cb-c-rank, .cb-c-file {
   position: absolute;
   z-index: 1;
@@ -2160,8 +2160,6 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 }
 .cb-sq.light { background-color: #ffffff; background-image: none !important; }
 .cb-sq.dark { background-color: #38c9e0; background-image: none !important; }
-.cb-sq.light .cb-c-rank, .cb-sq.light .cb-c-file { color: #232b3d; text-shadow: none; }
-.cb-sq.dark .cb-c-rank, .cb-sq.dark .cb-c-file { color: #ffffff; text-shadow: 0 1px 2px rgba(31, 38, 56, 0.35); }
 
 /* Правая панель: чистая белая карточка с тёмной комикс-обводкой */
 .panel {
@@ -3617,7 +3615,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 /* Отступ сетки от края картинки. Им же пользуются затемнение, итог партии и слой разбора. */
 :root[data-board-skin='classic'] { --frame-inset: 2.85%; --frame-k: 0.0285; --skin-sq-light: #f9f0df; --skin-sq-dark: #cb9968; --skin-coord-dark: #232b3d; }
 :root[data-board-skin='magic'] { --frame-inset: 1.93%; --frame-k: 0.0193; --skin-sq-light: #f2f0fe; --skin-sq-dark: #ad89eb; --skin-coord-dark: #232b3d; }
-:root[data-board-skin='factory'] { --frame-inset: 2.89%; --frame-k: 0.0289; --skin-sq-light: #f0f1f6; --skin-sq-dark: #7288a0; }
+:root[data-board-skin='factory'] { --frame-inset: 2.89%; --frame-k: 0.0289; --skin-sq-light: #f0f1f6; --skin-sq-dark: #7288a0; --skin-coord-dark: #0d111a; }
 :root[data-board-skin='stickers'] { --frame-inset: 8.64%; --frame-k: 0.0864; --skin-sq-light: #f7f2e6; --skin-sq-dark: #93d2c2; --skin-coord-dark: #232b3d; }
 .cb-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(var(--shadow-board)); }
 .cb.cb-skinned { background: none; border: 0; border-radius: 0; box-shadow: none; }
@@ -3628,7 +3626,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 .cb-skinned .cb-c-rank { top: 4%; left: 4%; }
 .cb-skinned .cb-c-file { bottom: 4%; right: 4%; }
 .cb-skinned .cb-sq.light :is(.cb-c-rank, .cb-c-file) { background: var(--skin-sq-light); }
-.cb-skinned .cb-sq.dark :is(.cb-c-rank, .cb-c-file) { background: var(--skin-sq-dark); color: var(--skin-coord-dark, #ffffff); }
+.cb-skinned .cb-sq.dark :is(.cb-c-rank, .cb-c-file) { background: var(--skin-sq-dark); color: var(--skin-coord-dark); }
 /* Подсказки ходов: тёмная руна на светлой клетке, светлая на тёмной. */
 .cb-skinned .cb-sq.light { --sq-hint: rgba(35, 43, 61, 0.5); }
 .cb-skinned .cb-sq.dark { --sq-hint: rgba(255, 255, 255, 0.72); }
