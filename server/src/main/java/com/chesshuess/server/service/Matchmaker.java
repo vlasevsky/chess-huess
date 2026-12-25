@@ -143,10 +143,7 @@ public class Matchmaker {
         return Math.abs(a.rating() - b.rating());
     }
 
-    /** На сколько соперник может отличаться по рейтингу после такого ожидания. */
     private int window(MatchSearch s, Instant now) {
-        RatedProperties.Window w = props.window();
-        long steps = Math.max(0, Duration.between(s.startedAt(), now).toMillis()) / w.every().toMillis();
-        return (int) Math.min(w.max(), w.start() + steps * w.step());
+        return props.window().after(Duration.between(s.startedAt(), now));
     }
 }

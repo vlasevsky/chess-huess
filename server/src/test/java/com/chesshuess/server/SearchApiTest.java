@@ -271,7 +271,11 @@ class SearchApiTest extends IntegrationTest {
         }
         mvc.perform(MockMvcRequestBuilders.get("/api/v1/me/search")).andExpect(status().isUnauthorized());
         mvc.perform(MockMvcRequestBuilders.get("/api/v1/config")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.rated").value(true));
+                .andExpect(jsonPath("$.rated").value(true))
+                .andExpect(jsonPath("$.searchWindow.start").value(100))
+                .andExpect(jsonPath("$.searchWindow.step").value(25))
+                .andExpect(jsonPath("$.searchWindow.everyMs").value(5_000))
+                .andExpect(jsonPath("$.searchWindow.max").value(300));
     }
 
     // ── помощники ──

@@ -1,12 +1,12 @@
 /**
- * Общие типы проекта. Источник истины — docs/contract.md (v0.15), §1–4.
+ * Общие типы проекта. Источник истины — docs/contract.md (v0.16), §1–4.
  * Любое изменение — отдельным PR с префиксом `contract:` (см. AGENTS.md).
  *
  * Перечисления заданы как `as const`-массивы: из них выводятся типы,
  * а сами массивы пригодны для рантайм-проверок (валидация ответов API, UI-списки).
  */
 
-export const CONTRACT_VERSION = '0.15' as const;
+export const CONTRACT_VERSION = '0.16' as const;
 
 // ───────────────────────── §1. Базовые типы ─────────────────────────
 
@@ -557,6 +557,18 @@ export interface PrivacySettings {
 export interface AppConfig {
   /** Рейтинговый режим включён. */
   rated: boolean;
+  /** Правило окна поиска. Нет поля — сервер его ещё не отдаёт, диапазон не показываем. */
+  searchWindow?: SearchWindow;
+}
+/**
+ * На сколько соперник может отличаться по рейтингу: `min(max, start + floor(ждём / everyMs) × step)`.
+ * `start`, `step` и `max` — пункты рейтинга. Числа задаёт сервер (`app.rated.window`).
+ */
+export interface SearchWindow {
+  start: number;
+  step: number;
+  everyMs: number;
+  max: number;
 }
 /** Сколько поиск живёт без подписки на личный канал. */
 export const SEARCH_OFFLINE_TIMEOUT_MS = 15_000;
