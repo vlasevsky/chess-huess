@@ -146,6 +146,36 @@ for (const [name, width, height] of SIZES) {
   });
 }
 
+for (const [name, width, height] of SIZES) {
+  test(`награды альбома: двойное нажатие закрывает одну, частые нажатия — все по очереди — ${name}`, async ({ browser, baseURL }) => {
+    const { context, page, phone } = await open(browser, baseURL!, width, height);
+    await mockApi(page);
+    await page.addInitScript(() => {
+      if (localStorage.getItem('chess.album')) return;
+      localStorage.setItem('chess.album', JSON.stringify({ state: { owned: Array.from({ length: 20 }, (_, i) => i + 1), unseen: false }, version: 1 }));
+    });
+    await page.goto('/');
+    const reward = page.getByTestId('album-reward');
+    const take = reward.getByRole('button', { name: 'Забрать' });
+    const at = async () => {
+      const b = (await take.boundingBox())!;
+      return [b.x + b.width / 2, b.y + b.height / 2] as const;
+    };
+    await expect(reward).toContainText('+50 Мозгов');
+    await doublePress(page, phone, ...(await at()));
+    await page.waitForTimeout(600);
+    await expect(reward).toContainText('Доска «Наклейки»');
+    // Игрок торопится: нажимает чаще, чем раз в полсекунды, и не останавливается.
+    for (let i = 0; i < 12 && (await reward.count()) > 0; i++) {
+      const [x, y] = await at();
+      await (phone ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+      await page.waitForTimeout(250);
+    }
+    await expect(reward).toHaveCount(0);
+    await context.close();
+  });
+}
+
 test('скин: в двух вкладках куплен один раз, после перезагрузки на месте', async ({ page, context }) => {
   await seed(page, 200);
   await page.goto('/');

@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useId, useRef, type MouseEvent } from 'react';
+import { useEffect, useId, useRef, type MouseEvent, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { trapFocus } from '@/components/ui/focusTrap';
-import { usePressGuard } from '@/components/ui/pressGuard';
+import { DOUBLE_PRESS_MS } from '@/components/ui/pressGuard';
 import { useInventoryStore } from '@/features/inventory/inventoryStore';
 import { playCoinSound } from '@/features/sound/sounds';
 import { ALBUM_REWARDS, FULL_ALBUM, useAlbumRewards, type AlbumReward } from './albumRewards';
@@ -34,16 +34,18 @@ function RewardDialog({ reward }: { reward: AlbumReward }) {
     playCoinSound();
   }, [reward]);
 
-  // Кнопки те же у всей очереди: двойное нажатие не должно закрыть следующую награду непрочитанной.
-  const repeated = usePressGuard();
+  // Кнопки те же у всей очереди: двойное нажатие не должно закрыть следующую награду непрочитанной. Срок идёт от прошлого
+  // закрытия, а не от нажатия, как в `usePressGuard`: иначе частые нажатия продлевали бы его и окно не закрывалось.
+  const closedAt = useRef(0);
   const { skin } = reward;
-  const take = (e: MouseEvent, equip: boolean) => {
-    if (repeated(e)) return;
+  const take = (e: MouseEvent | PointerEvent, equip = false) => {
+    if (e.detail === 2 || Date.now() - closedAt.current < DOUBLE_PRESS_MS) return;
+    closedAt.current = Date.now();
     if (equip && skin) useInventoryStore.getState().equip(skin.category, skin.id);
     next();
   };
   return createPortal(
-    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && !repeated(e) && next()}>
+    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && take(e)}>
       <div
         ref={dialogRef}
         tabIndex={-1}
@@ -63,7 +65,7 @@ function RewardDialog({ reward }: { reward: AlbumReward }) {
         <h2 className="meta-ribbon" id={titleId}>
           <span>НАГРАДА АЛЬБОМА</span>
         </h2>
-        <button type="button" className="meta-close" aria-label="Закрыть" onClick={next}>
+        <button type="button" className="meta-close" aria-label="Закрыть" onClick={(e) => take(e)}>
           ✕
         </button>
         <p className="reward-why">Собрано монстров: {reward.count}</p>
@@ -75,15 +77,11 @@ function RewardDialog({ reward }: { reward: AlbumReward }) {
         </p>
         <div className="reward-acts">
           {skin && (
-            <button
-              type="button"
-              className="btn primary"
-              onClick={(e) => take(e, true)}
-            >
+            <button type="button" className="btn primary" onClick={(e) => take(e, true)}>
               Надеть сейчас
             </button>
           )}
-          <button type="button" className={skin ? 'btn' : 'btn primary'} onClick={(e) => take(e, false)}>
+          <button type="button" className={skin ? 'btn' : 'btn primary'} onClick={(e) => take(e)}>
             Забрать
           </button>
         </div>
