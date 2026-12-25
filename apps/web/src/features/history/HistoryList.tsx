@@ -3,6 +3,7 @@
 import type { PlayerStats, ScoreLine } from '@chess/contract';
 import { useEffect, useId, useRef } from 'react';
 import { AlertIcon } from '@/components/ui/icons';
+import { SHORT_GAME } from '@/features/review/accuracy';
 import { outcomeOf, reviewable, type HistoryFilter } from './entries';
 import type { HistoryEntry } from './historyStore';
 import type { History } from './useHistory';
@@ -191,6 +192,7 @@ function GameRow({ entry: e, onOpen }: { entry: HistoryEntry; onOpen: (e: Histor
           {e.meta} · {dateOf(e.playedAt)}
         </small>
         {e.opening && <small>{e.opening}</small>}
+        {!canOpen && <small className="hist-why">{SHORT_GAME}</small>}
         {e.rejected && <small>Только в этом браузере: сервер не принял партию</small>}
       </span>
       {canOpen && (
