@@ -211,6 +211,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .panel-body:has(> .resume-card) > .quests { grid-column: 1; }
   .panel-body > .resume-card { grid-column: 2; grid-row: 1; }
   .panel-body > .resume-card ~ .modes { grid-row: 2 / span 3; }
+  /* Запас под вторую строку подписи («Партия по ссылке-приглашению»): где шрифт шире, режимы не уходят под кнопку запуска. */
+  .panel-body:has(> .modes) .modes { gap: 6px; }
+  .panel-body:has(> .modes) .mode { min-height: 60px; padding-block: 5px; grid-template-columns: 40px 1fr 22px; }
+  .panel-body:has(> .modes) .medal { width: 40px; height: 40px; }
   .panel-body:has(> .group > .level-card):not(:has(> .modes)) > * { grid-column: 1 / -1; }
   .panel-body:has(> .group > .level-card):not(:has(> .modes)) > .group { grid-column: 2; }
   .panel-body:has(> .group > .level-card):not(:has(> .modes)) > .group:has(> .level-card) { grid-column: 1; grid-row: 3 / span 2; }
@@ -224,6 +228,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .panel-body > .puzzle-feedback { grid-area: 3 / 1; }
   .panel-body > .puzzle-reward-bar { grid-area: 1 / 2; }
   .panel-body > .puzzle-actions { grid-area: 2 / 2 / span 2; }
+}
+
+/* Уже 760px (iPad mini) мозги и кнопки наград стоят отдельной строкой: доска уступает и её высоту. */
+@media (min-width: 601px) and (max-width: 759px) and (min-height: 501px), (min-width: 601px) and (max-width: 759px) and (max-aspect-ratio: 5/4) {
+  .board-preview .stage { --below: 704px; }
 }
 
 /* Планшет стоя: в шапке есть место для мозгов и кнопок наград, отдельная строка досталась доске и настройкам. */
