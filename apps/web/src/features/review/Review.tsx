@@ -20,8 +20,15 @@ import { useReviewStore } from './reviewStore';
 import { ShareModal } from './ShareModal';
 import { useVariation } from './variation';
 import { useVariationOn, VariationBoardMark, VariationCard } from './VariationCard';
+import { AI_LEVEL_CASES } from '@/features/ai/texts';
 import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
+
+/** «Победа над …»: ник живого игрока не склоняем, имя уровня ИИ — да. */
+function overOpponent({ name, avatar }: ReviewPlayer): string {
+  if (avatar && typeof avatar === 'object') return AI_LEVEL_CASES[avatar.aiLevel].over;
+  return name === 'Соперник' ? 'соперником' : name;
+}
 
 /** Строка «Победа · соперник сдался · 28 ходов · 5+0». */
 export function useHeadline(me: Color | null) {
@@ -236,7 +243,7 @@ export function ReviewPanel({
       me={me}
       meta={meta}
       ratingChange={ratingChange}
-      text={game && shareText(game, own ? me : null, players[me === 'w' ? 'b' : 'w'].name)}
+      text={game && shareText(game, own ? me : null, overOpponent(players[me === 'w' ? 'b' : 'w']))}
       onClose={() => {
         useReviewStore.getState().setShareOpen(false);
         shareRef.current?.focus();
@@ -389,15 +396,15 @@ export function ReviewButton() {
   );
 }
 
-/** Строка под кнопками итога: разбор считается в фоне. */
+/** Строка под кнопками итога: разбор считается в фоне. О сбое и короткой партии говорит `EndAccuracy`. */
 export function ReviewNote() {
   const can = useCanReview();
   const status = useReviewStore((s) => s.status);
-  if (!can) return null;
+  if (!can || status === 'error') return null;
   return (
     <p className="rv-bg-note" aria-live="polite">
       {status === 'loading' && <span className="spin" aria-hidden />}
-      {status === 'done' ? 'Разбор готов' : status === 'error' ? 'Разбор не удался, его можно повторить' : 'Разбор уже готовится'}
+      {status === 'done' ? 'Разбор готов' : 'Разбор уже готовится'}
     </p>
   );
 }

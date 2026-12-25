@@ -4,8 +4,8 @@ import { ContactLink, LegalPage } from '@/features/about/LegalPage';
 import { RatedOnly } from '@/features/rated/RatedOnly';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy',
-  description: 'What data ChessBerry stores, why it is needed and how to delete it.',
+  title: 'Политика конфиденциальности',
+  description: 'Какие данные хранит ChessBerry, зачем они нужны и как их удалить.',
 };
 
 // Текст описывает то, что реально делает код. Поменялось хранение данных — поправьте текст и дату.

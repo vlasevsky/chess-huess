@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Nunito, Rubik } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { FriendsHost } from '@/components/friends/FriendsHost';
-import { HOME_TITLE, linkPreview, pageTitle, SITE_NAME } from '@/features/about/brand';
+import { HOME_TITLE, linkPreview, pageTitle, SITE_DESCRIPTION, SITE_NAME } from '@/features/about/brand';
 import './globals.css';
 import '../styles/responsive.css';
 import '../styles/phone.css';
@@ -21,14 +21,11 @@ const ui = Nunito({
   display: 'swap',
 });
 
-const DESCRIPTION =
-  'Play chess with friends by link, battle five monster bots, and see a game review that shows your best moves. Free, right in your browser.';
-
 export const metadata: Metadata = {
   title: { default: HOME_TITLE, template: pageTitle('%s') },
-  description: DESCRIPTION,
+  description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
-  ...linkPreview(`${SITE_NAME} — Chess with Cute Monsters`, DESCRIPTION),
+  ...linkPreview(`${SITE_NAME} — Шахматы с милыми монстрами`, SITE_DESCRIPTION),
 };
 
 /** Рисуем и под вырезом телефона: отступы от него — `--safe-*` в responsive.css. */

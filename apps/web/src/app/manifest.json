@@ -1,7 +1,8 @@
 {
   "name": "ChessBerry",
   "short_name": "ChessBerry",
-  "description": "Play chess with friends by link, battle five monster bots, and see a game review that shows your best moves. Free, right in your browser.",
+  "description": "Играйте с друзьями по ссылке или с одним из пяти монстров. После партии разбирайте ходы прямо в браузере. Это бесплатно.",
+  "lang": "ru",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#eef6fb",

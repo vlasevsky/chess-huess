@@ -33,11 +33,11 @@ interface Screen {
   visible?: string[];
 }
 const hud = (id: string) => (page: Page) => page.getByTestId(id).click();
-/** На телефоне стоя кнопки итога — на втором шаге, за «Дальше» (CHE-245). */
+/** На телефоне стоя кнопки итога — на втором шаге, за «Итоги и разбор» (CHE-245). */
 const result = async (page: Page) => {
   const strip = page.locator('.ph-strip');
   await page.locator('.result').or(strip).waitFor();
-  if (await strip.isVisible()) await strip.getByRole('button', { name: 'Дальше' }).click();
+  if (await strip.isVisible()) await strip.getByRole('button', { name: 'Итоги и разбор' }).click();
 };
 const review = async (page: Page) => {
   await result(page);

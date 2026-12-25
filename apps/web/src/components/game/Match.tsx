@@ -11,11 +11,13 @@ import { CloseIcon, FlipIcon } from '@/components/ui/icons';
 import { CRITICAL_TIME_MS, formatClock, LOW_TIME_MS } from '@/features/game/clock';
 import { formatSan } from '@/features/game/notation';
 import { useMoveCheck } from '@/features/moveCheck/moveCheckStore';
+import { useReviewStore } from '@/features/review/reviewStore';
 import { useSettings } from '@/features/settings/settingsStore';
 import { ClockMonster, type ClockMood } from './ClockMonster';
 import { PlateMaterial } from './Material';
 import { classIcon } from './moveClass';
-import { PhoneEnd, type PhoneEndSummary } from './PhoneEnd';
+import { EndAccuracy, type EndSummary } from './EndAccuracy';
+import { PhoneEnd } from './PhoneEnd';
 import { useResultView } from './resultView';
 
 /**
@@ -275,6 +277,7 @@ export function ResultCard({
   meta,
   rating,
   summary,
+  rematch,
   children,
 }: {
   title: string;
@@ -283,20 +286,22 @@ export function ResultCard({
   meta?: string;
   /** Новый рейтинг и изменение после рейтинговой партии. */
   rating?: ReactNode;
-  /** Данные экрана итога на телефоне (CHE-245). Нет — партия отменена, итог открывается сразу и без аватаров. */
-  summary?: PhoneEndSummary;
+  /** Игроки и результат для точности. Нет — партия отменена: на телефоне итог открывается сразу, аватаров нет. */
+  summary?: EndSummary;
+  /** Телефон: «Реванш» рядом с доской, до экрана итога (CHE-287). На широком экране он и так в карточке. */
+  rematch?: ReactNode;
   children: ReactNode;
 }) {
   const phone = usePhone();
   if (phone) {
     return (
-      <PhoneEnd title={title} detail={detail} meta={meta} rating={rating} summary={summary}>
+      <PhoneEnd title={title} detail={detail} meta={meta} rating={rating} summary={summary} rematch={rematch}>
         {children}
       </PhoneEnd>
     );
   }
   return (
-    <ResultPanel title={title} ribbon={ribbon} detail={detail} meta={meta} rating={rating}>
+    <ResultPanel title={title} ribbon={ribbon} detail={detail} meta={meta} rating={rating} summary={summary}>
       {children}
     </ResultPanel>
   );
@@ -308,6 +313,7 @@ function ResultPanel({
   detail,
   meta,
   rating,
+  summary,
   children,
 }: {
   title: string;
@@ -315,12 +321,16 @@ function ResultPanel({
   detail?: string;
   meta?: string;
   rating?: ReactNode;
+  summary?: EndSummary;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const canReview = useReviewStore((s) => s.game !== null);
+  // Разбор появляется сразу вслед за карточкой: фокус переходит на «Разобрать партию», а не остаётся на «Реванше».
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('.btn')?.focus({ preventScroll: true });
-  }, []);
+    const card = ref.current;
+    (card?.querySelector<HTMLElement>('.btn.primary') ?? card?.querySelector<HTMLElement>('.btn'))?.focus({ preventScroll: true });
+  }, [canReview]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Esc поверх другой модалки (профиль) закрывает только её.
@@ -355,6 +365,7 @@ function ResultPanel({
         </p>
       )}
       {rating}
+      {summary && <EndAccuracy {...summary} />}
       <div className="acts">{children}</div>
     </div>
   );
