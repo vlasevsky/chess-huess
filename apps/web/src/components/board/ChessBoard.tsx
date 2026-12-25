@@ -212,7 +212,7 @@ function BoardLiveRegion() {
   }, [ply, lastSan, checked, mated, selected, targets.length, pieces]);
 
   return (
-    <div className="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-testid="board-live-region">
+    <div className="visually-hidden" aria-live="polite" aria-atomic="true" data-testid="board-live-region">
       {announcement}
     </div>
   );
