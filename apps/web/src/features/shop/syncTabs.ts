@@ -17,4 +17,8 @@ export function syncAcrossTabs(store: PersistedStore): void {
   window.addEventListener('storage', (e) => {
     if (e.key === store.persist?.getOptions().name && e.newValue !== null) rehydrate(store);
   });
+  // Вкладка из кэша «назад/вперёд» пропустила события: иначе открытие магазина записало бы старый баланс (CHE-265).
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) rehydrate(store);
+  });
 }

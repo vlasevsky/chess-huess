@@ -43,7 +43,7 @@ function RewardDialog({ reward }: { reward: AlbumReward }) {
     next();
   };
   return createPortal(
-    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && next()}>
+    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && !repeated(e) && next()}>
       <div
         ref={dialogRef}
         tabIndex={-1}

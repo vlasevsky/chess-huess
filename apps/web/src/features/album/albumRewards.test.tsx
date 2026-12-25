@@ -95,6 +95,10 @@ describe('Награды альбома (CHE-206)', () => {
     render(<LeftHud />);
     press('Забрать');
     press('Забрать');
+    // Окно стало другого размера, и второе касание попало на подложку.
+    const button = screen.getByRole('button', { name: 'Забрать' });
+    fireEvent.click(button, { clientX: 200, clientY: 600 });
+    fireEvent.pointerDown(document.querySelector('.scrim')!, { clientX: 205, clientY: 600 });
     expect(dialog()!.textContent).toContain('Доска «Наклейки»');
     expect(useAlbumRewards.getState().queue).toEqual([10, 15]);
     expect(useBrainStore.getState().balance).toBe(150);

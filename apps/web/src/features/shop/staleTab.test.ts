@@ -55,4 +55,12 @@ describe('вкладка с устаревшим состоянием', () => {
     useAlbumRewards.getState().claimDue();
     expect(saved()).toBe(100);
   });
+
+  it('вкладка из кэша «назад» перечитывает баланс раньше, чем что-нибудь запишет', () => {
+    wallet(20);
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    useBrainStore.getState().setShopOpen(true);
+    expect(saved()).toBe(20);
+    useBrainStore.getState().setShopOpen(false);
+  });
 });
