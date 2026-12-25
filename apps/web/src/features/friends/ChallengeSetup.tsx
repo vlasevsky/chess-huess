@@ -9,6 +9,7 @@ import { AlertIcon, BackIcon } from '@/components/ui/icons';
 import { useHome } from '@/features/home/homeStore';
 import { ColorPicker, TimePicker } from '@/features/home/pickers';
 import { presetById } from '@/features/local/clock';
+import { rehydrate } from '@/features/shop/syncTabs';
 import { challengeError } from './errors';
 import { useFriends } from './friendStore';
 
@@ -21,7 +22,7 @@ export function ChallengeSetup({ player, onBack }: { player: PlayerInfo; onBack:
   const { busy, error, run } = useAction(challengeError);
 
   useEffect(() => {
-    void useHome.persist.rehydrate();
+    rehydrate(useHome);
   }, []);
 
   const send = async () => {

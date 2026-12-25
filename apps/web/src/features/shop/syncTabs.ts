@@ -1,5 +1,11 @@
 interface PersistedStore {
-  persist: { getOptions: () => { name?: string }; rehydrate: () => Promise<void> | void };
+  /** Нет, если `localStorage` недоступен (Node, закрыт в браузере): тогда zustand не подключает сохранение. */
+  persist?: { getOptions: () => { name?: string }; rehydrate: () => Promise<void> | void };
+}
+
+/** Перечитывает стор из `localStorage`. Без хранилища перечитывать нечего: стор живёт в памяти. */
+export function rehydrate(store: PersistedStore): void {
+  void store.persist?.rehydrate();
 }
 
 /**
@@ -9,6 +15,6 @@ interface PersistedStore {
 export function syncAcrossTabs(store: PersistedStore): void {
   if (typeof window === 'undefined') return;
   window.addEventListener('storage', (e) => {
-    if (e.key === store.persist.getOptions().name && e.newValue !== null) void store.persist.rehydrate();
+    if (e.key === store.persist?.getOptions().name && e.newValue !== null) rehydrate(store);
   });
 }
