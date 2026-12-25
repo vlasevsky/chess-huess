@@ -108,7 +108,7 @@ public sealed interface GameEventDto {
         }
     }
 
-    /** Быстрая фраза-реакция игрока в онлайне. */
+    /** Эмоция игрока: {@code gl}, {@code wow} или {@code oops}. */
     record Reaction(String type, String by, String code) implements GameEventDto {
         public Reaction(String by, String code) {
             this("reaction", by, code);
