@@ -61,7 +61,7 @@ export function DailyTasksModal() {
           if (e.key === 'Tab') trapFocus(e, dialogRef.current);
         }}
       >
-        <ModalRibbon title="Задача дня" sub="Выберите сложность и начинайте!" />
+        <ModalRibbon title="Задача дня" sub="Выберите сложность и начните!" />
         <h2 className="visually-hidden" id={titleId}>
           Задача дня
         </h2>

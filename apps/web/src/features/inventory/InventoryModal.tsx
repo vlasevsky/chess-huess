@@ -258,7 +258,7 @@ function InventoryDialog() {
             if (e.key === 'Tab') trapFocus(e, dialogRef.current);
           }}
         >
-          <ModalRibbon title="Инвентарь" sub="Выберите стиль доски, фигур и фона!" />
+          <ModalRibbon title="Инвентарь" sub="Выберите доску, фигуры и фон!" />
           <h2 className="visually-hidden" id={titleId}>
             Инвентарь
           </h2>
