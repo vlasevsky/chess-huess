@@ -1,4 +1,4 @@
-import { AVATAR_IDS, type AvatarId } from '@chess/contract';
+import type { AvatarId } from '@chess/contract';
 import { FIRST_MONSTER, monsterByNo } from '@/features/album/albumStore';
 
 /** Профиль гостя на клиенте (контракт §3, «Профиль гостя»). Источник истины — localStorage. */
@@ -36,8 +36,9 @@ export function nameError(raw: string): string | null {
 
 export const isAvatar = (v: unknown): v is number => monsterByNo(v as number) !== undefined;
 
-/** Контракт пока знает только аватары 1–3 (они же монстры №1–3 альбома): остальных видно лишь на этом устройстве. */
-export const isSharedAvatar = (no: number): no is AvatarId => (AVATAR_IDS as readonly number[]).includes(no);
+/** Контракт разрешает 1–20, но сервер до CHE-186 принимает только 1–3: остальных видно лишь на этом устройстве. */
+const SERVER_AVATARS: readonly number[] = [1, 2, 3] satisfies AvatarId[];
+export const isSharedAvatar = (no: number): no is AvatarId => SERVER_AVATARS.includes(no);
 
 /** Что уходит на сервер вместо выбранного монстра: незнакомый серверу номер отклонил бы весь `PATCH /me` с ником. */
 export const serverAvatar = (no: number): AvatarId => (isSharedAvatar(no) ? no : 1);

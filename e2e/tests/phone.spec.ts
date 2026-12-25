@@ -135,7 +135,7 @@ for (const size of SIZES) {
       await expectStack(page, height, ['.ph-head', '.cb', '.ph-card', '.ph-review-bar']);
       expect((await box(page, '.ph-card')).height).toBeLessThanOrEqual(90.5);
       boards.add(JSON.stringify(await box(page, '.cb')));
-      await page.getByRole('button', { name: 'Следующий ход' }).tap();
+      await page.getByTestId('review-next').tap();
     }
     expect(boards.size, 'доска не прыгает').toBe(1);
     await page.context().close();

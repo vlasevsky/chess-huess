@@ -1,5 +1,5 @@
 // Разбор партии движком (контракт §5, CHE-41).
-import type { Analysis, Eval, MoveAnalysis, UCI, UUID } from '@chess/contract';
+import type { Analysis, Color, Eval, FEN, MoveAnalysis, MoveClass, SAN, UCI, UUID } from '@chess/contract';
 import { createEngine, ENGINE_NAME, type Engine, type EvaluateResult } from '../engine/engine';
 import { classifyMove, moveAccuracy, moveLoss, sideAccuracy } from './classify';
 import { detectOpening } from './openings';
@@ -36,6 +36,40 @@ function throwIfAborted(signal?: AbortSignal): void {
   }
 }
 
+/** Сделанный ход: что о нём нужно знать, чтобы дать ему класс. */
+export interface PlayedMove {
+  color: Color;
+  san: SAN;
+  uci: UCI;
+  fenBefore: FEN;
+  /** Сколько легальных ходов было в позиции до хода. */
+  legalCount: number;
+}
+
+/**
+ * Класс хода по оценкам двух позиций (`multiPv: 2`), до него и после. Одни правила у разбора партии
+ * и у своего варианта в разборе (CHE-255).
+ */
+export function classifyPlayed(
+  m: PlayedMove,
+  before: EvaluateResult,
+  after: EvaluateResult,
+  ctx: { prev?: Pick<PlayedMove, 'san' | 'uci'>; isBook?: boolean; prevOpponentLoss?: number } = {},
+): MoveClass {
+  const { prev } = ctx;
+  const secondEval = before.lineEvals?.[1];
+  return classifyMove(before.eval, after.eval, m.color, {
+    isBest: before.lines[0]?.[0] === m.uci,
+    legalMoveCount: m.legalCount,
+    onlyMove: m.legalCount === 1,
+    isBook: ctx.isBook,
+    isSacrifice: m.legalCount > 1 && isSacrifice(m.fenBefore, m.uci, after.lines[0] ?? []),
+    secondBestEp: secondEval ? winPercentFor(secondEval, m.color, m.color) / 100 : undefined,
+    isRecapture: prev !== undefined && prev.san.includes('x') && m.san.includes('x') && prev.uci.slice(2, 4) === m.uci.slice(2, 4),
+    prevOpponentLoss: ctx.prevOpponentLoss,
+  });
+}
+
 /**
  * Разбор партии: одна оценка `evaluate(fen, { depth, multiPv })` на каждую позицию
  * (N ходов → N + 1 позиция) по порядку от начальной, затем класс и точность каждого хода.
@@ -66,26 +100,12 @@ export async function analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<An
       const before = evals[i]!;
       const after = evals[i + 1]!;
       const line: UCI[] = before.lines[0] ?? [];
-      const bestMove = line[0] ?? '';
       const evalBefore: Eval = before.eval;
       const evalAfter: Eval = after.eval;
-      const secondEval = before.lineEvals?.[1];
-      const secondBestEp = secondEval ? winPercentFor(secondEval, m.color, m.color) / 100 : undefined;
-      const prevMove = i > 0 ? replay.moves[i - 1] : undefined;
-      const isRecapture =
-        prevMove !== undefined &&
-        prevMove.san.includes('x') &&
-        m.san.includes('x') &&
-        prevMove.uci.slice(2, 4) === m.uci.slice(2, 4);
       const lossInfo = moveLoss(evalBefore, evalAfter, m.color);
-      const classification = classifyMove(evalBefore, evalAfter, m.color, {
-        isBest: bestMove === m.uci,
-        legalMoveCount: m.legalCount,
-        onlyMove: m.legalCount === 1,
+      const classification = classifyPlayed(m, before, after, {
+        prev: replay.moves[i - 1],
         isBook: i < bookPlies,
-        isSacrifice: m.legalCount > 1 && isSacrifice(m.fenBefore, m.uci, after.lines[0] ?? []),
-        secondBestEp,
-        isRecapture,
         prevOpponentLoss: prevLossEp,
       });
       prevLossEp = lossInfo.loss / 100;
@@ -96,7 +116,7 @@ export async function analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<An
         ply: m.ply,
         evalBefore,
         evalAfter,
-        bestMove,
+        bestMove: line[0] ?? '',
         bestLine: line.slice(0, BEST_LINE_MAX),
         classification,
       };
