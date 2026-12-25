@@ -1423,7 +1423,24 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   /* Бейдж проверки просто появляется, без вспышки. */
   .cb-mark-flash { display: none; }
   .board-box:has([data-fx='mate']) :is(.board-dim, .result) { animation-delay: 0ms; }
-  .cb-piece.fallen img { transform: none; transition-delay: 0ms !important; }
+  .cb-piece.fallen img, .cb-piece.fallen svg { transform: none; transition-delay: 0ms !important; }
+  .mp-body, .mp-eyes, .mp-sweat, .peek-monster, .peek-eyes, .emote, .plate[data-emote], .fr-notice { animation: none !important; }
+}
+
+/* Игровая настройка «Уменьшить анимации» (CHE-286): повторяет системный prefers-reduced-motion, не меняя звук. */
+:root[data-reduce-motion='true'] *,
+:root[data-reduce-motion='true'] *::before,
+:root[data-reduce-motion='true'] *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+}
+:root[data-reduce-motion='true'] .cb-fx,
+:root[data-reduce-motion='true'] .cb-mark-flash { display: none !important; }
+:root[data-reduce-motion='true'] .cb-piece.fallen img,
+:root[data-reduce-motion='true'] .cb-piece.fallen svg { transform: none; transition-delay: 0ms !important; }
+:root[data-reduce-motion='true'] :is(.mp-body, .mp-eyes, .mp-sweat, .peek-monster, .peek-eyes, .emote, .plate[data-emote], .fr-notice) {
+  animation: none !important;
 }
 
 /* ════════ Game Review и карточка итогов (CHE-45, docs/design/review.md) ════════ */

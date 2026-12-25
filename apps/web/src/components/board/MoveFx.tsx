@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, type CSSProperties, type RefObject } from 'react';
+import { useSettings } from '@/features/settings/settingsStore';
 import { useBoardStore } from './game/boardStore';
 import { squareToView } from './game/coords';
-import { arrivalMs, CHECK_PULSE_MS, DUST_MS, LAND_MS, MATE_FLASH_MS, QUAKE_MS, SPARK_MS } from './game/motion';
+import { arrivalMs, CHECK_PULSE_MS, DUST_MS, isReducedMotion, LAND_MS, MATE_FLASH_MS, QUAKE_MS, SPARK_MS } from './game/motion';
 
 /**
  * VFX хода на 2D-доске (CHE-39, Art §6, 3D* §4).
@@ -37,8 +38,9 @@ export function MoveFx({ layer }: { layer: 'under' | 'over' }) {
   const mated = useBoardStore((s) => s.mated);
   const orientation = useBoardStore((s) => s.orientation);
   const king = useBoardStore((s) => (s.checked ? s.pieces.find((p) => p.kind === 'k' && p.color === s.checked)?.square : null));
+  const reduceMotion = useSettings((s) => s.reduceMotion);
 
-  if (!live || !lastMove) return null;
+  if (!live || !lastMove || isReducedMotion(reduceMotion)) return null;
   const delay = { animationDelay: `${arrivalMs(lastMove[0], lastMove[1], dropped)}ms` } as CSSProperties;
 
   return (
@@ -80,23 +82,16 @@ export function MoveFx({ layer }: { layer: 'under' | 'over' }) {
   );
 }
 
-function reducedMotion() {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-/**
- * Сквош фигуры и дрожь клетки. Эти элементы живут дольше хода (фигура едет transform-ом,
- * клетка — кнопка), поэтому анимируем их WAAPI поверх CSS и отменяем при следующем ходе.
- */
 export function useMoveFx(rootRef: RefObject<HTMLElement | null>) {
   const live = useBoardStore((s) => s.live);
   const ply = useBoardStore((s) => s.ply);
   const generation = useBoardStore((s) => s.generation);
+  const reduceMotion = useSettings((s) => s.reduceMotion);
 
   useEffect(() => {
     const root = rootRef.current;
     const { lastMove, dropped, captured } = useBoardStore.getState();
-    if (!root || !live || !lastMove || reducedMotion()) return;
+    if (!root || !live || !lastMove || isReducedMotion(reduceMotion)) return;
     const arrive = arrivalMs(lastMove[0], lastMove[1], dropped);
     const running: Animation[] = [];
     const play = (el: Element | null, frames: Keyframe[], options: KeyframeAnimationOptions) => {
@@ -132,5 +127,5 @@ export function useMoveFx(rootRef: RefObject<HTMLElement | null>) {
 
     // Следующий ход или новая позиция обрывают эффекты сразу (блиц не ждёт анимаций).
     return () => running.forEach((a) => a.cancel());
-  }, [rootRef, live, ply, generation]);
+  }, [rootRef, live, ply, generation, reduceMotion]);
 }
