@@ -187,13 +187,54 @@ test('реванш и обрыв связи: предложение ждёт с�
     await black.context.setOffline(false);
     await expect(bannerButton(b, 'Принять')).toBeVisible({ timeout: 20_000 });
 
-    // Пропадает позвавший: событие о согласии до него не дойдёт. В баннере «Соперник ушёл», принять можно в карточке.
+    // Пропадает позвавший: событие о согласии до него не дойдёт. Баннера нет, принять можно в карточке.
     await white.context.setOffline(true);
     await expect(w.getByText(lost)).toBeVisible();
     await card(b).getByRole('button', { name: 'Принять реванш' }).click();
     await expect(b.getByText('Ваш ход')).toBeVisible({ timeout: 15_000 });
     expect(gameId(w)).toBe(first);
     await white.context.setOffline(false);
+    await expectNextGame(first, b, w);
+  } finally {
+    await white.context.close();
+    await black.context.close();
+  }
+});
+
+test('соперник ушёл в ожидании: вернулся до срока — предложение ждёт, не вернулся — снято (CHE-290)', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const white = await newPage(browser);
+  const black = await newPage(browser);
+  const w = white.page;
+  const b = black.page;
+  const note = card(w).getByTestId('rematch-note');
+  const waiting = card(w).getByText('Ждём ответа соперника…');
+  try {
+    await playAndResign(w, b, b);
+    const first = gameId(w);
+    const game = b.url();
+    await card(w).getByRole('button', { name: 'Реванш' }).click();
+    await expect(bannerButton(b, 'Принять')).toBeVisible({ timeout: 15_000 });
+
+    // Ушёл с партии и вернулся: предложение на месте.
+    await b.goto('/about');
+    await expect(note).toContainText('Соперник не на связи', { timeout: 15_000 });
+    await b.goto(game);
+    await expect(note).toBeEmpty({ timeout: 15_000 });
+    await expect(waiting).toBeVisible();
+    await expect(card(b).getByRole('button', { name: 'Принять реванш' })).toBeVisible({ timeout: 15_000 });
+
+    // Ушёл насовсем: через 30 секунд предложение снято и на сервере.
+    await b.goto('/about');
+    await expect(note).toContainText('Соперник ушёл, предложение снято', { timeout: 50_000 });
+    await expect(card(w).getByRole('button', { name: 'Реванш' })).toBeDisabled();
+    await b.goto(game);
+    await expect(card(b).getByRole('button', { name: 'Реванш', exact: true })).toBeEnabled({ timeout: 15_000 });
+
+    // Повторный матч.
+    await expect(card(w).getByRole('button', { name: 'Реванш' })).toBeEnabled({ timeout: 15_000 });
+    await card(w).getByRole('button', { name: 'Реванш' }).click();
+    await card(b).getByRole('button', { name: 'Принять реванш' }).click({ timeout: 15_000 });
     await expectNextGame(first, b, w);
   } finally {
     await white.context.close();

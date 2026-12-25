@@ -910,14 +910,13 @@ function useOnlinePlayers(color: Color | null): Record<Color, ReviewPlayer> {
 /** Панель разбора онлайн-партии: свой ник — из профиля, соперника — из PlayerInfo + статус (CHE-117). */
 function OnlineReviewPanel({ color }: { color: Color | null }) {
   const game = useOnlineStore((s) => s.game)!;
-  const presence = useOnlineStore((s) => s.presence);
-  const socket = useOnlineStore((s) => s.socket);
+  const away = useOnlineStore((s) => s.opponentAway);
   const plies = useOnlineStore((s) => s.moves.length);
   const players = useOnlinePlayers(color);
   const oppStatus = (c: Color): string | null => {
     if (!color || c === color) return null;
+    if (away) return away === 'gone' ? 'ушёл' : 'не на связи';
     if (game.rematchOfferBy === c) return 'ждёт реванша';
-    if (socket === 'online' && presence?.[c] === 'offline') return 'ушёл';
     return 'смотрит разбор';
   };
   return (
