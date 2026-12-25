@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { NO_WEBGL, resign } from './board2d';
+import { mockApi } from './mockApi';
 
 /** Мета-игры (CHE-160…163): панель слева, бонус дня, задача дня, инвентарь, «Сдаться?». */
 test.use({ ...NO_WEBGL, viewport: { width: 1280, height: 720 } });
@@ -189,26 +190,76 @@ test('награды альбома: пропущенные ступени до�
   await expect(page.getByTestId('album-reward-15')).not.toHaveClass(/got/);
 });
 
+/** Баланс, с которым игрок пришёл; после перезагрузки остаётся тот, что был. */
+const withBrains = (page: Page, amount: number) =>
+  page.addInitScript((n) => {
+    if (!localStorage.getItem('chess.brains.v1'))
+      localStorage.setItem('chess.brains.v1', JSON.stringify({ state: { balance: n }, version: 0 }));
+  }, amount);
+
 for (const [width, height] of [[1280, 720], [390, 844]] as const) {
-  test(`магазин: влезает в ${width}×${height}, случайный монстр покупается за 100 и остаётся в альбоме`, async ({ page }) => {
+  test(`магазин: влезает в ${width}×${height}, случайный монстр покупается за 100 после подтверждения (CHE-261)`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.addInitScript(() => {
-      if (!localStorage.getItem('chess.brains.v1'))
-        localStorage.setItem('chess.brains.v1', JSON.stringify({ state: { balance: 100 }, version: 0 }));
-    });
+    await mockApi(page);
+    await withBrains(page, 100);
     await page.goto('/');
     await page.getByTestId('brain-counter').click();
     const shop = page.getByRole('dialog', { name: 'Магазин мозгов' });
-    await expect(shop.locator('.shop-pack')).toHaveCount(4);
+    // Публичная версия: бесплатных наборов и цен в долларах нет.
+    await expect(shop.getByTestId('shop-earn')).toBeVisible();
+    await expect(shop).not.toContainText('$');
+    const monster = shop.getByRole('button', { name: /^Случайный монстр/ });
     await expect(page.getByTestId('shop-monster')).toBeInViewport({ ratio: 1 });
-    await shop.getByRole('button', { name: /^Случайный монстр/ }).click();
+
+    await monster.click();
+    const confirm = page.getByRole('dialog', { name: 'Случайный монстр' });
+    await expect(confirm).toContainText('Новый секретный монстр без повторов');
+    await confirm.getByRole('button', { name: 'Отмена' }).click();
+    await expect(page.getByTestId('shop-balance')).toHaveText('100');
+
+    await monster.click();
+    await confirm.getByRole('button', { name: /^Купить за 100/ }).dblclick();
     await expect(page.getByTestId('shop-balance')).toHaveText('0');
     await expect(shop.getByTestId('album-new')).toBeVisible();
     await expect(page.getByTestId('shop-monster')).toBeInViewport({ ratio: 1 });
-    await expect(shop.getByRole('button', { name: /^Случайный монстр/ })).toBeDisabled();
+    await expect(monster).toBeDisabled();
     await page.reload();
     await expect(balance(page)).toHaveText('0');
     await page.getByTestId('hud-album-btn').click();
     await expect(page.locator('.album-card:not(.locked)')).toHaveCount(2); // Рожок открыт сразу
+  });
+}
+
+test('магазин: двойной щелчок по «Случайному монстру» и по «Купить» не покупает лишнего', async ({ page }) => {
+  await mockApi(page);
+  await withBrains(page, 300);
+  await page.goto('/');
+  await page.getByTestId('brain-counter').click();
+  await page.getByRole('button', { name: /^Случайный монстр/ }).dblclick();
+  await expect(page.getByTestId('shop-confirm')).toContainText('Баланс сейчас300');
+  await page.getByRole('button', { name: /^Купить за 100/ }).dblclick();
+  await expect(balance(page)).toHaveText('200');
+});
+
+for (const phone of [false, true]) {
+  test(`магазин из «Проверить ход» ${phone ? 'на телефоне' : 'на компьютере'}: гость видит вход, а не покупку`, async ({ page }) => {
+    if (phone) await page.setViewportSize({ width: 390, height: 844 });
+    await mockApi(page, { account: false });
+    await page.addInitScript(() => {
+      const moves = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'];
+      localStorage.setItem('chess.ai', JSON.stringify({ v: 1, level: 1, colorChoice: 'w', me: 'w', moves, id: 'shop' }));
+      localStorage.setItem('chess.check.shop.w', JSON.stringify({ v: 1, ply: 0, cls: 'best', all: [{ ply: 0, cls: 'best' }] }));
+      localStorage.setItem('chess.brains.v1', JSON.stringify({ state: { balance: 0 }, version: 0 }));
+    });
+    await page.goto('/ai');
+    await page.getByRole('button', { name: /Проверить ход/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Магазин мозгов' })).toBeVisible();
+    await expect(page.getByTestId('shop-earn')).toBeVisible();
+    await page.getByRole('button', { name: /^Случайный монстр/ }).click();
+    await expect(page.getByRole('button', { name: /^Купить/ })).toHaveCount(0);
+    await page.getByTestId('shop-confirm').getByRole('button', { name: 'Войти' }).click();
+    await expect(page.getByRole('dialog', { name: 'Войти' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('shop-confirm')).toBeVisible();
   });
 }

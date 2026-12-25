@@ -41,3 +41,30 @@ describe('стартовый баланс (CHE-242)', () => {
     expect(localStorage.getItem('chess.inventory')).toBe(inventory);
   });
 });
+
+describe('учёт тестовых мозгов (CHE-261)', () => {
+  const state = () => JSON.parse(localStorage.getItem(KEY)!).state;
+
+  it('у нового игрока тестовых мозгов нет', async () => {
+    await visit();
+    expect(state()).toEqual({ balance: 50, testGranted: 0, testUnknown: false });
+  });
+
+  it('старая запись без учёта помечается: сколько в ней тестовых, неизвестно', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ state: { balance: 650 }, version: 0 }));
+    expect(await visit()).toBe(650);
+    const { useBrainStore } = await import('./brainStore');
+    useBrainStore.getState().addBrains(5);
+    expect(state()).toEqual({ balance: 655, testGranted: 0, testUnknown: true });
+    await visit();
+    expect((await import('./brainStore')).useBrainStore.getState().testUnknown).toBe(true);
+  });
+
+  it('траты не стирают учёт выдачи', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ state: { balance: 350, testGranted: 300, testUnknown: false }, version: 0 }));
+    await visit();
+    const { useBrainStore } = await import('./brainStore');
+    useBrainStore.getState().spendBrains(100);
+    expect(state()).toEqual({ balance: 250, testGranted: 300, testUnknown: false });
+  });
+});

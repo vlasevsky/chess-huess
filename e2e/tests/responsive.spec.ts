@@ -141,6 +141,15 @@ const SCREENS: Record<string, Screen> = {
   },
   'окно: альбом': { url: '/', open: hud('hud-album-btn') },
   'окно: магазин': { url: '/', open: hud('brain-counter') },
+  'окно: покупка монстра': {
+    url: '/',
+    storage: { 'chess.brains.v1': { state: { balance: 300 }, version: 0 } },
+    open: async (p) => {
+      await p.getByTestId('brain-counter').click();
+      await p.getByRole('button', { name: /^Случайный монстр/ }).click();
+    },
+    visible: ['.shop-confirm-acts'],
+  },
   'окно: профиль': { url: '/', open: (p) => p.locator('.guest').click() },
   'окно: вход': { url: '/', account: false, open: (p) => p.getByRole('button', { name: 'Войти в аккаунт' }).click() },
 };
