@@ -54,7 +54,7 @@ function useHistoryReviewPlates(entry: HistoryEntry, own: boolean) {
 /** Разбор партии из истории на той же доске. */
 export function HistoryReview({ entry, own = true, onBack }: { entry: HistoryEntry; /** `false` — партия из чужого профиля. */ own?: boolean; onBack: () => void }) {
   useReviewScene();
-  useTabTitle('Game Review');
+  useTabTitle('Разбор партии');
 
   useEffect(() => {
     const game = buildReviewGame(`hist-${entry.id}`, entry.ucis, entry.result, entry.endReason, entry.initialFen);

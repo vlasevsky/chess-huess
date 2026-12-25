@@ -1,4 +1,5 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ComponentProps, type ReactNode } from 'react';
+import { revealField } from './keyboard';
 
 /** Поле ввода с подписью, подсказкой и ошибкой: ошибка встаёт на место подсказки. */
 export function TextField({
@@ -7,7 +8,7 @@ export function TextField({
   hint,
   after,
   ...input
-}: InputHTMLAttributes<HTMLInputElement> & {
+}: ComponentProps<'input'> & {
   label: string;
   error?: string | null;
   hint?: ReactNode;
@@ -16,8 +17,13 @@ export function TextField({
 }) {
   const id = useId();
   const noteId = useId();
+  const root = useRef<HTMLDivElement>(null);
+  // Ошибка встаёт под полем: пока его правят, она не должна прятаться под клавиатурой или краем окна.
+  useEffect(() => {
+    if (error && root.current?.contains(document.activeElement)) revealField(root.current);
+  }, [error]);
   return (
-    <div className="group">
+    <div ref={root} className="group">
       <label className="label" htmlFor={id}>
         {label}
       </label>

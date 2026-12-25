@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { AccountDialogs } from '@/components/account/AccountDialogs';
 import { watchProfile } from '@/features/account/account';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
@@ -35,18 +34,15 @@ export function GuestBadge() {
     if (accountId) void syncProfile({ createGuest: false });
   }, [accountId]);
   return (
-    <>
-      <button
-        type="button"
-        className={`guest guest-icon${expired ? ' alert' : ''}`}
-        aria-haspopup="dialog"
-        aria-label={client ? `Профиль: ${name}${expired ? ', войдите снова' : ''}` : 'Профиль'}
-        title={client ? `${name} — профиль и настройки` : 'Профиль и настройки'}
-        onClick={() => useAccountDialog.getState().openProfile()}
-      >
-        <Avatar id={client ? avatar : 1} size={34} />
-      </button>
-      <AccountDialogs />
-    </>
+    <button
+      type="button"
+      className={`guest guest-icon${expired ? ' alert' : ''}`}
+      aria-haspopup="dialog"
+      aria-label={client ? `Профиль: ${name}${expired ? ', войдите снова' : ''}` : 'Профиль'}
+      title={client ? `${name} — профиль и настройки` : 'Профиль и настройки'}
+      onClick={() => useAccountDialog.getState().openProfile()}
+    >
+      <Avatar id={client ? avatar : 1} size={34} />
+    </button>
   );
 }

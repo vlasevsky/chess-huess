@@ -38,7 +38,7 @@ import { useSettings } from '@/features/settings/settingsStore';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
 import { isAiTurn, rulesOf, turnOf, useAiStore } from './aiStore';
 import { aiEngine, disposeAiEngine } from './engine';
-import { aiResultText } from './texts';
+import { AI_LEVEL_CASES, aiResultText } from './texts';
 import { MoveCheckSlot, useMoveCheckAction, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
 import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
 import { recordHistoryGame } from '@/features/history/historyStore';
@@ -104,7 +104,7 @@ export function AiGame() {
   const setup = phase === 'setup';
   const level = useAiStore((s) => s.level);
   const myTurn = useAiStore((s) => s.phase === 'playing' && turnOf(s.moves) === s.me);
-  useTabTitle(reviewOpen ? 'Game Review' : setup ? null : `vs ${AI_LEVEL_NAMES[level]}`, myTurn);
+  useTabTitle(reviewOpen ? 'Разбор партии' : setup ? null : `Против ${AI_LEVEL_CASES[level].against}`, myTurn);
   // На разборе карточки итога нет: панель разбора вместо неё (CHE-45).
   const overShown = resultShown && !reviewOpen;
   // Игрок всегда внизу; на настройке доска уже повёрнута к выбранному цвету.

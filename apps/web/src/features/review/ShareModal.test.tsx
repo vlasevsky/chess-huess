@@ -143,6 +143,17 @@ describe('карточка итогов', () => {
     expect(screen.getByTestId('share-png')).toHaveAttribute('src', 'blob:card');
   });
 
+  it.each([
+    ['уровень ИИ', { name: 'Пупсик', avatar: { aiLevel: 1 as const } }, 'Пупсиком'],
+    ['соперник без ника', { name: 'Соперник', avatar: null }, 'соперником'],
+  ])('в тексте имя в творительном падеже: %s', async (_, b, over) => {
+    const share = vi.fn<ShareFn>(() => Promise.resolve());
+    withClipboard({ share });
+    await openShare(scholarGame(), { players: { ...PLAYERS, b } });
+    await press('Поделиться');
+    expect(share.mock.calls[0]![0].text).toMatch(new RegExp(`^Победа над ${over} за 4 хода `));
+  });
+
   it('«Поделиться» — системное меню с файлом и текстом; закрытое меню не ошибка', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 18, 12));
@@ -151,7 +162,7 @@ describe('карточка итогов', () => {
     await openShare();
     await press('Поделиться');
     expect(share.mock.calls[0]![0].files[0]).toMatchObject({ name: 'chessberry-2026-12-18.png', type: 'image/png' });
-    expect(share.mock.calls[0]![0].text).toBe('I just beat Чародей in 4 moves on ChessBerry 🍓♟ Think you can beat me? chessberry.app');
+    expect(share.mock.calls[0]![0].text).toBe('Победа над Чародей за 4 хода на ChessBerry 🍓♟ Сыграем? chessberry.app');
     share.mockRejectedValueOnce(new DOMException('', 'AbortError'));
     await press('Поделиться');
     expect(screen.queryByRole('alert')).toBeNull();

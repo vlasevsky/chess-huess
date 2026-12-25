@@ -372,6 +372,23 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .modal:not(.inv-modal) { max-height: calc(100dvh - 32px - var(--safe-t) - var(--safe-b)); }
 .meta-modal:not(.inv-modal, .album-modal) { max-height: none; }
 
+/* Экранная клавиатура (CHE-271): размеры видимой области пишет components/ui/keyboard.ts, пока игрок в поле ввода.
+   Окно встаёт в неё и прокручивается целиком: поле, ошибка и последняя кнопка доступны на любой высоте. */
+:root[data-kb] .scrim:focus-within { inset: var(--vv-top) 0 auto; height: var(--vv-h); padding-block: calc(var(--safe-t) + 8px) 8px; grid-auto-rows: max-content; align-content: safe center; }
+:root[data-kb] .scrim:focus-within > .modal { max-height: none; }
+:root[data-kb] .scrim:focus-within .modal-body { overflow: visible; }
+/* На странице панель кончается над клавиатурой, нижняя кнопка не лежит поверх поля. */
+:root[data-kb] .app:focus-within .panel { margin-bottom: var(--kb); }
+:root[data-kb] .app:focus-within .panel-foot { position: static; }
+:root[data-kb] .group { scroll-margin-block: 8px; }
+@media (max-width: 860px) and (min-height: 501px), (max-width: 860px) and (max-aspect-ratio: 5/4), (max-width: 1100px) and (orientation: portrait) {
+  /* «Стоя» прокручивается сама страница, а она о клавиатуре не знает. */
+  :root[data-kb] .app:focus-within .group { scroll-margin-bottom: calc(var(--kb) + 8px); }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 5/4) {
+  :root[data-kb] .app:focus-within .left-hud { display: none; }
+}
+
 @media (max-width: 600px) and (max-aspect-ratio: 5/4) {
   .modal-head { padding-left: 16px; }
   .modal-body { padding-inline: 16px; }
