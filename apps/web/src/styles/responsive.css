@@ -318,7 +318,9 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .search-card .search-rating { margin-top: 0; font-size: 40px; }
   .search-card .search-range { margin-top: 4px; font-size: 16px; }
   .search-time { padding: 0 10px; font-size: 26px; }
-  .panel-foot:has(> .search-time) { flex-direction: row; align-items: center; }
+  .panel-foot:has(> .search-time) { flex-flow: row wrap; align-items: center; }
+  .panel-foot:has(> .search-time) > .btn { flex: 1; width: auto; }
+  .panel-foot:has(> .search-time) > .wait-note:not(:empty) { order: -1; flex: 1 0 100%; }
   .panel-body > :is(.play-offer, .takeback-offer) { order: -1; }
   .banner-slot { left: calc(var(--safe-l) + var(--pad) + var(--board) + 10px); }
   .panel-over-layer { justify-content: center; padding-left: calc(var(--safe-l) + var(--pad) + var(--board) + 10px); background: none !important; }

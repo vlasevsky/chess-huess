@@ -98,7 +98,7 @@ describe('Ушастик за партию с другом (CHE-204)', () => {
   });
 });
 
-describe('ежедневные задачи (CHE-213)', () => {
+describe('цели дня (CHE-213)', () => {
   beforeEach(() => useQuestsStore.setState({ date: null, done: [], claimed: [] }));
   const finishedAt = NOW;
 

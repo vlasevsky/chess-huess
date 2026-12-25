@@ -30,7 +30,7 @@ beforeEach(() => {
   for (const f of Object.values(api)) f.mockReset();
   online.phase = 'loading';
   visible('visible');
-  useRated.setState({ enabled: false });
+  useRated.setState({ enabled: false, config: 'loading' });
   startRated('me');
 });
 
@@ -94,12 +94,75 @@ describe('Поиск соперника', () => {
     expect(store().search).toBeNull();
   });
 
-  it('отмена опоздала: партия уже идёт и открывается', async () => {
+  it('отмена опоздала: партия сама не открывается, зовём кнопкой (CHE-266)', async () => {
     api.startSearch.mockResolvedValue(SEARCHING);
     await store().start(FIVE);
     api.cancelSearch.mockResolvedValue({ search: null, gameId: 'g1' });
     await store().cancel();
-    expect(store().openGame).toBe('g1');
+    expect(store()).toMatchObject({ search: null, gameId: 'g1', openGame: null, foundLate: true, cancelWanted: false });
+    // Сверка каждые 10 с объяснение не стирает.
+    api.search.mockResolvedValue({ search: null, gameId: 'g1' });
+    await store().refresh();
+    expect(store()).toMatchObject({ gameId: 'g1', openGame: null, foundLate: true });
+    store().forgetGame('g1');
+    expect(store()).toMatchObject({ gameId: null, foundLate: false });
+  });
+
+  it('соперник нашёлся, пока отмена летит: на другой экран не переводим', async () => {
+    api.startSearch.mockResolvedValue(SEARCHING);
+    await store().start(FIVE);
+    let answer!: (s: SearchState) => void;
+    api.cancelSearch.mockReturnValue(new Promise((r) => (answer = r)));
+    const cancelled = store().cancel();
+    expect(store()).toMatchObject({ busy: true, cancelWanted: true });
+    event({ type: 'match_found', gameId: 'g1' });
+    answer({ search: null, gameId: 'g1' });
+    await cancelled;
+    expect(store()).toMatchObject({ gameId: 'g1', openGame: null, foundLate: true });
+  });
+
+  it('отмена без связи: поиск на месте, вернулась связь — отменяем сами и о сбое не пишем', async () => {
+    api.startSearch.mockResolvedValue(SEARCHING);
+    await store().start(FIVE);
+    api.cancelSearch.mockRejectedValueOnce(new Error('сеть'));
+    await store().cancel();
+    expect(store()).toMatchObject({ search: SEARCHING.search, cancelWanted: true, error: expect.stringContaining('не подтвердил отмену') });
+    localStorage.clear(); // прошло больше 10 с
+    api.cancelSearch.mockResolvedValue(NONE);
+    await store().refresh();
+    expect(api.cancelSearch).toHaveBeenCalledTimes(2);
+    expect(api.search).not.toHaveBeenCalled();
+    expect(store()).toMatchObject({ search: null, cancelWanted: false, interrupted: false, error: null });
+  });
+
+  it('сервер отказал в отмене — сами не повторяем', async () => {
+    api.startSearch.mockResolvedValue(SEARCHING);
+    await store().start(FIVE);
+    api.cancelSearch.mockRejectedValue(new Fail('internal'));
+    await store().cancel();
+    expect(store()).toMatchObject({ cancelWanted: false, error: expect.stringContaining('Попробуйте ещё раз') });
+    api.search.mockResolvedValue(SEARCHING);
+    await store().refresh();
+    expect(api.cancelSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it('ответ о начале поиска пропал, а поиск идёт: ошибка сменяется поиском', async () => {
+    api.startSearch.mockRejectedValue(new Error('сеть'));
+    api.search.mockResolvedValue(SEARCHING);
+    await store().start(FIVE);
+    await flush();
+    expect(store()).toMatchObject({ search: SEARCHING.search, error: null, busy: false });
+    expect(api.startSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it('повтор, пока ответ не пришёл, второй операции не начинает', async () => {
+    let answer!: (s: SearchState) => void;
+    api.startSearch.mockReturnValue(new Promise((r) => (answer = r)));
+    const first = store().start(FIVE);
+    await store().start(FIVE);
+    answer(SEARCHING);
+    await first;
+    expect(api.startSearch).toHaveBeenCalledTimes(1);
   });
 
   it('поиск не начался: текст ошибки; режим выключили — карточка исчезает', async () => {
@@ -121,6 +184,21 @@ describe('Поиск соперника', () => {
     api.config.mockRejectedValueOnce(new Fail('not_found'));
     await store().loadConfig();
     expect(store().enabled).toBe(false);
+  });
+
+  it('первый заход: ждём, нет связи, есть ответ — разные состояния; прошлый ответ ждать не заставляет (CHE-266)', async () => {
+    expect(store().config).toBe('loading');
+    api.config.mockRejectedValueOnce(new Error('сеть'));
+    await store().loadConfig();
+    expect(store()).toMatchObject({ enabled: false, config: 'offline' });
+    api.config.mockResolvedValueOnce({ rated: false });
+    await store().loadConfig();
+    expect(store()).toMatchObject({ enabled: false, config: 'ready' });
+
+    useRated.setState({ config: 'loading' });
+    api.config.mockReturnValueOnce(new Promise(() => {}));
+    void store().loadConfig();
+    expect(store()).toMatchObject({ enabled: false, config: 'ready' });
   });
 
   it('правило окна — последнее, что сказал сервер; старый сервер его не отдаёт', async () => {
