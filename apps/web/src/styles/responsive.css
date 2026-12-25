@@ -452,8 +452,9 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .share-acts .btn { flex: none; min-height: 46px; }
 
   .modal.album-modal { margin-top: 0; }
-  .album-head { width: min(320px, 60%); }
-  .album-hint { display: none; }
+  .album-head { width: min(240px, 50%); }
+  .album-next { margin-bottom: 4px; }
+  .album-hint { margin-top: 2px; }
   .buy-confirm-card { margin-bottom: 10px; padding: 8px 14px; }
   .buy-confirm-card > img { width: 72px; height: 72px; }
 }

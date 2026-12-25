@@ -12,6 +12,7 @@ import {
   FIRST_MOVE_TIMEOUT_MS,
   IDLE_AFTER_MS,
   ACTIVITY_THROTTLE_MS,
+  INVITE_CLOSE_REASONS,
   INVITE_TTL_MS,
   PRESENCE_STATUSES,
   REACTION_IDS,
@@ -93,6 +94,7 @@ describe('перечисления совпадают с docs/contract.md', () =
     ['FriendAction', FRIEND_ACTIONS],
     ['ChallengeAction', CHALLENGE_ACTIONS],
     ['ChallengeCloseReason', CHALLENGE_CLOSE_REASONS],
+    ['InviteCloseReason', INVITE_CLOSE_REASONS],
     ['HistoryVisibility', HISTORY_VISIBILITIES],
     ['FriendRequestPolicy', FRIEND_REQUEST_POLICIES],
   ] as const)('%s', (name, values) => {
@@ -219,6 +221,13 @@ describe('перечисления совпадают с docs/contract.md', () =
       'POST /me/challenges/{id}',
       'GET /me/privacy',
       'PATCH /me/privacy',
+      'GET /me/progress',
+      'POST /me/progress/actions',
+      'GET /me/checks',
+      'POST /me/progress/import/preview',
+      'POST /me/progress/import',
+      'GET /me/settings',
+      'PATCH /me/settings',
       'DELETE /me',
       'GET /config',
       'GET /me/search',
@@ -254,7 +263,15 @@ describe('друзья и вызовы', () => {
   it('события личного канала', () => {
     const block = doc.split('type PlayerEvent = (')[1]!.split(') & {')[0]!;
     const types = [...block.matchAll(/type: '([a-z_]+)'/g)].map((m) => m[1]);
-    const ours: PlayerEventType[] = ['friends_changed', 'friend_online', 'challenge_closed', 'search_changed', 'match_found'];
+    const ours: PlayerEventType[] = [
+      'friends_changed',
+      'friend_online',
+      'challenge_closed',
+      'search_changed',
+      'match_found',
+      'progress_changed',
+      'settings_changed',
+    ];
     expect(ours).toEqual(types);
   });
 

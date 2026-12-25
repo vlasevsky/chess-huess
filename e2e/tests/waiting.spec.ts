@@ -22,7 +22,7 @@ const note = (page: Page) => page.getByTestId('wait-note');
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const top = async (page: Page, name: string | RegExp) => Math.round((await button(page, name).boundingBox())!.y);
 
-/** Ответы на `method url`: по очереди `hold` (ждём `release`), `down` (обрыв) или готовый JSON; последний повторяется. */
+/** Ответы на `method url`: по очереди `hold` (ждём `release` или `drop`), `down` (обрыв) или готовый JSON; последний повторяется. */
 async function answers(page: Page, url: string | RegExp, method: string, ...plan: ('hold' | 'down' | object)[]) {
   const held: Route[] = [];
   const state = {
@@ -30,6 +30,10 @@ async function answers(page: Page, url: string | RegExp, method: string, ...plan
     release: async (json: object) => {
       await expect.poll(() => held.length).toBeGreaterThan(0);
       await held.shift()!.fulfill({ json }).catch(() => {}); // страница могла уйти
+    },
+    drop: async () => {
+      await expect.poll(() => held.length).toBeGreaterThan(0);
+      await held.shift()!.abort('internetdisconnected');
     },
   };
   await page.route(url, (route) => {
@@ -151,16 +155,18 @@ for (const size of SIZES) {
 
     test('партия по ссылке: медленно, обрыв, повтор', async ({ page }) => {
       await mockApi(page);
-      const get = await answers(page, `**/api/v1/games/${GAME_ID}`, 'GET', 'down', 'hold');
+      const get = await answers(page, `**/api/v1/games/${GAME_ID}`, 'GET', 'hold');
       await page.goto(`/play/${GAME_ID}`);
-      await expect(page.getByRole('alert').filter({ hasText: 'Партия не загрузилась' })).toBeVisible();
-      await shot(page, 'game-error');
-      await button(page, 'Повторить').click();
       await expect(page.getByText('Расставляем фигуры…')).toBeVisible();
+      await expect.poll(() => get.calls).toBe(1); // страница ожила, ожидание пошло
       await page.clock.fastForward(SLOW_MS);
-      await expect(page.getByText('Связь медленная, ждём ответа сервера.')).toBeVisible();
       await expect(page.getByText('Связь медленная, ждём ответа сервера.')).toBeInViewport({ ratio: 1 });
       await shot(page, 'game-slow');
+      await get.drop();
+      await expect(page.getByRole('alert').filter({ hasText: 'Нет связи с сервером' })).toBeVisible();
+      await shot(page, 'game-error');
+      await button(page, 'Повторить').dblclick();
+      await expect(button(page, 'Пробуем…')).toBeDisabled();
       await get.release({ game: game('active'), moves: [] });
       await expect(page.locator('.cb-sq[data-square="e2"]')).toBeVisible();
       expect(get.calls).toBe(2);

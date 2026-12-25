@@ -1,12 +1,26 @@
 /**
- * Общие типы проекта. Источник истины — docs/contract.md (v0.16), §1–4.
+ * Общие типы проекта. Источник истины — docs/contract.md (v0.18), §1–4.
  * Любое изменение — отдельным PR с префиксом `contract:` (см. AGENTS.md).
  *
  * Перечисления заданы как `as const`-массивы: из них выводятся типы,
  * а сами массивы пригодны для рантайм-проверок (валидация ответов API, UI-списки).
  */
+import type {
+  AccountSettings,
+  GuestImport,
+  GuestImportRequest,
+  GuestImportResult,
+  GuestProgress,
+  MoveCheck,
+  PlayerProgress,
+  ProgressActionRequest,
+  ProgressActionResult,
+} from './progress';
 
-export const CONTRACT_VERSION = '0.16' as const;
+export const CONTRACT_VERSION = '0.18' as const;
+
+/** Прогресс аккаунта, перенос прогресса гостя, настройки игры (§3). */
+export * from './progress';
 
 // ───────────────────────── §1. Базовые типы ─────────────────────────
 
@@ -115,7 +129,7 @@ export interface Profile {
   avatarUrl: string | null;
   /** Glicko-2, по умолчанию 1200. Меняют только рейтинговые партии. */
   rating: number;
-  /** Калибровка: рейтинговых партий меньше `RATING_PROVISIONAL_GAMES`, в UI рейтинг с «?». Нет поля = false. */
+  /** Калибровка: рейтинговых партий меньше `RATING_PROVISIONAL_GAMES`. В UI рейтинг только цифрами, в итоге партии строка «Первые 10 партий рейтинг уточняется». Нет поля = false. */
   ratingProvisional?: boolean;
   createdAt: ISODate;
   /** null у гостя. Видит только сам игрок: в `PlayerInfo` почты нет. */
@@ -134,7 +148,7 @@ export interface PlayerInfo {
   displayName: string;
   avatar: AvatarId;
   rating: number;
-  /** Калибровка: рейтинговых партий меньше `RATING_PROVISIONAL_GAMES`, в UI рейтинг с «?». Нет поля = false. */
+  /** Калибровка: рейтинговых партий меньше `RATING_PROVISIONAL_GAMES`. В UI рейтинг только цифрами, в итоге партии строка «Первые 10 партий рейтинг уточняется». Нет поля = false. */
   ratingProvisional?: boolean;
   isGuest: boolean;
 }
@@ -196,6 +210,8 @@ export interface Game {
   rated?: boolean;
   /** Только у `finished` на рейтинг, иначе null. */
   ratingChange?: { w: RatingChange; b: RatingChange } | null;
+  /** `vs_ai`: сколько раз игрок отменял ход. `null` или нет поля — неизвестно (старая запись). */
+  takebacks?: number | null;
 }
 
 export interface Move {
@@ -207,6 +223,8 @@ export interface Move {
   fenAfter: FEN;
   /** Остаток у сходившего после прибавки, мс. `null` — без часов. */
   clockMs: number | null;
+  /** `vs_ai`: сколько сторона думала над ходом, мс. `null` или нет поля — неизвестно (старая запись, онлайн). */
+  timeMs?: number | null;
   createdAt: ISODate;
 }
 
@@ -319,6 +337,20 @@ export const API_ERROR_CODES = [
   'challenge_exists',
   /** HTTP 403: рейтинговый режим выключен на сервере. */
   'rated_disabled',
+  /** HTTP 403: прогресс и настройки на сервере есть только у аккаунта, гостю нужно войти. */
+  'account_required',
+  /** Прогресс: мозгов меньше цены, ничего не списано. */
+  'not_enough_brains',
+  /** Прогресс: уже получено, куплено или выбрано. */
+  'already_claimed',
+  /** Прогресс: условие не выполнено или такого не продают. */
+  'not_available',
+  /** Прогресс: цена не та, что видел игрок. */
+  'price_changed',
+  /** Прогресс гостя в этот аккаунт уже переносили. */
+  'already_imported',
+  /** Сумма переноса не та, что видел игрок: показать новый предрасчёт. */
+  'import_changed',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -352,13 +384,20 @@ export const IDLE_AFTER_MS = 60_000;
 /** Клиент шлёт сигнал активности не чаще этого интервала. */
 export const ACTIVITY_THROTTLE_MS = 15_000;
 
+/** Почему приглашение закрыто, хотя вызов никто не принял: создатель отменил или прошло `INVITE_TTL_MS`. */
+export const INVITE_CLOSE_REASONS = ['cancelled', 'expired'] as const;
+export type InviteCloseReason = (typeof INVITE_CLOSE_REASONS)[number];
+
 /** Ответ `GET /games/{id}/invite?code=...`: видно до входа в партию. */
 export interface InvitePreview {
   gameId: UUID;
+  /** О приглашении, а не о партии: `active` — место занято, даже если партия уже кончилась. */
   status: GameStatus;
   creator: PlayerInfo;
   creatorColor: Color;
   timeControl: TimeControl | null;
+  /** Только у `aborted`; нет поля — сервер причину ещё не отдаёт. */
+  closeReason?: InviteCloseReason | null;
 }
 
 /** Путь ссылки-приглашения в вебе: `/play/{id}?code={inviteCode}`. */
@@ -450,8 +489,15 @@ export interface SaveGameRequest {
   result: GameResult;
   endReason: EndReason;
   finishedAt: ISODate;
+  /** Время каждого хода из `moves`, мс: длина та же, целые 0…`MOVE_TIME_MAX_MS`. Нет — неизвестно. */
+  moveTimesMs?: number[];
+  /** Сколько раз игрок отменял ход, 0…`TAKEBACKS_MAX`. Нет — неизвестно. */
+  takebacks?: number;
 }
 export const SAVED_GAME_MAX_PLIES = 1000;
+/** Больше клиент не шлёт: обрезает до этого значения (24 часа). */
+export const MOVE_TIME_MAX_MS = 24 * 60 * 60 * 1000;
+export const TAKEBACKS_MAX = 1000;
 
 /** Итог партии глазами игрока. */
 export const PLAYER_OUTCOMES = ['win', 'loss', 'draw'] as const;
@@ -669,6 +715,36 @@ export interface ApiEndpoints {
   };
   'GET /me/privacy': { req: void; res: PrivacySettings; errors: 'forbidden' };
   'PATCH /me/privacy': { req: Partial<PrivacySettings>; res: PrivacySettings; errors: 'invalid_params' | 'forbidden' };
+  'GET /me/progress': { req: { timeZone?: string }; res: PlayerProgress; errors: 'account_required' };
+  'POST /me/progress/actions': {
+    req: ProgressActionRequest;
+    res: ProgressActionResult;
+    errors:
+      | 'account_required'
+      | 'invalid_params'
+      | 'not_found'
+      | 'not_enough_brains'
+      | 'already_claimed'
+      | 'not_available'
+      | 'price_changed';
+  };
+  'GET /me/checks': { req: { gameId: UUID }; res: { items: MoveCheck[] }; errors: 'account_required' | 'invalid_params' };
+  'POST /me/progress/import/preview': {
+    req: GuestProgress;
+    res: GuestImport;
+    errors: 'account_required' | 'invalid_params';
+  };
+  'POST /me/progress/import': {
+    req: GuestImportRequest;
+    res: GuestImportResult;
+    errors: 'account_required' | 'invalid_params' | 'already_imported' | 'import_changed';
+  };
+  'GET /me/settings': { req: void; res: { settings: AccountSettings | null }; errors: 'account_required' };
+  'PATCH /me/settings': {
+    req: Partial<AccountSettings>;
+    res: { settings: AccountSettings };
+    errors: 'account_required' | 'invalid_params';
+  };
   'DELETE /me': { req: void; res: void; errors: 'forbidden' };
   'GET /config': { req: void; res: AppConfig; errors: never };
   'GET /me/search': { req: void; res: SearchState; errors: 'forbidden' };
@@ -752,5 +828,9 @@ export type PlayerEvent = (
   | { type: 'search_changed' }
   /** Соперник найден: переход на `/play/{gameId}`. */
   | { type: 'match_found'; gameId: UUID }
+  /** Изменился прогресс аккаунта: перечитать `GET /me/progress`. */
+  | { type: 'progress_changed' }
+  /** Изменились общие настройки: перечитать `GET /me/settings`. */
+  | { type: 'settings_changed' }
 ) & { serverNow: ISODate };
 export type PlayerEventType = PlayerEvent['type'];
