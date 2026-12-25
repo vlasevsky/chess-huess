@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { BoardBackground } from '@/components/board/BoardBackground';
 import { Brand } from '@/components/layout/Brand';
 
-export const metadata: Metadata = { title: 'Page Not Found' };
+export const metadata: Metadata = { title: 'Страница не найдена' };
 
 export default function NotFound() {
   return (

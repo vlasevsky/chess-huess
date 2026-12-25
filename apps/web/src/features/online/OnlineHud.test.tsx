@@ -209,7 +209,7 @@ describe('онлайн: карточка итога партии', () => {
     expect(screen.queryByRole('dialog', { name: 'Итог партии' })).not.toBeInTheDocument();
     const card = await finish(game({ status: 'finished', result: '1-0', endReason: 'timeout', clock: { w: 25_000, b: 0 } }));
     expect(card).toHaveTextContent('Вы победили');
-    expect(card).toHaveTextContent('Время вышло');
+    expect(card).toHaveTextContent('У соперника вышло время');
     expect(screen.getByText('Партия окончена')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: 'Новая партия' })).toHaveAttribute('href', '/play');
     // Партия без ходов — разбора нет, главная кнопка — «Реванш» (CHE-76).
@@ -257,6 +257,6 @@ describe('онлайн: карточка итога партии', () => {
     render(<OnlineGame gameId="g1" code={null} />);
     const card = await screen.findByRole('dialog', { name: 'Итог партии' });
     expect(card).toHaveTextContent('Победили чёрные');
-    expect(card).toHaveTextContent('Сдача');
+    expect(card).toHaveTextContent('Белые сдались');
   });
 });

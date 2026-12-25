@@ -2,7 +2,7 @@
 
 | Путь | Источник | Автор | Лицензия |
 |---|---|---|---|
-| `brand/**`, `src/app/favicon.ico`, `src/app/apple-icon.png` | Логотип ChessBerry из вложений Linear CHE-241 (2026-12-24): простая ягода с конём (иконки) и детальная с короной (`logo-v1.webp`, `og-v1.jpg`). Фон вырезан, размеры собраны кодом; исходники `art/brand-src/`. Надпись на `og-v1.jpg` — шрифт Rubik, SIL Open Font License 1.1 | Команда ChessBerry | Собственные ассеты проекта |
+| `brand/**`, `src/app/favicon.ico`, `src/app/apple-icon.png` | Логотип ChessBerry из вложений Linear CHE-241 (2026-12-24): простая ягода с конём (иконки) и детальная с короной (`logo-v1.webp`, `og-v2.jpg`). Фон вырезан, размеры собраны кодом; исходники `art/brand-src/`. Надпись на `og-v2.jpg` — шрифт Rubik, SIL Open Font License 1.1 | Команда ChessBerry | Собственные ассеты проекта |
 | `theme/master-hall/*.webp` | Сгенерировано командой в Google Gemini (Nano Banana), 2026-12-17; исходники в общей папке проекта `art/v1-draft/` | Команда ChessBerry | Собственные ассеты проекта |
 | `theme/master-hall/bg-sky.webp`, `skins/bg-light.png` | Картинка из вложения Linear CHE-170 (2026-12-22), превью — её фрагмент | Команда ChessBerry | Собственные ассеты проекта |
 | `skins/boards/**`, `skins/pieces/**` и их превью | Вырезаны из арта команды во вложениях Linear CHE-172 (2026-12-22); исходники в общей папке проекта `art/skins-v2-src/`. Стеклянный шар коня «Пришельцев» дорисован кодом | Команда ChessBerry | Собственные ассеты проекта |

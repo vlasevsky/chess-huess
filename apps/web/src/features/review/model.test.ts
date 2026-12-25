@@ -111,9 +111,21 @@ describe('подписи итога', () => {
 describe('текст к карточке (CHE-241)', () => {
   const game = (result: '1-0' | '0-1' | '1/2-1/2') => ({ ...scholarGame(), result });
   it('победа, ничья; после поражения и без своей стороны — нет', () => {
-    expect(shareText(game('1-0'), 'w', 'Boris')).toBe('I just beat Boris in 4 moves on ChessBerry 🍓♟ Think you can beat me? chessberry.app');
-    expect(shareText(game('1/2-1/2'), 'b', 'Boris')).toBe('Hard-fought draw on ChessBerry 🍓♟ Rematch? chessberry.app');
+    expect(shareText(game('1-0'), 'w', 'Boris')).toBe('Победа над Boris за 4 хода на ChessBerry 🍓♟ Сыграем? chessberry.app');
+    expect(shareText(game('1/2-1/2'), 'b', 'Boris')).toBe('Ничья. Сыграем ещё? chessberry.app');
     expect(shareText(game('1-0'), 'b', 'Boris')).toBeNull();
     expect(shareText(game('1-0'), null, 'Boris')).toBeNull();
+  });
+
+  it.each([
+    [1, '1 ход'],
+    [2, '2 хода'],
+    [5, '5 ходов'],
+    [11, '11 ходов'],
+    [21, '21 ход'],
+    [34, '34 хода'],
+  ])('число ходов склоняется: %i', (moves, text) => {
+    const plies = Array.from({ length: moves * 2 - 1 }, () => scholarGame().plies[0]!);
+    expect(shareText({ result: '1-0', plies }, 'w', 'Boris')).toContain(` за ${text} на `);
   });
 });

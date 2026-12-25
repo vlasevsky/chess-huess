@@ -1,12 +1,13 @@
 'use client';
 
+import type { QuestId } from '@chess/contract';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { localDateKey } from '@/features/daily/dailyStore';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { rehydrate, syncAcrossTabs } from '@/features/shop/syncTabs';
 
-export type QuestId = 'win' | 'friend';
+export type { QuestId };
 
 export interface Quest {
   id: QuestId;

@@ -1,6 +1,7 @@
 'use client';
 
-import { ALBUM, monsterByNo, useAlbumStore } from '@/features/album/albumStore';
+import { LockIcon } from '@/components/ui/LockIcon';
+import { ALBUM, foundCount, monsterByNo, useAlbumStore } from '@/features/album/albumStore';
 import { isSharedAvatar } from '@/features/profile/profile';
 import { Avatar } from './Avatar';
 
@@ -8,7 +9,7 @@ import { Avatar } from './Avatar';
 export function MonsterPicker({ value, onChange }: { value: number; onChange: (no: number) => void }) {
   const owned = useAlbumStore((s) => s.owned);
   const current = monsterByNo(value);
-  const count = ALBUM.filter((m) => owned.includes(m.no)).length;
+  const count = foundCount(owned);
   return (
     <fieldset className="group">
       <legend className="label">Аватарка</legend>
@@ -38,9 +39,11 @@ export function MonsterPicker({ value, onChange }: { value: number; onChange: (n
                   className="visually-hidden"
                 />
                 <Avatar id={m.no} size={52} />
+                {value === m.no && <i aria-hidden>✓</i>}
               </label>
             ) : (
               <span key={m.no} className="mpick-one locked" title="Ещё не найден" aria-hidden>
+                <LockIcon />
                 {m.no}
               </span>
             ),

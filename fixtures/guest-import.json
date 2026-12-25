@@ -1,0 +1,177 @@
+{
+  "comment": "Предрасчёт переноса прогресса гостя (docs/contract.md §3). Одни и те же примеры проверяют packages/contract (previewGuestImport) и сервер (CHE-227). В guest и account указано только отличие от defaults.",
+  "defaults": {
+    "guest": {"balance":50,"startBalance":50,"testGranted":0,"testUnknown":false,"monsters":[1],"skins":[{"category":"board","id":"cyan"},{"category":"pieces","id":"fluffy"},{"category":"background","id":"light"}],"bonusDay":1},
+    "account": {"fresh":false,"used":false,"brains":200,"monsters":[1],"skins":[{"category":"board","id":"cyan"},{"category":"pieces","id":"fluffy"},{"category":"background","id":"light"}],"bonusDay":1}
+  },
+  "cases": [
+    {
+      "name": "старт 50, остаток 65: в существующий +15",
+      "guest": {"balance":65},
+      "account": {},
+      "expect": {"status":"ready","brains":15,"balanceAfter":215,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "старт 100, остаток 115: в существующий +15",
+      "guest": {"balance":115,"startBalance":100},
+      "account": {},
+      "expect": {"status":"ready","brains":15,"balanceAfter":215,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "старт 100, остаток 80: в существующий 0",
+      "guest": {"balance":80,"startBalance":100},
+      "account": {},
+      "expect": {"status":"empty","brains":0,"balanceAfter":200,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "новый аккаунт: 65 остаётся 65, без второго старта",
+      "guest": {"balance":65},
+      "account": {"fresh":true,"brains":50},
+      "expect": {"status":"ready","brains":65,"balanceAfter":65,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "новый аккаунт сохраняет прежние 100",
+      "guest": {"balance":100,"startBalance":100},
+      "account": {"fresh":true,"brains":50},
+      "expect": {"status":"ready","brains":100,"balanceAfter":100,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "неизвестный старт, 700: в новый 100",
+      "guest": {"balance":700,"startBalance":null,"testUnknown":true},
+      "account": {"fresh":true,"brains":50},
+      "expect": {"status":"ready","brains":100,"balanceAfter":100,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "неизвестный старт, 65: в новый 65",
+      "guest": {"balance":65,"startBalance":null,"testUnknown":true},
+      "account": {"fresh":true,"brains":50},
+      "expect": {"status":"ready","brains":65,"balanceAfter":65,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "неизвестный старт, 700: в существующий 0",
+      "guest": {"balance":700,"startBalance":null,"testUnknown":true},
+      "account": {},
+      "expect": {"status":"empty","brains":0,"balanceAfter":200,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "неизвестный старт и известный тестовый набор: в новый остаток без набора",
+      "guest": {"balance":380,"startBalance":null,"testGranted":300,"testUnknown":true},
+      "account": {"fresh":true,"brains":50},
+      "expect": {"status":"ready","brains":80,"balanceAfter":80,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "старт известен, но тестовые начисления неизвестны: как неизвестный старт",
+      "guest": {"balance":700,"startBalance":100,"testUnknown":true},
+      "account": {},
+      "expect": {"status":"empty","brains":0,"balanceAfter":200,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "тестовый набор 300 не переносится: в существующий +15",
+      "guest": {"balance":365,"testGranted":300},
+      "account": {},
+      "expect": {"status":"ready","brains":15,"balanceAfter":215,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "тестовый набор 300 не переносится: в новый 65",
+      "guest": {"balance":365,"testGranted":300},
+      "account": {"fresh":true,"brains":50},
+      "expect": {"status":"ready","brains":65,"balanceAfter":65,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "тестовый набор уже потрачен: не меньше 0",
+      "guest": {"balance":40,"testGranted":300},
+      "account": {},
+      "expect": {"status":"empty","brains":0,"balanceAfter":200,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "расходы уже в остатке: заработал 120, купил доску за 100, остаток 70",
+      "guest": {"balance":70,"skins":[{"category":"board","id":"cyan"},{"category":"pieces","id":"fluffy"},{"category":"background","id":"light"},{"category":"board","id":"magic"}]},
+      "account": {},
+      "expect": {"status":"ready","brains":20,"balanceAfter":220,"monsters":[],"skins":[{"category":"board","id":"magic"}],"bonusDay":1}
+    },
+    {
+      "name": "стартовые мозги потрачены на доску: в новый 0 и доска",
+      "guest": {"balance":0,"skins":[{"category":"board","id":"cyan"},{"category":"pieces","id":"fluffy"},{"category":"background","id":"light"},{"category":"board","id":"classic"}]},
+      "account": {"fresh":true,"brains":50},
+      "expect": {"status":"ready","brains":0,"balanceAfter":0,"monsters":[],"skins":[{"category":"board","id":"classic"}],"bonusDay":1}
+    },
+    {
+      "name": "лимит 1000 в существующий",
+      "guest": {"balance":99999},
+      "account": {},
+      "expect": {"status":"ready","brains":1000,"balanceAfter":1200,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "ровно лимит",
+      "guest": {"balance":1050},
+      "account": {},
+      "expect": {"status":"ready","brains":1000,"balanceAfter":1200,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "лимит 1000 в новый",
+      "guest": {"balance":99999},
+      "account": {"fresh":true,"brains":50},
+      "expect": {"status":"ready","brains":1000,"balanceAfter":1000,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "повтор после переноса ничего не добавляет",
+      "guest": {"balance":65,"monsters":[1,9]},
+      "account": {"used":true,"brains":215},
+      "expect": {"status":"used","brains":0,"balanceAfter":215,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "пустой гость: новый аккаунт, попытка цела",
+      "guest": {},
+      "account": {"fresh":true,"brains":50},
+      "expect": {"status":"empty","brains":0,"balanceAfter":50,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "пустой гость: существующий аккаунт, попытка цела",
+      "guest": {},
+      "account": {},
+      "expect": {"status":"empty","brains":0,"balanceAfter":200,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "гость потратил 5 и ничего не получил: у нового остаётся старт",
+      "guest": {"balance":45},
+      "account": {"fresh":true,"brains":50},
+      "expect": {"status":"empty","brains":0,"balanceAfter":50,"monsters":[],"skins":[],"bonusDay":1}
+    },
+    {
+      "name": "монстры и скины объединяются без повторов",
+      "guest": {"monsters":[1,4,9,9],"skins":[{"category":"board","id":"cyan"},{"category":"pieces","id":"fluffy"},{"category":"background","id":"light"},{"category":"board","id":"classic"},{"category":"background","id":"lab"}]},
+      "account": {"monsters":[1,4],"skins":[{"category":"board","id":"cyan"},{"category":"pieces","id":"fluffy"},{"category":"background","id":"light"},{"category":"board","id":"classic"}]},
+      "expect": {"status":"ready","brains":0,"balanceAfter":200,"monsters":[9],"skins":[{"category":"background","id":"lab"}],"bonusDay":1}
+    },
+    {
+      "name": "одинаковый id в разных категориях — разные скины",
+      "guest": {"skins":[{"category":"board","id":"cyan"},{"category":"pieces","id":"fluffy"},{"category":"background","id":"light"},{"category":"pieces","id":"album"}]},
+      "account": {"skins":[{"category":"board","id":"cyan"},{"category":"pieces","id":"fluffy"},{"category":"background","id":"light"},{"category":"background","id":"album"}]},
+      "expect": {"status":"ready","brains":0,"balanceAfter":200,"monsters":[],"skins":[{"category":"pieces","id":"album"}],"bonusDay":1}
+    },
+    {
+      "name": "скины до учёта тестовых мозгов переносятся",
+      "guest": {"balance":20,"startBalance":null,"testUnknown":true,"skins":[{"category":"board","id":"cyan"},{"category":"pieces","id":"fluffy"},{"category":"background","id":"light"},{"category":"board","id":"factory"}]},
+      "account": {},
+      "expect": {"status":"ready","brains":0,"balanceAfter":200,"monsters":[],"skins":[{"category":"board","id":"factory"}],"bonusDay":1}
+    },
+    {
+      "name": "где выдавались тестовые мозги, купленные скины не переносятся, награды альбома и монстры — да",
+      "guest": {"balance":100,"testGranted":100,"monsters":[1,9],"skins":[{"category":"board","id":"cyan"},{"category":"pieces","id":"fluffy"},{"category":"background","id":"light"},{"category":"board","id":"classic"},{"category":"board","id":"stickers"}]},
+      "account": {},
+      "expect": {"status":"ready","brains":0,"balanceAfter":200,"monsters":[9],"skins":[{"category":"board","id":"stickers"}],"bonusDay":1}
+    },
+    {
+      "name": "серия берётся более длинная: у гостя",
+      "guest": {"bonusDay":5},
+      "account": {"bonusDay":3},
+      "expect": {"status":"ready","brains":0,"balanceAfter":200,"monsters":[],"skins":[],"bonusDay":5}
+    },
+    {
+      "name": "серия берётся более длинная: у аккаунта",
+      "guest": {"balance":65,"bonusDay":2},
+      "account": {"bonusDay":6},
+      "expect": {"status":"ready","brains":15,"balanceAfter":215,"monsters":[],"skins":[],"bonusDay":6}
+    }
+  ]
+}

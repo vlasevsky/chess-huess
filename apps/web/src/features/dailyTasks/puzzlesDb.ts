@@ -1,8 +1,8 @@
 import { createGame } from '@chess/chess-core';
-import type { Color, FEN, UCI } from '@chess/contract';
+import type { Color, FEN, PuzzleDifficulty, UCI } from '@chess/contract';
 import { PUZZLES_DB } from './puzzlesData';
 
-export type TaskDifficulty = 'easy' | 'medium' | 'hard';
+export type TaskDifficulty = PuzzleDifficulty;
 
 export interface DailyPuzzle {
   id: string;

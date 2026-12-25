@@ -3,15 +3,21 @@
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { trapFocus } from '@/components/ui/focusTrap';
-import { ALBUM_REWARDS, useAlbumRewards } from './albumRewards';
-import { ALBUM, monsterImage, silhouetteImage, useAlbumStore, type AlbumMonster } from './albumStore';
+import { LockIcon } from '@/components/ui/LockIcon';
+import { useProfile } from '@/features/profile/profileStore';
+import { ALBUM_REWARDS, nextReward, useAlbumRewards } from './albumRewards';
+import { ALBUM, foundCount, hasSecretMonster, monsterImage, silhouetteImage, useAlbumStore, type AlbumMonster } from './albumStore';
 
-/** Модалка «Альбом коллекции монстров» (CHE-171): 20 карточек, у закрытых открытых написано условие, секретные — силуэт и «???» (CHE-204). */
+/**
+ * Модалка «Альбом коллекции монстров» (CHE-171): ближайшая награда и 20 карточек (CHE-296).
+ * Состояние карточки написано словами: «Открыт», «Ваш аватар», условие открытия или «Секретный».
+ */
 export function AlbumModal() {
   const open = useAlbumStore((s) => s.open);
   const owned = useAlbumStore((s) => s.owned);
   const setOpen = useAlbumStore((s) => s.setOpen);
   const claimed = useAlbumRewards((s) => s.claimed);
+  const avatar = useProfile((s) => s.avatar);
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -25,7 +31,8 @@ export function AlbumModal() {
   if (!open) return null;
 
   const total = ALBUM.length;
-  const count = ALBUM.filter((m) => owned.includes(m.no)).length;
+  const count = foundCount(owned);
+  const next = nextReward(count);
   const percent = Math.round((count / total) * 100);
   const summary = `Собрано: ${count} / ${total} • ${count === total ? 'Полная коллекция' : `Осталось найти: ${total - count}`}`;
 
@@ -86,14 +93,14 @@ export function AlbumModal() {
             </div>
             {ALBUM_REWARDS.map((r) => {
               const got = claimed.includes(r.count);
-              const tip = `${r.count} монстров — ${r.tip}`;
+              const tip = `${r.count} монстров — ${r.tip}${got ? ', получено' : ''}`;
               return (
                 <button
                   key={r.count}
                   type="button"
-                  className={`album-mark${got ? ' got' : ''}`}
+                  className={`album-mark${got ? ' got' : r === next?.reward ? ' next' : ''}`}
                   style={{ left: `${(r.count / total) * 100}%` }}
-                  aria-label={got ? `${tip}, получено` : tip}
+                  aria-label={tip}
                   data-testid={`album-reward-${r.count}`}
                 >
                   <img src={r.icon} alt="" draggable={false} />
@@ -109,29 +116,54 @@ export function AlbumModal() {
           </div>
         </div>
 
+        <p className="album-next" data-testid="album-next">
+          {next ? (
+            <>
+              До награды {next.left}: <b>{next.reward.tip}</b>
+            </>
+          ) : (
+            <b>Все награды альбома получены</b>
+          )}
+        </p>
+
         <ul className="album-grid">
-          {ALBUM.map((m) => {
-            const has = owned.includes(m.no);
-            const secret = !has && !m.how;
-            return (
-              <li key={m.no} className={`album-card${has ? '' : ' locked'}`} data-testid={`album-${m.no}`}>
-                <span className="album-pic">
-                  <img src={cardImage(m, has)} alt={has ? '' : 'Ещё не найден'} draggable={false} />
-                  {!has && <em>#{String(m.no).padStart(2, '0')}</em>}
-                </span>
-                {secret ? <b aria-label="Секретный монстр">???</b> : <b>{m.name}</b>}
-                <span className="album-stars" role="img" aria-label={`Редкость: ${m.stars} из 3`}>
-                  {'★'.repeat(m.stars)}
-                </span>
-                {!has && m.how && <span className="album-how">{m.how}</span>}
-              </li>
-            );
-          })}
+          {ALBUM.map((m) => (
+            <Card key={m.no} monster={m} has={owned.includes(m.no)} worn={m.no === avatar} />
+          ))}
         </ul>
-        <p className="album-hint">Секретные монстры прячутся в ежедневном бонусе, сложных задачах и магазине мозгов</p>
+        {hasSecretMonster(owned) && (
+          <p className="album-hint">Секретные монстры прячутся в ежедневном бонусе, сложных задачах и магазине мозгов</p>
+        )}
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** Карточка: рисунок, имя и одна строка состояния. У секретного ни имя, ни редкость не попадают в разметку. */
+function Card({ monster: m, has, worn }: { monster: AlbumMonster; has: boolean; worn: boolean }) {
+  return (
+    <li className={`album-card${has ? '' : ' locked'}${has && worn ? ' worn' : ''}`} data-testid={`album-${m.no}`}>
+      <span className="album-pic">
+        <img src={cardImage(m, has)} alt={has ? '' : 'Ещё не найден'} draggable={false} />
+        {!has && (
+          <em>
+            <LockIcon />#{String(m.no).padStart(2, '0')}
+          </em>
+        )}
+      </span>
+      <b>{has || m.how ? m.name : '???'}</b>
+      {has ? (
+        <>
+          <span className="album-stars" role="img" aria-label={`Редкость: ${m.stars} из 3`}>
+            {'★'.repeat(m.stars)}
+          </span>
+          <span className="album-state">{worn ? 'Ваш аватар' : '✓ Открыт'}</span>
+        </>
+      ) : (
+        <span className="album-how">{m.how ?? 'Секретный'}</span>
+      )}
+    </li>
   );
 }
 

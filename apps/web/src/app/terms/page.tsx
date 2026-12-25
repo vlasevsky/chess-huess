@@ -4,8 +4,8 @@ import { ContactLink, LegalPage } from '@/features/about/LegalPage';
 import { RatedOnly } from '@/features/rated/RatedOnly';
 
 export const metadata: Metadata = {
-  title: 'Terms of Service',
-  description: 'Rules for playing on and using ChessBerry.',
+  title: 'Условия использования',
+  description: 'Правила игры на ChessBerry и пользования сайтом.',
 };
 
 export default function TermsPage() {

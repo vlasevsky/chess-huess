@@ -1,4 +1,4 @@
-import type { Color, EndReason, GameResult } from '@chess/contract';
+import type { AiLevel, Color, EndReason, GameResult } from '@chess/contract';
 
 const REASON: Partial<Record<EndReason, string>> = {
   checkmate: 'Мат',
@@ -27,4 +27,13 @@ export const AI_LEVEL_NOTES: Readonly<Record<1 | 2 | 3 | 4 | 5, string>> = {
   3: 'Играет крепко, ловит грубые ошибки.',
   4: 'Редко ошибается. Нужен план.',
   5: 'Самый сильный. Удачи.',
+};
+
+/** Имена уровней ИИ в родительном («против Пупсика») и творительном («победа над Пупсиком») падеже (CHE-241). */
+export const AI_LEVEL_CASES: Readonly<Record<AiLevel, { against: string; over: string }>> = {
+  1: { against: 'Пупсика', over: 'Пупсиком' },
+  2: { against: 'Знайки', over: 'Знайкой' },
+  3: { against: 'Хитреца', over: 'Хитрецом' },
+  4: { against: 'Профессора', over: 'Профессором' },
+  5: { against: 'Мегамозга', over: 'Мегамозгом' },
 };
