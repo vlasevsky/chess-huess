@@ -1,40 +1,13 @@
 'use client';
 
 import type { Color } from '@chess/contract';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FlagIcon } from '@/components/ui/icons';
 import { trapFocus } from '@/components/ui/focusTrap';
 
-/**
- * Общая модалка «Вопрос» (CHE-72, CHE-122): используется для сдачи, ничьей в Pass & Play,
- * отмены хода (CHE-106) и др. Фокус сразу на «Нет»; Esc и клик мимо — тоже «Нет», без автосброса.
- */
-export function ConfirmDialog({
-  title,
-  detail,
-  icon,
-  ribbon,
-  art,
-  fullArt,
-  yesLabel = 'Да',
-  noLabel = 'Нет',
-  danger = false,
-  onYes,
-  onNo,
-}: {
-  title: string;
-  detail?: string;
-  icon?: ReactNode;
-  ribbon?: string;
-  art?: string;
-  fullArt?: string;
-  yesLabel?: string;
-  noLabel?: string;
-  danger?: boolean;
-  onYes: () => void;
-  onNo: () => void;
-}) {
+/** Поведение окна-вопроса: фокус сразу на безопасной кнопке, Esc и клик мимо — «Нет», Tab не выходит из окна. */
+function useQuestion(onNo: () => void) {
   const titleId = useId();
   const detailId = useId();
   const noRef = useRef<HTMLButtonElement>(null);
@@ -46,81 +19,62 @@ export function ConfirmDialog({
     return () => back?.focus?.();
   }, []);
 
-  if (fullArt) {
-    return createPortal(
-      <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onNo()}>
-        <div
-          ref={dialogRef}
-          className="surrender-full-dialog"
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          aria-describedby={detail ? detailId : undefined}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              onNo();
-            }
-            if (e.key === 'Tab') trapFocus(e, dialogRef.current);
-          }}
-        >
-          <h2 className="visually-hidden" id={titleId}>
-            {title}
-          </h2>
-          {detail && (
-            <p className="visually-hidden" id={detailId}>
-              {detail}
-            </p>
-          )}
-          <img className="surrender-full-img" src={fullArt} alt="" draggable={false} />
-          <button type="button" className="surrender-hit surrender-hit-close" aria-label="Закрыть" onClick={onNo} />
-          <button type="button" className="surrender-hit surrender-hit-yes" aria-label={yesLabel} onClick={onYes}>
-            <span className="visually-hidden">{yesLabel}</span>
-          </button>
-          <button ref={noRef} type="button" className="surrender-hit surrender-hit-no" aria-label={noLabel} onClick={onNo}>
-            <span className="visually-hidden">{noLabel}</span>
-          </button>
-        </div>
-      </div>,
-      document.body,
-    );
-  }
+  return {
+    titleId,
+    detailId,
+    noRef,
+    scrim: {
+      className: 'scrim modal-backdrop',
+      onPointerDown: (e: PointerEvent) => e.target === e.currentTarget && onNo(),
+    },
+    dialog: {
+      ref: dialogRef,
+      role: 'alertdialog',
+      'aria-modal': true,
+      'aria-labelledby': titleId,
+      tabIndex: -1, // после клика по тексту окна фокус остаётся в нём, и Esc работает
+      onKeyDown: (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          onNo();
+        }
+        if (e.key === 'Tab') trapFocus(e, dialogRef.current);
+      },
+    },
+  };
+}
 
+/**
+ * Общая модалка «Вопрос» (CHE-72, CHE-122): ничья в Pass & Play, отмена хода (CHE-106) и др.
+ * У сдачи своё окно с иллюстрацией — `ResignDialog`.
+ */
+export function ConfirmDialog({
+  title,
+  detail,
+  icon,
+  yesLabel = 'Да',
+  noLabel = 'Нет',
+  danger = false,
+  onYes,
+  onNo,
+}: {
+  title: string;
+  detail?: string;
+  icon?: ReactNode;
+  yesLabel?: string;
+  noLabel?: string;
+  danger?: boolean;
+  onYes: () => void;
+  onNo: () => void;
+}) {
+  const { titleId, detailId, noRef, scrim, dialog } = useQuestion(onNo);
   return createPortal(
-    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onNo()}>
-      <div
-        ref={dialogRef}
-        className={`modal confirm-modal${ribbon ? ' meta-modal surrender-modal' : ''}`}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={detail ? detailId : undefined}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            onNo();
-          }
-          if (e.key === 'Tab') trapFocus(e, dialogRef.current);
-        }}
-      >
-        {ribbon && (
-          <>
-            <div className="meta-ribbon" aria-hidden>
-              <span>{ribbon}</span>
-            </div>
-            <button type="button" className="meta-close" aria-label="Закрыть" onClick={onNo}>
-              ✕
-            </button>
-          </>
-        )}
-        {art ? (
-          <img className="confirm-art" src={art} alt="" width={210} height={160} draggable={false} />
-        ) : (
-          icon && (
-            <span className="confirm-icon" aria-hidden>
-              {icon}
-            </span>
-          )
+    <div {...scrim}>
+      <div {...dialog} className="modal confirm-modal" aria-describedby={detail ? detailId : undefined}>
+        {icon && (
+          <span className="confirm-icon" aria-hidden>
+            {icon}
+          </span>
         )}
         <h2 className="h2" id={titleId}>
           {title}
@@ -131,10 +85,10 @@ export function ConfirmDialog({
           </p>
         )}
         <div className="confirm-acts">
-          <button type="button" className={danger ? 'btn danger armed confirm-yes-danger' : 'btn primary'} onClick={onYes}>
+          <button type="button" className={danger ? 'btn danger armed' : 'btn primary'} onClick={onYes}>
             {yesLabel}
           </button>
-          <button ref={noRef} type="button" className={ribbon ? 'btn confirm-no-safe' : 'btn'} onClick={onNo}>
+          <button ref={noRef} type="button" className="btn" onClick={onNo}>
             {noLabel}
           </button>
         </div>
@@ -144,22 +98,47 @@ export function ConfirmDialog({
   );
 }
 
-/** Вопрос о сдаче, один на все режимы и размеры экрана. */
+const ART = '/assets/theme/monsters';
+
+/**
+ * Вопрос о сдаче, один на все режимы и размеры экрана (CHE-267). Текст и кнопки — настоящие, картинки только украшают:
+ * на невысоком экране сначала уходят монстры на ленте, потом уменьшается пешка.
+ */
 export function ResignDialog({ detail = 'Партия будет засчитана как поражение.', onYes, onNo }: { detail?: string; onYes: () => void; onNo: () => void }) {
-  return (
-    <ConfirmDialog
-      title="Вы уверены, что хотите сдаться?"
-      detail={detail}
-      fullArt="/assets/theme/monsters/surrender-full.png"
-      danger
-      onYes={onYes}
-      onNo={onNo}
-    />
+  const { titleId, detailId, noRef, scrim, dialog } = useQuestion(onNo);
+  return createPortal(
+    <div {...scrim}>
+      <div {...dialog} className="modal confirm-modal meta-modal resign-modal" aria-describedby={detailId}>
+        <div className="meta-ribbon">
+          <h2 id={titleId}>
+            <span>Сдаться?</span>
+          </h2>
+          <img className="resign-mon" src={`${ART}/surrender-green.webp`} alt="" width={268} height={216} draggable={false} />
+          <img className="resign-mon blue" src={`${ART}/surrender-blue.webp`} alt="" width={420} height={236} draggable={false} />
+        </div>
+        <button type="button" className="meta-close" aria-label="Закрыть" onClick={onNo}>
+          ✕
+        </button>
+        <img className="resign-art" src={`${ART}/surrender-pawn.webp`} alt="" width={480} height={460} draggable={false} />
+        <p className="confirm-detail" id={detailId}>
+          {detail}
+        </p>
+        <div className="confirm-acts">
+          <button ref={noRef} type="button" className="btn primary" onClick={onNo}>
+            Продолжить игру
+          </button>
+          <button type="button" className="btn danger armed" onClick={onYes}>
+            Сдаться
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
 /**
- * «Сдаться» (CHE-72): клик открывает вопрос «Вы уверены, что хотите сдаться?» с «Да» / «Нет».
+ * «Сдаться» (CHE-72): клик открывает вопрос «Сдаться?» — `ResignDialog`.
  * Общая для всех режимов.
  */
 export function ResignButton({

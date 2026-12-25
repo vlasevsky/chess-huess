@@ -64,14 +64,13 @@ describe('LocalGame', () => {
     expect(screen.getByRole('timer', { name: 'Часы: чёрные' })).toHaveTextContent('5:00');
   });
 
-  it('сдача через вопрос «да/нет» → итог поверх доски → «Новая партия» — к выбору таймера', () => {
+  it('сдача через вопрос «Сдаться?» → итог поверх доски → «Новая партия» — к выбору таймера', () => {
     render(<LocalGame />);
     click('Начать партию');
     click('Сдаться');
-    expect(screen.getByRole('alertdialog', { name: 'Вы уверены, что хотите сдаться?' })).toHaveTextContent(
-      'Сдаются белые, побеждают чёрные.',
-    );
-    click('Да');
+    const question = screen.getByRole('alertdialog', { name: 'Сдаться?' });
+    expect(question).toHaveTextContent('Сдаются белые, побеждают чёрные.');
+    fireEvent.click(within(question).getByRole('button', { name: 'Сдаться' }));
     expect(screen.getByRole('dialog', { name: 'Итог партии' })).toHaveTextContent('Белые сдались');
     expect(screen.queryByRole('button', { name: 'Сдаться' })).toBeNull();
     click('Изменить');
@@ -82,7 +81,7 @@ describe('LocalGame', () => {
     const { container } = render(<LocalGame />);
     click('Начать партию');
     click('Сдаться');
-    click('Да');
+    fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Сдаться?' })).getByRole('button', { name: 'Сдаться' }));
     expect(container.querySelector('.panel-over-layer')).not.toBeNull();
     expect(container.querySelector('.board-dim')).toBeNull();
     click('Закрыть итог');

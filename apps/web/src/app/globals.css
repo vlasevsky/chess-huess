@@ -890,7 +890,6 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 }
 .btn.gold.done { color: #e9f8df; border-color: rgba(143, 207, 122, 0.7); background: linear-gradient(180deg, #3c5a2c, #2a4020); }
 .btn.danger { color: #ffd9cf; border-color: rgba(229, 96, 74, 0.55); background: linear-gradient(180deg, #4a2a20, #331a14); }
-.btn.danger.armed { color: #fff; background: linear-gradient(180deg, #b23c28, #8a2a1a); border-color: #ff9a80; }
 .btn.confirming:not(.danger) { border-color: var(--gold); background: linear-gradient(180deg, #6a4f2a, #4a3620); }
 .btn.ghost { background: transparent; box-shadow: none; border-color: rgba(226, 191, 106, 0.22); color: var(--fg-muted); }
 @media (hover: hover) { .btn.ghost:hover:not(:disabled) { color: var(--fg); } }
@@ -2181,6 +2180,11 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   border: 1.5px solid #e89696;
 }
 @media (hover: hover) { .btn.danger:hover:not(:disabled) { background: #ffe2e2; border-color: #e24c4b; } }
+/* Подтверждение необратимого действия (CHE-267): та же форма, что у главной кнопки, но красная. */
+.btn.danger.armed { font-family: var(--font-display); font-weight: 700; color: var(--btn-danger-fg); background: linear-gradient(180deg, var(--btn-danger-hi) 0%, var(--btn-danger-lo) 100%); border: 0; box-shadow: 0 4px 0 var(--btn-danger-edge); }
+@media (hover: hover) { .btn.danger.armed:hover:not(:disabled) { filter: none; background: linear-gradient(180deg, var(--btn-danger-hover-hi) 0%, var(--btn-danger-hover-lo) 100%); } }
+.btn.danger.armed:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--btn-danger-edge); }
+.btn.danger.armed:focus-visible { outline: 3px solid var(--btn-primary-focus); outline-offset: 2px; }
 
 .mode {
   background: #ffffff;
@@ -3598,32 +3602,6 @@ button.back { border: 0; background: none; cursor: pointer; }
 .reward-acts .btn { flex: 1 1 100px; min-height: 48px; padding-inline: 10px; font-size: 16px; white-space: nowrap; }
 .reward-acts .btn.primary { flex: 1.6 1 auto; padding-inline: 16px; }
 
-/* ════════ Цельный арт модалки «СДАТЬСЯ?» с кликабельными зонами ════════ */
-.surrender-full-dialog {
-  position: relative;
-  width: min(560px, calc(100vw - 24px));
-  user-select: none;
-}
-.surrender-full-img {
-  display: block;
-  width: 100%;
-  height: auto;
-  pointer-events: none;
-  filter: drop-shadow(0 18px 40px rgba(15, 23, 42, 0.35));
-}
-.surrender-hit {
-  position: absolute;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  border-radius: 14px;
-  transition: background-color var(--t-fast), transform var(--t-fast);
-}
-@media (hover: hover) { .surrender-hit:hover { background: rgba(255, 255, 255, 0.16); } }
-.surrender-hit:active { background: rgba(0, 0, 0, 0.12); transform: translateY(1px); }
-.surrender-hit-close { top: 24%; right: 0%; width: 10.5%; height: 12.5%; border-radius: 50%; }
-.surrender-hit-yes { left: 17%; top: 80%; width: 31%; height: 13.5%; }
-.surrender-hit-no { left: 50.5%; top: 80%; width: 31%; height: 13.5%; }
 .inv-name { font: 800 15px/1.15 var(--font-ui); color: #1E293B; }
 .inv-btn {
   display: inline-flex;
@@ -3667,40 +3645,39 @@ button.back { border: 0; background: none; cursor: pointer; }
 /* Мат: высокая фигура купленного набора ложится внутри своей клетки, а не на соседнюю. */
 .mp-art.mp-state-mate .mp-body { transform-origin: 50px 50px; transform: translateY(16px) rotate(78deg) scale(0.94); }
 
-/* ════════ Мультяшная модалка «Сдаться?» ════════ */
-.surrender-modal {
+/* ════════ Окно «Сдаться?» (CHE-267) ════════
+   Лента и кнопки — разметка, пешка и монстры — отдельные картинки. Мало высоты: сначала уходят монстры, потом уменьшается пешка. */
+.modal.resign-modal {
+  /* --over — насколько лента с монстрами выступает над окном, --rest — высота всего, кроме пешки. */
+  --over: 24px;
+  --rest: 224px;
+  --pawn: 190px;
+  --btn-primary-h: 48px; /* боком главная кнопка 42px, а здесь обе — не мельче пальца */
   width: min(460px, calc(100vw - 32px));
-  padding-top: 44px;
+  margin-top: var(--over);
+  padding: 38px 20px 22px;
+  gap: 8px;
 }
-.confirm-art {
-  width: 210px;
-  height: auto;
-  max-height: 165px;
-  object-fit: contain;
-  margin: 0 auto 8px;
-  display: block;
+.resign-modal .meta-ribbon { width: 78%; }
+.resign-modal .meta-ribbon h2 { margin: 0; line-height: 1; }
+.resign-modal .meta-close { width: 44px; height: 44px; }
+/* Лапы лежат на кромке ленты: ниже неё 14% высоты картинки. */
+.resign-mon { display: none; position: absolute; left: 3%; bottom: 100%; width: 28%; height: auto; transform: translateY(13.9%); pointer-events: none; }
+.resign-mon.blue { left: auto; right: 2%; width: 44%; }
+.resign-art { width: auto; height: clamp(0px, 100dvh - var(--safe-t) - var(--safe-b) - var(--rest), var(--pawn)); pointer-events: none; }
+.resign-modal .confirm-detail { font-size: 16px; line-height: 1.35; text-wrap: balance; }
+.resign-modal .confirm-acts { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 4px; }
+.resign-modal .confirm-acts .btn { flex: 1 1 180px; }
+@media (min-height: 540px) {
+  .modal.resign-modal { --over: 98px; --rest: 298px; }
+  .resign-mon { display: block; }
 }
-.surrender-modal .confirm-acts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-top: 16px;
+/* Узкое окно: кнопки одна под другой, лента и монстры меньше, текст в две строки. */
+@media (max-width: 480px) {
+  .modal.resign-modal { --rest: 306px; --pawn: 170px; }
 }
-.surrender-modal .btn.confirm-yes-danger {
-  border: 2.5px solid #232B3D !important;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #F87171 0%, #DC2626 100%) !important;
-  color: #ffffff !important;
-  font: 900 17px/1 var(--font-display);
-  box-shadow: 0 4px 0 rgba(153, 27, 27, 0.45);
-}
-.surrender-modal .btn.confirm-no-safe {
-  border: 2.5px solid #232B3D !important;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #86EFAC 0%, #22C55E 100%) !important;
-  color: #ffffff !important;
-  font: 900 17px/1 var(--font-display);
-  box-shadow: 0 4px 0 rgba(21, 128, 61, 0.45);
+@media (max-width: 480px) and (min-height: 540px) {
+  .modal.resign-modal { --over: 80px; --rest: 362px; }
 }
 
 @media (max-width: 640px) {

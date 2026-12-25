@@ -39,6 +39,11 @@ describe('главная кнопка', () => {
     expect(contrast(token(text), token(bg))).toBeGreaterThanOrEqual(4.5);
   });
 
+  it.each(['hi', 'lo', 'hover-hi', 'hover-lo'])('красная кнопка (CHE-267): белый текст на %s не ниже 4,5:1', (bg) => {
+    const danger = (name: string) => new RegExp(`--btn-danger-${name}:\\s*(#[0-9a-f]{6});`).exec(tokens)![1]!;
+    expect(contrast(danger('fg'), danger(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('на наведении фон светлее', () => {
     expect(luminance(token('hover-hi'))).toBeGreaterThan(luminance(token('hi')));
     expect(luminance(token('hover-lo'))).toBeGreaterThan(luminance(token('lo')));
