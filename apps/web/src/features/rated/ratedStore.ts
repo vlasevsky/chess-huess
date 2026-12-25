@@ -41,6 +41,8 @@ export interface RatedStore {
   /** Личный канал оборвался: сообщение о сопернике придёт после переподключения. */
   offline: boolean;
   busy: boolean;
+  /** Отмена поиска ушла на сервер и ещё не подтверждена. */
+  cancelling: boolean;
   error: string | null;
   /** `false` — сервер не ответил, стоит спросить ещё раз (`useRatedEnabled`). */
   loadConfig: () => Promise<boolean>;
@@ -63,15 +65,19 @@ const blank = {
   interrupted: false,
   offline: false,
   busy: false,
+  cancelling: false,
   error: null as string | null,
 };
 
 /** Растёт с каждым ответом на действие и событием: `GET`, начатый раньше, уже устарел. */
 let version = 0;
 
+/** Поиск идёт, пока сервер не подтвердил отмену. */
+const CANCEL_ERROR = 'Сервер не подтвердил отмену, поиск ещё идёт. Нажмите «Отменить поиск» ещё раз.';
+
 const START_ERRORS: Record<string, string> = {
   rated_disabled: 'Рейтинговая игра сейчас выключена.',
-  network: 'Сервер недоступен. Проверьте интернет и попробуйте ещё раз.',
+  network: 'Сервер недоступен. Проверьте интернет и нажмите «Повторить».',
 };
 
 export const useRated = create<RatedStore>((set, get) => {
@@ -83,13 +89,17 @@ export const useRated = create<RatedStore>((set, get) => {
       return;
     }
     const lost = before.search !== null && s.search === null && !cancelledByPlayer() && !inOnlineGame();
-    set({ search: s.search, gameId: null, interrupted: s.search ? false : before.interrupted || lost });
+    // Поиск появился или исчез — прошлая ошибка «не начался» или «не отменился» уже неправда.
+    const changed = (before.search === null) !== (s.search === null);
+    set({ search: s.search, gameId: null, interrupted: s.search ? false : before.interrupted || lost, ...(changed ? { error: null } : {}) });
   };
 
   /** Ждали соперника в этой вкладке — открываем партию сразу; иначе предлагаем кнопку. */
   const found = (gameId: UUID) => {
     version++;
-    const waited = get().search !== null;
+    // Быстрый соперник: событие обгоняет ответ на начатый поиск.
+    const { search, busy, cancelling } = get();
+    const waited = search !== null || (busy && !cancelling);
     const open = waited && document.visibilityState === 'visible' && !inOnlineGame();
     set({ search: null, interrupted: false, error: null, gameId, openGame: open ? gameId : get().openGame });
   };
@@ -132,11 +142,17 @@ export const useRated = create<RatedStore>((set, get) => {
     start: async (timeControl) => {
       if (get().busy) return;
       const { playerId } = get();
+      const seen = version;
       set({ busy: true, error: null, interrupted: false });
       try {
         localStorage.removeItem(CANCELLED_KEY);
         const s = await api.startSearch(timeControl);
         if (get().playerId !== playerId) return;
+        // Пока летел ответ, поиск уже нашёл соперника или его сняли в другой вкладке: ответ устарел.
+        if (seen !== version) {
+          await get().refresh();
+          return;
+        }
         // Партия уже идёт (начал в другой вкладке): игрок просил играть — открываем её.
         if (s.gameId && !inOnlineGame()) set({ openGame: s.gameId });
         apply(s);
@@ -145,23 +161,25 @@ export const useRated = create<RatedStore>((set, get) => {
         const code = errorCode(e);
         if (code === 'rated_disabled') set({ enabled: false });
         set({ error: START_ERRORS[code] ?? (e as Error).message });
+        // Потерялся только ответ — поиск на сервере уже идёт, показываем его.
+        if (code === 'network') void get().refresh();
       } finally {
-        set({ busy: false });
+        if (get().playerId === playerId) set({ busy: false });
       }
     },
 
     cancel: async () => {
       if (get().busy) return;
       const { playerId } = get();
-      set({ busy: true, error: null });
+      set({ busy: true, cancelling: true, error: null });
       localStorage.setItem(CANCELLED_KEY, String(Date.now()));
       try {
         const s = await api.cancelSearch();
         if (get().playerId === playerId) apply(s);
       } catch {
-        if (get().playerId === playerId) set({ error: 'Не удалось отменить поиск. Попробуйте ещё раз.' });
+        if (get().playerId === playerId) set({ error: CANCEL_ERROR });
       } finally {
-        set({ busy: false });
+        if (get().playerId === playerId) set({ busy: false, cancelling: false });
       }
     },
 

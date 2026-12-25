@@ -48,7 +48,7 @@ import { useAccountDialog } from '@/features/account/accountDialog';
 import { myColor, rulesFor, useOnlineStore } from './onlineStore';
 import { OnlineRematchRow, useRematchBanner, useRematchRedirect } from './Rematch';
 import { subscribeGame, trackActivity } from './socket';
-import { colorName, ERRORS, resultText, START_NOTE } from './texts';
+import { colorName, ERRORS, FINAL_ERRORS, resultText, START_NOTE } from './texts';
 import { INVITE_SHARE_TEXT, telegramShareUrl, whatsappShareUrl } from './inviteShare';
 import { MoveCheckSlot, useMoveCheckAction, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
 import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
@@ -218,7 +218,7 @@ function LoadingPanel() {
         <img src={BRAND_LOGO} alt="" width={200} height={200} />
         <span>
           <span className="spin" aria-hidden />
-          Расставляем фигуры…
+          Загружаем партию…
         </span>
       </div>
     </PanelBody>
@@ -228,6 +228,8 @@ function LoadingPanel() {
 function ErrorPanel() {
   const error = useOnlineStore((s) => s.error) ?? 'network';
   const expired = error === 'session_expired';
+  const retry = !FINAL_ERRORS.includes(error);
+  const { gameId, code, open } = useOnlineStore.getState();
   return (
     <>
       <PanelBody>
@@ -235,13 +237,17 @@ function ErrorPanel() {
         <div className="notice" role="alert">
           <AlertIcon />
           <div>
-            <b>{expired ? 'Нужно войти' : error === 'aborted' ? 'Приглашение устарело' : 'Приглашение не сработало'}</b>
+            <b>{retry ? 'Партия не загрузилась' : expired ? 'Нужно войти' : error === 'aborted' ? 'Приглашение устарело' : 'Приглашение не сработало'}</b>
             <p>{ERRORS[error] ?? ERRORS.network}</p>
           </div>
         </div>
       </PanelBody>
       <PanelFoot>
-        {expired ? (
+        {retry && gameId ? (
+          <button type="button" className="btn primary block" onClick={() => void open(gameId, code)}>
+            Повторить
+          </button>
+        ) : expired ? (
           <button type="button" className="btn primary block" onClick={() => useAccountDialog.getState().openAuth('login')}>
             Войти снова
           </button>

@@ -146,11 +146,25 @@ export function AnalysisBlock() {
   const curve = useReviewStore((s) => s.curve);
   const ply = useReviewStore((s) => s.cursor.ply);
   const dots = useGraphDots();
+  // Пока движок не ответил ни разу, считать нечего: он ещё скачивается.
+  const phase = done === 0 ? 'Загружаем движок…' : 'Разбираем партию…';
+  const spoken = (
+    <span key="spoken" className="visually-hidden" role="status">
+      {status === 'loading' ? phase : status === 'done' ? 'Разбор готов' : ''}
+    </span>
+  );
   if (status === 'done') {
-    return <EvalGraph curve={curve} dots={dots} cur={ply} onPick={(p) => useReviewStore.getState().setPly(p)} />;
+    return (
+      <>
+        {spoken}
+        <EvalGraph curve={curve} dots={dots} cur={ply} onPick={(p) => useReviewStore.getState().setPly(p)} />
+      </>
+    );
   }
   if (status === 'error') {
     return (
+      <>
+      {spoken}
       <div className="notice" role="alert">
         <AlertIcon />
         <div>
@@ -166,21 +180,36 @@ export function AnalysisBlock() {
           </div>
         </div>
       </div>
+      </>
     );
   }
-  const pct = total ? Math.round((done / total) * 100) : 0;
   return (
-    <div className="rv-progress" role="status">
-      <div className="t">
-        <span>Разбираем партию…</span>
-        <b>
-          {done} из {total}
-        </b>
+    <>
+      {spoken}
+      <div className="rv-progress" data-testid="review-progress">
+        <div className="t" aria-hidden>
+          <span>{phase}</span>
+          {done > 0 ? (
+            <b>
+              {done} из {total}
+            </b>
+          ) : (
+            <span className="spin" />
+          )}
+        </div>
+        {/* До первого ответа движка доля неизвестна: без `aria-valuenow`. */}
+        <div
+          className="bar"
+          role="progressbar"
+          aria-label="Разобрано ходов"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          {...(done > 0 ? { 'aria-valuenow': done, 'aria-valuetext': `${done} из ${total}` } : {})}
+        >
+          <i style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+        </div>
       </div>
-      <div className="bar" aria-hidden>
-        <i style={{ width: `${pct}%` }} />
-      </div>
-    </div>
+    </>
   );
 }
 

@@ -7,6 +7,7 @@ import { GameBoard } from '@/components/board/GameBoard';
 import { ConfirmDialog } from '@/components/game/GameActions';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AlertIcon, CloseIcon, LinkIcon, OrbIcon, TrophyIcon } from '@/components/ui/icons';
+import { useAlive } from '@/components/ui/useAlive';
 import { useTabTitle } from '@/features/about/useTabTitle';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
@@ -37,6 +38,7 @@ export function HomeScreen() {
   const session = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const alive = useAlive();
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
   const saved = useSyncExternalStore(subscribeSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot);
 
@@ -105,7 +107,8 @@ export function HomeScreen() {
     } else {
       setBusy(true);
       setError(null);
-      const r = await createOnlineGame(home.friendColor, presetById(home.friendPreset)?.timeControl ?? null);
+      const r = await createOnlineGame(home.friendColor, presetById(home.friendPreset)?.timeControl ?? null, alive);
+      if (!alive()) return;
       if (r.ok) router.push(`/play/${r.id}`);
       else {
         setError(r.error);
@@ -221,7 +224,7 @@ export function HomeScreen() {
                     <AlertIcon />
                     <div>
                       <b>{searchError ? 'Не удалось начать поиск' : 'Поиск прервался'}</b>
-                      <p>{searchError ?? 'Попробуйте ещё раз.'}</p>
+                      <p>{searchError ?? 'Время на партию сохранено, начните поиск снова.'}</p>
                     </div>
                   </div>
                 )}
@@ -257,20 +260,20 @@ export function HomeScreen() {
               </>
             )}
           </PanelBody>
-          <PanelFoot>
+          <PanelFoot status={busy ? 'Создаём ссылку…' : searchBusy ? 'Начинаем поиск…' : null}>
             <button type="button" className="btn primary block" disabled={busy || searchBusy} aria-busy={busy || searchBusy} onClick={() => void start(mode)}>
               {mode === 'rated'
                 ? !account
                   ? session.status === 'expired'
                     ? 'Войти снова'
                     : 'Создать аккаунт'
-                  : searchError
-                    ? 'Попробовать ещё раз'
+                  : searchError || interrupted
+                    ? 'Повторить'
                     : 'Найти соперника'
                 : mode !== 'friend'
                   ? 'Начать партию'
                   : error
-                    ? 'Попробовать ещё раз'
+                    ? 'Повторить'
                     : 'Создать ссылку'}
             </button>
           </PanelFoot>

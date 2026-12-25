@@ -7,6 +7,7 @@ import { GameBoard } from '@/components/board/GameBoard';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AlertIcon, BackIcon } from '@/components/ui/icons';
+import { useAlive } from '@/components/ui/useAlive';
 import { useHome } from '@/features/home/homeStore';
 import { ColorPicker, TimePicker } from '@/features/home/pickers';
 import { presetById } from '@/features/local/clock';
@@ -21,6 +22,7 @@ export function CreateGame() {
   const set = useHome((s) => s.set);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const alive = useAlive();
 
   useEffect(() => {
     rehydrate(useHome);
@@ -32,7 +34,8 @@ export function CreateGame() {
   const submit = async () => {
     setBusy(true);
     setError(null);
-    const r = await createOnlineGame(color, presetById(preset)?.timeControl ?? null);
+    const r = await createOnlineGame(color, presetById(preset)?.timeControl ?? null, alive);
+    if (!alive()) return;
     if (r.ok) router.push(`/play/${r.id}`);
     else {
       setError(r.error);
@@ -68,9 +71,9 @@ export function CreateGame() {
               </div>
             )}
           </PanelBody>
-          <PanelFoot>
+          <PanelFoot status={busy ? 'Создаём ссылку…' : null}>
             <button type="button" className="btn primary block" disabled={busy} aria-busy={busy} onClick={() => void submit()}>
-              {error ? 'Попробовать ещё раз' : 'Создать ссылку'}
+              {error ? 'Повторить' : 'Создать ссылку'}
             </button>
           </PanelFoot>
         </div>

@@ -2,7 +2,7 @@
 
 import type { PublicProfile, UUID } from '@chess/contract';
 import Link from 'next/link';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { RelationActions } from '@/components/friends/RelationActions';
@@ -35,18 +35,30 @@ export function PlayerScreen({ playerId }: { playerId: UUID }) {
   const [filter, setFilter] = useState<HistoryFilter>(NO_FILTER);
   const me = session.profile?.id;
 
-  const load = useCallback(() => {
+  const [attempt, setAttempt] = useState(0);
+  /** Попытка, на которую ответ уже пришёл: пока она не последняя, идёт загрузка. */
+  const [answered, setAnswered] = useState(-1);
+  // Стали друзьями или перестали, вошли в аккаунт — игрок мог открыть или закрыть историю.
+  useEffect(() => {
     let stale = false;
     api.player(playerId).then(
-      (profile) => !stale && setLoaded({ id: playerId, profile, error: null }),
-      (e: unknown) => !stale && setLoaded({ id: playerId, profile: null, error: errorCode(e) }),
+      (profile) => {
+        if (stale) return;
+        setLoaded({ id: playerId, profile, error: null });
+        setAnswered(attempt);
+      },
+      (e: unknown) => {
+        if (stale) return;
+        const error = errorCode(e);
+        // Обрыв связи не стирает уже открытую страницу.
+        setLoaded((was) => (error === 'network' && was?.id === playerId && was.profile ? was : { id: playerId, profile: null, error }));
+        setAnswered(attempt);
+      },
     );
     return () => {
       stale = true;
     };
-  }, [playerId]);
-  // Стали друзьями или перестали, вошли в аккаунт — игрок мог открыть или закрыть историю.
-  useEffect(load, [load, relation, me]);
+  }, [playerId, relation, me, attempt]);
 
   useEffect(() => {
     if (selected) return;
@@ -60,7 +72,7 @@ export function PlayerScreen({ playerId }: { playerId: UUID }) {
   const current = loaded?.id === playerId ? loaded : null;
   let panel: ReactNode;
   if (!current) panel = <Loading />;
-  else if (!current.profile) panel = <Missing error={current.error ?? 'network'} onRetry={load} />;
+  else if (!current.profile) panel = <Missing error={current.error ?? 'network'} loading={answered !== attempt} onRetry={() => setAttempt((n) => n + 1)} />;
   else if (view === 'challenge' && relation === 'friend') {
     panel = <ChallengeSetup player={current.profile.player} onBack={() => setView('profile')} />;
   } else {
@@ -182,7 +194,7 @@ function Loading() {
     <PanelBody>
       <div className="loading" role="status">
         <span className="spin" aria-hidden />
-        Ищем игрока…
+        Загружаем профиль игрока…
       </div>
     </PanelBody>
   );
@@ -204,7 +216,7 @@ function NeedLogin() {
   );
 }
 
-function Missing({ error, onRetry }: { error: string; onRetry: () => void }) {
+function Missing({ error, loading, onRetry }: { error: string; loading: boolean; onRetry: () => void }) {
   if (error === 'session_expired') return <NeedLogin />;
   const gone = error === 'not_found' || error === 'invalid_params';
   return (
@@ -215,17 +227,17 @@ function Missing({ error, onRetry }: { error: string; onRetry: () => void }) {
           <AlertIcon />
           <div>
             <b>{gone ? 'Такой страницы нет' : 'Страница не загрузилась'}</b>
-            <p>{gone ? 'Ссылка неполная, или игрок удалил аккаунт.' : 'Проверьте интернет и попробуйте ещё раз.'}</p>
+            <p>{gone ? 'Ссылка неполная, или игрок удалил аккаунт.' : 'Проверьте интернет и нажмите «Повторить».'}</p>
           </div>
         </div>
       </PanelBody>
-      <PanelFoot>
+      <PanelFoot status={loading ? 'Загружаем профиль игрока…' : null}>
         {gone ? (
           <Link className="btn primary block" href="/friends">
             К друзьям
           </Link>
         ) : (
-          <button type="button" className="btn primary block" onClick={onRetry}>
+          <button type="button" className="btn primary block" disabled={loading} aria-busy={loading} onClick={onRetry}>
             Повторить
           </button>
         )}

@@ -395,9 +395,14 @@ export function ReviewNote() {
   const status = useReviewStore((s) => s.status);
   if (!can) return null;
   return (
-    <p className="rv-bg-note" aria-live="polite">
+    <p className={`rv-bg-note${status === 'error' ? ' failed' : ''}`} aria-live="polite">
       {status === 'loading' && <span className="spin" aria-hidden />}
-      {status === 'done' ? 'Разбор готов' : status === 'error' ? 'Разбор не удался, его можно повторить' : 'Разбор уже готовится'}
+      {status === 'done' ? 'Разбор готов' : status === 'error' ? 'Разбор не удался' : 'Разбор уже готовится'}
+      {status === 'error' && (
+        <button type="button" className="link-btn" onClick={() => useReviewStore.getState().retry()}>
+          Повторить разбор
+        </button>
+      )}
     </p>
   );
 }

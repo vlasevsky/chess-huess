@@ -252,7 +252,7 @@
   .ph-end-brains { display: flex; align-items: center; gap: 6px; font-size: 15px; color: var(--fg-muted); }
   .ph-end-brains b { font: 700 18px/1 var(--font-display); color: var(--fg); }
   .ph-end .acts { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
-  .ph-end .rv-bg-note { display: none; } /* точность над кнопками и так показывает, готов ли разбор */
+  .ph-end .rv-bg-note:not(.failed) { display: none; } /* точность над кнопками и так показывает, готов ли разбор */
 
   /* ── Разбор: сводка ── */
   .phone-summary .stage { display: none; }

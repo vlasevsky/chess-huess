@@ -124,6 +124,21 @@ export function PanelBody({ children }: { children: ReactNode }) {
   return <div className="panel-body">{children}</div>;
 }
 
-export function PanelFoot({ children }: { children: ReactNode }) {
-  return <footer className="panel-foot">{children}</footer>;
+export function PanelFoot({ status, children }: { status?: string | null; children: ReactNode }) {
+  return (
+    <footer className="panel-foot">
+      {/* Полоска висит над подвалом: место не занимает, поэтому кнопки не прыгают. */}
+      {status !== undefined && (
+        <p className="foot-status" role="status">
+          {status && (
+            <>
+              <span className="spin" aria-hidden />
+              {status}
+            </>
+          )}
+        </p>
+      )}
+      {children}
+    </footer>
+  );
 }

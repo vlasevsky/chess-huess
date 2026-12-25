@@ -97,6 +97,10 @@ export function GameList({
   const filtered = filter.mode !== 'all' || filter.result !== 'all';
   return (
     <>
+      {/* Стоит всегда: область, появившуюся вместе с текстом, скринридер часто пропускает. */}
+      <span className="visually-hidden" role="status">
+        {status === 'loading' ? 'Загружаем партии' : status === 'ready' && entries.length > 0 ? 'Партии загружены' : ''}
+      </span>
       {status === 'error' && (
         <div className="notice" role="alert">
           <AlertIcon />
@@ -204,9 +208,9 @@ function GameRow({ entry: e, onOpen }: { entry: HistoryEntry; onOpen: (e: Histor
 
 export function ListSkeleton() {
   return (
-    <div className="hist-list" role="status" aria-label="Загружаем партии">
+    <div className="hist-list" aria-hidden>
       {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="hist-item hist-skel" aria-hidden>
+        <div key={i} className="hist-item hist-skel">
           <span className="skel" />
           <span className="hist-main">
             <span className="skel" />

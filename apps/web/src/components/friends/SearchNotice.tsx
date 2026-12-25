@@ -22,6 +22,8 @@ export function SearchNotice() {
 function Searching({ search }: { search: MatchSearch }) {
   const elapsed = useSearchTime(search);
   const busy = useRated((s) => s.busy);
+  const cancelling = useRated((s) => s.cancelling);
+  const error = useRated((s) => s.error);
   if (usePathname() === '/') return null; // там поиск занимает всю панель
   return (
     <section className="fr-notice" aria-label="Поиск соперника" data-testid="search-notice">
@@ -29,11 +31,16 @@ function Searching({ search }: { search: MatchSearch }) {
         <b>
           Идёт поиск <Elapsed ms={elapsed} />
         </b>
-        <p>Рейтинговая игра</p>
+        <p role="status">{cancelling ? 'Отменяем поиск…' : 'Рейтинговая игра'}</p>
       </div>
-      <button type="button" className="btn fr-cancel" disabled={busy} onClick={() => void useRated.getState().cancel()}>
+      <button type="button" className="btn fr-cancel wait" aria-label="Отменить поиск" disabled={busy} aria-busy={cancelling} onClick={() => void useRated.getState().cancel()}>
         Отменить
       </button>
+      {error && (
+        <p className="err" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

@@ -17,6 +17,7 @@ export function SearchPanel({ search }: { search: MatchSearch }) {
   const rule = useRated((s) => s.searchWindow);
   const busy = useRated((s) => s.busy);
   const error = useRated((s) => s.error);
+  const cancelling = useRated((s) => s.cancelling);
   // Вкладка могла быть открыта давно, а обрыв связи бывает и от перезапуска сервера с новыми числами.
   useEffect(() => {
     if (!offline) void useRated.getState().loadConfig();
@@ -46,7 +47,9 @@ export function SearchPanel({ search }: { search: MatchSearch }) {
             </p>
           )}
           <p className="search-range">
-            {offline
+            {cancelling
+              ? 'Отменяем поиск…'
+              : offline
               ? 'Соединение потеряно, переподключаемся…'
               : profile && rule
                 ? <>Ищем соперника <b>{searchRange(profile.rating, elapsed, rule)}</b></>
@@ -55,7 +58,7 @@ export function SearchPanel({ search }: { search: MatchSearch }) {
           <p className="hint-text">Если никого нет, сыграете с ИИ-игроком клуба.</p>
         </div>
         <span className="visually-hidden" role="status">
-          {offline ? 'Соединение потеряно, переподключаемся' : 'Идёт поиск соперника'}
+          {cancelling ? 'Отменяем поиск' : offline ? 'Соединение потеряно, переподключаемся' : 'Идёт поиск соперника'}
         </span>
         {error && (
           <p className="err" role="alert">
@@ -67,7 +70,7 @@ export function SearchPanel({ search }: { search: MatchSearch }) {
         <p className="search-time" data-testid="search-time">
           <Elapsed ms={elapsed} />
         </p>
-        <button type="button" className="btn block" disabled={busy} onClick={() => void useRated.getState().cancel()}>
+        <button type="button" className="btn block wait" disabled={busy} aria-busy={cancelling} onClick={() => void useRated.getState().cancel()}>
           Отменить поиск
         </button>
       </PanelFoot>
