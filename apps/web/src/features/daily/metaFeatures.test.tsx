@@ -15,7 +15,7 @@ beforeEach(() => {
   localStorage.clear();
   useBrainStore.setState({ balance: 100, shopOpen: false });
   useDailyBonusStore.setState({ streakDay: 1, lastClaimDate: null, open: false, lastRewardText: null, lastMonster: null });
-  useAlbumStore.setState({ owned: [], unseen: false, open: false });
+  useAlbumStore.setState({ owned: [1], unseen: false, open: false });
   useDailyTasksStore.setState({ date: null, chosenDifficulty: null, solved: false, hintUsed: false, modalOpen: false });
   useInventoryStore.setState({
     board: 'cyan',
@@ -93,7 +93,7 @@ describe('Мета-фичи: Дейли-бонус, Задачи дня, Инв�
   it('День 7: +40 мозгов и новый монстр, окно остаётся и показывает его; скины не меняются', () => {
     // Из секретных монстров не хватает одного: выпасть должен именно он.
     const missing = SECRET_MONSTERS[3]!.no;
-    useAlbumStore.setState({ owned: SECRET_MONSTERS.map((m) => m.no).filter((no) => no !== missing) });
+    useAlbumStore.setState({ owned: [1, ...SECRET_MONSTERS.map((m) => m.no).filter((no) => no !== missing)] });
     useDailyBonusStore.setState({ streakDay: 7, open: true });
     render(<DailyBonusModal />);
     act(() => screen.getByRole('button', { name: 'Забрать награду' }).click());
@@ -104,7 +104,12 @@ describe('Мета-фичи: Дейли-бонус, Задачи дня, Инв�
     expect(useAlbumStore.getState().unseen).toBe(true);
     expect(useInventoryStore.getState().ownedBoards).toEqual(['cyan']);
     expect(useDailyBonusStore.getState().streakDay).toBe(1);
+    // Второе нажатие двойного щелчка монстра не прячет.
     act(() => screen.getByText('Закрыть').click());
+    expect(screen.getByTestId('album-new')).toBeTruthy();
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
+    act(() => screen.getByText('Закрыть').click());
+    vi.restoreAllMocks();
     expect(screen.queryByTestId('daily-bonus-modal')).toBeNull();
   });
 
@@ -118,7 +123,7 @@ describe('Мета-фичи: Дейли-бонус, Задачи дня, Инв�
   });
 
   it('День 7: все секретные найдены — только мозги, монстра не обещает', () => {
-    const owned = SECRET_MONSTERS.map((m) => m.no);
+    const owned = [1, ...SECRET_MONSTERS.map((m) => m.no)];
     useAlbumStore.setState({ owned });
     useDailyBonusStore.setState({ streakDay: 7, open: true });
     render(<DailyBonusModal />);

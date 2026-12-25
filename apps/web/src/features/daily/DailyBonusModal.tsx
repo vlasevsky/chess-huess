@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { usePressGuard } from '@/components/ui/pressGuard';
 import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { playCoinSound } from '@/features/sound/sounds';
@@ -27,6 +28,7 @@ export function DailyBonusModal() {
   const claimToday = useDailyBonusStore((s) => s.claimToday);
 
   const [countdown, setCountdown] = useState(() => formatCountdown(secondsUntilMidnight()));
+  const repeated = usePressGuard();
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -145,7 +147,8 @@ export function DailyBonusModal() {
             type="button"
             className="daily-cta"
             // Главный приз случайный: после кнопки окно остаётся и показывает, какой монстр открылся.
-            onClick={() => claimAndClose(claimedToday || activeDay !== 7)}
+            // Двойное нажатие не закрывает его раньше, чем монстра увидят.
+            onClick={(e) => !repeated(e) && claimAndClose(claimedToday || activeDay !== 7)}
           >
             {claimedToday ? 'Закрыть' : 'Забрать награду'}
           </button>

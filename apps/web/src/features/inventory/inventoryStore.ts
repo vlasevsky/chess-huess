@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useBrainStore } from '@/features/shop/brainStore';
-import { syncAcrossTabs } from '@/features/shop/syncTabs';
+import { rehydrate, syncAcrossTabs } from '@/features/shop/syncTabs';
 
 export type BoardSkinId = 'cyan' | 'classic' | 'magic' | 'factory' | 'stickers';
 export type PieceSkinId = 'fluffy' | 'workers' | 'aliens' | 'dragons' | 'album';
@@ -99,6 +99,7 @@ export const useInventoryStore = create<InventoryState>()(
       },
 
       buyAndEquip: (category, id) => {
+        rehydrate(useInventoryStore);
         const s = get();
         const list = category === 'board' ? BOARD_SKINS : category === 'pieces' ? PIECE_SKINS : BG_SKINS;
         const item = list.find((x) => x.id === id);
@@ -129,6 +130,7 @@ export const useInventoryStore = create<InventoryState>()(
       },
 
       grant: (category, id) => {
+        rehydrate(useInventoryStore);
         const s = get();
         if (category === 'board') {
           if (!s.ownedBoards.includes(id as BoardSkinId)) set({ ownedBoards: [...s.ownedBoards, id as BoardSkinId] });

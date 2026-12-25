@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { localDateKey } from '@/features/daily/dailyStore';
 import { useBrainStore } from '@/features/shop/brainStore';
-import { syncAcrossTabs } from '@/features/shop/syncTabs';
+import { rehydrate, syncAcrossTabs } from '@/features/shop/syncTabs';
 
 export type QuestId = 'win' | 'friend';
 
@@ -46,8 +46,8 @@ const rewardOf = (ids: readonly QuestId[]): number => QUESTS.reduce((sum, q) => 
 
 /** Перед начислением — свежие записи: в полночь две вкладки просыпаются разом, событие `storage` не успевает. */
 function readFresh() {
-  void useQuestsStore.persist.rehydrate();
-  void useBrainStore.persist.rehydrate();
+  rehydrate(useQuestsStore);
+  rehydrate(useBrainStore);
 }
 
 export const useQuestsStore = create<QuestsState>()(
