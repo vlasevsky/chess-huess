@@ -63,7 +63,7 @@ describe('«Сыграть» в альбоме (CHE-297)', () => {
     vi.stubEnv('NEXT_PUBLIC_ALBUM_PLAY', value);
     openAlbum();
     expect(playButtons()).toHaveLength(0);
-    expect(screen.getByTestId('album-6').textContent).toBe('#06БроПобеди Хитреца');
+    expect(screen.getByTestId('album-6').textContent).toBe('#06БроПобедите Хитреца');
     expect(generateStaticParams()).toEqual([]);
     await expect(AlbumGoalPage({ params: Promise.resolve({ no: '6' }) })).rejects.toThrow();
   });
@@ -72,12 +72,12 @@ describe('«Сыграть» в альбоме (CHE-297)', () => {
     useAlbumStore.setState({ owned: [1, 4] });
     openAlbum();
     expect(playButtons().map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Сыграть: Знайка. Победи Знайку',
-      'Сыграть: Бро. Победи Хитреца',
-      'Сыграть: Профи. Победи Профессора',
-      'Сыграть: Король. Победи Мегамозга',
-      'Сыграть: Ушастик. Сыграй с другом по ссылке',
-      'Сыграть: Огонёк. Победи ИИ с «Блестящим» ходом',
+      'Сыграть: Знайка. Победите Знайку',
+      'Сыграть: Бро. Победите Хитреца',
+      'Сыграть: Профи. Победите Профессора',
+      'Сыграть: Король. Победите Мегамозга',
+      'Сыграть: Ушастик. Сыграйте с другом по ссылке',
+      'Сыграть: Огонёк. Победите ИИ с «Блестящим» ходом',
     ]);
     expect(screen.getByTestId('album-3').textContent).toBe('#03???Секретный');
   });
@@ -107,7 +107,7 @@ describe('«Сыграть» в альбоме (CHE-297)', () => {
     goal.unmount();
     cleanup();
     render(<LeftHud />);
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Сыграть: Бро. Победи Хитреца');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Сыграть: Бро. Победите Хитреца');
     expect(screen.getByTestId('album-6').className).toContain('came');
   });
 
