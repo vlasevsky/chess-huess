@@ -1209,7 +1209,9 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   clip-path: polygon(0 0, 100% 0, 50% 50%, 100% 100%, 0 100%, 50% 50%);
 }
 .banner.urgent .play-hourglass { color: #ff8f7a; opacity: 1; }
-.history-banner { pointer-events: auto; gap: 12px; }
+.history-banner { gap: 12px; }
+/* Слот пропускает нажатия к доске; баннер с кнопками («Принять» реванш, «Вернуться») забирает их себе (CHE-252). */
+.banner:has(.btn) { pointer-events: auto; }
 .history-back { min-height: 30px; padding: 4px 12px; font-size: 14px; }
 @keyframes banner-in { from { transform: translateY(-40%); opacity: 0; } }
 
