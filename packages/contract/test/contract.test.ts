@@ -14,6 +14,10 @@ import {
   ACTIVITY_THROTTLE_MS,
   INVITE_TTL_MS,
   PRESENCE_STATUSES,
+  REACTION_IDS,
+  REACTION_LABELS,
+  gameReactionDestination,
+  isReactionId,
   SERVER_NOW_HEADER,
   TIME_CONTROL_PRESETS,
   RATED_TIME_CONTROLS,
@@ -81,6 +85,7 @@ describe('перечисления совпадают с docs/contract.md', () =
     ['EndReason', END_REASONS],
     ['MoveClass', MOVE_CLASSES],
     ['PresenceStatus', PRESENCE_STATUSES],
+    ['ReactionId', REACTION_IDS],
     ['PlayerOutcome', PLAYER_OUTCOMES],
     ['FriendRelation', FRIEND_RELATIONS],
     ['FriendAction', FRIEND_ACTIONS],
@@ -122,6 +127,15 @@ describe('перечисления совпадают с docs/contract.md', () =
     expect(doc).toContain(`\`${SERVER_NOW_HEADER}: ISODate\``);
     expect(doc).toContain('`SEND /app/games/{gameId}/activity`');
     expect(gameActivityDestination('g1')).toBe('/app/games/g1/activity');
+  });
+
+  it('эмоции: ровно три, фразы и адрес из документа', () => {
+    expect(REACTION_LABELS).toEqual({ gl: 'Удачи!', wow: 'Вау!', oops: 'Упс!' });
+    for (const id of REACTION_IDS) expect(doc).toContain(`| \`${id}\` | ${REACTION_LABELS[id]} |`);
+    expect(doc).toContain('`SEND /app/games/{gameId}/reaction`');
+    expect(gameReactionDestination('g1')).toBe('/app/games/g1/reaction');
+    expect(isReactionId('wow')).toBe(true);
+    expect(isReactionId('gg')).toBe(false);
   });
 
   it('isAvatarId: целые 1–20', () => {
@@ -228,6 +242,7 @@ describe('перечисления совпадают с docs/contract.md', () =
       'rematch_cancelled',
       'rematch_declined',
       'rematch',
+      'reaction',
     ];
     expect(ours).toEqual(types);
   });

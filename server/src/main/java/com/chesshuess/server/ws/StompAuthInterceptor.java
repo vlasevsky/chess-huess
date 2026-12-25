@@ -45,7 +45,7 @@ public class StompAuthInterceptor implements ExecutorChannelInterceptor {
     private static final String PLAYER_HEADER = "chess.playerId";
     private static final Pattern ACTIVITY = Pattern.compile("^/app/games/([0-9a-fA-F-]{36})/activity$");
     private static final Pattern REACTION = Pattern.compile("^/app/games/([0-9a-fA-F-]{36})/reaction$");
-    private static final Set<String> REACTION_CODES = Set.of("gl", "nice", "sorry", "noob", "gg");
+    private static final Set<String> REACTION_CODES = Set.of("gl", "wow", "oops");
     private static final long REACTION_COOLDOWN_MS = 2500L;
 
     private final JwtDecoder jwt;

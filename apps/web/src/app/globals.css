@@ -1208,7 +1208,9 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   clip-path: polygon(0 0, 100% 0, 50% 50%, 100% 100%, 0 100%, 50% 50%);
 }
 .banner.urgent .play-hourglass { color: #ff8f7a; opacity: 1; }
-.history-banner { pointer-events: auto; gap: 12px; }
+.history-banner { gap: 12px; }
+/* Слот пропускает нажатия к доске; баннер с кнопками («Принять» реванш, «Вернуться») забирает их себе (CHE-252). */
+.banner:has(.btn) { pointer-events: auto; }
 .history-back { min-height: 30px; padding: 4px 12px; font-size: 14px; }
 @keyframes banner-in { from { transform: translateY(-40%); opacity: 0; } }
 
@@ -2124,7 +2126,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .panel-body:has(> .rv-tabs) .rv-duel { padding: 6px 10px 5px; }
 .panel-body:has(> .rv-tabs) .rv-acc-pill { padding: 4px 10px; font-size: 18px; }
 
-/* Быстрые реакции в онлайне: панель чипов и всплывающее облачко у плашки игрока. */
+/* Эмоции в онлайне: кнопки отправки (облачко — .emote). */
 .react-bar { display: flex; flex-wrap: wrap; gap: 5px; }
 .react-chip {
   padding: 4px 9px;
@@ -2292,19 +2294,75 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .hist-res.win { background: #e6faec; color: #1e7d41; border-color: #7cd89b; }
 .hist-res.loss { background: #ffeaea; color: #c22e2e; border-color: #f0a1a1; }
 .hist-res.draw { background: #fff6d6; color: #8c6200; border-color: #e8ca6b; }
-.react-bubble {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  margin-left: 6px;
-  border-radius: 999px;
-  background: #fff4c2;
-  border: 2px solid #232b3d;
-  color: #1f2638;
-  font: 700 13px/1.2 var(--font-ui);
-  white-space: nowrap;
-  animation: fade-in 160ms ease-out;
+/* Эмоция (CHE-254): облачко в плашке отправителя, плашка вздрагивает и подсвечена тем же цветом.
+   Облачко уходит само к концу третьей секунды (EMOTE_MS). */
+[data-emote='gl'] { --emote: var(--emote-gl); --emote-bg: var(--emote-gl-bg); }
+[data-emote='wow'] { --emote: var(--emote-wow); --emote-bg: var(--emote-wow-bg); }
+[data-emote='oops'] { --emote: var(--emote-oops); --emote-bg: var(--emote-oops-bg); }
+.plate[data-emote] {
+  background: var(--emote-bg) !important;
+  border-color: var(--emote) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--emote) 32%, transparent) !important;
+  animation: emote-shake 380ms ease-in-out;
 }
+.emote {
+  position: relative;
+  flex: none;
+  padding: 4px 12px;
+  border: 3px solid var(--emote);
+  border-radius: 15px;
+  background: #ffffff;
+  color: var(--fg);
+  font: 800 20px/1.1 var(--font-ui);
+  white-space: nowrap;
+  transform-origin: 0 50%;
+  animation: emote-in 440ms both, emote-out 160ms ease-in 2840ms forwards;
+}
+/* Хвостик к игроку. */
+.emote::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -8px;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border: solid var(--emote);
+  border-width: 0 0 3px 3px;
+  border-bottom-left-radius: 3px;
+  background: #ffffff;
+  transform: rotate(45deg);
+}
+button.emote { cursor: pointer; }
+/* Нажать можно по всей высоте плашки. */
+button.emote::after { content: ''; position: absolute; inset: -7px -6px; }
+@keyframes emote-in {
+  0% { opacity: 0; transform: scale(0.4); animation-timing-function: var(--ease-out); }
+  45% { opacity: 1; transform: scale(1.14); animation-timing-function: ease-in-out; }
+  70% { transform: scale(0.95); animation-timing-function: ease-in-out; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes emote-out { to { opacity: 0; transform: scale(0.85); } }
+@keyframes emote-shake {
+  20% { transform: translateX(-4px); }
+  45% { transform: translateX(4px); }
+  70% { transform: translateX(-2px); }
+}
+.emote-hide {
+  position: absolute;
+  inset-block: 3px;
+  right: 4px;
+  padding: 0 10px;
+  border: 2px solid #232b3d;
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--fg);
+  font: 700 14px/1 var(--font-ui);
+  white-space: nowrap;
+  transition: background-color var(--t-fast);
+}
+@media (hover: hover) { .emote-hide:hover { background: var(--surface-3); } }
+@media (prefers-reduced-motion: reduce) { .emote, .plate[data-emote] { animation: none !important; } }
 .about-shell { background: #ffffff; border: 2.5px solid #232b3d; }
 
 /* ════════ Анимации живых фигур MonsterPiece (60 FPS, GPU transform) ════════ */
@@ -2648,7 +2706,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 }
 @media (hover: hover) {
   .react-bar-bottom .react-chip:hover:not(:disabled) {
-    background: #fff4c2;
+    background: var(--surface-3);
     border-color: #232b3d;
     color: #1f2638;
   }
@@ -2987,7 +3045,11 @@ button.back { border: 0; background: none; cursor: pointer; }
 }
 /* Реакции не помещаются в строку с плашкой: складываются в два ряда. */
 @media (min-width: 861px) and (max-width: 1000px) {
-  .react-bar-bottom { flex-wrap: wrap; width: 142px; }
+  .react-bar-bottom { flex-wrap: wrap; width: 116px; }
+  .plate[data-emote] { gap: 8px; }
+  .plate[data-emote] .tag:not(.rating) { display: none; }
+  /* Не помещается справа от аватара — в две строки. */
+  .emote-hide { right: 2px; max-width: calc(100% - var(--plate-h)); padding-inline: 5px; font-size: 13px; white-space: normal; }
   .react-bar-bottom .react-chip { padding: 4px 8px; }
 }
 /* ════════ Общая мультяшная обёртка модалок (Дейли / Задачи / Инвентарь / Подтверждение) ════════ */

@@ -18,9 +18,10 @@ public interface ChessEngine {
      * @param move       ход в UCI
      * @param eval       оценка позиции в пешках глазами этой стороны: больше нуля — ей лучше
      * @param complexity от 1 (выбор ясен) до 3 (лучшие ходы почти равны): во столько раз дольше думаем
+     * @param loss       на сколько пешек выбранный ход хуже лучшего; 0 — сыгран лучший
      * @param obvious    единственный ход или очевидное взятие в ответ
      */
-    record Thought(String move, double eval, double complexity, boolean obvious) {
+    record Thought(String move, double eval, double complexity, double loss, boolean obvious) {
     }
 
     /**

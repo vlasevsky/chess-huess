@@ -1,22 +1,25 @@
 import { createGame, type ChessGame } from '@chess/chess-core';
-import type {
-  Color,
-  Game,
-  GameEvent,
-  InvitePreview,
-  Move,
-  PresenceStatus,
-  Profile,
-  ReactionId,
-  RematchAction,
-  TakebackAction,
+import {
+  isReactionId,
+  type Color,
+  type Game,
+  type GameEvent,
+  type InvitePreview,
+  type Move,
+  type PresenceStatus,
+  type Profile,
+  type ReactionId,
+  type RematchAction,
+  type TakebackAction,
 } from '@chess/contract';
 import { create } from 'zustand';
 import { FRIEND_MONSTER, useAlbumStore } from '@/features/album/albumStore';
 import { useQuestsStore } from '@/features/dailyQuests/questsStore';
 import { syncProfile } from '@/features/profile/sync';
+import { playEmoteSound } from '@/features/sound/sounds';
 import { api, ApiRequestError } from './api';
 import { noteServerNow, serverNow } from './clock';
+import { emotesHiddenIn, hideEmotesIn } from './emotes';
 import type { SocketStatus } from './socket';
 
 export type Phase =
@@ -63,8 +66,10 @@ export interface OnlineState {
    * говорит только `rematchDeclined: true` — тогда `null`.
    */
   rematchDeclinedBy: Color | null;
-  /** Последняя быстрая реакция от каждой стороны (исчезает через ~3.5 с). */
+  /** Последняя эмоция от каждой стороны (исчезает через 3 с, CHE-254). */
   reactions: { w: { code: ReactionId; at: number } | null; b: { code: ReactionId; at: number } | null };
+  /** «Скрыть до конца партии»: эмоции соперника не видны и не звучат. */
+  emotesHidden: boolean;
   /** Монстр, которого эта партия впервые открыла в альбоме (CHE-204). */
   newMonster: number | null;
 
@@ -74,6 +79,8 @@ export interface OnlineState {
   countForQuests: () => void;
   open: (gameId: string, code: string | null) => Promise<void>;
   clearReaction: (by: Color, at: number) => void;
+  /** Скрыть эмоции соперника до конца этой партии. На сервер ничего не уходит. */
+  hideEmotes: () => void;
   join: () => Promise<void>;
   abort: () => Promise<void>;
   move: (uci: string) => Promise<void>;
@@ -109,6 +116,7 @@ const initial = {
   takebackOfferAt: null as number | null,
   rematchDeclinedBy: null as Color | null,
   reactions: { w: null, b: null } as { w: { code: ReactionId; at: number } | null; b: { code: ReactionId; at: number } | null },
+  emotesHidden: false,
 };
 
 export function myColor(game: Game | null, me: Profile | null): Color | null {
@@ -158,7 +166,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
 
   open: async (gameId, code) => {
     bumpVersion();
-    set({ ...initial, gameId, code });
+    set({ ...initial, gameId, code, emotesHidden: emotesHiddenIn(gameId) });
     try {
       const me = await api.me();
       set({ me });
@@ -326,6 +334,14 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     }
   },
 
+  hideEmotes: () => {
+    const { gameId, game, me, reactions } = get();
+    const color = myColor(game, me);
+    if (!gameId || !color) return;
+    hideEmotesIn(gameId);
+    set({ emotesHidden: true, reactions: { ...reactions, [color === 'w' ? 'b' : 'w']: null } });
+  },
+
   handleEvent: (e) => {
     noteServerNow(e.serverNow);
     const { game, moves } = get();
@@ -334,6 +350,10 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     if (e.type !== 'presence' && e.type !== 'game_over' && e.type !== 'reaction') bumpVersion();
     switch (e.type) {
       case 'reaction': {
+        // Незнакомый код — сервер новее этой вкладки (контракт §4, «Эмоции»).
+        if (!isReactionId(e.code)) return;
+        if (get().emotesHidden && e.by !== myColor(game, get().me)) return;
+        playEmoteSound(e.code);
         const at = Date.now();
         set({ reactions: { ...get().reactions, [e.by]: { code: e.code, at } } });
         return;
