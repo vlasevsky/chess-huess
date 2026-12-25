@@ -9,8 +9,12 @@ import { FRIEND_ID, GAME_ID, mockApi, type GameKind } from './mockApi';
 test.use(NO_WEBGL);
 
 const ALLOWED = /ChessBerry|chessberry\.app|Stockfish|Google|Telegram|WhatsApp|Esc|Home|End|Ctrl\+Z/g;
+/** Ники из mockApi и пример ника в подсказке поля. */
+const NICKS = /@?user_[a-z]\d|player_42/g;
+/** Ход в записи SAN: `exd5`, `Qxg2+`, `e8=Q`. */
+const SAN = /(?<![a-z])[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=[QRBN])?[+#]?(?![a-z\d])/g;
 
-/** Видимый текст, `aria-label`, `title`, `alt` и `placeholder` со словами латиницей. Ходы короче трёх букв подряд. */
+/** Видимый текст, `aria-label`, `title`, `alt` и `placeholder` со словами латиницей. */
 async function latin(page: Page): Promise<string[]> {
   const all = await page.evaluate(() => {
     const out: string[] = [document.title];
@@ -22,7 +26,7 @@ async function latin(page: Page): Promise<string[]> {
     return out;
   });
   // Ссылки на приглашение и страницу игрока показаны целиком.
-  return [...new Set(all.filter((t) => !/^https?:/.test(t) && /[a-z]{3}/i.test(t.replace(ALLOWED, ''))))];
+  return [...new Set(all.filter((t) => !/^https?:/.test(t) && /[a-z]{3}/i.test(t.replace(ALLOWED, '').replace(NICKS, '').replace(SAN, ''))))];
 }
 
 const hud = (id: string) => (page: Page) => page.getByTestId(id).click();
@@ -34,6 +38,9 @@ const result = async (page: Page) => {
 const review = async (page: Page) => {
   await result(page);
   await page.getByRole('button', { name: /Разобрать|Разбор/ }).first().click();
+  await expect(page.locator('.cats')).toBeVisible({ timeout: 45_000 });
+  // На компьютере карточка — в шагах разбора, на телефоне — в сводке.
+  if (page.viewportSize()!.width > 600) await page.getByTestId('review-start').click();
   await expect(page.getByRole('button', { name: 'Поделиться карточкой' }).first()).toBeEnabled({ timeout: 45_000 });
 };
 

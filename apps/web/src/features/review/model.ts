@@ -338,7 +338,9 @@ export function cardFileName(date: Date): string {
 
 const plural = new Intl.PluralRules('ru');
 const MOVES: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'ход', few: 'хода' };
-const movesText = (n: number): string => `${n} ${MOVES[plural.select(n)] ?? 'ходов'}`;
+/** Слово под число ходов: 1 ход, 2 хода, 5 ходов, 21 ход. */
+export const movesWord = (n: number): string => MOVES[plural.select(n)] ?? 'ходов';
+const movesText = (n: number): string => `${n} ${movesWord(n)}`;
 
 /**
  * Текст к карточке в системном «Поделиться» (CHE-241). После поражения и в чужой партии

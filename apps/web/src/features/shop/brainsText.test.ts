@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { movesMeta } from '@/components/game/Match';
+import { movesWord } from '@/features/review/model';
 import { brainsText } from './brainsText';
 
 it.each([
@@ -14,4 +15,5 @@ it.each([
 ])('мозги и ходы склоняются: %i (CHE-276)', (n, brains, moves) => {
   expect(brainsText(n).replace('\u00a0', ' ')).toBe(brains);
   expect(movesMeta(n * 2)).toBe(moves);
+  expect(`${n} ${movesWord(n)}`).toBe(moves);
 });
