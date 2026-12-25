@@ -148,6 +148,14 @@ for (const size of SIZES) {
       await expectReachable(page, height, inset, ['.shop-modal .x']);
       await expectOneScroll(page, 'modal-body');
       await expectLastAbove(page, '.shop-modal .modal-body', '.shop-buy');
+      // Кнопка не выезжает за карточку монстра.
+      const [card, buy] = await Promise.all(['.shop-pack.monster', '.shop-pack.monster .shop-buy'].map((css) => page.locator(css).boundingBox()));
+      expect(buy!.x + buy!.width).toBeLessThanOrEqual(card!.x + card!.width - 6);
+      // Подтверждение покупки: крестик и обе кнопки на месте, крестик возвращает в магазин.
+      await page.locator('.shop-buy').tap();
+      await expectReachable(page, height, inset, ['.shop-modal .x']);
+      await expectLastAbove(page, '.shop-modal .modal-body', '.shop-confirm-acts');
+      await page.locator('.shop-modal .x').tap();
       await page.locator('.shop-modal .x').tap();
 
       await page.locator('.guest').tap();

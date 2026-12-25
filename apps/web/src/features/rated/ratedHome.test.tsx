@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { Profile } from '@chess/contract';
+import type { PlayerEvent, Profile } from '@chess/contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/components/board/GameBoard', () => ({ GameBoard: () => <div /> }));
@@ -17,6 +17,7 @@ import { DEFAULT_HOME, useHome } from '@/features/home/homeStore';
 import { startRated, useRated } from './ratedStore';
 
 const me = { id: 'me', displayName: 'Я', avatar: 1, rating: 1247, ratingProvisional: true, isGuest: false } as Profile;
+const RULE = { start: 100, step: 25, everyMs: 5_000, max: 300 };
 const open = async () => {
   render(<HomePage />);
   await act(async () => {});
@@ -28,7 +29,7 @@ beforeEach(() => {
   for (const f of Object.values(api)) f.mockReset();
   nav.path = '/';
   session.value = { status: 'account', profile: me };
-  api.config.mockResolvedValue({ rated: true });
+  api.config.mockResolvedValue({ rated: true, searchWindow: RULE });
   api.fetchMe.mockResolvedValue(me);
   api.startSearch.mockResolvedValue({
     search: { timeControl: { initialSec: 180, incrementSec: 2 }, startedAt: new Date(Date.now() - 12_000).toISOString() },
@@ -36,7 +37,7 @@ beforeEach(() => {
   });
   useHome.setState(DEFAULT_HOME);
   useAccountDialog.getState().close();
-  useRated.setState({ enabled: false });
+  useRated.setState({ enabled: false, searchWindow: null });
   startRated('me');
 });
 
@@ -85,6 +86,35 @@ describe('Рейтинговая игра на главной', () => {
     expect(search).not.toHaveTextContent('Ищем соперника');
     expect(search).toHaveTextContent(/1247(?!\?)/);
     expect(screen.getByTestId('search-time')).toHaveTextContent('0:12');
+  });
+
+  it('диапазон — по правилу сервера; новое правило видно, когда связь вернулась', async () => {
+    api.config.mockResolvedValue({ rated: true, searchWindow: { start: 50, step: 10, everyMs: 4_000, max: 70 } });
+    await act(() => useRated.getState().start({ initialSec: 180, incrementSec: 2 }));
+    await open();
+    expect(screen.getByTestId('search')).toHaveTextContent('Ищем соперника 1180–1320'); // 12 с: потолок ±70
+    api.config.mockResolvedValue({ rated: true, searchWindow: { start: 200, step: 0, everyMs: 4_000, max: 200 } });
+    await act(async () => useRated.setState({ offline: true }));
+    await act(async () => useRated.setState({ offline: false }));
+    expect(screen.getByTestId('search')).toHaveTextContent('Ищем соперника 1050–1450');
+  });
+
+  it('сервер не отдал правило — поиск без чисел; сервер снял поиск — диапазона нет', async () => {
+    api.config.mockResolvedValue({ rated: true });
+    useHome.setState({ mode: 'rated' });
+    await act(() => useRated.getState().start({ initialSec: 180, incrementSec: 2 }));
+    await open();
+    const search = screen.getByTestId('search');
+    expect(search).toHaveTextContent('Ищем соперника вашего уровня');
+    expect(search).not.toHaveTextContent('–');
+    expect(screen.getByTestId('search-time')).toHaveTextContent('0:12');
+    expect(button('Отменить поиск')).toBeEnabled();
+
+    api.search.mockResolvedValue({ search: null, gameId: null });
+    await act(async () => useRated.getState().handleEvent({ type: 'search_changed' } as PlayerEvent));
+    expect(screen.queryByTestId('search')).toBeNull();
+    expect(screen.queryByText(/Ищем соперника/)).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent('Поиск прервался');
   });
 
   it('гость видит режим первым с подписью «Нужен аккаунт», по умолчанию «Против ИИ»; поиск не начинается', async () => {

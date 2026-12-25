@@ -51,4 +51,12 @@ Google Cloud → **Google Auth Platform → Clients** → клиент типа 
 |---|---|---|
 | Vercel | `NEXT_PUBLIC_API_URL` | базовый адрес REST API, с `/api/v1` |
 | Vercel | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | client ID для кнопки Google |
+| Vercel | `NEXT_PUBLIC_TEST_SHOP` | `1` — тестовый магазин мозгов. В Production не задавать, см. ниже |
 | Railway | `JWT_SECRET`, `PG*`, `CORS_ALLOWED_ORIGINS`, `GOOGLE_CLIENT_ID`, `CLIENT_IP_HEADER`, `PORT` (Railway задаёт сам) | см. `server/README.md` |
+
+## Тестовый магазин мозгов (CHE-261)
+Платежей пока нет, поэтому в публичной версии наборы мозгов скрыты. Переменной `NEXT_PUBLIC_TEST_SHOP` по умолчанию нет — это и есть публичная версия.
+
+- **Включить** наборы «Получить для теста»: `NEXT_PUBLIC_TEST_SHOP=1` в `apps/web/.env.local` или в Vercel **только для Preview**. Значение вшивается при сборке: после изменения нужен новый деплой.
+- **В Production не задавать:** наборы начисляют мозги бесплатно.
+- Тестовые мозги учитываются отдельно (`testGranted` в `chess.brains.v1`), стартовая сумма — в `startBalance`; перенос в аккаунт их исключает: `apps/web/README.md`, «Магазин мозгов».

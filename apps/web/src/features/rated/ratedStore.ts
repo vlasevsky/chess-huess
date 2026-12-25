@@ -1,9 +1,10 @@
-import { RATED_TIME_CONTROLS, timeControlLabel, type MatchSearch, type PlayerEvent, type SearchState, type TimeControl, type UUID } from '@chess/contract';
+import { RATED_TIME_CONTROLS, timeControlLabel, type MatchSearch, type PlayerEvent, type SearchState, type SearchWindow, type TimeControl, type UUID } from '@chess/contract';
 import { create } from 'zustand';
 import type { Preset } from '@/features/local/clock';
 import { api, errorCode } from '@/features/online/api';
 import { useOnlineStore } from '@/features/online/onlineStore';
 import type { SocketStatus } from '@/features/online/socket';
+import { usableWindow } from './rating';
 
 /**
  * Рейтинговая игра на всём сайте (контракт §3 «Рейтинговая игра», docs/design/rated.md): включён ли режим,
@@ -26,6 +27,8 @@ const CANCELLED_MS = 10_000;
 
 export interface RatedStore {
   enabled: boolean;
+  /** Правило окна поиска с сервера; `null` — неизвестно, диапазон не показываем. */
+  searchWindow: SearchWindow | null;
   /** Аккаунт, чей поиск здесь показан. */
   playerId: UUID | null;
   search: MatchSearch | null;
@@ -94,19 +97,20 @@ export const useRated = create<RatedStore>((set, get) => {
   return {
     ...blank,
     enabled: false,
+    searchWindow: null,
 
     loadConfig: async () => {
       if (localStorage.getItem(ENABLED_KEY)) set({ enabled: true });
       try {
-        const { rated } = await api.config();
-        set({ enabled: rated === true });
+        const { rated, searchWindow } = await api.config();
+        set({ enabled: rated === true, searchWindow: usableWindow(searchWindow) });
         if (rated === true) localStorage.setItem(ENABLED_KEY, '1');
         else localStorage.removeItem(ENABLED_KEY);
         return true;
       } catch (e) {
         // Нет связи — верим прошлому ответу. Старый сервер о режиме не знает, значит, его нет.
         if (errorCode(e) === 'network') return false;
-        set({ enabled: false });
+        set({ enabled: false, searchWindow: null });
         return true;
       }
     },

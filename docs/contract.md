@@ -1,4 +1,4 @@
-# Контракт (черновик v0.15)
+# Контракт (черновик v0.16)
 
 Общий для всех ролей. Изменения — отдельным PR `contract: ...`. Типы дублируются в `packages/contract/src/index.ts` (TS) и в DTO сервера `server/` (Java).
 
@@ -233,7 +233,11 @@ type HistoryVisibility = 'all' | 'friends' | 'nobody';
 type FriendRequestPolicy = 'all' | 'nobody';
 interface PrivacySettings { history: HistoryVisibility; friendRequests: FriendRequestPolicy }
 
-interface AppConfig { rated: boolean } // rated — рейтинговый режим включён
+interface AppConfig {
+  rated: boolean;                  // рейтинговый режим включён
+  searchWindow?: SearchWindow;     // правило окна поиска; нет поля = сервер его ещё не отдаёт
+}
+interface SearchWindow { start: number; step: number; everyMs: number; max: number } // start, step, max — пункты рейтинга
 interface MatchSearch { timeControl: TimeControl; startedAt: ISODate }
 interface SearchState {
   search: MatchSearch | null;      // идущий поиск
@@ -291,6 +295,7 @@ interface SearchState {
 - **Флаг режима:** одна настройка на сервере. `GET /config` доступен без токена; `rated: false` — веб режим не показывает, `POST /me/search` → HTTP 403 `rated_disabled`. Начатые партии доигрываются и считаются, даже если режим выключили.
 - **Только аккаунт:** гость → `forbidden` на `/me/search`, веб вместо поиска предлагает войти или создать аккаунт.
 - **Поиск:** `timeControl` — `3+2`, `5+0` или `10+0`, остальное → `invalid_params`. У каждого контроля своя очередь, рейтинг один. На игрока один поиск: повторный `POST` возвращает идущий без изменений, даже с другим контролем, поэтому вторая вкладка видит тот же. Чтобы сменить контроль, поиск сначала отменяют.
+- **Окно поиска:** на сколько соперник может отличаться по рейтингу. Правило задаёт сервер (`app.rated.window`) и отдаёт в `AppConfig.searchWindow`: `min(max, start + floor(ждём / everyMs) × step)`, где «ждём» — серверное время минус `startedAt`. Шаг срабатывает ровно в `everyMs`; дойдя до `max`, окно больше не растёт, а поиск продолжается. Пару сводит окно того, кто ждёт дольше. Диапазон на экране веб считает по этому правилу и своих чисел не держит: поля нет — показывает поиск без диапазона. Примеры для сервера и веба — `fixtures/search-window.json`.
 - **Соперник найден:** сервер создаёт партию (`online`, `rated: true`, сразу `active`, `inviteCode: null`, `clockRunningSince: null`, «30 с на первый ход» белых от `createdAt`), поиск исчезает, обоим уходит `match_found`. Белыми играет тот, кто реже играл белыми в рейтинговых партиях, при равенстве — случайно.
 - **`gameId`** в `SearchState` — моя рейтинговая партия в `active`. Кто пропустил `match_found`, находит её через `GET /me/search`. Пока она идёт, `POST` нового поиска не начинает и возвращает её.
 - **Отмена:** `DELETE` безопасен при повторе. Если соперник нашёлся раньше отмены, в ответе `gameId`: партия уже идёт.
