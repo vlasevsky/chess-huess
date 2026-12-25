@@ -334,6 +334,10 @@ class ClockApiTest extends IntegrationTest {
         sweeper.sweep();
         get(creator, "/api/v1/games/" + id).andExpect(jsonPath("$.game.status").value("aborted"));
         for (JsonNode x : java.util.List.of(cancelled, g)) {
+            // Отменённое приглашение не становится просроченным, сколько бы ни прошло (CHE-288).
+            get(friend, "/api/v1/games/" + x.path("id").asText() + "/invite?code=" + x.path("inviteCode").asText())
+                    .andExpect(jsonPath("$.status").value("aborted"))
+                    .andExpect(jsonPath("$.closeReason").value(x == g ? "expired" : "cancelled"));
             post(friend, "/api/v1/games/" + x.path("id").asText() + "/join",
                     "{\"inviteCode\":\"" + x.path("inviteCode").asText() + "\"}")
                     .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("already_full"));
@@ -355,15 +359,29 @@ class ClockApiTest extends IntegrationTest {
 
         clock.advance(Game.WAITING_TTL.minusMillis(1));
         sweeper.sweep();
-        get(friend, "/api/v1/games/" + id + "/invite?code=" + code).andExpect(jsonPath("$.status").value("waiting"));
+        get(friend, "/api/v1/games/" + id + "/invite?code=" + code).andExpect(jsonPath("$.status").value("waiting"))
+                .andExpect(jsonPath("$.closeReason").isEmpty());
         clock.advance(Duration.ofMillis(1));
         sweeper.sweep();
-        get(friend, "/api/v1/games/" + id + "/invite?code=" + code).andExpect(jsonPath("$.status").value("aborted"));
+        get(friend, "/api/v1/games/" + id + "/invite?code=" + code).andExpect(jsonPath("$.status").value("aborted"))
+                .andExpect(jsonPath("$.closeReason").value("expired"));
         get(creator, "/api/v1/games/" + id).andExpect(jsonPath("$.game.result").value("*"))
                 .andExpect(jsonPath("$.game.endReason").isEmpty());
         assertThat(gameOverEvents(id)).isEqualTo(1);
         post(friend, "/api/v1/games/" + id + "/join", "{\"inviteCode\":\"" + code + "\"}")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("already_full"));
+    }
+
+    /** Вошли, но никто не сходил: партия отменена, а для третьего место всё равно занято (CHE-288). */
+    @Test
+    void abortedAfterJoinStaysTakenForStrangers() throws Exception {
+        Online g = online("{\"initialSec\":300,\"incrementSec\":0}");
+        clock.advance(Game.FIRST_MOVE_TIMEOUT);
+        sweeper.sweep();
+        get(g.white(), "/api/v1/games/" + g.id()).andExpect(jsonPath("$.game.status").value("aborted"));
+        get(guest(), "/api/v1/games/" + g.id() + "/invite?code=" + g.code())
+                .andExpect(jsonPath("$.status").value("active"))
+                .andExpect(jsonPath("$.closeReason").isEmpty());
     }
 
     // ── помощники ──

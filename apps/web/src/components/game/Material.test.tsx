@@ -56,12 +56,11 @@ describe('PlateMaterial', () => {
     // Пешки свёрнуты, остальные стопками: 1 + 2 + 2 + 2 + 1 картинок.
     expect(el.querySelectorAll('img')).toHaveLength(8);
     expect(el.querySelector('[data-piece="p"] .play-count')).toHaveTextContent('×8');
-    const row = el.querySelector<HTMLElement>('.play-material-row')!;
-    const u = Number(row.style.getPropertyValue('--mat-u'));
+    const u = Number(el.style.getPropertyValue('--mat-u'));
     expect(u).toBe(materialUnits(m.captured.w, 39));
     // Худший случай — около 10 фигур в длину: на плашке 390×844 (строка ~136 px) фигура ≥ 13 px.
     expect(u).toBeLessThanOrEqual(10.5);
-    expect(row.style.getPropertyValue('--mat-step')).toBe(String(MATERIAL_STEP));
+    expect(el.style.getPropertyValue('--mat-step')).toBe(String(MATERIAL_STEP));
   });
 
   it('ничего не взято и перевеса нет — ничего не рисуем', () => {

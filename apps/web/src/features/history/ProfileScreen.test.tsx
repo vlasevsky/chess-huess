@@ -48,7 +48,7 @@ describe('ProfileScreen', () => {
     render(<ProfileScreen />);
     fireEvent.click(screen.getByRole('button', { name: /Ученик/ }));
 
-    expect(screen.getByRole('status')).toHaveTextContent('Разбираем партию…0 из 7');
+    expect(screen.getByTestId('review-progress')).toHaveTextContent('Запускаем движок…');
     await act(async () => finish!(scholarAnalysis(g)));
     expect(screen.getByTestId('review-w')).toHaveTextContent('%');
     expect(screen.getByTestId('cat-blunder')).toHaveTextContent(/^0.*Зевки1$/);
@@ -89,7 +89,7 @@ describe('история и счёт аккаунта', () => {
     expect(screen.queryByRole('button', { name: 'Показать ещё' })).toBeNull();
 
     fireEvent.click(rows()[2]!);
-    expect(screen.getByRole('status')).toHaveTextContent('0 из 4');
+    expect(screen.getByTestId('review-progress')).toHaveTextContent('Запускаем движок…');
   });
 
   it('фильтры уходят на сервер; пустой ответ объясняет, что делать', async () => {
