@@ -297,6 +297,7 @@ function DeleteAccount({ profile, onBack, onDone }: { profile: Profile; onBack: 
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
+          enterKeyHint="done"
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
           hint={
