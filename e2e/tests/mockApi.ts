@@ -26,15 +26,17 @@ const MOVES = [
   ['e2e4', 'e4'], ['d7d5', 'd5'], ['e4d5', 'exd5'], ['d8d5', 'Qxd5'], ['b1c3', 'Nc3'], ['d5g2', 'Qxg2'], ['f1g2', 'Bxg2'], ['b8c6', 'Nc6'],
 ] as const;
 
-export type GameKind = 'waiting' | 'active' | 'offer' | 'finished';
+/** `invite` — друг открыл ссылку: партия ему ещё не видна, есть только превью приглашения. */
+export type GameKind = 'waiting' | 'active' | 'offer' | 'finished' | 'invite';
+export type TimeControl = { initialSec: number; incrementSec: number } | null;
 
-function game(kind: GameKind) {
+function game(kind: GameKind, timeControl: TimeControl = TC) {
   const waiting = kind === 'waiting';
   const finished = kind === 'finished';
   return {
     id: GAME_ID, mode: 'online', status: waiting ? 'waiting' : finished ? 'finished' : 'active',
     whiteId: ME, blackId: waiting ? null : FRIEND_ID, white: me, black: waiting ? null : rival,
-    aiLevel: null, timeControl: TC, initialFen: START_FEN, currentFen: waiting ? START_FEN : FEN, pgn: '1. e4 d5 2. exd5 Qxd5 3. Nc3 Qxg2 4. Bxg2 Nc6',
+    aiLevel: null, timeControl, initialFen: START_FEN, currentFen: waiting ? START_FEN : FEN, pgn: '1. e4 d5 2. exd5 Qxd5 3. Nc3 Qxg2 4. Bxg2 Nc6',
     result: finished ? '1-0' : '*', endReason: finished ? 'resign' : null, inviteCode: waiting ? 'AbCd1234' : null,
     drawOfferBy: kind === 'offer' ? 'b' : null, rematchOfferBy: null, rematchDeclined: false, rematchGameId: null,
     clock: waiting ? null : { w: 545_000, b: 28_000 }, clockRunningSince: null,
@@ -51,7 +53,13 @@ const friends = {
 };
 const stats = { online: { wins: 128, draws: 14, losses: 96 }, vsAi: { wins: 31, draws: 2, losses: 40 } };
 
-export async function mockApi(page: Page, { kind = 'active', account = true, rated = true }: { kind?: GameKind; account?: boolean; rated?: boolean } = {}) {
+export async function mockApi(page: Page, {
+  kind = 'active',
+  account = true,
+  rated = true,
+  timeControl = TC,
+  inviteStatus = 'waiting',
+}: { kind?: GameKind; account?: boolean; rated?: boolean; timeControl?: TimeControl; inviteStatus?: 'waiting' | 'active' | 'aborted' } = {}) {
   const mine = { ...profile, isGuest: !account };
   const tokens = { accessToken: `x.${btoa(JSON.stringify({ exp: 4102444800 }))}.x`, refreshToken: 'refresh', profile: mine };
   if (account) await page.addInitScript((t) => localStorage.setItem('chess.auth', t), JSON.stringify(tokens));
@@ -72,11 +80,11 @@ export async function mockApi(page: Page, { kind = 'active', account = true, rat
       'GET /players': { items: [{ player: rival, relation: 'friend' }, { player: player('f6', 'Александр Второй'), relation: 'none' }] },
       [`GET /players/${FRIEND_ID}`]: { player: rival, relation: 'friend', requestsOpen: true, stats },
       [`GET /players/${FRIEND_ID}/games`]: { items: [game('finished')], nextCursor: null },
-      [`GET /games/${GAME_ID}`]: {
-        game: game(kind),
+      [`GET /games/${GAME_ID}`]: kind !== 'invite' && {
+        game: game(kind, timeControl),
         moves: kind === 'waiting' ? [] : MOVES.map(([uci, san], i) => ({ gameId: GAME_ID, ply: i + 1, san, uci, fenAfter: START_FEN, clockMs: 500_000, createdAt: NOW })),
       },
-      [`GET /games/${GAME_ID}/invite`]: { gameId: GAME_ID, status: 'waiting', creator: rival, creatorColor: 'b', timeControl: TC },
+      [`GET /games/${GAME_ID}/invite`]: { gameId: GAME_ID, status: inviteStatus, creator: rival, creatorColor: 'b', timeControl },
     };
     const json = answers[`${route.request().method()} ${path}`];
     if (json) return route.fulfill({ json });

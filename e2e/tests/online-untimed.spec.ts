@@ -55,7 +55,7 @@ test('без лимита: оба думают над первым ходом д
     await b.goto(link);
     await expect(b.locator('.facts')).toHaveText(/Вы играете чёрными\s*без лимита/);
     await shot(b, 'invite-black');
-    await expect(w.getByText('Ждём соперника…')).toBeVisible();
+    await expect(w.getByText('Ждём, пока друг примет вызов')).toBeVisible();
     for (const p of [w, b]) await expect(countdown(p)).toHaveCount(0);
     await shot(w, 'waiting-white');
 
@@ -101,7 +101,7 @@ test('без лимита: отменённое приглашение прин�
     await white.page.getByRole('button', { name: 'Отменить приглашение' }).click();
     await expect(white.page).not.toHaveURL(/code=/);
     await black.page.goto(link);
-    await expect(black.page.getByText('Приглашение отменено.')).toBeVisible();
+    await expect(black.page.getByText('Приглашение устарело')).toBeVisible();
     await expect(black.page.getByRole('button', { name: 'Принять вызов' })).toHaveCount(0);
   } finally {
     await white.context.close();

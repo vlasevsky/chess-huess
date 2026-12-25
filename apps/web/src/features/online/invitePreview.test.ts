@@ -26,11 +26,11 @@ afterEach(() => {
 describe('превью приглашения (CHE-241)', () => {
   it('ник, контроль и цвет приглашённого', () => {
     expect(inviteTexts(invite)).toEqual({
-      title: 'Boris challenges you to a game of chess!',
-      description: '5+0 · You play Black · Tap to join — no sign-up needed.',
+      title: 'Boris приглашает вас сыграть в шахматы',
+      description: '5+0 · Вы играете чёрными · Принять вызов',
     });
     expect(inviteTexts({ ...invite, creatorColor: 'b', timeControl: null }).description).toBe(
-      'No time limit · You play White · Tap to join — no sign-up needed.',
+      'Без лимита · Вы играете белыми · Принять вызов',
     );
   });
 
@@ -49,6 +49,6 @@ describe('превью приглашения (CHE-241)', () => {
     await expect(fetchInvite('g1', 'abc')).resolves.toBeNull();
     fetchMock.mockRejectedValue(new Error('ECONNREFUSED'));
     await expect(fetchInvite('g1', 'abc')).resolves.toBeNull();
-    expect(inviteTexts(null).title).toBe("You're invited to a game of chess!");
+    expect(inviteTexts(null).title).toBe('Вас приглашают сыграть в шахматы');
   });
 });

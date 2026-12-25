@@ -65,6 +65,7 @@ const SCREENS: Record<string, Screen> = {
   'партия с ИИ': { url: '/ai', ai: ['e2e4', 'e7e5', 'g1f3', 'b8c6'], visible: ['.cb', ACTIONS] },
   'сдаться': { url: '/ai', ai: ['e2e4', 'e7e5'], open: resign },
   'приглашение': { url: `/play/${GAME_ID}`, kind: 'waiting' },
+  'приглашение: друг': { url: `/play/${GAME_ID}?code=AbCd1234`, kind: 'invite', visible: ['.panel-foot .btn.primary'] },
   'онлайн': { url: `/play/${GAME_ID}`, kind: 'active', visible: ['.cb', ACTIONS, '.plate-row.top', '.plate-row.bottom .plate'] },
   'предложение ничьей': { url: `/play/${GAME_ID}`, kind: 'offer', visible: ['.play-offer'] },
   'итог партии': { url: `/play/${GAME_ID}`, kind: 'finished', open: result, visible: ['.result .btn.primary, .ph-end .btn.primary'] },
