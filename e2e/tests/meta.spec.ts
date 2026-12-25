@@ -45,6 +45,7 @@ test('бонус дня: 7-й день даёт 40 мозгов и монстр�
   await expect(modal.getByRole('status')).toContainText('+40 мозгов');
   await expect(modal.getByTestId('album-new')).toBeVisible();
   await expect(balance(page)).toHaveText('140');
+  await page.waitForTimeout(600); // та же кнопка: сразу второе нажатие — двойной щелчок (CHE-265)
   await modal.getByText('Закрыть', { exact: true }).click();
   await page.getByTestId('hud-album-btn').click();
   await expect(page.locator('.album-card:not(.locked)')).toHaveCount(2); // Рожок открыт сразу

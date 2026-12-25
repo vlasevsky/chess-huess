@@ -10,7 +10,7 @@ import { AI_LEVEL_MONSTER, ALBUM, ALBUM_KEY, monsterImage, SECRET_MONSTERS, silh
 afterEach(cleanup);
 beforeEach(() => {
   localStorage.clear();
-  useAlbumStore.setState({ owned: [], unseen: false, open: false });
+  useAlbumStore.setState({ owned: [1], unseen: false, open: false });
   useAiStore.getState().toSetup();
 });
 
@@ -43,12 +43,12 @@ describe('Альбом монстров (CHE-171)', () => {
     winVsAi(2);
     expect(useAiStore.getState().result).toBe('1-0');
     expect(useAiStore.getState().newMonster).toBe(5);
-    expect(useAlbumStore.getState().owned).toEqual([5]);
+    expect(useAlbumStore.getState().owned).toEqual([1, 5]);
     winVsAi(2);
     expect(useAiStore.getState().newMonster).toBeNull();
     winVsAi(5);
-    expect(useAlbumStore.getState().owned).toEqual([5, 8]);
-    expect(JSON.parse(localStorage.getItem(ALBUM_KEY)!).state.owned).toEqual([5, 8]);
+    expect(useAlbumStore.getState().owned).toEqual([1, 5, 8]);
+    expect(JSON.parse(localStorage.getItem(ALBUM_KEY)!).state.owned).toEqual([1, 5, 8]);
   });
 
   it('Рожок открыт сразу, старые коллекции его получают и ничего не теряют (CHE-181)', async () => {
@@ -70,7 +70,7 @@ describe('Альбом монстров (CHE-171)', () => {
     const got = Array.from({ length: 12 }, () => unlockSecretMonster()?.no);
     expect(new Set(got)).toEqual(new Set(SECRET_MONSTERS.map((m) => m.no)));
     expect(unlockSecretMonster()).toBeNull();
-    expect(useAlbumStore.getState().owned).toHaveLength(12);
+    expect(useAlbumStore.getState().owned).toHaveLength(13);
   });
 
   it('Огонёк: победа с «Блестящим» ходом открывает его один раз, поражение и идущая партия — нет', () => {
@@ -80,11 +80,11 @@ describe('Альбом монстров (CHE-171)', () => {
     found();
     useAiStore.getState().resign();
     found();
-    expect(useAlbumStore.getState().owned).toEqual([]);
+    expect(useAlbumStore.getState().owned).toEqual([1]);
     winVsAi(1);
     found();
     expect(useAiStore.getState().brilliantMonster).toBe(18);
-    expect(useAlbumStore.getState().owned).toEqual([4, 18]);
+    expect(useAlbumStore.getState().owned).toEqual([1, 4, 18]);
     winVsAi(1);
     found();
     expect(useAiStore.getState().brilliantMonster).toBeNull();
@@ -107,7 +107,7 @@ describe('Альбом монстров (CHE-171)', () => {
     useAiStore.getState().setColorChoice('w');
     useAiStore.getState().start();
     useAiStore.getState().resign();
-    expect(useAlbumStore.getState().owned).toEqual([]);
+    expect(useAlbumStore.getState().owned).toEqual([1]);
     expect(useAiStore.getState().newMonster).toBeNull();
   });
 

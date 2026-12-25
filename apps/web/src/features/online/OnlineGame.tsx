@@ -307,6 +307,7 @@ function Facts({ color, control }: { color: Color; control: string }) {
 function InvitePanel() {
   const preview = useOnlineStore((s) => s.preview);
   const busy = useOnlineStore((s) => s.busy);
+  const joinError = useOnlineStore((s) => s.joinError);
   if (!preview) return null;
   const mine: Color = preview.creatorColor === 'w' ? 'b' : 'w';
   return (
@@ -321,6 +322,16 @@ function InvitePanel() {
         <p className="start-note">{START_NOTE}</p>
       </PanelBody>
       <PanelFoot>
+        {/* У кнопки, а не в тексте: на телефоне текст уходит под неё. */}
+        {joinError && (
+          <div className="notice" role="alert">
+            <AlertIcon />
+            <div>
+              <b>Не удалось принять вызов</b>
+              <p>{ERRORS.join_network}</p>
+            </div>
+          </div>
+        )}
         <button
           type="button"
           className="btn primary block"

@@ -42,6 +42,8 @@ export interface OnlineState {
   preview: InvitePreview | null;
   /** Код ошибки из контракта (not_found, already_full …) для экрана ошибки. */
   error: string | null;
+  /** Вызов принять не вышло, но приглашение ещё может действовать: код ошибки, кнопка снова доступна. */
+  joinError: string | null;
   /** Статус игроков из события `presence` (контракт §4, «Присутствие»); `null` — события ещё не было. */
   presence: { w: PresenceStatus; b: PresenceStatus } | null;
   /**
@@ -115,6 +117,7 @@ const initial = {
   moves: [],
   preview: null,
   error: null,
+  joinError: null as string | null,
   presence: null as { w: PresenceStatus; b: PresenceStatus } | null,
   opponentAway: null as 'away' | 'gone' | null,
   rematchExpired: false,
@@ -160,6 +163,9 @@ function errorCode(e: unknown): string {
 /** Столько ждём пропавшего соперника. Как срок первого хода: дольше не ждёт и сама партия-реванш (контракт §3). */
 export const AWAY_MS = 30_000;
 let awayTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** После этих ответов то же приглашение уже не принять. */
+const JOIN_CLOSED = ['not_found', 'already_full', 'session_expired'];
 
 /** Монотонный счётчик мутаций состояния: защищает свежие события/реванш от устаревшего `resync()`. */
 let stateVersion = 0;
@@ -212,14 +218,21 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
   },
 
   join: async () => {
-    const { gameId, code } = get();
-    if (!gameId || !code) return;
-    set({ busy: true });
+    const { gameId, code, busy } = get();
+    if (!gameId || !code || busy) return;
+    set({ busy: true, joinError: null });
     try {
       const game = await api.join(gameId, code);
+      if (get().gameId !== gameId) return; // пока летел ответ, игрок ушёл с этой страницы
       set({ game, moves: [], phase: phaseOf(game), busy: false });
+      // Партия могла начаться раньше: ответ потерялся или вызов приняли в соседней вкладке.
+      if (game.status !== 'waiting' && game.currentFen !== game.initialFen) void get().resync();
     } catch (e) {
-      set({ phase: 'error', error: errorCode(e), busy: false });
+      if (get().gameId !== gameId) return;
+      const error = errorCode(e);
+      // Повтор безопасен: участнику сервер вернёт ту же партию (контракт §3, «Вход»).
+      if (JOIN_CLOSED.includes(error)) set({ phase: 'error', error, busy: false });
+      else set({ joinError: error, busy: false });
     }
   },
 

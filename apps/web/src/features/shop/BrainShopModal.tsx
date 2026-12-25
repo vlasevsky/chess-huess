@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon } from '@/components/ui/icons';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { usePressGuard } from '@/components/ui/pressGuard';
 import { useIsClient } from '@/components/profile/GuestBadge';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
@@ -58,6 +59,9 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
   const [confirming, setConfirming] = useState(false);
   /** Последнее пополнение или покупка: сколько мозгов начислено или номер монстра. */
   const [bought, setBought] = useState<{ brains: number } | { monster: number } | null>(null);
+  /** Подтвердили, но купить не вышло: мозги или монстра забрала другая вкладка. */
+  const [failed, setFailed] = useState(false);
+  const repeated = usePressGuard();
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -76,20 +80,28 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
     return () => window.clearTimeout(id);
   }, [bought]);
 
-  const getPack = (pack: BrainPack) => {
-    if (!useBrainStore.getState().grantTestPack(pack)) return;
+  const getPack = (e: MouseEvent, pack: BrainPack) => {
+    if (repeated(e) || !useBrainStore.getState().grantTestPack(pack)) return;
     playCoinSound();
     setBought({ brains: pack.amount });
   };
 
   const buy = (e: MouseEvent) => {
     // Второе нажатие двойного щелчка по «Случайному монстру» попало сюда: это ещё не согласие.
-    if (e.detail > 1) return;
+    if (repeated(e)) return;
     const monster = buyMonster();
-    setConfirming(false);
+    setFailed(!monster);
     if (!monster) return;
+    setConfirming(false);
     playCoinSound();
     setBought({ monster: monster.no });
+  };
+
+  const ask = (e: MouseEvent) => {
+    // Второе нажатие по «Купить» попало сюда: новую покупку игрок ещё не начинал.
+    if (repeated(e)) return;
+    setFailed(false);
+    setConfirming(true);
   };
 
   const missing = MONSTER_PRICE - balance;
@@ -97,7 +109,7 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
 
   return createPortal(
     // Окно меняет размер, и второе нажатие двойного щелчка попадает на подложку: оно ничего не закрывает.
-    <div className="scrim modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && e.detail < 2 && back()}>
+    <div className="scrim modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && !repeated(e) && back()}>
       <div
         ref={dialogRef}
         tabIndex={-1}
@@ -162,8 +174,13 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
                   ? 'Спишутся только мозги, не деньги.'
                   : 'Случайного монстра можно купить только с аккаунтом. Войдите, и вы вернётесь к покупке.'}
             </p>
+            {failed && (
+              <p className="err" role="alert">
+                Покупка не прошла, мозги не списаны.
+              </p>
+            )}
             <div className="shop-confirm-acts">
-              <button type="button" className="btn" onClick={() => setConfirming(false)}>
+              <button type="button" className="btn" onClick={(e) => !repeated(e) && setConfirming(false)}>
                 Отмена
               </button>
               {account ? (
@@ -187,7 +204,7 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
                   <p className="shop-note test">Тестовый магазин. Деньги не списываются.</p>
                   <div className="shop-packs">
                     {BRAIN_PACKS.map((pack) => (
-                      <TestPack key={pack.id} pack={pack} onGet={() => getPack(pack)} />
+                      <TestPack key={pack.id} pack={pack} onGet={(e) => getPack(e, pack)} />
                     ))}
                   </div>
                 </>
@@ -221,7 +238,7 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
                   aria-label={monsterLeft ? `Случайный монстр: ${brainsText(MONSTER_PRICE)}` : undefined}
                   aria-describedby={`${titleId}-monster`}
                   disabled={!monsterLeft || (account && missing > 0)}
-                  onClick={() => setConfirming(true)}
+                  onClick={ask}
                 >
                   {monsterLeft ? (
                     <>
@@ -255,7 +272,7 @@ function SumRow({ label, value }: { label: string; value: number }) {
 }
 
 /** Набор тестового магазина: выдаётся бесплатно, цена из CHE-242 показана как будущая. */
-function TestPack({ pack, onGet }: { pack: BrainPack; onGet: () => void }) {
+function TestPack({ pack, onGet }: { pack: BrainPack; onGet: (e: MouseEvent) => void }) {
   return (
     <div className={`shop-pack ${pack.id}`}>
       {pack.badge && <span className="shop-badge">{pack.badge}</span>}

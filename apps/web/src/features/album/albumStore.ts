@@ -3,7 +3,7 @@
 import type { AiLevel } from '@chess/contract';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { syncAcrossTabs } from '@/features/shop/syncTabs';
+import { rehydrate, syncAcrossTabs } from '@/features/shop/syncTabs';
 
 export interface AlbumMonster {
   /** Номер на карточке; картинка — `mNN.webp`. */
@@ -85,6 +85,7 @@ export const useAlbumStore = create<AlbumState>()(
       open: false,
       setOpen: (open) => set(open ? { open, unseen: false } : { open }),
       unlock: (no) => {
+        rehydrate(useAlbumStore);
         if (!monsterByNo(no) || get().owned.includes(no)) return false;
         set({ owned: [...get().owned, no], unseen: true });
         return true;
@@ -112,6 +113,7 @@ syncAcrossTabs(useAlbumStore);
 
 /** Открывает случайного ещё не найденного секретного монстра. `null` — все уже в альбоме. */
 export function unlockSecretMonster(): AlbumMonster | null {
+  rehydrate(useAlbumStore);
   const { owned, unlock } = useAlbumStore.getState();
   const locked = SECRET_MONSTERS.filter((m) => !owned.includes(m.no));
   const pick = locked[Math.floor(Math.random() * locked.length)];

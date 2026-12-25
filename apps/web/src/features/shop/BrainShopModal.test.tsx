@@ -18,6 +18,8 @@ const owned = () => useAlbumStore.getState().owned;
 const card = () => screen.getByTestId('shop-monster');
 const cardButton = () => card().querySelector('button')!;
 const buyButton = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Купить за 100 мозгов' });
+/** Пауза длиннее двойного нажатия: дальше — новое решение игрока. */
+const wait = () => void vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
 function signIn(isGuest = false) {
@@ -46,6 +48,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 describe('пополнение (CHE-261)', () => {
@@ -66,6 +69,7 @@ describe('пополнение (CHE-261)', () => {
     for (const img of screen.getByRole('dialog').querySelectorAll('img'))
       expect(existsSync(join(process.cwd(), 'public', img.getAttribute('src')!)), img.src).toBe(true);
     for (const p of BRAIN_PACKS) click(new RegExp(`Получить для теста: ${p.title}`));
+    click(/Получить для теста: Сундук гения/); // двойное нажатие — одна выдача
     expect(balance()).toBe(100 + 100 + 300 + 600);
     expect(JSON.parse(localStorage.getItem('chess.brains.v1')!).state).toEqual({ balance: 1100, startBalance: 50, testGranted: 1000, testUnknown: false });
     expect(screen.getByRole('status').textContent).toBe('+600 тестовых мозгов');
@@ -113,10 +117,62 @@ describe('случайный монстр (CHE-212, CHE-261)', () => {
     // Второй щелчок по карточке попал уже на «Купить»: это не согласие.
     fireEvent.click(buyButton(), { detail: 2 });
     expect(balance()).toBe(300);
+    wait();
     const buy = buyButton();
     fireEvent.click(buy, { detail: 1 });
     fireEvent.click(buy, { detail: 2 });
     expect([balance(), owned().length]).toEqual([200, 2]);
+  });
+
+  it('телефон: второе касание того же места — не согласие и не новая покупка (CHE-265)', () => {
+    setup(300);
+    const tap = { detail: 1, clientX: 200, clientY: 600 };
+    fireEvent.click(cardButton(), tap);
+    fireEvent.click(buyButton(), { ...tap, clientY: 612 });
+    fireEvent.mouseDown(document.querySelector('.scrim')!, tap);
+    expect(screen.getByTestId('shop-confirm')).toBeTruthy();
+    wait();
+    fireEvent.click(buyButton(), tap);
+    // Окно вернулось к списку, под пальцем снова «Случайный монстр».
+    fireEvent.click(cardButton(), tap);
+    expect(screen.queryByTestId('shop-confirm')).toBeNull();
+    expect([balance(), owned().length]).toEqual([200, 2]);
+  });
+
+  it('«Отмена» и сразу снова «Случайный монстр» — новое решение, а не повтор (CHE-265)', () => {
+    setup(100);
+    fireEvent.click(cardButton(), { clientX: 200, clientY: 600 });
+    fireEvent.click(screen.getByRole('button', { name: 'Отмена' }), { clientX: 90, clientY: 660 });
+    fireEvent.click(cardButton(), { clientX: 200, clientY: 600 });
+    expect(screen.getByTestId('shop-confirm')).toBeTruthy();
+  });
+
+  it('следующая покупка после нового подтверждения — отдельная операция (CHE-265)', () => {
+    setup(300);
+    for (const left of [200, 100]) {
+      fireEvent.click(cardButton());
+      fireEvent.click(buyButton());
+      expect(balance()).toBe(left);
+      wait();
+    }
+    expect(owned()).toHaveLength(3);
+  });
+
+  it('другая вкладка потратила мозги, событие не дошло: не списывает и говорит об этом (CHE-265)', () => {
+    setup(100);
+    fireEvent.click(cardButton());
+    localStorage.setItem('chess.brains.v1', JSON.stringify({ state: { balance: 0, testGranted: 0, testUnknown: false }, version: 0 }));
+    localStorage.setItem('chess.album', JSON.stringify({ state: { owned: [1, 2], unseen: true }, version: 1 }));
+    fireEvent.click(buyButton());
+    expect(screen.getByRole('alert').textContent).toBe('Покупка не прошла, мозги не списаны.');
+    expect(screen.getByTestId('shop-confirm').textContent).toContain('Не хватает100');
+    expect([balance(), owned()]).toEqual([0, [1, 2]]);
+    // Мозги появились — действие снова доступно, старое сообщение ушло.
+    act(() => useBrainStore.getState().addBrains(100));
+    wait();
+    fireEvent.click(buyButton());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect([balance(), owned().length]).toEqual([0, 3]);
   });
 
   it('99 мозгов: кнопка неактивна и видно, сколько ещё нужно', () => {
