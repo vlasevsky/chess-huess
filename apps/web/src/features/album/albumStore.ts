@@ -73,7 +73,11 @@ interface AlbumState {
   /** Есть монстр, которого ещё не смотрели в альбоме. */
   unseen: boolean;
   open: boolean;
+  /** Карточка, к которой вернулся игрок (CHE-297): альбом прокручен к ней. Не сохраняется. */
+  card: number | null;
   setOpen: (open: boolean) => void;
+  /** Открывает альбом на карточке `no`. */
+  openAt: (no: number) => void;
   /** Выдаёт монстра один раз. `false` — он уже есть или такого номера нет. */
   unlock: (no: number) => boolean;
   /** Открывает монстра, который уже стоит на аватаре: без точки «новый». */
@@ -86,7 +90,9 @@ export const useAlbumStore = create<AlbumState>()(
       owned: [FIRST_MONSTER],
       unseen: false,
       open: false,
-      setOpen: (open) => set(open ? { open, unseen: false } : { open }),
+      card: null,
+      setOpen: (open) => set(open ? { open, card: null, unseen: false } : { open }),
+      openAt: (card) => set({ open: true, card, unseen: false }),
       unlock: (no) => {
         if (!monsterByNo(no) || get().owned.includes(no)) return false;
         set({ owned: [...get().owned, no], unseen: true });

@@ -3590,7 +3590,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 .album-sparkles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .album-modal .meta-close { z-index: 1; }
 .album-head { position: relative; width: min(500px, 100%, calc((100dvh - 250px) * 0.95)); margin: 0 auto; }
-.album-head img { display: block; width: 100%; height: auto; }
+.album-head img { display: block; width: 100%; height: auto; aspect-ratio: 1175 / 318; } /* место занято до загрузки: прокрутка к карточке не сбивается */
 .album-head svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .album-head text { font: 800 31px/1 var(--font-ui); fill: #4A2F12; }
 .album-goal { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 14px; width: min(640px, 100%); height: var(--mark); margin: 2px auto 36px; padding-right: 26px; }
@@ -3618,7 +3618,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 .album-grid { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 10px; margin: 0; padding: 0 0 4px; list-style: none; }
 .album-card { display: flex; flex-direction: column; align-items: center; color: #3A2410; }
 .album-pic { position: relative; width: var(--disc); }
-.album-pic img { display: block; width: 100%; height: auto; filter: drop-shadow(0 3px 4px rgba(80, 55, 20, 0.22)); }
+.album-pic img { display: block; width: 100%; height: auto; aspect-ratio: 1; filter: drop-shadow(0 3px 4px rgba(80, 55, 20, 0.22)); }
 .album-card.locked .album-pic img { filter: none; }
 .album-pic em { position: absolute; left: 50%; bottom: -3px; display: flex; align-items: center; gap: 4px; transform: translateX(-50%); padding: 3px 9px; border-radius: 999px; background: #7A6547; color: #ffffff; font: 800 12px/1.1 var(--font-ui); }
 .album-card b { margin-top: 5px; font: 800 15px/1.15 var(--font-ui); }
@@ -3629,6 +3629,18 @@ button.back { border: 0; background: none; cursor: pointer; }
 .album-card.worn .album-state { padding: 1px 8px; border-radius: 999px; background: #15803D; color: #ffffff; }
 .album-how { margin-top: 2px; font: 700 12px/1.2 var(--font-ui); color: #6B5433; text-align: center; text-wrap: balance; }
 .album-hint { position: relative; margin: 8px 0 0; font: 700 13px/1.3 var(--font-ui); color: #6B5433; }
+/* «Сыграть» у закрытого монстра (CHE-297): вторая по важности после карточки, поэтому не фиолетовая. */
+.btn.album-play { min-height: 32px; max-width: 100%; margin-top: 5px; padding: 4px 12px; border-radius: 999px; font-size: 14px; }
+@media (pointer: coarse) { .btn.album-play { min-height: 44px; } }
+@media (max-width: 480px) { .btn.album-play { width: 100%; padding-inline: 4px; } }
+/* Карточка, к которой вернулись. */
+.album-card.came { border-radius: 16px; outline: 0; background: rgba(233, 185, 73, 0.24); }
+/* Экран цели. */
+.goal-head { display: flex; align-items: center; gap: 14px; }
+.goal-head .album-pic { --disc: 84px; flex: none; }
+.goal-text { margin: 4px 0 0; font-size: 16px; line-height: 1.35; text-wrap: pretty; } /* не `.lede`: та на низких экранах скрыта */
+.goal-head .h2:focus { outline: 0; }
+.goal-rival { flex-direction: row; align-items: center; }
 @media (max-height: 820px) {
   .modal.album-modal { --disc: max(56px, calc((100dvh - 498px) / 4)); --mark: 46px; }
   .album-head { width: min(500px, 100%, calc((100dvh - 250px) * 0.77)); }
