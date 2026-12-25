@@ -35,7 +35,7 @@ async function newPage(browser: Browser) {
   return { context, page: await context.newPage() };
 }
 
-test('два игрока: часы, обрыв и возврат, обновление вкладки, флаг', async ({ browser }) => {
+test('два игрока: часы, обрыв и возврат, обновление вкладки, флаг, реванш', async ({ browser }) => {
   test.setTimeout(240_000);
   const white = await newPage(browser);
   const black = await newPage(browser);
@@ -117,6 +117,15 @@ test('два игрока: часы, обрыв и возврат, обновл�
   await expect(result(b)).toContainText('Время вышло');
   await expect(timer(b, 'Ваши часы')).toHaveText('0.0');
   await shot(w, 'flag');
+
+  // Реванш после проигрыша по времени: просрочивший зовёт, соперник принимает в баннере (CHE-252). Цвета поменялись, часы полные.
+  const first = w.url();
+  await result(b).getByRole('button', { name: 'Реванш' }).click();
+  await w.getByTestId('rematch-banner').getByRole('button', { name: 'Принять' }).click({ timeout: 15_000 });
+  await expect(w).not.toHaveURL(first, { timeout: 15_000 });
+  await expect(b).toHaveURL(w.url(), { timeout: 15_000 });
+  await expect(b.getByText('Ваш ход')).toBeVisible();
+  for (const p of [w, b]) await expect(timer(p, 'Ваши часы')).toHaveText('1:00');
 
   await white.context.close();
   await black.context.close();
