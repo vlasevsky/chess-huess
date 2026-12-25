@@ -272,7 +272,9 @@
   .app.phone-moves {
     --eval: 8px;
     --room: calc(100dvh - var(--safe-t) - var(--safe-b) - var(--head) - var(--eval) - var(--bar));
-    --board: min(100vw, var(--room) - 72px);
+    /* Ширина .stage, а не 100vw: в 100vw входит обычная полоса прокрутки, и край доски уходил под неё (CHE-258).
+       Карточка вне .stage, там 100cqw = ширине окна: с такой полосой она бывает ниже на её толщину, но не меньше 72px. */
+    --board: min(100cqw, var(--room) - 72px);
     --card: clamp(72px, var(--room) - var(--board), 90px);
   }
   .phone-moves .plate-row { display: none; }
