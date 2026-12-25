@@ -63,7 +63,13 @@ public record AiBehaviorProperties(boolean timerEnabled, int engineThreads, Dura
                              Duration minClock) {
     }
 
-    /** @param strongMove на сколько пешек ход соперника должен ухудшить оценку, чтобы ИИ-игрок его отметил */
+    /**
+     * Эмоции: «Удачи!» в начале, «Вау!» на сильный ход соперника, «Упс!» после своей ошибки.
+     *
+     * @param chance     доля партий, где ИИ-игрок вообще шлёт эмоции
+     * @param max        не больше стольких за партию
+     * @param strongMove на сколько пешек должна ухудшиться оценка между ходами ИИ-игрока, чтобы он это отметил
+     */
     public record Reactions(double chance, int max, double strongMove, Range delay) {
     }
 }

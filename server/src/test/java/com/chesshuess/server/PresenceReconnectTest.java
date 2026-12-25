@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.lang.reflect.Type;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -194,6 +196,37 @@ class PresenceReconnectTest {
         }
         // Неучастник не может сделать чёрных online.
         assertThat(whiteEvents).allMatch(e -> "offline".equals(e.path("status").path("b").asText()));
+    }
+
+    @Test
+    void emotionsReachBothPlayersAndOldCodesAreIgnored() throws Exception {
+        Duel d = duel();
+        StompSession ws = connect(d.white());
+        BlockingQueue<JsonNode> whiteEvents = subscribe(ws, d.topic());
+        StompSession bs = connect(d.black());
+        BlockingQueue<JsonNode> blackEvents = subscribe(bs, d.topic());
+        presence(whiteEvents, "online", "online");
+
+        String address = "/app/games/" + d.id() + "/reaction";
+        for (String old : List.of("nice", "sorry", "noob", "gg", "nonsense")) {
+            bs.send(address, Map.of("code", old));
+        }
+        connect(guest()).send(address, Map.of("code", "gl"));
+        bs.send(address, Map.of("code", "wow"));
+        ws.send(address, Map.of("code", "oops"));
+        for (BlockingQueue<JsonNode> events : List.of(whiteEvents, blackEvents)) {
+            Map<String, String> got = new HashMap<>();
+            for (int i = 0; i < 2; i++) {
+                JsonNode e = next(events, x -> "reaction".equals(x.path("type").asText()));
+                got.put(e.path("by").asText(), e.path("code").asText());
+            }
+            assertThat(got).containsExactlyInAnyOrderEntriesOf(Map.of("b", "wow", "w", "oops"));
+        }
+
+        // Вторая подряд, раньше паузы, не проходит.
+        bs.send(address, Map.of("code", "gl"));
+        Thread.sleep(300);
+        assertThat(whiteEvents).noneMatch(e -> "reaction".equals(e.path("type").asText()));
     }
 
     @Test

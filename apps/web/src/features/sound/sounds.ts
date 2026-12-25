@@ -1,6 +1,7 @@
 'use client';
 
 // Мультяшные синтезированные звуки «Фабрики монстров» (Web Audio API, без внешних файлов).
+import type { ReactionId } from '@chess/contract';
 import { useSettings } from '@/features/settings/settingsStore';
 
 export type ChessSoundKind = 'move' | 'capture' | 'check' | 'mate' | 'castle';
@@ -121,6 +122,26 @@ export function playChessSound(kind: ChessSoundKind): void {
     playBouncyTone(ctx, now, [1047, 1080, 1047], 0.42, 0.22, 'sine', 0.29);
     playBouncyTone(ctx, now, [523, 523], 0.42, 0.12, 'triangle', 0.29);
     playBouncyTone(ctx, now, [784, 784], 0.38, 0.1, 'sine', 0.31);
+  }
+}
+
+/** Эмоции в партии (CHE-254), каждая не длиннее 0,5 с: тёплое «динь-динь», восхищённое «у-у-ух!», сползающее «уа-уа». */
+export function playEmoteSound(code: ReactionId): void {
+  if (!useSettings.getState().sound) return;
+  const ctx = getContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  if (code === 'gl') {
+    playBouncyTone(ctx, now, [659, 698, 659], 0.16, 0.2, 'triangle', 0);
+    playBouncyTone(ctx, now, [988, 1047, 988], 0.3, 0.2, 'sine', 0.12);
+    playBouncyTone(ctx, now, [1976, 1976], 0.2, 0.05, 'sine', 0.14);
+  } else if (code === 'wow') {
+    playBouncyTone(ctx, now, [294, 1175, 784], 0.42, 0.22, 'sine', 0);
+    playBouncyTone(ctx, now, [588, 2350, 1568], 0.36, 0.05, 'triangle', 0.02);
+    playBouncyTone(ctx, now, [1568, 2093], 0.12, 0.09, 'sine', 0.32);
+  } else {
+    playBouncyTone(ctx, now, [494, 523, 392], 0.17, 0.22, 'triangle', 0);
+    playBouncyTone(ctx, now, [370, 392, 185], 0.28, 0.24, 'triangle', 0.18);
   }
 }
 

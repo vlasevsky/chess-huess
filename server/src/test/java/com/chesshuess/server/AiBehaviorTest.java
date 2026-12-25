@@ -69,6 +69,7 @@ class AiBehaviorTest extends IntegrationTest {
     /** Ходит первым легальным ходом, оценку задаёт тест. */
     static class ScriptedEngine implements ChessEngine {
         double eval;
+        double loss;
         boolean broken;
 
         @Override
@@ -78,7 +79,7 @@ class AiBehaviorTest extends IntegrationTest {
             }
             // Тихий ход без взятий, чтобы партия не кончилась раньше времени.
             ChessRules rules = ChessRules.replay(p.initialFen(), p.moves());
-            return new Thought(quiet(rules, p.moves().size()), eval, 1, false);
+            return new Thought(quiet(rules, p.moves().size()), eval, 1, loss, false);
         }
 
         @Override
@@ -309,7 +310,7 @@ class AiBehaviorTest extends IntegrationTest {
     }
 
     @Test
-    void reactsToStrongMoveAndToTheEnd() {
+    void greetsAndAdmiresStrongMove() {
         reactions = new Reactions(1, 2, 2, defaults.reactions().delay());
         UUID id = game(true);
         AiGameRunner runner = runner(engine);
@@ -318,13 +319,45 @@ class AiBehaviorTest extends IntegrationTest {
         playMoves(runner, id, 1);
         clock.advance(Duration.ofSeconds(3));
         runner.run();
+        assertThat(emotions(id)).containsExactly("gl", "wow");
+
+        // Не больше двух за партию, и конец партии молча.
+        engine.eval = -6;
+        reply(id); // на прошлом шаге ИИ-игрок уже сходил
+        playMoves(runner, id, 1);
         service.resign(id, me);
         runner.run();
         clock.advance(Duration.ofSeconds(3));
         runner.run();
+        assertThat(emotions(id)).hasSize(2);
+    }
+
+    @Test
+    void saysOopsAfterItsOwnMistake() {
+        reactions = new Reactions(1, 2, 2, defaults.reactions().delay());
+        UUID id = game(true);
+        AiGameRunner runner = runner(engine);
+        playMoves(runner, id, 1);
+        engine.loss = 3;
+        playMoves(runner, id, 1);
+        engine.eval = -3;
+        engine.loss = 0;
+        playMoves(runner, id, 1);
+        clock.advance(Duration.ofSeconds(3));
         runner.run();
-        assertThat(sent(id, GameEventDto.Reaction.class)).extracting(GameEventDto.Reaction::code)
-                .containsExactly("nice", "gg");
+        assertThat(emotions(id)).containsExactly("gl", "oops");
+    }
+
+    @Test
+    void doesNotGreetAgainAfterRestart() {
+        reactions = new Reactions(1, 2, 2, defaults.reactions().delay());
+        UUID id = game(true);
+        playMoves(runner(engine), id, 2);
+        AiGameRunner after = runner(engine);
+        playMoves(after, id, 1);
+        clock.advance(Duration.ofSeconds(3));
+        after.run();
+        assertThat(emotions(id)).containsExactly("gl");
     }
 
     @Test
@@ -368,6 +401,10 @@ class AiBehaviorTest extends IntegrationTest {
     }
 
     // ── помощники ──
+
+    private List<String> emotions(UUID id) {
+        return sent(id, GameEventDto.Reaction.class).stream().map(GameEventDto.Reaction::code).toList();
+    }
 
     private AiGameRunner runner(ChessEngine e) {
         return runner(e, rematch);
