@@ -252,6 +252,13 @@ for (const viewport of [DESKTOP, { width: 768, height: 1024 }, { width: 844, hei
     await square(page, 'a8').click();
     await expect(status).toHaveText('Ладье a8 некуда ходить');
     await expectClear(page, status);
+    // Самый длинный текст: панель узкая, но он помещается и её не растягивает.
+    const height = (await page.getByTestId('free-board').boundingBox())!.height;
+    for (const uci of ['e7e6', 'c2c4', 'f8b4', 'a2a3', 'b4d2']) await play(page, uci);
+    await square(page, 'h2').click();
+    await expect(status).toHaveText('Пешка h2 не спасёт от шаха');
+    await expectClear(page, status);
+    expect((await page.getByTestId('free-board').boundingBox())!.height).toBe(height);
     await shot(page, `free-${viewport.width}x${viewport.height}`);
     await page.context().close();
   });

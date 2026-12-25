@@ -43,7 +43,8 @@ export function FreeBoardBar() {
         <p className="free-status" role="status">
           {hint ? <span key={hint.id} className="move-hint">{hint.text}</span> : touched ? freeBoardStatus({ moves, ply }) : 'Пробуйте ходы за обе стороны'}
         </p>
-        {touched && <FreeMoves moves={moves} ply={ply} />}
+        {/* Подсказке нужны обе строки: в узкой панели она длиннее одной. */}
+        {touched && !hint && <FreeMoves moves={moves} ply={ply} />}
       </div>
       {touched && (
         <>
