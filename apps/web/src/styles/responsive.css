@@ -206,6 +206,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .panel:not(:has(.play-moves)) .panel-head { flex: none; }
   .panel:not(:has(.play-moves)) .panel-body { flex: 1 0 auto; overflow: visible; }
   .panel:not(:has(.play-moves)) .panel-foot:has(.btn.primary) { position: sticky; bottom: 0; z-index: 5; background: var(--surface); }
+  /* Задача дня: ответ на ход виден при любой прокрутке панели (CHE-257). */
+  .panel-body > .puzzle-feedback { order: -1; position: sticky; top: 6px; z-index: 4; box-shadow: 0 0 0 8px var(--surface); }
   .search-card { padding: 10px; }
   .search-card .medal { display: none; }
   .search-card .search-rating { margin-top: 0; font-size: 40px; }
