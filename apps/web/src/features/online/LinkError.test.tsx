@@ -34,15 +34,15 @@ it('занято: ни соперников, ни хода партии, вых�
   expect(href('Создать приглашение')).toBe('/play');
   expect(href('На главную')).toBe('/');
   expect(screen.getByRole('button', { name: 'Войти в аккаунт' })).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Попробовать ещё раз' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Повторить' })).toBeNull();
 });
 
 it('обрыв: свой текст и повтор, при возвращении связи — сам', async () => {
   mocked.getGame.mockRejectedValue(new TypeError('Failed to fetch'));
   show();
   expect(await screen.findByRole('alert')).toHaveTextContent('Нет связи с сервером');
-  fireEvent.click(screen.getByRole('button', { name: 'Попробовать ещё раз' }));
-  expect(await screen.findByRole('button', { name: 'Попробовать ещё раз' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+  expect(await screen.findByRole('button', { name: 'Повторить' })).toBeEnabled();
 
   mocked.getGame.mockRejectedValue(new ApiRequestError(404, 'not_found', ''));
   mocked.invite.mockResolvedValue({ gameId: 'g1', status: 'waiting', creator, creatorColor: 'w', timeControl: null });

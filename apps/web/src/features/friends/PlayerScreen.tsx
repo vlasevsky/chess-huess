@@ -39,7 +39,12 @@ export function PlayerScreen({ playerId }: { playerId: UUID }) {
     let stale = false;
     api.player(playerId).then(
       (profile) => !stale && setLoaded({ id: playerId, profile, error: null }),
-      (e: unknown) => !stale && setLoaded({ id: playerId, profile: null, error: errorCode(e) }),
+      (e: unknown) => {
+        if (stale) return;
+        const error = errorCode(e);
+        // Обновить не вышло — остаётся то, что уже показали.
+        setLoaded((was) => (error === 'network' && was?.id === playerId && was.profile ? was : { id: playerId, profile: null, error }));
+      },
     );
     return () => {
       stale = true;
@@ -57,10 +62,14 @@ export function PlayerScreen({ playerId }: { playerId: UUID }) {
 
   if (selected) return <HistoryReview entry={selected} own={me === playerId} onBack={() => setSelected(null)} />;
 
+  const retry = () => {
+    setLoaded(null);
+    load();
+  };
   const current = loaded?.id === playerId ? loaded : null;
   let panel: ReactNode;
   if (!current) panel = <Loading />;
-  else if (!current.profile) panel = <Missing error={current.error ?? 'network'} onRetry={load} />;
+  else if (!current.profile) panel = <Missing error={current.error ?? 'network'} onRetry={retry} />;
   else if (view === 'challenge' && relation === 'friend') {
     panel = <ChallengeSetup player={current.profile.player} onBack={() => setView('profile')} />;
   } else {

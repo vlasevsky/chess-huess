@@ -22,6 +22,7 @@ export function SearchNotice() {
 function Searching({ search }: { search: MatchSearch }) {
   const elapsed = useSearchTime(search);
   const busy = useRated((s) => s.busy);
+  const error = useRated((s) => s.error);
   if (usePathname() === '/') return null; // там поиск занимает всю панель
   return (
     <section className="fr-notice" aria-label="Поиск соперника" data-testid="search-notice">
@@ -32,8 +33,13 @@ function Searching({ search }: { search: MatchSearch }) {
         <p>Рейтинговая игра</p>
       </div>
       <button type="button" className="btn fr-cancel" disabled={busy} onClick={() => void useRated.getState().cancel()}>
-        Отменить
+        {busy ? 'Отменяем…' : 'Отменить'}
       </button>
+      {error && (
+        <p className="err" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   );
 }
@@ -42,6 +48,7 @@ function Searching({ search }: { search: MatchSearch }) {
 const RECHECK_MS = 10_000;
 
 function Found({ gameId }: { gameId: string }) {
+  const late = useRated((s) => s.foundLate);
   useEffect(() => {
     const id = window.setInterval(() => void useRated.getState().refresh(), RECHECK_MS);
     return () => window.clearInterval(id);
@@ -49,8 +56,8 @@ function Found({ gameId }: { gameId: string }) {
   return (
     <section className="fr-notice in" aria-label="Рейтинговая партия" data-testid="match-found">
       <div className="fr-notice-main">
-        <b>Соперник найден</b>
-        <p>Рейтинговая партия идёт</p>
+        <b>{late ? 'Отмена опоздала' : 'Соперник найден'}</b>
+        <p>{late ? 'Соперник уже найден. Можно не играть, рейтинг не изменится.' : 'Рейтинговая партия идёт'}</p>
       </div>
       <Link className="btn fr-yes" href={`/play/${gameId}`}>
         Открыть партию

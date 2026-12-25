@@ -131,10 +131,10 @@ for (const size of SIZES) {
     let down = true;
     await page.route(`**/games/${GAME_ID}`, (r) => (down ? r.abort() : r.fallback()));
     await page.goto(URL_WITH_CODE);
-    await expectClosed(page, 'Нет связи с сервером', ['Попробовать ещё раз', 'На главную']);
+    await expectClosed(page, 'Нет связи с сервером', ['Повторить', 'На главную']);
     await shot(page, 'network');
-    await page.getByRole('button', { name: 'Попробовать ещё раз' }).click();
-    await expect(page.getByRole('button', { name: 'Попробовать ещё раз' })).toBeEnabled();
+    await page.getByRole('button', { name: 'Повторить' }).click();
+    await expect(page.getByRole('button', { name: 'Повторить' })).toBeEnabled();
     await context.setOffline(true);
     down = false;
     await context.setOffline(false);

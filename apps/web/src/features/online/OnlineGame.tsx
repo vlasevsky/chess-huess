@@ -34,6 +34,7 @@ import { flipBoard, PhoneBarButton, PhoneCheckButton, PhoneMatch, PhoneMore, Pho
 import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ShowResultButton, useCheckedSide } from '@/components/game/Match';
 import { useResultShown, useResultView } from '@/components/game/resultView';
 import { AlertIcon, BackIcon, CheckIcon, CopyIcon, DrawIcon, FlipIcon, HomeIcon, HourglassIcon, ShareIcon, UndoIcon } from '@/components/ui/icons';
+import { useWaitStage, WaitNote } from '@/components/ui/WaitNote';
 import { choosePromotion } from '@/features/game/promotion';
 import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
 import { NewRatedGame } from '@/features/rated/NewRatedGame';
@@ -215,6 +216,7 @@ async function promote(from: string, to: string, color: Color) {
 }
 
 function LoadingPanel() {
+  const slow = useWaitStage(true) === 'slow';
   return (
     <PanelBody>
       <div className="loading brand-loading" role="status">
@@ -223,6 +225,7 @@ function LoadingPanel() {
           <span className="spin" aria-hidden />
           Расставляем фигуры…
         </span>
+        {slow && <p className="hint-text">Связь медленная, ждём ответа сервера.</p>}
       </div>
     </PanelBody>
   );
@@ -279,7 +282,7 @@ function ErrorPanel() {
           </button>
         ) : retry ? (
           <button type="button" className="btn primary block" disabled={busy} aria-busy={busy} onClick={again}>
-            {busy ? 'Пробуем…' : 'Попробовать ещё раз'}
+            {busy ? 'Пробуем…' : 'Повторить'}
           </button>
         ) : (
           <Link className="btn primary block" href="/play">
@@ -343,6 +346,7 @@ function Facts({ color, control }: { color: Color; control: string }) {
 function InvitePanel() {
   const preview = useOnlineStore((s) => s.preview);
   const busy = useOnlineStore((s) => s.busy);
+  const failed = useOnlineStore((s) => s.error !== null);
   if (!preview) return null;
   const mine: Color = preview.creatorColor === 'w' ? 'b' : 'w';
   return (
@@ -355,8 +359,18 @@ function InvitePanel() {
         </div>
         <Facts color={mine} control={timeControlText(preview.timeControl)} />
         <p className="start-note">{START_NOTE}</p>
+        {failed && (
+          <div className="notice" role="alert">
+            <AlertIcon />
+            <div>
+              <b>Не удалось принять вызов</b>
+              <p>Сервер не ответил. Приглашение в силе, проверьте интернет и повторите.</p>
+            </div>
+          </div>
+        )}
       </PanelBody>
       <PanelFoot>
+        <WaitNote text={busy ? 'Принимаем вызов…' : null} />
         <button
           type="button"
           className="btn primary block"
@@ -364,7 +378,7 @@ function InvitePanel() {
           aria-busy={busy}
           onClick={() => void useOnlineStore.getState().join()}
         >
-          Принять вызов
+          {failed ? 'Повторить' : 'Принять вызов'}
         </button>
         <Link className="btn ghost block" href="/">
           Не сейчас
