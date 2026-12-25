@@ -1,6 +1,6 @@
 // Карточка итогов (CHE-233, docs/design/review.md): от чьего она лица и какой перевес назвать. Чистые функции.
 import type { Color, EndReason, FEN, GameResult } from '@chess/contract';
-import { PIECE_VALUES, type CapturedPiece, type SideSummary } from '@chess/chess-core';
+import { PIECE_VALUES, type CapturedPiece } from '@chess/chess-core';
 import { movesMeta } from '@/components/game/Match';
 import type { ReviewGame } from './model';
 
@@ -26,12 +26,6 @@ export const needsCrown = (avatar: unknown): boolean => avatar !== CROWNED_AVATA
 
 /** Полные ходы партии: 45 полуходов — 23 хода. */
 export const fullMoves = (plies: number): number => Math.ceil(plies / 2);
-
-/** Точность стороны; null — оценённых ходов нет (одни книжные и вынужденные), chess-core отдаёт за них 0. */
-export function cardAccuracy({ accuracy, classCounts }: Pick<SideSummary, 'accuracy' | 'classCounts'>): number | null {
-  const total = Object.values(classCounts).reduce((sum, n) => sum + n, 0);
-  return total > classCounts.book + classCounts.forced ? accuracy : null;
-}
 
 /** На сколько фигур каждого вида у стороны больше, чем у соперника. */
 function pieceDiff(fen: FEN, side: Color): Record<CapturedPiece, number> {

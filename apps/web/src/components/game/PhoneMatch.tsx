@@ -1,5 +1,6 @@
 'use client';
 
+import { MOVE_BADGE } from '@chess/chess-core';
 import { REACTION_IDS, REACTION_LABELS, type ReactionId } from '@chess/contract';
 import { useState, type ReactNode } from 'react';
 import { useBoardStore } from '@/components/board/game/boardStore';
@@ -9,11 +10,11 @@ import { Sheet } from '@/components/ui/Sheet';
 import { formatSan } from '@/features/game/notation';
 import { useHistoryView } from '@/features/game/historyView';
 import type { useMoveCheckAction } from '@/features/moveCheck/MoveCheck';
-import { CLASS_LABEL } from '@/features/review/blocks';
 import { useSettings } from '@/features/settings/settingsStore';
 import { brainsText } from '@/features/shop/brainsText';
 import { ResignDialog } from './GameActions';
 import { MoveList } from './Match';
+import { classIcon } from './moveClass';
 
 type Check = ReturnType<typeof useMoveCheckAction>;
 
@@ -60,9 +61,9 @@ export function PhoneMatch({
         check.checkedThisPly &&
         san && (
           <p className="ph-note" role="status" data-testid="move-check-verdict">
-            <img src={`/assets/badges/${check.usedCls}.png?v=2`} alt="" width={22} height={22} draggable={false} />
+            <img src={classIcon(check.usedCls)} alt="" width={22} height={22} draggable={false} />
             <span>
-              <b>{formatSan(san, notation)}</b> · {CLASS_LABEL[check.usedCls]}
+              <b>{formatSan(san, notation)}</b> · {MOVE_BADGE[check.usedCls].label}
             </span>
           </p>
         )

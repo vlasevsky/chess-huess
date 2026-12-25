@@ -10,7 +10,6 @@ export {
   moveAccuracy,
   moveLoss,
   sideAccuracy,
-  type BadgeMark,
   type MoveBadge,
   type MoveContext,
   type MoveRate,

@@ -43,6 +43,8 @@ const review = async (page: Page) => {
   await result(page);
   await page.getByRole('button', { name: /Разобрать|Разбор/ }).first().click();
 };
+/** Местная дата YYYY-MM-DD: задача дня выбрана на сегодня. */
+const today = () => new Date().toLocaleDateString('sv');
 /** Кнопки партии: панель или иконки телефона. */
 const ACTIONS = '.actions, .ph-bar';
 /** «Сдаться» на телефоне стоя — в меню «Ещё». */
@@ -121,6 +123,12 @@ const SCREENS: Record<string, Screen> = {
   'профиль': { url: '/profile' },
   'аккаунт': { url: '/profile/account' },
   'задача дня': { url: '/tasks' },
+  'задача дня: доска': {
+    url: '/tasks',
+    storage: { 'chess.dailyTasks': { state: { date: today(), chosenDifficulty: 'hard', solved: false, hintUsed: false }, version: 1 } },
+    open: (p) => p.getByTestId('puzzle-hint-btn').waitFor(),
+    visible: ['.cb', '.ph-puzzle-bar, .panel-foot .btn.primary'],
+  },
   'о проекте': { url: '/about' },
   'приватность': { url: '/privacy' },
   'окно: бонус': { url: '/', open: hud('hud-daily-btn') },

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { fromGame } from '@/features/history/entries';
 import { game } from '@/features/history/testing';
 import { summarizeGame } from '@chess/chess-core';
-import { advantageText, cardAccuracy, cardSubject, controlOf, needsCrown } from './card';
+import { advantageText, cardSubject, controlOf, needsCrown } from './card';
 import { buildReviewGame, type ReviewPly } from './model';
 import { fakeAnalysis, SCHOLAR } from './testing';
 
@@ -75,8 +75,9 @@ describe('перевес победителя', () => {
   it('у стороны одни книжные ходы — точности нет, а не 0%', () => {
     const g = buildReviewGame('k', SCHOLAR.slice(0, 6), '1-0', 'resign');
     const s = summarizeGame(fakeAnalysis(g, g.plies.map((p) => ({ cls: p.color === 'b' ? 'book' : 'best', cp: 30 }))), g.pgn);
-    expect(cardAccuracy(s.b)).toBeNull();
-    expect(cardAccuracy(s.w)).toBe(s.w.accuracy);
+    expect(s.b.accuracy).toBeNull();
+    expect(s.w.accuracy).toBe(0);
+    expect(advantageText(ended(FULL), 'b', { w: 0, b: 90 })).toBe('Точность 90% против 0%');
     expect(advantageText(ended(FULL), 'w', { w: 90, b: null })).toBe('Победа за 23 хода');
     expect(advantageText(ended(FULL), 'w', { w: null, b: 40 })).toBe('Победа за 23 хода');
   });

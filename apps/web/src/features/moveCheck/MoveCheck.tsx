@@ -4,6 +4,7 @@ import { createGame, MOVE_BADGE, START_FEN } from '@chess/chess-core';
 import type { Color, FEN } from '@chess/contract';
 import { useEffect, useMemo } from 'react';
 import { useBoardStore, type BoardMark } from '@/components/board/game/boardStore';
+import { classIcon } from '@/components/game/moveClass';
 import { LensIcon } from '@/components/ui/icons';
 import { useReviewStore } from '@/features/review/reviewStore';
 import { useBrainStore } from '@/features/shop/brainStore';
@@ -166,7 +167,7 @@ export function MoveCheckSlot({
   /** Играют вдвоём на одном экране: цена у каждой стороны своя, подпись называет сторону. */
   shared?: boolean;
 }) {
-  const { ply, price, brains, canAfford, ready, checking, failed, checkedThisPly, usedBadge, onClick } = useMoveCheckAction(side, moves, initialFen);
+  const { ply, price, brains, canAfford, ready, checking, failed, checkedThisPly, usedBadge, usedCls, onClick } = useMoveCheckAction(side, moves, initialFen);
   const note = failed
     ? 'Не удалось проверить, попробуйте ещё раз.'
     : ply < 0
@@ -204,9 +205,11 @@ export function MoveCheckSlot({
           )}
         </span>
       </button>
-      {usedBadge && (
-        <p className="review-note" data-testid="move-check-verdict">
-          Оценка хода: <b>{usedBadge.mark} {usedBadge.label}</b>
+      {usedBadge && usedCls && (
+        <p className="review-note verdict" data-testid="move-check-verdict">
+          Оценка хода:
+          <img src={classIcon(usedCls)} alt="" width={22} height={22} draggable={false} />
+          <b>{usedBadge.label}</b>
         </p>
       )}
       {note && (

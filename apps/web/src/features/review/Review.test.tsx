@@ -1,13 +1,17 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { Analysis, Color } from '@chess/contract';
+import type { Analysis, Color, MoveClass } from '@chess/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBoardStore } from '@/components/board/game/boardStore';
+import { useResultView } from '@/components/game/resultView';
+import { PhoneEnd } from '@/components/game/PhoneEnd';
 import { useReviewScene } from './hooks';
 import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel } from './Review';
 import { RETRY_SHOW_MS, useReviewRetry } from './retry';
 import { setReviewAnalyzer, useReviewStore } from './reviewStore';
-import { scholarAnalysis, scholarGame } from './testing';
+import { fakeAnalysis, scholarAnalysis, scholarGame } from './testing';
 import { setVariationEngineFactory, useVariation } from './variation';
+
+vi.mock('next/navigation', async (original) => ({ ...(await original()), useRouter: () => ({ push: vi.fn() }) }));
 
 let finish: ((a: Analysis) => void) | null = null;
 let fail: ((e: unknown) => void) | null = null;
@@ -289,6 +293,48 @@ describe('экран разбора', () => {
     expect(screen.getByTestId('review-w')).toHaveTextContent('—');
     fireEvent.click(screen.getByRole('button', { name: /Повторить разбор/ }));
     expect(useReviewStore.getState().status).toBe('loading');
+  });
+});
+
+describe('точность считать не по чему (CHE-250)', () => {
+  const BOOK = 'Все ходы книжные';
+  /** Классы ходов белых и чёрных (первый — у первых ходов, второй — у остальных), точность, что видно. */
+  const CASES: [string, Record<Color, [MoveClass, MoveClass]>, Record<Color, number>, Record<Color, [string, string | null]>][] = [
+    ['обе стороны книжные', { w: ['book', 'book'], b: ['book', 'book'] }, { w: 0, b: 0 }, { w: ['—', BOOK], b: ['—', BOOK] }],
+    ['книжные только у белых', { w: ['book', 'book'], b: ['book', 'good'] }, { w: 0, b: 80 }, { w: ['—', BOOK], b: ['80%', null] }],
+    ['книжные только у чёрных', { w: ['book', 'good'], b: ['book', 'book'] }, { w: 80, b: 0 }, { w: ['80%', null], b: ['—', BOOK] }],
+    ['измеренный ноль — это 0%', { w: ['book', 'blunder'], b: ['blunder', 'blunder'] }, { w: 0, b: 0.4 }, { w: ['0%', null], b: ['0%', null] }],
+    [
+      'вынужденные и вперемешку',
+      { w: ['forced', 'forced'], b: ['book', 'forced'] },
+      { w: 0, b: 0 },
+      { w: ['—', 'Все ходы вынужденные'], b: ['—', 'Все ходы книжные или вынужденные'] },
+    ],
+  ];
+
+  it.each(CASES)('%s: в сводке и на итоге телефона', async (_, classes, accuracy, seen) => {
+    const g = scholarGame();
+    useReviewStore.getState().prepare(g);
+    const plies = g.plies.map((p, i) => ({ cls: classes[p.color][i < 2 ? 0 : 1], cp: 30 }));
+    await act(async () => finish!({ ...fakeAnalysis(g, plies), accuracy }));
+    act(() => useReviewStore.getState().openReview());
+    act(() => useResultView.getState().setFull(true));
+    render(
+      <>
+        <Screen />
+        <PhoneEnd title="Победа" summary={{ players: PLAYERS, me: 'b', result: '1-0', plies: 7 }}>
+          {null}
+        </PhoneEnd>
+      </>,
+    );
+    for (const c of ['w', 'b'] as const) {
+      const [value, reason] = seen[c];
+      const side = screen.getByTestId(`review-${c}`);
+      expect(side.querySelector('.acc')).toHaveTextContent(new RegExp(`^${value}$`));
+      expect(screen.getByTestId(`end-accuracy-${c}`)).toHaveTextContent(new RegExp(`^${value}$`));
+      expect(side.querySelector('.acc-lbl')?.textContent ?? null).toBe(reason);
+      expect(screen.queryByTestId(`end-accuracy-why-${c}`)?.textContent ?? null).toBe(reason);
+    }
   });
 });
 
