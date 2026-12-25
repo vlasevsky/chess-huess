@@ -99,6 +99,27 @@ for (const [me, blunder] of [['w', '5'], ['b', '8']] as const) {
   });
 }
 
+for (const [me, theirs] of [['w', '♕g5'], ['b', '♕xf7+']] as const) {
+  test(`партия с ошибками обеих сторон от первого хода до последнего (${me === 'w' ? 'белые' : 'чёрные'}): не больше одной стрелки, на ошибке соперника — красная`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await openReview(page, me === 'w' ? BOTH_BLUNDER.slice(0, 10) : BOTH_BLUNDER, me);
+    let seen = false;
+    for (let i = 0; (await next(page).innerText()) !== 'К сводке'; i++) {
+      expect(i).toBeLessThan(40);
+      await next(page).click();
+      const a = await arrows(page);
+      const text = await card(page).innerText();
+      expect(a.best + a.reply, text).toBeLessThanOrEqual(1);
+      if (!text.includes(theirs) || text.includes(' из ')) continue;
+      seen = true;
+      expect(a, text).toEqual({ best: 0, reply: 1 });
+      expect(text).toContain('Лучше было');
+      if (process.env.E2E_SHOTS) await page.screenshot({ path: `screenshots/review-their-error-${me}.png` });
+    }
+    expect(seen).toBe(true);
+  });
+}
+
 test('без своих ошибок: кнопки «К моей ошибке» нет, разбор проходится до конца', async ({ page }) => {
   test.setTimeout(120_000);
   await openReview(page, CLEAN);
