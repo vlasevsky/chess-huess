@@ -44,7 +44,7 @@ describe('Главная', () => {
     expect(push).toHaveBeenCalledWith('/ai');
   });
 
-  it('«С другом по ссылке»: создаёт партию и ведёт в лобби; ошибка — плашка и «Попробовать ещё раз»', async () => {
+  it('«С другом по ссылке»: создаёт партию и ведёт в лобби; ошибка — плашка и «Повторить»', async () => {
     create.mockResolvedValueOnce({ ok: false, error: 'Сервер недоступен.' }).mockResolvedValueOnce({ ok: true, id: 'g1' });
     render(<HomePage />);
     fireEvent.click(radio('С другом по ссылке'));
@@ -52,7 +52,7 @@ describe('Главная', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Создать ссылку' })));
     expect(create).toHaveBeenCalledWith('random', { initialSec: 60, incrementSec: 1 });
     expect(screen.getByRole('alert')).toHaveTextContent('Не удалось создать ссылку');
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Попробовать ещё раз' })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Повторить' })));
     expect(push).toHaveBeenCalledWith('/play/g1');
   });
 

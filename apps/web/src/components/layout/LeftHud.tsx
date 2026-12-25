@@ -28,7 +28,10 @@ let autoOpenedDailyForDate: string | null = null;
 export function LeftHud({ playing = false, hasPlates = false }: { playing?: boolean; hasPlates?: boolean }) {
   const client = useIsClient();
   const lastClaimDate = useDailyBonusStore((s) => s.lastClaimDate);
+  const dailyOpen = useDailyBonusStore((s) => s.open);
+  const dailyToast = useDailyBonusStore((s) => s.toastText);
   const setDailyOpen = useDailyBonusStore((s) => s.setOpen);
+  const clearDailyToast = useDailyBonusStore((s) => s.clearToast);
 
   const taskDate = useDailyTasksStore((s) => s.date);
   const taskSolved = useDailyTasksStore((s) => s.solved);
@@ -64,10 +67,22 @@ export function LeftHud({ playing = false, hasPlates = false }: { playing?: bool
     }
   }, [client, playing, hasPlates]);
 
+  // Скрываем тост подарка дня через 3.2 с, чтобы не висел постоянно.
+  useEffect(() => {
+    if (!dailyToast || dailyOpen) return;
+    const id = window.setTimeout(() => clearDailyToast(), 3200);
+    return () => window.clearTimeout(id);
+  }, [dailyToast, dailyOpen, clearDailyToast]);
+
   return (
     <>
       <div className={`left-hud${hasPlates ? ' has-plates' : ''}`}>
         <BrainCounter />
+        {dailyToast && !dailyOpen && (
+          <div className="daily-hud-toast" role="status" data-testid="daily-hud-toast">
+            {dailyToast}
+          </div>
+        )}
         {!playing && (
           <nav className="left-hud-nav" aria-label="Подарок дня, задача дня, инвентарь и альбом">
             <button
