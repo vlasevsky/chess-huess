@@ -1,6 +1,7 @@
 package com.chesshuess.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.UUID;
@@ -49,6 +50,35 @@ class MigrationTest extends IntegrationTest {
                 + "and last_rated_at is null", Integer.class)).isEqualTo(2);
         assertThat(jdbc.queryForObject("select count(*) from " + schema + ".games where not rated "
                 + "and white_rating_after is null", Integer.class)).isEqualTo(1);
+        jdbc.execute("drop schema " + schema + " cascade");
+    }
+
+    /** V18 на базе со старыми профилями: 1–3 не меняются, теперь можно до 20, остальное не пускает и база. */
+    @Test
+    void avatarMigrationKeepsOldProfilesAndWidensRange() {
+        String schema = "v18_with_data";
+        jdbc.execute("drop schema if exists " + schema + " cascade");
+        flyway(schema, "17").migrate();
+        List<UUID> ids = List.of(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+        for (int i = 0; i < 3; i++) {
+            jdbc.update("insert into " + schema + ".users (id, username, is_guest, display_name, avatar, rating, "
+                    + "created_at, updated_at) values (?, ?, true, 'Игрок', ?, 1200, now(), now())",
+                    ids.get(i), "g_" + ids.get(i).toString().substring(0, 8), i + 1);
+        }
+        String setAvatar = "update " + schema + ".users set avatar = ? where id = ?";
+        assertThatThrownBy(() -> jdbc.update(setAvatar, 4, ids.get(0))).hasMessageContaining("users_avatar_check");
+        String all = "select id || ':' || avatar from " + schema + ".users order by id";
+        List<String> before = jdbc.queryForList(all, String.class);
+
+        flyway(schema, "18").migrate();
+
+        assertThat(jdbc.queryForList(all, String.class)).isEqualTo(before)
+                .contains(ids.get(0) + ":1", ids.get(1) + ":2", ids.get(2) + ":3");
+        assertThat(jdbc.update(setAvatar, 4, ids.get(0))).isEqualTo(1);
+        assertThat(jdbc.update(setAvatar, 20, ids.get(0))).isEqualTo(1);
+        for (int bad : new int[] {0, 21, -1}) {
+            assertThatThrownBy(() -> jdbc.update(setAvatar, bad, ids.get(0))).hasMessageContaining("users_avatar_check");
+        }
         jdbc.execute("drop schema " + schema + " cascade");
     }
 
