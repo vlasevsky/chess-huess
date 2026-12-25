@@ -31,7 +31,7 @@ function signIn(isGuest = false) {
 }
 
 const setup = (brains: number, monsters: number[] = [1], claimed: number[] = []) => {
-  useBrainStore.setState({ balance: brains, testGranted: 0, testUnknown: false, shopOpen: true });
+  useBrainStore.setState({ balance: brains, startBalance: 50, testGranted: 0, testUnknown: false, shopOpen: true });
   useAlbumStore.setState({ owned: monsters, unseen: false, open: false });
   useAlbumRewards.setState({ claimed, queue: [] });
   render(<LeftHud />);
@@ -68,7 +68,7 @@ describe('пополнение (CHE-261)', () => {
       expect(existsSync(join(process.cwd(), 'public', img.getAttribute('src')!)), img.src).toBe(true);
     for (const p of BRAIN_PACKS) click(new RegExp(`Получить для теста: ${p.title}`));
     expect(balance()).toBe(100 + 100 + 300 + 600);
-    expect(JSON.parse(localStorage.getItem('chess.brains.v1')!).state).toEqual({ balance: 1100, testGranted: 1000, testUnknown: false });
+    expect(JSON.parse(localStorage.getItem('chess.brains.v1')!).state).toEqual({ balance: 1100, startBalance: 50, testGranted: 1000, testUnknown: false });
     expect(screen.getByRole('status').textContent).toBe('+600 тестовых мозгов');
     act(() => void vi.advanceTimersByTime(2200));
     expect(screen.getByRole('status').textContent).toBe('');
