@@ -1,10 +1,25 @@
-import { describe, expect, it } from 'vitest';
-import { tokenExpiry, wsUrl } from './api';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api, errorCode, REQUEST_TIMEOUT_MS, tokenExpiry, wsUrl } from './api';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe('api', () => {
   it('wsUrl выводится из адреса REST', () => {
     expect(wsUrl('https://x.up.railway.app/api/v1')).toBe('wss://x.up.railway.app/ws');
     expect(wsUrl('http://localhost:8080/api/v1')).toBe('ws://localhost:8080/ws');
+  });
+
+  it('зависший запрос обрывается сам и считается ошибкой сети (CHE-266)', async () => {
+    const stop = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(stop.signal);
+    vi.stubGlobal('fetch', (_: string, init: RequestInit) => new Promise((_ok, fail) => init.signal!.addEventListener('abort', () => fail(init.signal!.reason))));
+    const code = api.config().catch(errorCode);
+    expect(timeout).toHaveBeenCalledWith(REQUEST_TIMEOUT_MS);
+    stop.abort(new DOMException('Долго', 'TimeoutError'));
+    expect(await code).toBe('network');
   });
 
   it('tokenExpiry читает exp из JWT', () => {

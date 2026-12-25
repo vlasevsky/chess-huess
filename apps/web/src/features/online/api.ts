@@ -34,6 +34,8 @@ import {
 import { noteServerNow } from './clock';
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1').replace(/\/$/, '');
+/** Дольше ответа не ждём: зависший запрос — такая же ошибка сети, её видно и можно повторить (CHE-266). */
+export const REQUEST_TIMEOUT_MS = 20_000;
 const AUTH_KEY = 'chess.auth';
 const EXPIRED_KEY = 'chess.auth.expired';
 
@@ -146,6 +148,7 @@ async function raw<T>(method: string, path: string, body?: unknown, token?: stri
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout?.(REQUEST_TIMEOUT_MS), // Safari до 16 такого не умеет: там ждём, сколько ждёт сам браузер
   });
   // Сдвиг часов от сервера — по каждому ответу, и успешному, и с ошибкой (контракт §3).
   noteServerNow(res.headers?.get(SERVER_NOW_HEADER));

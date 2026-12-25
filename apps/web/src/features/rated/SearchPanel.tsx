@@ -4,6 +4,7 @@ import { timeControlLabel, type MatchSearch } from '@chess/contract';
 import { useEffect, useRef } from 'react';
 import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { TrophyIcon } from '@/components/ui/icons';
+import { WaitNote } from '@/components/ui/WaitNote';
 import { useSession } from '@/features/account/useSession';
 import { useRated } from './ratedStore';
 import { searchRange } from './rating';
@@ -16,6 +17,7 @@ export function SearchPanel({ search }: { search: MatchSearch }) {
   const offline = useRated((s) => s.offline);
   const rule = useRated((s) => s.searchWindow);
   const busy = useRated((s) => s.busy);
+  const cancelling = useRated((s) => s.busy && s.cancelWanted);
   const error = useRated((s) => s.error);
   // Вкладка могла быть открыта давно, а обрыв связи бывает и от перезапуска сервера с новыми числами.
   useEffect(() => {
@@ -67,7 +69,8 @@ export function SearchPanel({ search }: { search: MatchSearch }) {
         <p className="search-time" data-testid="search-time">
           <Elapsed ms={elapsed} />
         </p>
-        <button type="button" className="btn block" disabled={busy} onClick={() => void useRated.getState().cancel()}>
+        <WaitNote text={cancelling ? 'Отменяем поиск…' : null} />
+        <button type="button" className="btn block" disabled={busy} aria-busy={cancelling} onClick={() => void useRated.getState().cancel()}>
           Отменить поиск
         </button>
       </PanelFoot>
