@@ -385,6 +385,28 @@ public class Game {
         this.updatedAt = now;
     }
 
+    /** Оба места заняты: партия по приглашению началась, чем бы она потом ни кончилась. */
+    private boolean isTaken() {
+        return whiteId != null && blackId != null;
+    }
+
+    /** Статус приглашения для того, кто открыл ссылку: ход и итог чужой партии не раскрываем (contract §3 «Превью»). */
+    public String inviteStatus() {
+        return isTaken() ? "active" : status;
+    }
+
+    /**
+     * Почему приглашение закрыто, если его никто не принял: {@code cancelled} или {@code expired}, иначе null.
+     * Отдельной колонки нет: по сроку {@link #abort} срабатывает не раньше createdAt + 24 ч, отмена создателем —
+     * только раньше, а после abort партия без соперника больше не меняется.
+     */
+    public String inviteCloseReason() {
+        if (isTaken() || !"aborted".equals(status)) {
+            return null;
+        }
+        return updatedAt.isBefore(createdAt.plus(WAITING_TTL)) ? "cancelled" : "expired";
+    }
+
     public void setDrawOfferBy(String color, Instant now) {
         this.drawOfferBy = color;
         this.updatedAt = now;

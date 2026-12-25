@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 describe('учёт партий', () => {
-  it('победа над другом закрывает обе задачи, награда выдаётся один раз', () => {
+  it('победа над другом закрывает обе цели, награда выдаётся один раз', () => {
     quests().recordGame({ won: true, friend: true }, NOON);
     quests().recordGame({ won: true, friend: true }, NOON);
     expect(quests().done).toEqual(['win', 'friend']);
@@ -35,7 +35,7 @@ describe('учёт партий', () => {
     expect(balance()).toBe(110);
   });
 
-  it('невыполненную задачу забрать нельзя; поражение от друга — только «с другом»', () => {
+  it('невыполненную цель забрать нельзя; поражение от друга — только «с другом»', () => {
     quests().recordGame({ won: false, friend: true }, NOON);
     expect(quests().done).toEqual(['friend']);
     expect(quests().claim('win', NOON)).toBe(0);
@@ -49,7 +49,7 @@ describe('учёт партий', () => {
     expect(quests().done).toEqual(['win']);
   });
 
-  it('новый день: незабранное уходит на счёт один раз, задачи начинаются заново', () => {
+  it('новый день: незабранное уходит на счёт один раз, цели начинаются заново', () => {
     quests().recordGame({ won: true, friend: true }, NOON);
     quests().claim('win', NOON);
     quests().rollover(NEXT);
@@ -100,7 +100,7 @@ describe('блок на главной', () => {
     quests().recordGame({ won: true, friend: false });
     const onAction = open();
     expect(card('win').getByText('Выполнено')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ежедневные задачи, есть награда' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Цели дня, можно забрать 5\u00a0мозгов' })).toHaveAttribute('aria-expanded', 'true');
     const btn = card('win').getByRole('button', { name: 'Забрать' });
     btn.focus();
     fireEvent.click(btn);
@@ -113,7 +113,38 @@ describe('блок на главной', () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
-  it('полночь на открытой странице: награда начислена, задачи новые, таймер идёт', () => {
+  it('строка: счётчик, доступная сумма и «Забрать +N», когда обе цели выполнены', () => {
+    open();
+    const row = () => screen.getByRole('button', { name: /^Цели дня/ });
+    const sum = () => screen.queryByTestId('quests-sum')?.textContent?.replace(/\u00a0/g, ' ');
+    expect(screen.getByRole('region', { name: 'Цели дня' })).toBeInTheDocument();
+    expect(row()).toHaveAccessibleName('Цели дня');
+    expect(screen.getByText('0/2')).toBeInTheDocument();
+    expect(sum()).toBeUndefined();
+
+    act(() => quests().recordGame({ won: true, friend: false }));
+    fireEvent.click(row()); // открылась сама — сворачиваем
+    expect(row()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('1/2')).toBeInTheDocument();
+    expect(sum()).toBe('+5');
+
+    act(() => quests().recordGame({ won: false, friend: true }));
+    expect(sum()).toBe('Забрать +10');
+    expect(row()).toHaveAccessibleName('Цели дня, можно забрать 10\u00a0мозгов');
+
+    fireEvent.click(row());
+    expect(sum()).toBe('+10'); // рядом настоящие кнопки «Забрать»
+    fireEvent.click(card('win').getByRole('button', { name: 'Забрать' }));
+    fireEvent.click(row());
+    expect(sum()).toBe('Забрать +5');
+    fireEvent.click(row());
+    fireEvent.click(card('friend').getByRole('button', { name: 'Забрать' }));
+    expect(sum()).toBeUndefined();
+    expect(row()).toHaveAccessibleName('Цели дня');
+    expect(balance()).toBe(110);
+  });
+
+  it('полночь на открытой странице: награда начислена, цели новые, таймер идёт', () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 22, 23, 59, 58) });
     quests().recordGame({ won: true, friend: false });
     open();
