@@ -12,7 +12,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const { id } = await params;
   const { code } = await searchParams;
   const { title, description } = inviteTexts(typeof code === 'string' ? await fetchInvite(id, code) : null);
-  return { title: 'Game Invite', description, ...linkPreview(title, description), robots: { index: false } };
+  return { title: 'Приглашение в партию', description, ...linkPreview(title, description, 'ru'), robots: { index: false } };
 }
 
 export default async function OnlineGamePage({ params, searchParams }: Props) {

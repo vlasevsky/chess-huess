@@ -76,7 +76,7 @@ const STATES: Record<string, State> = {
     action: 'Пригласить друга',
     noArt: '320',
   },
-  waiting: { art: 'waiting', setup: (page) => mockApi(page, { kind: 'waiting' }), url: `/play/${GAME_ID}`, status: 'Ждём соперника…', action: 'Отменить приглашение' },
+  waiting: { art: 'waiting', setup: (page) => mockApi(page, { kind: 'waiting' }), url: `/play/${GAME_ID}`, status: 'Ждём, пока друг примет вызов', action: 'Отменить приглашение' },
   search: { art: 'waiting', setup: (page) => mockApi(page), url: '/', open: search, status: /Ищем соперника/, action: 'Отменить поиск' },
   'goals-left': { art: 'goals', setup: goals(['win']), url: '/', status: /Осталось забрать: \+5/, action: 'Забрать' },
   'goals-all': {

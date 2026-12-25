@@ -43,13 +43,13 @@ export async function fetchInvite(gameId: string, code: string): Promise<InviteP
   }
 }
 
+/** Заголовок и описание ссылки: ник, контроль, цвет приглашённого (тексты — CHE-241). */
 export function inviteTexts(invite: InvitePreview | null): { title: string; description: string } {
-  const join = 'Tap to join — no sign-up needed.';
-  if (!invite) return { title: "You're invited to a game of chess!", description: join };
-  const control = invite.timeControl ? timeControlLabel(invite.timeControl) : 'No time limit';
-  const color = invite.creatorColor === 'w' ? 'Black' : 'White';
+  if (!invite) return { title: 'Вас приглашают сыграть в шахматы', description: 'Откройте ссылку, чтобы посмотреть приглашение.' };
+  const control = invite.timeControl ? timeControlLabel(invite.timeControl) : 'Без лимита';
+  const color = invite.creatorColor === 'w' ? 'чёрными' : 'белыми';
   return {
-    title: `${invite.creator.displayName} challenges you to a game of chess!`,
-    description: `${control} · You play ${color} · ${join}`,
+    title: `${invite.creator.displayName || 'Соперник'} приглашает вас сыграть в шахматы`,
+    description: `${control} · Вы играете ${color} · Принять вызов`,
   };
 }

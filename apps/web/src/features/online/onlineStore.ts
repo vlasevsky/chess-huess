@@ -59,6 +59,8 @@ export interface OnlineState {
   rematchBusy: boolean;
   /** Запрос отмены хода летит на сервер (CHE-107). */
   takebackBusy: boolean;
+  /** Сдача летит на сервер: второй запрос не уходит (CHE-267). */
+  resignBusy: boolean;
   /** Когда пришёл запрос отмены хода (для 15-секундной полоски таймера, CHE-107). */
   takebackOfferAt: number | null;
   /**
@@ -113,6 +115,7 @@ const initial = {
   newMonster: null as number | null,
   rematchBusy: false,
   takebackBusy: false,
+  resignBusy: false,
   takebackOfferAt: null as number | null,
   rematchDeclinedBy: null as Color | null,
   reactions: { w: null, b: null } as { w: { code: ReactionId; at: number } | null; b: { code: ReactionId; at: number } | null },
@@ -247,13 +250,16 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
   },
 
   resign: async () => {
-    const { gameId } = get();
-    if (!gameId) return;
+    const { gameId, resignBusy } = get();
+    if (!gameId || resignBusy) return;
+    set({ resignBusy: true });
     try {
       const game = await api.resign(gameId);
       set({ game, phase: phaseOf(game) });
     } catch {
       await get().resync();
+    } finally {
+      set({ resignBusy: false });
     }
   },
 

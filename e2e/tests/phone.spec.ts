@@ -225,7 +225,7 @@ test('онлайн: «Назад» спрашивает, «Сдаться» и �
 
   await bar(page, 'Ещё').tap();
   await page.getByRole('button', { name: 'Сдаться' }).tap();
-  await expect(page.getByText('Вы уверены, что хотите сдаться?').or(page.getByRole('dialog', { name: /Сдаться/ })).first()).toBeVisible();
+  await expect(page.getByRole('alertdialog', { name: 'Сдаться?' })).toBeVisible();
   await page.context().close();
 });
 

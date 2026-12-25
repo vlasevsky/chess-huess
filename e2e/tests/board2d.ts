@@ -27,10 +27,10 @@ export async function play(page: Page, uci: string) {
 
 export const moveList = (page: Page) => page.locator('.play-moves');
 
-/** Сдаться: «Вы уверены, что хотите сдаться?» → «Да» (CHE-72). */
+/** Сдаться: «Сдаться?» → «Сдаться» (CHE-72, CHE-267). */
 export async function resign(page: Page) {
   await page.getByRole('button', { name: 'Сдаться' }).click();
-  const dialog = page.getByRole('alertdialog', { name: 'Вы уверены, что хотите сдаться?' });
+  const dialog = page.getByRole('alertdialog', { name: 'Сдаться?' });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Да' }).click();
+  await dialog.getByRole('button', { name: 'Сдаться' }).click();
 }
