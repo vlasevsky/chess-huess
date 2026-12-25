@@ -10,14 +10,16 @@ import { arrivalMs, CHECK_PULSE_MS, DUST_MS, LAND_MS, MATE_FLASH_MS, QUAKE_MS, S
  *
  * - Постановка: подъём в полёте и сквош при приходе + облачко пыли под фигурой.
  * - Взятие: искры и хлопок над клеткой, дрожь клетки.
- * - Шах: красный импульс-руна под королём (постоянное свечение — класс `check` у клетки).
- * - Мат: вспышка на короле, затем король гаснет и кренится (класс `fallen` у фигуры).
+ * - Шах: красный импульс-руна под королём (постоянная отметка — `KingAlert` на клетке).
+ * - Мат: вспышка под королём, затем король гаснет и кренится (класс `fallen` у фигуры).
+ *
+ * Короля под шахом и матом эффекты не закрывают (CHE-284): вспышка и искры взятия идут под фигурами.
  *
  * Эффекты идут только после живого хода (`live`), стартуют в момент прихода фигуры и
  * обрываются следующим ходом: накладки — новые элементы с ключом по полуходу, WAAPI отменяется.
  * После `loadMoves` (реконнект, восстановление) эффектов нет — позиция встаёт сразу.
  * Ввод не ждёт эффектов: всё лежит под `pointer-events: none`.
- * `prefers-reduced-motion`: движения нет, остаются цветовые состояния (свечение шаха, погасший король).
+ * `prefers-reduced-motion`: движения нет, остаются отметка шаха или мата и погасший король.
  */
 
 const RAYS = [0, 45, 90, 135, 180, 225, 270, 315];
@@ -53,28 +55,24 @@ export function MoveFx({ layer }: { layer: 'under' | 'over' }) {
               <span className="cb-check-pulse" style={{ ...delay, animationDuration: `${CHECK_PULSE_MS}ms` }} />
             </div>
           )}
-        </>
-      )}
-      {layer === 'over' && (
-        <>
-          {captured && (
-            <div key={`spark-${ply}`} className="cb-fx-cell" data-fx="capture" style={at(captured.square, orientation)}>
-              <span className="cb-pop" style={{ ...delay, animationDuration: `${SPARK_MS}ms` }} />
-              {RAYS.map((a) => (
-                <i
-                  key={a}
-                  className="cb-ray"
-                  style={{ ...delay, animationDuration: `${SPARK_MS}ms`, '--a': `${a + (ply % 2) * 22}deg` } as CSSProperties}
-                />
-              ))}
-            </div>
-          )}
           {mated && king && (
             <div key={`mate-${ply}`} className="cb-fx-cell" data-fx="mate" style={at(king, orientation)}>
               <span className="cb-mate-flash" style={{ ...delay, animationDuration: `${MATE_FLASH_MS}ms` }} />
             </div>
           )}
         </>
+      )}
+      {captured && layer === (checked ? 'under' : 'over') && (
+        <div key={`spark-${ply}`} className="cb-fx-cell" data-fx="capture" style={at(captured.square, orientation)}>
+          <span className="cb-pop" style={{ ...delay, animationDuration: `${SPARK_MS}ms` }} />
+          {RAYS.map((a) => (
+            <i
+              key={a}
+              className="cb-ray"
+              style={{ ...delay, animationDuration: `${SPARK_MS}ms`, '--a': `${a + (ply % 2) * 22}deg` } as CSSProperties}
+            />
+          ))}
+        </div>
       )}
     </div>
   );
