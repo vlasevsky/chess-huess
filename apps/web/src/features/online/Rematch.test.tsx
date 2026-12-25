@@ -52,6 +52,9 @@ const MOVES = [mv(1, 'e2e4', 'e4'), mv(2, 'e7e5', 'e5'), mv(3, 'g1f3', 'Nf3'), m
 const ev = (e: Record<string, unknown>) => act(() => handlers.onEvent!({ serverNow: NOW, ...e } as GameEvent));
 const card = () => screen.getByRole('dialog', { name: 'Итог партии' });
 const banner = () => screen.queryByTestId('rematch-banner');
+const note = () => screen.getByTestId('rematch-note');
+const waiting = async () => (await within(card()).findByText('Ждём ответа соперника…')).parentElement!;
+const presence = (b: 'online' | 'idle' | 'offline') => ev({ type: 'presence', status: { w: 'online', b } });
 
 async function open(g: Game = game(), moves: Move[] = MOVES) {
   vi.mocked(api.me).mockResolvedValue(me);
@@ -120,8 +123,7 @@ describe('онлайн-реванш на карточке итога и в ра�
     vi.mocked(api.rematch).mockResolvedValueOnce(game({ rematchOfferBy: 'w' }));
     fireEvent.click(within(card()).getByRole('button', { name: 'Реванш' }));
     expect(api.rematch).toHaveBeenCalledWith('g1', 'offer');
-    const wait = await within(card()).findByRole('status');
-    expect(wait).toHaveTextContent('Ждём ответа соперника…');
+    const wait = await waiting();
     expect(within(card()).queryByRole('button', { name: 'Реванш' })).toBeNull();
     vi.mocked(api.rematch).mockResolvedValueOnce(game());
     fireEvent.click(within(wait).getByRole('button', { name: 'Отменить' }));
@@ -152,12 +154,12 @@ describe('онлайн-реванш на карточке итога и в ра�
     ev({ type: 'game_over', game: game() });
     vi.mocked(api.rematch).mockResolvedValueOnce(game({ rematchOfferBy: 'w' }));
     fireEvent.click(within(card()).getByRole('button', { name: 'Реванш' }));
-    await within(card()).findByRole('status');
+    await waiting();
     // Запоздалый GET вернул старую партию без rematchOfferBy — состояние «Ждём ответа» сохраняется.
     await act(async () => {
       resolveResync({ game: game({ rematchOfferBy: null }), moves: MOVES });
     });
-    expect(within(card()).getByRole('status')).toHaveTextContent('Ждём ответа соперника…');
+    await waiting();
   });
 
   it('отзыв предложения соперником — снова «Реванш»', async () => {
@@ -174,6 +176,7 @@ describe('онлайн-реванш на карточке итога и в ра�
     ev({ type: 'rematch_declined', by: 'b' });
     expect(banner()).toHaveTextContent('Соперник отказался от реванша');
     expect(within(card()).getByRole('button', { name: 'Реванш' })).toBeDisabled();
+    expect(note()).toHaveTextContent('Соперник отказался от реванша.');
   });
 
   it('я отклоняю — у меня «Реванш» неактивна без баннера', async () => {
@@ -183,16 +186,110 @@ describe('онлайн-реванш на карточке итога и в ра�
     expect(api.rematch).toHaveBeenCalledWith('g1', 'decline');
     expect(await within(card()).findByRole('button', { name: 'Реванш' })).toBeDisabled();
     expect(banner()).toBeNull();
+    expect(note()).toHaveTextContent('Вы отказались от реванша.');
   });
 
-  it('соперник ушёл (offline) — «Соперник ушёл», кнопка неактивна; вернулся — снова можно', async () => {
-    await open();
-    ev({ type: 'presence', status: { w: 'online', b: 'offline' } });
-    expect(banner()).toHaveTextContent('Соперник ушёл');
-    expect(within(card()).getByRole('button', { name: 'Реванш' })).toBeDisabled();
-    ev({ type: 'presence', status: { w: 'online', b: 'idle' } });
-    expect(banner()).toBeNull();
-    expect(within(card()).getByRole('button', { name: 'Реванш' })).toBeEnabled();
+  describe('соперник пропал (CHE-290)', () => {
+    // `open` ждёт запросы, поэтому часы подменяем после него.
+    const pass = (sec: number) => act(() => vi.advanceTimersByTimeAsync(sec * 1000));
+    afterEach(() => vi.useRealTimers());
+
+    it('обрыв, потом уход, потом возврат: причина у кнопки, доска и итог открыты', async () => {
+      await open();
+      expect(note()).toBeEmptyDOMElement();
+      vi.useFakeTimers();
+      presence('offline');
+      const button = within(card()).getByRole('button', { name: 'Реванш' });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription('Соперник не на связи, ждём до 30 секунд.');
+      await pass(29);
+      expect(note()).toHaveTextContent('не на связи');
+      await pass(1);
+      expect(note()).toHaveTextContent('Соперник ушёл. Реванш откроется, если он вернётся.');
+      expect(banner()).toBeNull();
+      // Остальное доступно: разбор и новая партия.
+      expect(within(card()).getByRole('button', { name: 'Разобрать партию' })).toBeEnabled();
+      expect(within(card()).getByRole('link', { name: 'Новая партия' })).toBeInTheDocument();
+      presence('idle');
+      expect(note()).toBeEmptyDOMElement();
+      expect(within(card()).getByRole('button', { name: 'Реванш' })).toBeEnabled();
+      expect(api.rematch).not.toHaveBeenCalled();
+    });
+
+    it('вернулся до срока — предложение ждёт его дальше', async () => {
+      await open(game({ rematchOfferBy: 'w' }));
+      vi.useFakeTimers();
+      presence('offline');
+      expect(note()).toHaveTextContent('Не вернётся за 30 секунд — предложение снимется.');
+      await pass(20);
+      presence('online');
+      await pass(60);
+      expect(api.rematch).not.toHaveBeenCalled();
+      expect(within(card()).getByText('Ждём ответа соперника…')).toBeInTheDocument();
+      expect(note()).toBeEmptyDOMElement();
+    });
+
+    it('не вернулся — предложение снято на сервере; вернулся позже — можно позвать снова', async () => {
+      await open(game({ rematchOfferBy: 'w' }));
+      vi.useFakeTimers();
+      vi.mocked(api.rematch).mockResolvedValueOnce(game());
+      presence('offline');
+      await pass(30);
+      expect(api.rematch).toHaveBeenCalledExactlyOnceWith('g1', 'cancel');
+      expect(note()).toHaveTextContent('Соперник ушёл, предложение снято.');
+      expect(within(card()).getByRole('button', { name: 'Реванш' })).toBeDisabled();
+      presence('online');
+      expect(note()).toBeEmptyDOMElement();
+      expect(within(card()).getByRole('button', { name: 'Реванш' })).toBeEnabled();
+    });
+
+    it('согласился в последний момент — уходим в новую партию, про снятое предложение не пишем', async () => {
+      await open(game({ rematchOfferBy: 'w' }));
+      vi.useFakeTimers();
+      vi.mocked(api.rematch).mockRejectedValueOnce(new Error('no_offer'));
+      vi.mocked(api.getGame).mockResolvedValueOnce({ game: game({ rematchGameId: 'g2' }), moves: MOVES });
+      presence('offline');
+      await pass(30);
+      expect(router.replace).toHaveBeenCalledWith('/play/g2');
+    });
+
+    it('ушёл тот, кто позвал: принять можно, рядом — что будет', async () => {
+      await open(game({ rematchOfferBy: 'b' }));
+      vi.useFakeTimers();
+      presence('offline');
+      expect(banner()).toBeNull();
+      expect(note()).toHaveTextContent('Соперник не на связи, но предложение в силе.');
+      await pass(30);
+      expect(note()).toHaveTextContent('Соперник ушёл. Не вернётся — новая партия отменится.');
+      expect(within(card()).getByRole('button', { name: 'Принять реванш' })).toBeEnabled();
+      expect(api.rematch).not.toHaveBeenCalled();
+    });
+
+    it('связь пропала у меня: это не уход соперника, отсчёт начинается заново', async () => {
+      await open();
+      vi.useFakeTimers();
+      presence('offline');
+      await pass(20);
+      act(() => handlers.onStatus!('reconnecting'));
+      expect(note()).toHaveTextContent('Нет связи.');
+      expect(within(card()).getByRole('button', { name: 'Реванш' })).toBeDisabled();
+      await pass(60);
+      act(() => handlers.onStatus!('online'));
+      presence('offline');
+      expect(note()).toHaveTextContent('не на связи');
+      await pass(30);
+      expect(note()).toHaveTextContent('Соперник ушёл');
+    });
+
+    it('в разборе статус соперника тот же', async () => {
+      await open();
+      fireEvent.click(within(card()).getByRole('button', { name: 'Разобрать партию' }));
+      vi.useFakeTimers();
+      presence('offline');
+      expect(screen.getByTestId('review-status-b')).toHaveTextContent('не на связи');
+      await pass(30);
+      expect(screen.getByTestId('review-status-b')).toHaveTextContent('ушёл');
+    });
   });
 
   it('событие rematch — переход на /play/{gameId}', async () => {

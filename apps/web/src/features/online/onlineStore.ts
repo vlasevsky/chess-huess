@@ -44,6 +44,13 @@ export interface OnlineState {
   error: string | null;
   /** Статус игроков из события `presence` (контракт §4, «Присутствие»); `null` — события ещё не было. */
   presence: { w: PresenceStatus; b: PresenceStatus } | null;
+  /**
+   * Соперник не на связи (CHE-290): `away` — пропал только что, ждём; `gone` — нет дольше `AWAY_MS`, считаем ушедшим.
+   * По событиям `presence`; пока связи нет у нас самих — `null`: о сопернике ничего не известно.
+   */
+  opponentAway: 'away' | 'gone' | null;
+  /** Моё предложение реванша снято: соперник не вернулся за `AWAY_MS`. */
+  rematchExpired: boolean;
   /** Был ли соперник хотя бы раз в сети в этой партии (CHE-119: не показывать ложный баннер реконнекта при старте). */
   opponentSeenOnline: boolean;
   /**
@@ -91,6 +98,8 @@ export interface OnlineState {
   takeback: (action: TakebackAction) => Promise<void>;
   /** Реванш в законченной партии (контракт §3): ответ — старая партия, новая — в `rematchGameId`. */
   rematch: (action: RematchAction) => Promise<void>;
+  /** Соперник ушёл: срока у предложения на сервере нет, поэтому своё снимаем сами. */
+  expireRematch: () => Promise<void>;
   resync: () => Promise<void>;
   handleEvent: (e: GameEvent) => void;
   setSocket: (s: SocketStatus) => void;
@@ -107,6 +116,8 @@ const initial = {
   preview: null,
   error: null,
   presence: null as { w: PresenceStatus; b: PresenceStatus } | null,
+  opponentAway: null as 'away' | 'gone' | null,
+  rematchExpired: false,
   opponentSeenOnline: false,
   synced: 0,
   socket: 'connecting' as SocketStatus,
@@ -146,6 +157,10 @@ function errorCode(e: unknown): string {
   return e instanceof ApiRequestError ? e.code : 'network';
 }
 
+/** Столько ждём пропавшего соперника. Как срок первого хода: дольше не ждёт и сама партия-реванш (контракт §3). */
+export const AWAY_MS = 30_000;
+let awayTimer: ReturnType<typeof setTimeout> | undefined;
+
 /** Монотонный счётчик мутаций состояния: защищает свежие события/реванш от устаревшего `resync()`. */
 let stateVersion = 0;
 const bumpVersion = () => ++stateVersion;
@@ -169,6 +184,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
 
   open: async (gameId, code) => {
     bumpVersion();
+    clearTimeout(awayTimer);
     set({ ...initial, gameId, code, emotesHidden: emotesHiddenIn(gameId) });
     try {
       const me = await api.me();
@@ -319,6 +335,14 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     }
   },
 
+  expireRematch: async () => {
+    const { game, me } = get();
+    if (game?.status !== 'finished' || !game.rematchOfferBy || game.rematchOfferBy !== myColor(game, me)) return;
+    await get().rematch('cancel');
+    // Успел согласиться или вернуться — снимать нечего.
+    if (get().opponentAway === 'gone' && get().game?.id === game.id && !get().game?.rematchOfferBy) set({ rematchExpired: true });
+  },
+
   resync: async () => {
     const { gameId, phase } = get();
     if (!gameId || phase === 'invite' || phase === 'error' || phase === 'loading') return;
@@ -406,6 +430,17 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
         const opp = me ? (me === 'w' ? 'b' : 'w') : null;
         const seen = get().opponentSeenOnline || (opp !== null && e.status[opp] !== 'offline');
         set({ presence: e.status, opponentSeenOnline: seen });
+        if (opp !== null && e.status[opp] !== 'offline') {
+          clearTimeout(awayTimer);
+          set({ opponentAway: null, rematchExpired: false });
+        } else if (opp !== null && get().opponentAway === null) {
+          clearTimeout(awayTimer);
+          set({ opponentAway: 'away' });
+          awayTimer = setTimeout(() => {
+            set({ opponentAway: 'gone' });
+            void get().expireRematch();
+          }, AWAY_MS);
+        }
         return;
       }
       case 'rematch_offer':
@@ -424,9 +459,14 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     }
   },
 
-  setSocket: (socket) => set({ socket }),
+  setSocket: (socket) => {
+    if (socket === 'online') return set({ socket });
+    clearTimeout(awayTimer);
+    set({ socket, opponentAway: null });
+  },
   reset: () => {
     bumpVersion();
+    clearTimeout(awayTimer);
     set(initial);
   },
 }));
