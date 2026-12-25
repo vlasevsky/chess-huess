@@ -27,6 +27,23 @@ export const DEFAULT_PRESET: PresetId = '5+0';
 
 export const presetById = (id: PresetId): Preset | undefined => PRESETS.find((p) => p.id === id);
 
+const plural = new Intl.PluralRules('ru');
+const units = (n: number, one: string, few: string, many: string) => {
+  const form = plural.select(n);
+  return `${n}\u00a0${form === 'one' ? one : form === 'few' ? few : many}`;
+};
+
+/**
+ * Контроль словами: «3 минуты каждому, за ход добавляется 2 секунды» (CHE-281).
+ * Без лимита времени нет ни на партию, ни на ход, в том числе на первый (контракт §4, «Без лимита»).
+ */
+export function timeControlNote(tc: TimeControl | null): string {
+  if (!tc) return 'Время не ограничено ни на партию, ни на ход';
+  const start = units(tc.initialSec / 60, 'минута', 'минуты', 'минут');
+  if (tc.incrementSec === 0) return `${start} каждому, без прибавки за ход`;
+  return `${start} каждому, за ход добавляется ${units(tc.incrementSec, 'секунда', 'секунды', 'секунд')}`;
+}
+
 /** Меньше этого остатка часы тревожно краснеют и пульсируют (UX/UI §3.3). */
 export const LOW_TIME_MS = 30_000;
 /** Меньше этого остатка время показывается с десятыми, а часы на своём ходу — сплошь красные. */

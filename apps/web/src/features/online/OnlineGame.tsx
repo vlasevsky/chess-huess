@@ -40,7 +40,7 @@ import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/feat
 import { NewRatedGame } from '@/features/rated/NewRatedGame';
 import { RatingResult } from '@/features/rated/RatingChange';
 import { useSettings } from '@/features/settings/settingsStore';
-import { LOW_TIME_MS } from '@/features/game/clock';
+import { LOW_TIME_MS, timeControlNote } from '@/features/game/clock';
 import { EmoteBubble } from './Emote';
 import { onlineRemaining, serverNow, timeControlText } from './clock';
 import { firstMoveBanner, firstMoveDeadline, type FirstMoveBanner } from './firstMove';
@@ -358,6 +358,7 @@ function InvitePanel() {
           <b>{preview.creator.displayName || 'Соперник'}</b>
         </div>
         <Facts color={mine} control={timeControlText(preview.timeControl)} />
+        <p className="hint-text">{timeControlNote(preview.timeControl)}</p>
         <p className="start-note">{START_NOTE}</p>
         {failed && (
           <div className="notice" role="alert">

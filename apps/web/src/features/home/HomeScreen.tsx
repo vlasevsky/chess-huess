@@ -15,7 +15,7 @@ import { useAiStore } from '@/features/ai/aiStore';
 import { DailyQuests } from '@/features/dailyQuests/DailyQuests';
 import type { QuestId } from '@/features/dailyQuests/questsStore';
 import { FreeBoardBar, useFreeBoardScene } from '@/features/freeBoard/FreeBoard';
-import { presetById } from '@/features/game/clock';
+import { NO_LIMIT, presetById } from '@/features/game/clock';
 import { api } from '@/features/online/api';
 import { useCreateLink } from '@/features/online/useCreateLink';
 import { RATED_PRESETS, useRated } from '@/features/rated/ratedStore';
@@ -91,6 +91,8 @@ export function HomeScreen() {
     const ai = useAiStore.getState();
     ai.setLevel(home.level);
     ai.setColorChoice(home.aiColor);
+    // Времени на главной не выбирают: часы, включённые на /ai, не должны появиться без предупреждения.
+    ai.setPreset(NO_LIMIT);
     ai.start();
     router.push('/ai');
   };
