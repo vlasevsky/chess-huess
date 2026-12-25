@@ -14,7 +14,7 @@ afterEach(cleanup);
 beforeEach(() => {
   localStorage.clear();
   useBrainStore.setState({ balance: 100, shopOpen: false });
-  useDailyBonusStore.setState({ streakDay: 1, lastClaimDate: null, open: false, lastRewardText: null, lastMonster: null });
+  useDailyBonusStore.setState({ streakDay: 1, lastClaimDate: null, open: false, lastRewardText: null, toastText: null, lastMonster: null });
   useAlbumStore.setState({ owned: [], unseen: false, open: false });
   useDailyTasksStore.setState({ date: null, chosenDifficulty: null, solved: false, hintUsed: false, modalOpen: false });
   useInventoryStore.setState({
@@ -99,7 +99,7 @@ describe('Мета-фичи: Дейли-бонус, Задачи дня, Инв�
     act(() => screen.getByRole('button', { name: 'Забрать награду' }).click());
     expect(useBrainStore.getState().balance).toBe(140);
     expect(useAlbumStore.getState().owned).toContain(missing);
-    expect(screen.getByRole('status').textContent).toBe('Начислено +40 мозгов!');
+    expect(screen.getByRole('status').textContent).toBe('Получено +40 мозгов');
     expect(screen.getByTestId('album-new').textContent).toContain(monsterByNo(missing)!.name);
     expect(useAlbumStore.getState().unseen).toBe(true);
     expect(useInventoryStore.getState().ownedBoards).toEqual(['cyan']);
@@ -124,10 +124,27 @@ describe('Мета-фичи: Дейли-бонус, Задачи дня, Инв�
     render(<DailyBonusModal />);
     expect(screen.queryByText(/МОНСТР/)).toBeNull();
     act(() => void useDailyBonusStore.getState().claimToday());
-    expect(screen.getByRole('status').textContent).toBe('Начислено +40 мозгов!');
+    expect(screen.getByRole('status').textContent).toBe('Получено +40 мозгов');
     expect(useBrainStore.getState().balance).toBe(140);
     expect(useAlbumStore.getState().owned).toEqual(owned);
     expect(useDailyBonusStore.getState().lastMonster).toBeNull();
+  });
+
+  it('✕, Escape и клик по фону показывают пояснение до действия, начисляют ровно 1 раз и выводят «Получено +N мозгов» (CHE-294)', () => {
+    useDailyBonusStore.setState({ open: true });
+    render(<LeftHud />);
+    expect(screen.getByText('Подарок начислится и при закрытии')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByTestId('daily-bonus-modal'), { key: 'Escape' });
+    expect(useBrainStore.getState().balance).toBe(105);
+    expect(screen.queryByTestId('daily-bonus-modal')).toBeNull();
+    expect(screen.getByTestId('daily-hud-toast')).toHaveTextContent('Получено +5 мозгов');
+
+    // Повторное открытие и закрытие по фону в тот же день не дублируют награду.
+    act(() => useDailyBonusStore.getState().setOpen(true));
+    expect(screen.queryByText('Подарок начислится и при закрытии')).toBeNull();
+    const backdrop = screen.getByTestId('daily-bonus-modal').parentElement!;
+    fireEvent.pointerDown(backdrop);
+    expect(useBrainStore.getState().balance).toBe(105);
   });
 
   it('✕ в обычный день начисляет и закрывает', () => {

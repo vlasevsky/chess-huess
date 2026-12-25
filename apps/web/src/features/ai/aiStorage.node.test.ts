@@ -1,5 +1,5 @@
 // @vitest-environment node
-// CHE-251: победа над ИИ засчитывает ежедневную задачу и без localStorage. Ходы заданы, исход не случайный.
+// CHE-251: победа над ИИ засчитывает цель дня и без localStorage. Ходы заданы, исход не случайный.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryStorage } from '@/test/memoryStorage';
 
@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 describe('Победа над ИИ в Node', () => {
-  it('без localStorage: задача засчитана в памяти, ошибки нет', async () => {
+  it('без localStorage: цель засчитана в памяти, ошибки нет', async () => {
     expect(typeof localStorage).toBe('undefined');
     await winAsBlack();
   });
@@ -54,7 +54,7 @@ describe('Победа над ИИ в Node', () => {
     await winAsBlack();
   });
 
-  it('с localStorage: задача засчитана и записана', async () => {
+  it('с localStorage: цель засчитана и записана', async () => {
     const storage = memoryStorage();
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
     const key = await winAsBlack();

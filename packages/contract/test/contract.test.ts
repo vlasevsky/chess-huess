@@ -12,6 +12,7 @@ import {
   FIRST_MOVE_TIMEOUT_MS,
   IDLE_AFTER_MS,
   ACTIVITY_THROTTLE_MS,
+  INVITE_CLOSE_REASONS,
   INVITE_TTL_MS,
   PRESENCE_STATUSES,
   REACTION_IDS,
@@ -93,6 +94,7 @@ describe('перечисления совпадают с docs/contract.md', () =
     ['FriendAction', FRIEND_ACTIONS],
     ['ChallengeAction', CHALLENGE_ACTIONS],
     ['ChallengeCloseReason', CHALLENGE_CLOSE_REASONS],
+    ['InviteCloseReason', INVITE_CLOSE_REASONS],
     ['HistoryVisibility', HISTORY_VISIBILITIES],
     ['FriendRequestPolicy', FRIEND_REQUEST_POLICIES],
   ] as const)('%s', (name, values) => {

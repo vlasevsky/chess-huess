@@ -276,7 +276,11 @@ describe('экран разбора', () => {
     useReviewStore.getState().prepare(scholarGame());
     act(() => useReviewStore.getState().openReview());
     render(<Screen />);
-    expect(screen.getByRole('status')).toHaveTextContent('Разбираем партию…0 из 7');
+    // Движок ещё грузится: без «0 из 7» и нуля процентов (CHE-266).
+    expect(screen.getByTestId('review-progress')).toHaveTextContent(/^Запускаем движок…$/);
+    act(() => useReviewStore.setState({ done: 3 }));
+    expect(screen.getByTestId('review-progress')).toHaveTextContent('Разбираем партию…3 из 7');
+    expect(screen.getByRole('status')).toHaveTextContent(/^Разбираем партию$/);
     fireEvent.click(screen.getByRole('tab', { name: 'По ходам' }));
     expect(screen.getByRole('button', { name: /Поделиться карточкой/ })).toBeDisabled();
     expect(current()).toHaveTextContent('Оценка появится');
@@ -291,8 +295,11 @@ describe('экран разбора', () => {
     await act(async () => fail!(new Error('OOM')));
     expect(screen.getByRole('alert')).toHaveTextContent('Не удалось разобрать партию');
     expect(screen.getByTestId('review-w')).toHaveTextContent('—');
+    act(() => useReviewStore.getState().setPly(3));
+    act(() => useReviewStore.getState().setTab('summary'));
     fireEvent.click(screen.getByRole('button', { name: /Повторить разбор/ }));
-    expect(useReviewStore.getState().status).toBe('loading');
+    // Место в партии то же.
+    expect(useReviewStore.getState()).toMatchObject({ status: 'loading', cursor: { ply: 3 } });
   });
 });
 

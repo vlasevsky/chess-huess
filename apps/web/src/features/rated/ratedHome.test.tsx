@@ -136,15 +136,16 @@ describe('Рейтинговая игра на главной', () => {
     expect(api.startSearch).not.toHaveBeenCalled();
   });
 
-  it('сервер не ответил при первом заходе — спрашиваем снова, карточка появляется без перезагрузки', async () => {
+  it('сервер не ответил при первом заходе — спрашиваем снова, место карточки занято, она появляется без перезагрузки', async () => {
     vi.useFakeTimers();
     try {
       session.value = { status: 'none', profile: null };
       api.config.mockRejectedValueOnce(new Error('сеть'));
       await open();
-      expect(screen.queryByRole('radio', { name: 'Рейтинговая игра' })).toBeNull();
+      expect(screen.getByTestId('rated-pending')).toBeDisabled();
+      expect(screen.getByTestId('rated-pending')).toHaveTextContent('Сервер не отвечает');
       await act(() => vi.advanceTimersByTimeAsync(2_000));
-      expect(screen.getByRole('radio', { name: 'Рейтинговая игра' })).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Рейтинговая игра' })).toBeEnabled();
       await act(() => vi.advanceTimersByTimeAsync(60_000));
       expect(api.config).toHaveBeenCalledTimes(2);
     } finally {
@@ -158,7 +159,7 @@ describe('Рейтинговая игра на главной', () => {
     await open();
     await act(async () => fireEvent.click(button('Найти соперника')));
     expect(screen.getByRole('alert')).toHaveTextContent('Не удалось начать поиск');
-    expect(button('Попробовать ещё раз')).toBeEnabled();
+    expect(button('Повторить')).toBeEnabled();
     act(() => useRated.setState({ error: null, interrupted: true }));
     expect(screen.getByRole('alert')).toHaveTextContent('Поиск прервался');
   });
