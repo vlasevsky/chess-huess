@@ -62,7 +62,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .panel-body:has(> .rv-tabs) { overflow: visible; flex: none; }
   .panel-body > :is(.rv-cur, .rv-nav) { order: -1; }
   .rv-moves { flex: none !important; max-height: 190px; }
-  .rv-foot > .rv-foot-primary { position: sticky; bottom: calc(var(--safe-b) + 8px); z-index: 5; padding: 6px; border: 2px solid var(--clock-line); border-radius: var(--radius-m); background: var(--surface); }
+  .rv-foot > .rv-foot-primary { position: sticky; bottom: calc(var(--safe-b) + 8px); z-index: 5; padding: 6px; border: 2px solid var(--clock-line); border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 9px 0 var(--surface); } /* тень закрывает зазор снизу: в нём не видно обрезков панели (CHE-269) */
   .panel:has(.rv-tabs) .panel-foot, .rv-foot { display: contents; }
   .rv-foot > :is(*, .btn.block) { flex: none; width: auto; margin: 0 14px 10px; }
   .panel:not(:has(.rv-nav)) .rv-foot > .btn.primary:first-child { position: sticky; bottom: calc(var(--safe-b) + 8px); z-index: 5; }
@@ -144,6 +144,69 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .panel-notes { padding-top: 10px; }
 }
 
+/* ════════ Планшет: доска, цели дня и настройки по ширине (CHE-269) ════════ */
+/* Цели в самой панели (условие обратное полю между доской и панелью, см. .quests в globals.css; телефон стоя — phone.css):
+   раскрытые карточки — строки, награда и кнопка видны, настройки уходят вниз на 100px, а не на 250px. */
+@media (min-width: 601px) and (max-width: 1279px), (min-width: 601px) and (max-aspect-ratio: 1599/1000), (max-width: 600px) and (max-height: 500px) and (min-aspect-ratio: 5/4) {
+  .quests-list { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px; }
+  .quest {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) auto minmax(90px, auto);
+    gap: 6px;
+    padding: 4px 6px;
+    text-align: left;
+  }
+  .quest-art { width: 30px; height: 30px; }
+  .quest h3 { font-size: 14px; }
+  .quest-text p { display: none; }
+  .quest-reward { font-size: 16px; }
+  .quest-reward img { width: 20px; height: 20px; }
+  .quest-btn { padding-inline: 6px; font-size: 14px; }
+  /* Выполнено или нет, говорят цвет и кнопка; скринридеру — как раньше. */
+  :is(.quest-badge, .quest-bar) { position: absolute; top: 0; left: 0; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); transform: none; }
+  @container quests (max-width: 335px) {
+    .quest { grid-template-columns: 26px minmax(0, 1fr) auto auto; gap: 5px; padding-inline: 5px; }
+    .quest-art { width: 26px; }
+    .quest h3 { font-size: 13px; text-wrap: wrap; }
+    .quest-reward { gap: 3px; font-size: 15px; }
+    .quest-btn { min-width: 84px; padding-inline: 4px; font-size: 13.5px; }
+  }
+  /* Маленький телефон боком: рисунку места нет. */
+  @container quests (max-width: 290px) {
+    .quest { grid-template-columns: minmax(0, 1fr) auto auto; }
+    :is(.quest-art, .quests-head > img) { display: none; }
+  }
+  @container quests (min-width: 560px) { .quests-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+}
+
+/* Планшет стоя: панель в две колонки, доска настройки меньше. Всё видно вместе с кнопкой запуска. */
+@media (min-width: 601px) and (max-width: 860px) and (min-height: 501px), (min-width: 601px) and (max-width: 860px) and (max-aspect-ratio: 5/4), (min-width: 601px) and (max-width: 1100px) and (orientation: portrait) {
+  .board-preview .stage { --below: 648px; }
+  .panel-body:is(:has(> .modes), :has(> .group > .level-card)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; align-items: start; gap: 12px 16px; }
+  .panel-body:has(> .modes) > * { grid-column: 2; min-width: 0; }
+  .panel-body > .home-title { grid-column: 1 / -1; }
+  .home-title .lede { display: none; }
+  .home-title:has(+ .resume-card) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .panel-body > .modes { grid-column: 1; grid-row: 3 / span 3; }
+  .panel-body:has(> .modes) > .quests { grid-column: 1 / -1; grid-row: 1; }
+  .panel-body:has(> .resume-card) > .quests { grid-column: 1; }
+  .panel-body > .resume-card { grid-column: 2; grid-row: 1; }
+  .panel-body > .resume-card ~ .modes { grid-row: 2 / span 3; }
+  .panel-body:has(> .group > .level-card):not(:has(> .modes)) > * { grid-column: 1 / -1; }
+  .panel-body:has(> .group > .level-card):not(:has(> .modes)) > .group { grid-column: 2; }
+  .panel-body:has(> .group > .level-card):not(:has(> .modes)) > .group:has(> .level-card) { grid-column: 1; grid-row: 3 / span 2; }
+
+  /* Задача дня: ответ на ход и кнопки рядом, под доской; доска и кнопки не сдвигаются. */
+  .app:has(.puzzle-actions) .stage { --below: 460px; }
+  .panel-body:has(> .puzzle-actions) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto minmax(54px, 1fr); align-content: start; align-items: start; gap: 10px 16px; }
+  .panel-body:has(> .puzzle-actions) > * { grid-column: 1 / -1; margin: 0; }
+  .panel-body > .puzzle-head { grid-area: 1 / 1; }
+  .panel-body > .puzzle-goal { grid-area: 2 / 1; }
+  .panel-body > .puzzle-feedback { grid-area: 3 / 1; }
+  .panel-body > .puzzle-reward-bar { grid-area: 1 / 2; }
+  .panel-body > .puzzle-actions { grid-area: 2 / 2 / span 2; }
+}
+
 /* Телефон стоя: плотнее поля и плашки. */
 @media (max-width: 600px) and (min-height: 501px), (max-width: 600px) and (max-aspect-ratio: 5/4) {
   :root { --pad: 10px; --plate-h: 46px; }
@@ -204,6 +267,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
   .panel-head { padding: 4px 8px 4px 12px; }
   .panel-body { gap: 10px; padding: 10px 12px; }
+  .panel-body:has(> .play-moves) { gap: 7px; padding-block: 7px; } /* «Проверить ход» целиком над кнопками партии */
   .panel-foot { padding: 6px 10px 8px; }
   .panel-notes { padding: 0 10px 8px; }
   :root { --btn-primary-h: 42px; }
