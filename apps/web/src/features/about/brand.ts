@@ -24,9 +24,11 @@ const OG_IMAGE = {
 };
 
 /** Превью ссылки в мессенджерах. `openGraph` страницы заменяет общий целиком, поэтому собираем его здесь. */
-export function linkPreview(title: string, description: string): Pick<Metadata, 'openGraph' | 'twitter'> {
+export function linkPreview(title: string, description: string, lang: 'en' | 'ru' = 'en'): Pick<Metadata, 'openGraph' | 'twitter'> {
+  const ru = lang === 'ru';
+  const images = [ru ? { ...OG_IMAGE, alt: `${SITE_NAME} — шахматы с милыми монстрами` } : OG_IMAGE];
   return {
-    openGraph: { siteName: SITE_NAME, title, description, type: 'website', locale: 'en_US', images: [OG_IMAGE] },
-    twitter: { card: 'summary_large_image', title, description, images: [OG_IMAGE] },
+    openGraph: { siteName: SITE_NAME, title, description, type: 'website', locale: ru ? 'ru_RU' : 'en_US', images },
+    twitter: { card: 'summary_large_image', title, description, images },
   };
 }

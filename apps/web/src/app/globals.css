@@ -1162,6 +1162,9 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 @keyframes flip-glass { 0%, 70% { transform: rotate(0); } 100% { transform: rotate(180deg); } }
 .wait b { display: block; font: 700 19px/1.2 var(--font-display); color: var(--fg); }
 .wait p { margin: 3px 0 0; font-size: 15px; color: var(--fg-muted); }
+.start-note { margin: 0; font-size: 15px; line-height: 1.35; color: var(--fg); }
+.invite-terms { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.invite-terms .btn { flex: 1 0 auto; }
 .challenger {
   display: flex;
   flex-direction: column;
