@@ -115,7 +115,7 @@ export interface Profile {
   avatarUrl: string | null;
   /** Glicko-2, по умолчанию 1200. Меняют только рейтинговые партии. */
   rating: number;
-  /** Калибровка: рейтинговых партий меньше `RATING_PROVISIONAL_GAMES`, в UI рейтинг с «?». Нет поля = false. */
+  /** Калибровка: рейтинговых партий меньше `RATING_PROVISIONAL_GAMES`. В UI рейтинг только цифрами, в итоге партии строка «Первые 10 партий рейтинг уточняется». Нет поля = false. */
   ratingProvisional?: boolean;
   createdAt: ISODate;
   /** null у гостя. Видит только сам игрок: в `PlayerInfo` почты нет. */
@@ -134,7 +134,7 @@ export interface PlayerInfo {
   displayName: string;
   avatar: AvatarId;
   rating: number;
-  /** Калибровка: рейтинговых партий меньше `RATING_PROVISIONAL_GAMES`, в UI рейтинг с «?». Нет поля = false. */
+  /** Калибровка: рейтинговых партий меньше `RATING_PROVISIONAL_GAMES`. В UI рейтинг только цифрами, в итоге партии строка «Первые 10 партий рейтинг уточняется». Нет поля = false. */
   ratingProvisional?: boolean;
   isGuest: boolean;
 }

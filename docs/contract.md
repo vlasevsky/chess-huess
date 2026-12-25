@@ -43,7 +43,7 @@ interface Profile {
   avatar: AvatarId;         // по умолчанию 1
   avatarUrl: string | null; // задел под загруженные аватары, в v1.0 всегда null
   rating: number;           // Glicko-2, по умолчанию 1200; меняют только рейтинговые партии
-  ratingProvisional?: boolean; // калибровка: рейтинговых партий меньше 10, в UI рейтинг с «?»; нет поля = false
+  ratingProvisional?: boolean; // калибровка: рейтинговых партий меньше 10; в UI рейтинг только цифрами, в итоге партии строка «Первые 10 партий рейтинг уточняется»; нет поля = false
   createdAt: ISODate;
   email: string | null;     // null у гостя; видит только сам игрок
   hasPassword: boolean;     // можно войти по почте и паролю
