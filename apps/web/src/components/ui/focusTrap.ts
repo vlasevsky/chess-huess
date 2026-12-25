@@ -12,7 +12,7 @@ export function trapFocus(e: KeyboardEvent, root: HTMLElement | null) {
   const first = items[0];
   const last = items.at(-1);
   if (!first || !last) return;
-  if (e.shiftKey && document.activeElement === first) {
+  if (e.shiftKey && (document.activeElement === first || document.activeElement === root)) {
     e.preventDefault();
     last.focus();
   } else if (!e.shiftKey && document.activeElement === last) {

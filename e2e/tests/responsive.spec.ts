@@ -65,7 +65,7 @@ const SCREENS: Record<string, Screen> = {
   },
   'настройка ИИ': { url: '/ai', visible: ['.panel-foot .btn.primary'] },
   'партия с ИИ': { url: '/ai', ai: ['e2e4', 'e7e5', 'g1f3', 'b8c6'], visible: ['.cb', ACTIONS] },
-  'сдаться': { url: '/ai', ai: ['e2e4', 'e7e5'], open: resign },
+  'сдаться': { url: '/ai', ai: ['e2e4', 'e7e5'], open: resign, visible: ['.resign-modal .btn.primary', '.resign-modal .btn.danger'] },
   'приглашение': { url: `/play/${GAME_ID}`, kind: 'waiting' },
   'онлайн': { url: `/play/${GAME_ID}`, kind: 'active', visible: ['.cb', ACTIONS, '.plate-row.top', '.plate-row.bottom .plate'] },
   'предложение ничьей': { url: `/play/${GAME_ID}`, kind: 'offer', visible: ['.play-offer'] },

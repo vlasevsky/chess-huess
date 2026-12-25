@@ -266,8 +266,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 .modal:not(.inv-modal) { max-height: calc(100dvh - 32px - var(--safe-t) - var(--safe-b)); }
 .meta-modal:not(.inv-modal, .album-modal) { max-height: none; }
-/* Арт 560×459: окно «Сдаться?» не выше экрана. */
-.surrender-full-dialog { width: min(560px, 100vw - 24px, (100dvh - 32px) * 1.2); }
 
 @media (max-width: 600px) and (max-aspect-ratio: 5/4) {
   .modal-head { padding-left: 16px; }
@@ -432,7 +430,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   /* Мелкие ссылки и значки выглядят как раньше, но нажимаются с запасом. */
   :is(.link-btn, .quiet-link, .back, .brand, .panel-notes a, .legal a, .brain-pill) { position: relative; }
   :is(.link-btn, .quiet-link, .back, .brand, .panel-notes a, .legal a, .brain-pill)::after { content: ''; position: absolute; inset: -10px -4px; }
-  .surrender-hit::after { content: ''; position: absolute; inset: -5px -2px; }
   /* В партии знак без названия и обрезан: запас даёт сама ссылка. */
   .app:has(> .has-plates) .brand { height: 40px; }
 }
