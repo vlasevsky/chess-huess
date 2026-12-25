@@ -84,6 +84,58 @@ describe('партия с ИИ на телефоне', () => {
     expect(screen.getByRole('dialog', { name: 'Партия окончена' })).toHaveTextContent('Поражение');
   });
 
+  it('«Ещё»: быстрые настройки — общие и действуют сразу, «Сдаться» отдельно; без часов таймеров нет (CHE-283)', () => {
+    start();
+    click('Ещё');
+    const menu = screen.getByRole('dialog', { name: 'Ещё' });
+    const group = within(menu).getByRole('group', { name: 'Быстрые настройки' });
+    expect(within(group).getAllByRole('switch').map((s) => (s as HTMLInputElement).checked)).toEqual([true, true, false]);
+    for (const name of ['Звук', 'Координаты', 'Уменьшить анимации']) fireEvent.click(within(group).getByRole('switch', { name }));
+    expect(useSettings.getState()).toMatchObject({ sound: false, showCoords: false, reduceMotion: true });
+    expect(JSON.parse(localStorage.getItem('chess.settings')!).state).toMatchObject({ sound: false, showCoords: false, reduceMotion: true });
+    expect(document.documentElement.dataset.reduceMotion).toBe('true');
+    expect(menu).toBeInTheDocument(); // переключатель меню не закрывает
+    expect(group).not.toContainElement(within(menu).getByRole('button', { name: 'Сдаться' }));
+    expect(within(menu).queryByRole('timer')).toBeNull();
+    // Кнопка звука в шапке — та же настройка.
+    expect(document.querySelector('.sound-btn')).toHaveAttribute('aria-label', 'Включить звук');
+  });
+
+  it('«Ещё» с часами: оба таймера идут и в меню (CHE-283)', async () => {
+    bestMove.mockResolvedValueOnce('e7e5');
+    act(() => useAiStore.getState().setPreset('5+0'));
+    start();
+    click('Ещё');
+    const menu = () => within(screen.getByRole('dialog', { name: 'Ещё' }));
+    expect(menu().getAllByRole('timer').map((t) => t.textContent)).toEqual(['5:00', '5:00']);
+    expect(menu().getByText('Часы пойдут после первых ходов.')).toBeInTheDocument();
+    await play('e2e4', 'e7e5'); // после хода чёрных идут мои часы
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(menu().getByRole('timer', { name: 'Часы: ИИ' })).toHaveTextContent('5:00');
+    expect(menu().getByRole('timer', { name: 'Ваши часы' })).toHaveTextContent(/^4:5\d$/);
+    expect(menu().getByText('Меню не ставит партию на паузу: часы идут.')).toBeInTheDocument();
+    act(() => useAiStore.getState().setPreset('none'));
+  });
+
+  it('превращение: меню уступает выбору фигуры и до ответа не открывается (CHE-283)', () => {
+    start();
+    click('Ещё');
+    act(() => void useBoardStore.getState().askPromotion({ from: 'b7', to: 'a8', color: 'w' }));
+    expect(screen.queryByRole('dialog', { name: 'Ещё' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ещё, сначала выберите фигуру' })).toBeDisabled();
+    act(() => useBoardStore.getState().answerPromotion('q'));
+    expect(screen.getByRole('button', { name: 'Ещё' })).toBeEnabled();
+    expect(screen.queryByRole('dialog', { name: 'Ещё' })).toBeNull();
+  });
+
+  it('партия закончилась при открытом меню — меню и вопрос о сдаче уходят (CHE-283)', () => {
+    start();
+    click('Ещё');
+    act(() => useAiStore.getState().resign());
+    expect(screen.queryByRole('dialog', { name: 'Ещё' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Итоги и разбор' })).toHaveFocus();
+  });
+
   it('мат: полоса с результатом и реваншем под доской, «Итоги и разбор» открывает итог, «К доске» возвращает полосу', async () => {
     bestMove.mockResolvedValueOnce('e7e5').mockResolvedValueOnce('b8c6').mockResolvedValueOnce('g8f6');
     start();

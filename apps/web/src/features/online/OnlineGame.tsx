@@ -30,7 +30,7 @@ import { useProfile } from '@/features/profile/profileStore';
 import { useMaterial } from '@/components/game/Material';
 import type { Material } from '@chess/chess-core';
 import { DrawOfferNotice, OfferDrawButton, ResignButton } from '@/components/game/GameActions';
-import { flipBoard, PhoneBarButton, PhoneCheckButton, PhoneMatch, PhoneMore, PhoneReaction, SheetItem } from '@/components/game/PhoneMatch';
+import { flipBoard, PhoneBarButton, PhoneCheckButton, PhoneMatch, PhoneMore, PhoneReaction, SheetClocks, SheetItem } from '@/components/game/PhoneMatch';
 import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ShowResultButton, useCheckedSide } from '@/components/game/Match';
 import { useResultShown, useResultView } from '@/components/game/resultView';
 import { AlertIcon, BackIcon, CheckIcon, CopyIcon, DrawIcon, FlipIcon, HomeIcon, HourglassIcon, ShareIcon, UndoIcon } from '@/components/ui/icons';
@@ -590,6 +590,7 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
   const firstMove = !connection && deadline !== null ? firstMoveBanner(turn, color, deadline, now) : null;
   const running = !over && game.clockRunningSince !== null;
   const myMs = clockOf(me);
+  const oppMs = clockOf(opp);
   // «Проверка хода» (CHE-44): только у участника, соперник ничего не видит, сервер не участвует.
   useMoveCheckGame(color ? game.id : null, moves, game.initialFen, color);
   const reviewScreen = useReviewScreen();
@@ -628,7 +629,7 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
           )
         )
       }
-      top={<Plate info={player(opp)} rated={game.rated} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={reviewOpen ? null : clockOf(opp)} running={running && turn === opp} material={material} />}
+      top={<Plate info={player(opp)} rated={game.rated} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={reviewOpen ? null : oppMs} running={running && turn === opp} material={material} />}
       bottom={
         <>
           <Plate info={player(me)} rated={game.rated} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={reviewOpen ? null : myMs} running={running && turn === me} material={material} />
@@ -642,7 +643,12 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
         reviewOpen ? (
           <OnlineReviewPanel color={color} />
         ) : (
-          <GamePanel color={color} onReact={onReact} lowTime={!over && myMs !== null && myMs < LOW_TIME_MS && turn === me} />
+          <GamePanel
+            color={color}
+            onReact={onReact}
+            lowTime={!over && myMs !== null && myMs < LOW_TIME_MS && turn === me}
+            clocks={myMs !== null && oppMs !== null && <SheetClocks theirs={oppMs} mine={myMs} turn={turn === me ? 'mine' : 'theirs'} running={running} />}
+          />
         )
       }
     />
@@ -723,7 +729,18 @@ function ReactionBar({ onReact }: { onReact: (code: ReactionId) => void }) {
   );
 }
 
-function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: boolean; onReact: (code: ReactionId) => void }) {
+function GamePanel({
+  color,
+  lowTime,
+  clocks,
+  onReact,
+}: {
+  color: Color | null;
+  lowTime: boolean;
+  /** Часы для меню «Ещё» на телефоне. */
+  clocks: ReactNode;
+  onReact: (code: ReactionId) => void;
+}) {
   const game = useOnlineStore((s) => s.game)!;
   const moves = useOnlineStore((s) => s.moves);
   const phase = useOnlineStore((s) => s.phase);
@@ -816,7 +833,7 @@ function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: 
               onClick={() => void store.draw('offer')}
             />
             <PhoneReaction cooling={reaction.cooling} onSend={reaction.send} />
-            <PhoneMore onResign={() => void store.resign()}>
+            <PhoneMore onResign={() => void store.resign()} clocks={clocks}>
               {(close) =>
                 !game.rated && (
                   <SheetItem

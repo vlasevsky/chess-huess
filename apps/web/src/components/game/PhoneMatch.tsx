@@ -5,7 +5,7 @@ import { REACTION_IDS, REACTION_LABELS, type ReactionId } from '@chess/contract'
 import { useState, type ReactNode } from 'react';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { FriendNotices, useHasNotices } from '@/components/friends/FriendNotices';
-import { CheckIcon, FlagIcon, FlipIcon, LensIcon, MoreIcon, SmileIcon } from '@/components/ui/icons';
+import { CheckIcon, CoordsIcon, FlagIcon, FlipIcon, LensIcon, MoreIcon, MotionIcon, SmileIcon, SoundIcon } from '@/components/ui/icons';
 import { Sheet } from '@/components/ui/Sheet';
 import { formatSan } from '@/features/game/notation';
 import { useHistoryView } from '@/features/game/historyView';
@@ -13,7 +13,7 @@ import type { useMoveCheckAction } from '@/features/moveCheck/MoveCheck';
 import { useSettings } from '@/features/settings/settingsStore';
 import { brainsText } from '@/features/shop/brainsText';
 import { ResignDialog } from './GameActions';
-import { MoveList } from './Match';
+import { Clock, MoveList } from './Match';
 import { classIcon } from './moveClass';
 
 type Check = ReturnType<typeof useMoveCheckAction>;
@@ -186,12 +186,70 @@ export function SheetItem({
   );
 }
 
-/** «Ещё»: перевернуть доску, действия режима, вызовы друзей и «Сдаться» с вопросом. */
+function SheetSwitch({ icon, label, checked, onChange }: { icon: ReactNode; label: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="ph-sheet-item">
+      {icon}
+      <span>{label}</span>
+      <input type="checkbox" role="switch" className="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  );
+}
+
+/** Быстрые настройки (CHE-283): те же, что в профиле, действуют сразу. */
+function QuickSettings() {
+  const { sound, showCoords, reduceMotion, setSound, setShowCoords, setReduceMotion } = useSettings();
+  return (
+    <div className="ph-sheet-group" role="group" aria-label="Быстрые настройки">
+      <SheetSwitch icon={<SoundIcon />} label="Звук" checked={sound} onChange={setSound} />
+      <SheetSwitch icon={<CoordsIcon />} label="Координаты" checked={showCoords} onChange={setShowCoords} />
+      <SheetSwitch icon={<MotionIcon />} label="Уменьшить анимации" checked={reduceMotion} onChange={setReduceMotion} />
+    </div>
+  );
+}
+
+/** Часы в меню «Ещё»: меню лежит на плашках, поэтому оба таймера повторены в нём (CHE-283). */
+export function SheetClocks({
+  theirs,
+  mine,
+  turn,
+  running,
+  theirsName = 'Соперник',
+  theirsLabel = 'Часы соперника',
+}: {
+  theirs: number;
+  mine: number;
+  /** Чей ход. */
+  turn: 'mine' | 'theirs';
+  /** Часы пошли; нет — ждут первых ходов. */
+  running: boolean;
+  theirsName?: string;
+  theirsLabel?: string;
+}) {
+  return (
+    <div className="ph-sheet-clocks">
+      <div>
+        <span aria-hidden>{theirsName}</span>
+        <Clock ms={theirs} running={running && turn === 'theirs'} active={turn === 'theirs'} label={theirsLabel} />
+      </div>
+      <div>
+        <span aria-hidden>Вы</span>
+        <Clock ms={mine} running={running && turn === 'mine'} active={turn === 'mine'} label="Ваши часы" />
+      </div>
+      <p>{running ? 'Меню не ставит партию на паузу: часы идут.' : 'Часы пойдут после первых ходов.'}</p>
+    </div>
+  );
+}
+
+/** «Ещё»: перевернуть доску, действия режима, быстрые настройки, вызовы друзей и отдельно «Сдаться» с вопросом. */
 export function PhoneMore({
   onResign,
+  clocks,
   children,
 }: {
   onResign: () => void;
+  /** `SheetClocks`, если партия с часами. */
+  clocks?: ReactNode;
   /** Действия режима; `close` закрывает меню. */
   children?: (close: () => void) => ReactNode;
 }) {
@@ -199,18 +257,22 @@ export function PhoneMore({
   const [asking, setAsking] = useState(false);
   const notices = useHasNotices();
   const close = () => setOpen(false);
+  // Выбор фигуры при превращении важнее меню: оно не ложится поверх и уступает ему место.
+  const promoting = useBoardStore((s) => s.promotion !== null);
+  if (promoting && open) setOpen(false);
   return (
     <>
       <PhoneBarButton
         icon={<MoreIcon />}
         label="Ещё"
-        ariaLabel={notices ? 'Ещё, есть уведомление' : undefined}
+        disabled={promoting}
+        ariaLabel={promoting ? 'Ещё, сначала выберите фигуру' : notices ? 'Ещё, есть уведомление' : undefined}
         dot={notices}
         menu
         onClick={() => setOpen(true)}
       />
       {open && (
-        <Sheet title="Ещё" onClose={close}>
+        <Sheet title="Ещё" onClose={close} pinned={clocks}>
           <FriendNotices />
           <SheetItem
             icon={<FlipIcon size={24} />}
@@ -221,15 +283,18 @@ export function PhoneMore({
             }}
           />
           {children?.(close)}
-          <SheetItem
-            icon={<FlagIcon size={24} />}
-            label="Сдаться"
-            danger
-            onClick={() => {
-              close();
-              setAsking(true);
-            }}
-          />
+          <QuickSettings />
+          <div className="ph-sheet-group">
+            <SheetItem
+              icon={<FlagIcon size={24} />}
+              label="Сдаться"
+              danger
+              onClick={() => {
+                close();
+                setAsking(true);
+              }}
+            />
+          </div>
         </Sheet>
       )}
       {asking && (

@@ -15,7 +15,7 @@ import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { useProfile } from '@/features/profile/profileStore';
 import { useMaterial } from '@/components/game/Material';
 import { ResignButton } from '@/components/game/GameActions';
-import { PhoneBarButton, PhoneCheckButton, PhoneMatch, PhoneMore } from '@/components/game/PhoneMatch';
+import { PhoneBarButton, PhoneCheckButton, PhoneMatch, PhoneMore, SheetClocks } from '@/components/game/PhoneMatch';
 import { usePhone } from '@/components/layout/usePhone';
 import {
   Clock,
@@ -393,6 +393,27 @@ function MyPlate() {
   );
 }
 
+/** Часы в меню «Ещё» на телефоне: меню закрывает плашки, а партия идёт (CHE-283). */
+function AiSheetClocks() {
+  const moves = useAiStore((s) => s.moves);
+  const me = useAiStore((s) => s.me);
+  const clock = useAiStore((s) => s.clock);
+  const running = clock?.runningSince != null;
+  const now = useAiTicker(running);
+  if (!clock) return null;
+  const turn = turnOf(moves);
+  return (
+    <SheetClocks
+      theirs={remaining(clock, me === 'w' ? 'b' : 'w', turn, now)}
+      mine={remaining(clock, me, turn, now)}
+      turn={turn === me ? 'mine' : 'theirs'}
+      running={running}
+      theirsName="ИИ"
+      theirsLabel="Часы: ИИ"
+    />
+  );
+}
+
 function AiPanel() {
   const moves = useAiStore((s) => s.moves);
   const phase = useAiStore((s) => s.phase);
@@ -401,6 +422,7 @@ function AiPanel() {
   const engineError = useAiStore((s) => s.engineError);
   const thinking = useAiStore((s) => s.thinking);
   const drawDeclinedAtPly = useAiStore((s) => s.drawDeclinedAtPly);
+  const timed = useAiStore((s) => s.clock !== null);
   const [drawBusy, setDrawBusy] = useState(false);
   const checked = useCheckedSide();
   const over = phase === 'over';
@@ -479,7 +501,7 @@ function AiPanel() {
         <PhoneBarButton icon={<UndoIcon />} label="Отменить" disabled={!canTakeback} onClick={() => store.takeback()} />
         <PhoneCheckButton check={moveCheck} />
         <PhoneBarButton icon={<DrawIcon />} label="Ничья" disabled={!canOfferDraw} busy={drawBusy} onClick={() => void offerDraw()} />
-        <PhoneMore onResign={() => store.resign()} />
+        <PhoneMore onResign={() => store.resign()} clocks={timed && <AiSheetClocks />} />
       </PhoneMatch>
     );
   }
