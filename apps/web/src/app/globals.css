@@ -26,7 +26,7 @@ body {
 ::selection { background: var(--gold); color: var(--fg-on-gold); }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
-:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -2235,77 +2235,78 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .mode[aria-checked='true'] .medal { background: #d4f3fa; border-color: #1b8da3; }
 
 .level-card {
-  background: #ffffff;
-  border: 1.5px solid #d2e0ec;
+  background: var(--surface);
+  border: 1.5px solid var(--border-card);
 }
-.level-title { color: #1f2638; }
+.level-title { color: var(--fg); }
 .level-dot { background: #d8e4ee; border-color: #b4c8d8; }
-.level-dot.on { background: #f8c63d; border-color: #232b3d; }
+.level-dot.on { background: var(--clock-mon-bell); border-color: var(--border-strong); }
 
-.segment { background: #edf4f9; border: 1.5px solid #d2e0ec; }
-.segment label.on { background: #ffffff; color: #1f2638; box-shadow: 0 1px 4px rgba(31, 38, 56, 0.12), inset 0 0 0 1.5px #26b5ce; }
-.chip { background: #ffffff; border: 1.5px solid #d2e0ec; color: #506078; }
-.chip.on { background: #e6f7fb; border-color: #26b5ce; color: #1f2638; font-weight: 700; }
+.segment { background: var(--surface-sunk); border: 1.5px solid var(--border-card); }
+.segment label.on { background: var(--surface); color: var(--fg); box-shadow: 0 1px 4px rgba(31, 38, 56, 0.12), inset 0 0 0 1.5px var(--focus-accent); }
+.chip { background: var(--surface); border: 1.5px solid var(--border-card); color: var(--fg-muted); }
+.chip.on { background: var(--surface-3); border-color: var(--focus-accent); color: var(--fg); font-weight: 700; }
 
-/* Плашки игроков и модалки в светлой теме */
+/* Плашки игроков и модалки в светлой теме (CHE-273: общие токены поверхностей и рамок) */
 .plate {
-  background: #ffffff !important;
-  border: 2px solid #232b3d !important;
+  background: var(--surface) !important;
+  border: 2px solid var(--border-strong) !important;
   box-shadow: 0 4px 12px rgba(31, 38, 56, 0.1) !important;
 }
 .plate.active {
-  border-color: #26b5ce !important;
+  border-color: var(--focus-accent) !important;
   box-shadow: 0 0 0 3px rgba(56, 201, 224, 0.28), 0 4px 12px rgba(31, 38, 56, 0.1) !important;
 }
 .modal {
-  background: #ffffff !important;
-  border: 2.5px solid #232b3d !important;
+  background: var(--surface) !important;
+  border: 2.5px solid var(--border-strong) !important;
   outline: none !important;
   box-shadow: 0 24px 60px rgba(31, 38, 56, 0.28) !important;
 }
 .banner {
-  background: #ffffff;
-  color: #1f2638;
-  border: 2px solid #232b3d;
+  background: var(--surface);
+  color: var(--fg);
+  border: 2px solid var(--border-strong);
   box-shadow: 0 8px 20px rgba(31, 38, 56, 0.16);
 }
 .result {
-  background: #ffffff !important;
-  border: 2.5px solid #232b3d !important;
-  color: #1f2638;
+  background: var(--surface) !important;
+  border: 2.5px solid var(--border-strong) !important;
+  color: var(--fg);
 }
-.moves { background: #f4f9fc; border: 1.5px solid #d2e0ec; }
+.moves { background: var(--surface-2); border: 1.5px solid var(--border-card); }
 .moves li:nth-child(even) { background: rgba(38, 181, 206, 0.05); }
-.moves .m.cur, .rv-mv.cur { background: #fff4c2; border-color: #f0b429; color: #1f2638; }
-.rv-moves li.cur-row { background: #ffffff; box-shadow: 0 2px 8px rgba(31, 38, 56, 0.14); }
-.rv-cur { background: #f6fafd; border: 1.5px solid #d2e0ec; }
-.rv-cur-why { color: #c93232; font-weight: 600; }
-.rv-duel { background: #f6fafd; border: 1.5px solid #d2e0ec; box-shadow: none; }
-.rv-acc-pill.w { background: #ffffff; color: #1f2638; border: 2px solid #232b3d; }
-.rv-acc-pill.b { background: #7b52dc; color: #ffffff; border: 2px solid #232b3d; }
-.rv-graph { background: #6b46c8; border: 1.5px solid #232b3d; }
-.rv-graph .gw { fill: #ffffff; opacity: 0.95; }
-.rv-evalbar { background: #5c3dc4; border: 2px solid #232b3d; }
-.rv-evalbar-w { background: #ffffff; }
-.rv-evalbar-lbl.on-w { color: #1f2638; }
+.moves .m.cur, .rv-mv.cur { background: var(--reward-bg-lo); border-color: var(--reward-border); color: var(--fg); }
+.rv-moves li.cur-row { background: var(--surface); box-shadow: 0 2px 8px rgba(31, 38, 56, 0.14); }
+.rv-cur { background: var(--surface-2); border: 1.5px solid var(--border-card); }
+.rv-cur-why { color: var(--error-text); font-weight: 600; }
+.rv-duel { background: var(--surface-2); border: 1.5px solid var(--border-card); box-shadow: none; }
+.rv-acc-pill.w { background: var(--surface); color: var(--fg); border: 2px solid var(--border-strong); font-variant-numeric: var(--num); }
+.rv-acc-pill.b { background: #7b52dc; color: #ffffff; border: 2px solid var(--border-strong); font-variant-numeric: var(--num); }
+.rv-graph { background: #6b46c8; border: 1.5px solid var(--border-strong); }
+.rv-graph .gw { fill: var(--surface); opacity: 0.95; }
+.rv-evalbar { background: var(--eval-b); border: 2px solid var(--border-strong); }
+.rv-evalbar-w { background: var(--eval-w); }
+.rv-evalbar-lbl.on-w { color: var(--fg); }
 .rv-evalbar-lbl.on-b { color: #ffffff; }
-.rv-tabs { background: #edf4f9; border: 1.5px solid #d2e0ec; }
-.rv-tab.on { background: #ffffff; color: #1f2638; border-color: #26b5ce; }
-.rv-miss-card { background: linear-gradient(180deg, #fff9e0 0%, #fff3c4 100%); border: 1.5px solid #f0b429; }
-.rv-miss-tag { color: #9c6500; }
-.rv-miss-row { background: #ffffff; border-color: #e8d28c; }
-.rv-miss-text b { color: #1f2638; }
+.rv-tabs { background: var(--surface-sunk); border: 1.5px solid var(--border-card); }
+.rv-tab.on { background: var(--surface); color: var(--fg); border-color: var(--focus-accent); }
+/* Карточка главного промаха (CHE-273): один уровень выделения, без вложенной рамки внутри. */
+.rv-miss-card { background: linear-gradient(180deg, var(--reward-bg) 0%, var(--reward-bg-lo) 100%); border: 1.5px solid var(--reward-border); }
+.rv-miss-tag { color: var(--reward-text); }
+.rv-miss-row { background: rgba(255, 255, 255, 0.65); border-color: transparent; }
+.rv-miss-text b { color: var(--fg); }
 .play-captured.b img { filter: drop-shadow(0 1px 1px rgba(31, 38, 56, 0.2)); }
-.turn-orb { background: #e6f7fb; border: 2px solid #232b3d; box-shadow: none; }
-.review { background: linear-gradient(180deg, #fff9e0 0%, #ffefc0 100%); border: 2px solid #232b3d; color: #1f2638; }
-@media (hover: hover) { .review:hover:not(:disabled) { background: linear-gradient(180deg, #fff4c2 0%, #ffe699 100%); } }
+.turn-orb { background: var(--surface-3); border: 2px solid var(--border-strong); box-shadow: none; }
+.review { background: linear-gradient(180deg, var(--reward-bg) 0%, var(--reward-bg-lo) 100%); border: 2px solid var(--border-strong); color: var(--fg); }
+@media (hover: hover) { .review:hover:not(:disabled) { background: linear-gradient(180deg, var(--reward-bg-lo) 0%, #ffe699 100%); } }
 .review .cnt { color: inherit; }
-.offer { background: #f4fbfe; border: 1.5px solid #26b5ce; }
-.sound-btn, .guest { background: #f2f8fc; border: 1.5px solid #c5d6e4; color: #1f2638; }
-@media (hover: hover) { .sound-btn:hover, .guest:hover { background: #e4f4fb; border-color: #26b5ce; } }
+.offer { background: var(--surface-2); border: 1.5px solid var(--focus-accent); }
+.sound-btn, .guest { background: var(--surface-2); border: 1.5px solid var(--color-brass-border); color: var(--fg); }
+@media (hover: hover) { .sound-btn:hover, .guest:hover { background: var(--surface-3); border-color: var(--focus-accent); } }
 .hist-res.win { background: #e6faec; color: #1e7d41; border-color: #7cd89b; }
-.hist-res.loss { background: #ffeaea; color: #c22e2e; border-color: #f0a1a1; }
-.hist-res.draw { background: #fff6d6; color: #8c6200; border-color: #e8ca6b; }
+.hist-res.loss { background: var(--error-bg); color: var(--error-text); border-color: var(--error-border); }
+.hist-res.draw { background: var(--reward-bg); color: var(--reward-text); border-color: var(--reward-border); }
 /* Эмоция (CHE-254): облачко в плашке отправителя, плашка вздрагивает и подсвечена тем же цветом.
    Облачко уходит само к концу третьей секунды (EMOTE_MS). */
 [data-emote='gl'] { --emote: var(--emote-gl); --emote-bg: var(--emote-gl-bg); }
