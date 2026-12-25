@@ -146,6 +146,25 @@ class PlayerChannelTest {
         assertThat(next(bs, "challenge_closed").path("reason").asText()).isEqualTo("cancelled");
     }
 
+    @Test
+    void progressAndSettingsChangesReachAllTabs() throws Exception {
+        Player me = account();
+        call(me, HttpMethod.GET, "/api/v1/me/progress", null);
+        BlockingQueue<JsonNode> tab = channel(me);
+        String bonus = "{\"opId\":\"" + UUID.randomUUID() + "\",\"action\":{\"type\":\"claim_bonus\"}}";
+        call(me, HttpMethod.POST, "/api/v1/me/progress/actions", bonus);
+        next(tab, "progress_changed");
+        // Повтор и чтение ничего не меняют: событий нет.
+        call(me, HttpMethod.POST, "/api/v1/me/progress/actions", bonus);
+        call(me, HttpMethod.GET, "/api/v1/me/progress", null);
+        assertThat(tab.poll(300, TimeUnit.MILLISECONDS)).isNull();
+        for (int i = 0; i < 2; i++) {
+            call(me, HttpMethod.PATCH, "/api/v1/me/settings", "{\"premoves\":false}");
+        }
+        next(tab, "settings_changed");
+        assertThat(tab.poll(300, TimeUnit.MILLISECONDS)).isNull();
+    }
+
     // ── помощники ──
 
     private boolean onlineOf(Player me) throws Exception {
