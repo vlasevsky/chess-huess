@@ -207,6 +207,12 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .panel-body > .puzzle-actions { grid-area: 2 / 2 / span 2; }
 }
 
+/* Планшет стоя: в шапке есть место для мозгов и кнопок наград, отдельная строка досталась доске и настройкам. */
+@media (min-width: 760px) and (max-width: 860px) and (min-height: 501px), (min-width: 760px) and (max-width: 860px) and (max-aspect-ratio: 5/4), (min-width: 760px) and (max-width: 1100px) and (orientation: portrait) {
+  .left-hud:not(.has-plates) { position: absolute; top: calc(var(--safe-t) + 2px); left: 50%; height: 50px; align-items: center; transform: translateX(-50%); }
+  .app:has(.puzzle-actions) .stage { --below: 406px; }
+}
+
 /* Телефон стоя: плотнее поля и плашки. */
 @media (max-width: 600px) and (min-height: 501px), (max-width: 600px) and (max-aspect-ratio: 5/4) {
   :root { --pad: 10px; --plate-h: 46px; }
