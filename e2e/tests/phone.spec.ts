@@ -98,7 +98,7 @@ for (const size of SIZES) {
     }
   });
 
-  test(`после мата доска видна, пока не нажали «Дальше» (${name})`, async ({ browser, baseURL }) => {
+  test(`после мата доска видна, пока не нажали «Итоги и разбор» (${name})`, async ({ browser, baseURL }) => {
     const page = await phone(browser, baseURL, size, '/ai', { ai: MATE_IN_1 });
     await expect(page.locator('.ph-bar')).toBeVisible();
     const before = await box(page, '.cb');
@@ -113,7 +113,7 @@ for (const size of SIZES) {
     expect(stripBox.top).toBeGreaterThanOrEqual(after.bottom - 0.6);
     expect(stripBox.height).toBeLessThanOrEqual(120.5);
 
-    await strip.getByRole('button', { name: 'Дальше' }).tap();
+    await strip.getByRole('button', { name: 'Итоги и разбор' }).tap();
     const end = page.getByRole('dialog', { name: 'Итог партии' });
     for (const button of ['Разобрать партию', 'Реванш', 'Новая партия']) {
       await expect(end.getByRole(button === 'Новая партия' ? 'link' : 'button', { name: button }).or(end.getByRole('button', { name: button })).first()).toBeInViewport({ ratio: 1 });
@@ -124,7 +124,7 @@ for (const size of SIZES) {
   test(`разбор: доска, карточка и панель вместе (${name})`, async ({ browser, baseURL }) => {
     test.setTimeout(90_000);
     const page = await phone(browser, baseURL, size, `/play/${GAME_ID}`, { kind: 'finished' });
-    await page.getByRole('button', { name: 'Дальше' }).tap();
+    await page.getByRole('button', { name: 'Итоги и разбор' }).tap();
     await page.getByRole('button', { name: 'Разобрать партию' }).tap();
     await expect(page.getByTestId('review-start')).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.cb')).toBeHidden();
@@ -187,7 +187,7 @@ test('ходы касанием и перетаскиванием, доска н
 
 test('карточка разбора листается свайпом', async ({ browser, baseURL }) => {
   const page = await phone(browser, baseURL, { width: 390, height: 664 }, `/play/${GAME_ID}`, { kind: 'finished' });
-  await page.getByRole('button', { name: 'Дальше' }).tap();
+  await page.getByRole('button', { name: 'Итоги и разбор' }).tap();
   await page.getByRole('button', { name: 'Разобрать партию' }).tap();
   await page.getByTestId('review-start').tap();
   const card = page.getByTestId('review-current');
@@ -235,9 +235,9 @@ test('проверка хода: оценка встаёт на место сп�
   await bar(page, /Проверить/).tap();
   await expect(page.getByTestId('move-check-verdict')).toBeVisible({ timeout: 30_000 });
   const line = await box(page, '.ph-line');
-  const verdict = await box(page, '[data-testid=move-check-verdict]');
+  const verdict = await box(page, '.ph-note');
   expect(Math.abs(verdict.top - line.top)).toBeLessThan(2);
   expect(await box(page, '.cb')).toEqual(start);
-  await expect(bar(page, /Проверить/)).toBeDisabled();
+  await expect(bar(page, /Проверено/)).toBeDisabled();
   await page.context().close();
 });

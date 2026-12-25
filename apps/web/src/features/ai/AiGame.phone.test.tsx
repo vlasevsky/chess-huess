@@ -46,16 +46,29 @@ function start() {
 
 /** Телефон стоя (CHE-245): другая раскладка партии, логика та же. */
 describe('партия с ИИ на телефоне', () => {
-  it('своя шапка, четыре иконки, «Ваш ход» только скринридеру', () => {
+  it('своя шапка, четыре иконки, очередь хода — указателем у имени', () => {
     start();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Против ИИ');
     const bar = screen.getByRole('group', { name: 'Действия' });
-    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Отменить', '0Проверить', 'Ничья', 'Ещё']);
+    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Отменить', 'БесплатноПроверить', 'Ничья', 'Ещё']);
     expect(within(bar).getByRole('button', { name: /Проверить ход/ })).toBeDisabled(); // проверять нечего
     expect(screen.getByText('Ваш ход')).toHaveClass('visually-hidden');
+    // Отдельного блока «Ваш ход» нет: указатель стоит в плашке того, чей ход (CHE-262).
+    expect(within(screen.getByTestId('plate-me')).getByRole('img', { name: 'Ваш ход' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('plate-ai')).queryByTestId('turn-mark')).toBeNull();
     expect(screen.queryByRole('link', { name: 'История и статистика' })).toBeNull();
     click('Назад');
     expect(push).toHaveBeenCalledWith('/');
+  });
+
+  it('ход соперника: указатель переходит на его плашку', () => {
+    bestMove.mockReturnValueOnce(new Promise(() => {}));
+    start();
+    act(() => useBoardStore.getState().onSquare?.('e2'));
+    act(() => useBoardStore.getState().onSquare?.('e4'));
+    expect(within(screen.getByTestId('plate-ai')).getByRole('img', { name: 'Ход ИИ' })).toBeInTheDocument();
+    expect(screen.getAllByTestId('turn-mark')).toHaveLength(1);
+    expect(screen.queryByTestId('turn-text')).toBeNull();
   });
 
   it('«Ещё»: перевернуть доску и сдаться с вопросом', async () => {
@@ -71,25 +84,40 @@ describe('партия с ИИ на телефоне', () => {
     expect(screen.getByRole('dialog', { name: 'Партия окончена' })).toHaveTextContent('Поражение');
   });
 
-  it('мат: полоса под доской, по «Дальше» — экран итога, «К доске» возвращает полосу', async () => {
+  it('мат: полоса с результатом и реваншем под доской, «Итоги и разбор» открывает итог, «К доске» возвращает полосу', async () => {
     bestMove.mockResolvedValueOnce('e7e5').mockResolvedValueOnce('b8c6').mockResolvedValueOnce('g8f6');
     start();
     await play('e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7');
     const strip = screen.getByRole('dialog', { name: 'Партия окончена' });
     expect(strip).toHaveTextContent('Мат! Вы победили');
-    expect(screen.queryByRole('button', { name: 'Реванш' })).toBeNull();
+    expect(within(strip).getAllByRole('button').map((b) => b.textContent)).toEqual(['Реванш', 'Итоги и разбор']);
+    expect(within(strip).getByRole('button', { name: 'Итоги и разбор' })).toHaveFocus();
 
-    click('Дальше');
+    click('Итоги и разбор');
     const end = screen.getByRole('dialog', { name: 'Итог партии' });
     expect(end).toHaveTextContent('4 хода');
     expect(within(end).getByRole('button', { name: 'Разобрать партию' })).toHaveClass('primary');
     click('К доске');
     expect(screen.getByRole('dialog', { name: 'Партия окончена' })).toBeInTheDocument();
 
-    // Реванш начинает партию без остатков итога.
-    click('Дальше');
+    // Смотреть доску — не новая партия: ходы те же. Реванш начинает партию без остатков итога.
+    expect(useAiStore.getState().moves).toHaveLength(7);
     click('Реванш');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('group', { name: 'Действия' })).toBeInTheDocument();
+  });
+
+  it('короткая партия: вместо точности — почему её нет, главная кнопка «Реванш»', async () => {
+    start();
+    await play('e2e4');
+    act(() => useAiStore.getState().resign());
+    const strip = screen.getByRole('dialog', { name: 'Партия окончена' });
+    expect(strip).toHaveTextContent('ПоражениеВы сдались');
+    click('Итоги и разбор');
+    const end = screen.getByRole('dialog', { name: 'Итог партии' });
+    expect(within(end).getByTestId('end-note')).toHaveTextContent('Партия короткая: точность и разбор есть со второго хода.');
+    expect(within(end).queryByTestId('end-accuracy-w')).toBeNull();
+    expect(within(end).queryByRole('button', { name: 'Разобрать партию' })).toBeNull();
+    expect(within(end).getByRole('button', { name: 'Реванш' })).toHaveClass('primary');
   });
 });

@@ -47,6 +47,7 @@ import { firstMoveBanner, firstMoveDeadline, type FirstMoveBanner } from './firs
 import { clickSquare, EMPTY_INPUT } from './moveInput';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { myColor, rulesFor, useOnlineStore } from './onlineStore';
+import { PhoneRematch } from './PhoneRematch';
 import { OnlineRematchRow, useRematchBanner, useRematchRedirect } from './Rematch';
 import { subscribeGame, trackActivity } from './socket';
 import { colorName, ERRORS, resultText, START_NOTE } from './texts';
@@ -513,7 +514,7 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
   const viewPly = useHistoryView((s) => s.viewPly);
   useHistoryControls(moves.length, !over && !reviewOpen);
   const resultShown = useResultShown(over) && !reviewOpen;
-  useTabTitle(reviewOpen ? 'Game Review' : `vs ${player(opp)?.displayName || 'Соперник'}`, !over && turn === color);
+  useTabTitle(reviewOpen ? 'Разбор партии' : `Против ${player(opp)?.displayName || 'соперника'}`, !over && turn === color);
   // Срок первого хода (полуходы 0 и 1) в партии с часами; дальше — обычные часы. Без лимита срока нет.
   const deadline = over ? null : firstMoveDeadline(game, moves);
   const now = useServerTicker(!over && (game.clockRunningSince !== null || deadline !== null));
@@ -857,6 +858,7 @@ function OnlineResult({ color }: { color: Color | null }) {
         detail={detail}
         meta={movesMeta(plies, timeControlText(game.timeControl))}
         summary={{ players, me: color, result: game.result, plies }}
+        rematch={<PhoneRematch />}
         rating={
           color &&
           game.ratingChange && (
@@ -978,6 +980,7 @@ export function Plate({
         bubble={<EmoteBubble color={color} mine={you} />}
         testId={`plate-${pos}`}
         pos={pos}
+        mine={you}
       >
         {!you && presence !== 'online' && <span className="muted play-presence">{PRESENCE_TEXT[presence]}</span>}
       </PlayerPlate>

@@ -13,8 +13,8 @@ import {
 import { RatedOnly } from '@/features/rated/RatedOnly';
 
 export const metadata: Metadata = {
-  title: 'About',
-  description: 'What powers ChessBerry: the Stockfish engine, art, fonts and licenses.',
+  title: 'О проекте',
+  description: 'На чём работает ChessBerry: движок Stockfish, арт, шрифты и лицензии.',
 };
 
 export default function AboutPage() {

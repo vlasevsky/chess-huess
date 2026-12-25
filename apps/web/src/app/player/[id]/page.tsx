@@ -2,12 +2,12 @@ import type { Metadata } from 'next';
 import { linkPreview, SITE_NAME } from '@/features/about/brand';
 import { PlayerScreen } from '@/features/friends/PlayerScreen';
 
-const DESCRIPTION = 'Open my profile and play a game of chess with me.';
+const DESCRIPTION = 'Откройте мой профиль и сыграйте со мной в шахматы.';
 
 export const metadata: Metadata = {
-  title: 'Player',
+  title: 'Профиль игрока',
   description: DESCRIPTION,
-  ...linkPreview(`Add me as a friend on ${SITE_NAME}`, DESCRIPTION),
+  ...linkPreview(`Добавьте меня в друзья на ${SITE_NAME}`, DESCRIPTION),
   robots: { index: false },
 };
 

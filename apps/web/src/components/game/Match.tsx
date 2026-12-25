@@ -11,11 +11,13 @@ import { CloseIcon, FlipIcon } from '@/components/ui/icons';
 import { CRITICAL_TIME_MS, formatClock, LOW_TIME_MS } from '@/features/game/clock';
 import { formatSan } from '@/features/game/notation';
 import { useMoveCheck } from '@/features/moveCheck/moveCheckStore';
+import { useReviewStore } from '@/features/review/reviewStore';
 import { useSettings } from '@/features/settings/settingsStore';
 import { ClockMonster, type ClockMood } from './ClockMonster';
 import { PlateMaterial } from './Material';
 import { classIcon } from './moveClass';
-import { PhoneEnd, type PhoneEndSummary } from './PhoneEnd';
+import { EndAccuracy, type EndSummary } from './EndAccuracy';
+import { PhoneEnd } from './PhoneEnd';
 import { useResultView } from './resultView';
 
 /**
@@ -37,6 +39,8 @@ export function PlayerPlate({
   pos,
   emote,
   bubble,
+  turnLabel = 'Ход соперника',
+  mine = false,
   children,
 }: {
   /** Аватарка, 'ai' — портрет уровня ИИ, null — пустое гнездо. */
@@ -58,9 +62,15 @@ export function PlayerPlate({
   emote?: ReactionId;
   /** Облачко эмоции: справа, у края плашки. */
   bubble?: ReactNode;
+  /** Телефон стоя: что читает скринридер на указателе хода (CHE-262). */
+  turnLabel?: string;
+  /** Моя плашка: рядом с указателем ещё и «Ваш ход», если есть место. */
+  mine?: boolean;
   /** Дополнительная строка (присутствие текстом). */
   children?: ReactNode;
 }) {
+  const showTurn = usePhone() && active;
+  const label = mine ? 'Ваш ход' : turnLabel;
   return (
     <div className={`plate ${pos}${active ? ' active' : ''}`} data-testid={testId} data-color={color} data-emote={emote}>
       {avatar === 'ai' ? (
@@ -70,6 +80,13 @@ export function PlayerPlate({
       )}
       <div className="info">
         <div className="name">
+          {showTurn && (
+            <span className="ph-turn" role="img" aria-label={label} data-testid="turn-mark">
+              <svg width={10} height={14} viewBox="0 0 10 14" aria-hidden focusable="false">
+                <path d="M1.5 1.5v11L9 7z" fill="currentColor" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" />
+              </svg>
+            </span>
+          )}
           <span className="nm">{name}</span>
           {rating && (
             <span className="tag rating" data-testid="plate-rating">
@@ -80,6 +97,8 @@ export function PlayerPlate({
           {tag && <span className="tag">{tag}</span>}
           {presence && <span className={`presence ${presence}`} aria-hidden />}
         </div>
+        {/* Текст рисует CSS: его уже прочитал указатель. Не помещается целиком — не виден совсем. */}
+        {showTurn && mine && <span className="ph-turn-text" data-text={label} data-testid="turn-text" aria-hidden />}
         <div className="meta">
           {material && <PlateMaterial color={color} material={material} />}
           {children}
@@ -266,6 +285,7 @@ export function ResultCard({
   meta,
   rating,
   summary,
+  rematch,
   children,
 }: {
   title: string;
@@ -274,20 +294,22 @@ export function ResultCard({
   meta?: string;
   /** Новый рейтинг и изменение после рейтинговой партии. */
   rating?: ReactNode;
-  /** Данные экрана итога на телефоне (CHE-245). Нет — партия отменена, итог открывается сразу и без аватаров. */
-  summary?: PhoneEndSummary;
+  /** Игроки и результат для точности. Нет — партия отменена: на телефоне итог открывается сразу, аватаров нет. */
+  summary?: EndSummary;
+  /** Телефон: «Реванш» рядом с доской, до экрана итога (CHE-287). На широком экране он и так в карточке. */
+  rematch?: ReactNode;
   children: ReactNode;
 }) {
   const phone = usePhone();
   if (phone) {
     return (
-      <PhoneEnd title={title} detail={detail} meta={meta} rating={rating} summary={summary}>
+      <PhoneEnd title={title} detail={detail} meta={meta} rating={rating} summary={summary} rematch={rematch}>
         {children}
       </PhoneEnd>
     );
   }
   return (
-    <ResultPanel title={title} ribbon={ribbon} detail={detail} meta={meta} rating={rating}>
+    <ResultPanel title={title} ribbon={ribbon} detail={detail} meta={meta} rating={rating} summary={summary}>
       {children}
     </ResultPanel>
   );
@@ -299,6 +321,7 @@ function ResultPanel({
   detail,
   meta,
   rating,
+  summary,
   children,
 }: {
   title: string;
@@ -306,12 +329,16 @@ function ResultPanel({
   detail?: string;
   meta?: string;
   rating?: ReactNode;
+  summary?: EndSummary;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const canReview = useReviewStore((s) => s.game !== null);
+  // Разбор появляется сразу вслед за карточкой: фокус переходит на «Разобрать партию», а не остаётся на «Реванше».
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('.btn')?.focus({ preventScroll: true });
-  }, []);
+    const card = ref.current;
+    (card?.querySelector<HTMLElement>('.btn.primary') ?? card?.querySelector<HTMLElement>('.btn'))?.focus({ preventScroll: true });
+  }, [canReview]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Esc поверх другой модалки (профиль) закрывает только её.
@@ -346,6 +373,7 @@ function ResultPanel({
         </p>
       )}
       {rating}
+      {summary && <EndAccuracy {...summary} />}
       <div className="acts">{children}</div>
     </div>
   );

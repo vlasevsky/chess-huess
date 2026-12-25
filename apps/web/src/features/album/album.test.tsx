@@ -5,6 +5,7 @@ import { AI_LEVELS, AVATAR_IDS } from '@chess/contract';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LeftHud } from '@/components/layout/LeftHud';
 import { useAiStore } from '@/features/ai/aiStore';
+import { useProfile } from '@/features/profile/profileStore';
 import { AI_LEVEL_MONSTER, ALBUM, ALBUM_KEY, monsterImage, SECRET_MONSTERS, silhouetteImage, unlockSecretMonster, useAlbumStore } from './albumStore';
 
 afterEach(cleanup);
@@ -101,6 +102,37 @@ describe('Альбом монстров (CHE-171)', () => {
     expect(secret.textContent).not.toContain('Кепка');
     expect(secret.querySelector('img')!.getAttribute('src')).toBe(silhouetteImage(3));
     expect(screen.getByText('Секретные монстры прячутся в ежедневном бонусе, сложных задачах и магазине мозгов')).toBeTruthy();
+  });
+
+  it('состояние карточки написано словами: аватар, открыт, условие, секретный (CHE-296)', () => {
+    act(() => useProfile.setState({ avatar: 4 }));
+    useAlbumStore.setState({ owned: [1, 4], open: true });
+    render(<LeftHud />);
+    const text = (no: number) => screen.getByTestId(`album-${no}`).textContent;
+    expect(text(4)).toBe('Малыш★Ваш аватар');
+    expect(text(1)).toBe('Рожок★✓ Открыт');
+    expect(text(5)).toBe('#05ЗнайкаПобеди Знайку');
+    expect(text(3)).toBe('#03???Секретный');
+    act(() => useProfile.setState({ avatar: 1 }));
+    expect(text(4)).toBe('Малыш★✓ Открыт');
+    expect(text(1)).toBe('Рожок★Ваш аватар');
+  });
+
+  it('секрет не раскрыт в разметке: ни имени, ни редкости, ни картинки (CHE-296)', () => {
+    act(() => useProfile.setState({ avatar: 1 }));
+    useAlbumStore.setState({ owned: [1], open: true });
+    render(<LeftHud />);
+    for (const m of SECRET_MONSTERS) {
+      const html = screen.getByTestId(`album-${m.no}`).outerHTML;
+      for (const secret of [m.name, 'Редкость', monsterImage(m.no)]) expect(html, `${m.no}`).not.toContain(secret);
+    }
+  });
+
+  it('подсказка про секретных пропадает, когда все секретные найдены (CHE-296)', () => {
+    useAlbumStore.setState({ owned: [1, ...SECRET_MONSTERS.map((m) => m.no)], open: true });
+    render(<LeftHud />);
+    expect(screen.queryByText(/Секретные монстры прячутся/)).toBeNull();
+    expect(screen.queryByText('???')).toBeNull();
   });
 
   it('поражение монстра не даёт', () => {

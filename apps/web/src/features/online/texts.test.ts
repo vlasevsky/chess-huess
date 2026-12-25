@@ -33,3 +33,29 @@ describe('resultText: причина отмены', () => {
     expect(resultText(g, 'w')).toEqual({ title: 'Партия отменена', detail: 'Приглашение больше не действует.' });
   });
 });
+
+describe('resultText: чем кончилась партия (CHE-287)', () => {
+  const over = (result: Game['result'], endReason: Game['endReason']) => aborted({ status: 'finished', result, endReason });
+
+  it.each([
+    ['1-0', 'checkmate', 'Мат', 'Мат', 'Мат'],
+    ['1-0', 'resign', 'Соперник сдался', 'Вы сдались', 'Чёрные сдались'],
+    // Ушёл и не вернулся — партию заканчивают часы: отдельной причины «нет связи» у сервера нет (контракт §4).
+    ['1-0', 'timeout', 'У соперника вышло время', 'У вас вышло время', 'У чёрных вышло время'],
+    ['1/2-1/2', 'stalemate', 'Пат', 'Пат', 'Пат'],
+    ['1/2-1/2', 'agreement', 'По согласию', 'По согласию', 'По согласию'],
+    ['1/2-1/2', 'timeout', 'Время вышло', 'Время вышло', 'Время вышло'],
+    ['1/2-1/2', 'insufficient_material', 'Недостаточно материала', 'Недостаточно материала', 'Недостаточно материала'],
+  ] as const)('%s, %s', (result, reason, white, black, viewer) => {
+    const g = over(result, reason);
+    expect(resultText(g, 'w').detail).toBe(white);
+    expect(resultText(g, 'b').detail).toBe(black);
+    expect(resultText(g, null).detail).toBe(viewer);
+  });
+
+  it('заголовок — от лица игрока', () => {
+    const g = over('0-1', 'checkmate');
+    expect([resultText(g, 'w').title, resultText(g, 'b').title, resultText(g, null).title]).toEqual(['Вы проиграли', 'Вы победили', 'Победили чёрные']);
+    expect(resultText(over('1/2-1/2', 'stalemate'), 'w').title).toBe('Ничья');
+  });
+});

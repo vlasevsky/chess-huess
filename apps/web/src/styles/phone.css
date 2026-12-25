@@ -89,10 +89,18 @@
   .phone .plate .nm { min-width: 60px; }
   .phone .plate .tag:not(.rating), .phone .play-presence { display: none; }
   .phone .plate .tag.rating { font-size: 14px; font-weight: 700; }
-  .phone .plate .meta { flex: 1 1 0; min-width: 0; height: 100%; font-size: 13px; }
+  .phone .plate .meta { flex: 1 1e4 auto; min-width: 0; height: 100%; font-size: 13px; }
   .phone .play-thinking { font-size: 0; }
-  .phone .play-material { max-height: 24px; }
+  /* Чей ход (CHE-262): стрелка у имени видна всегда, «Ваш ход» — только целиком. Место уступают по очереди:
+     сначала текст, потом взятые фигуры (до 72px), потом имя. Не поместился — перенёсся на вторую строку, а она скрыта. */
+  .ph-turn { flex: none; display: grid; color: var(--accent-text); }
+  .ph-turn-text { flex: 0 1e8 auto; display: flex; flex-wrap: wrap; min-width: 0; height: 20px; margin-left: -8px; overflow: hidden; }
+  .ph-turn-text::before { content: ''; height: 100%; }
+  .ph-turn-text::after { content: attr(data-text); height: 100%; margin-left: 8px; padding: 0 7px; border-radius: 999px; background: var(--accent-text); font: 700 13px/20px var(--font-ui); color: var(--surface); white-space: nowrap; }
+  .phone .play-material { flex: 0 1 auto; width: calc(20px * var(--mat-u)); max-height: 24px; }
   .phone .play-material-row { --s: min(20px, calc(100cqi / var(--mat-u))); }
+  /* Подпись не мельче 13px, даже когда фигуры сжаты: оставляем ей запас, иначе «+8» срезан. */
+  .phone .play-material-row:has(.play-advantage, .play-count) { --s: min(20px, calc((100cqi - 8px) / var(--mat-u))); }
   .phone :is(.play-advantage, .play-count) { font-size: max(13px, calc(var(--s) * 0.62)); color: var(--fg-muted); }
   .phone .meta:has(.play-material) { min-width: 72px; }
   /* Эмоция: подсвечена вся строка плашки, взятые фигуры на три секунды уступают место облачку. */
@@ -102,9 +110,11 @@
   .phone .plate-row:has([data-emote='oops']) { --emote: var(--emote-oops); --emote-bg: var(--emote-oops-bg); }
   .phone .plate[data-emote] .play-material { display: none; }
   .phone .plate[data-emote] .meta { min-width: 0; }
+  .phone .plate[data-emote] .nm { min-width: 42px; }
   .phone .emote { padding: 2px 10px; }
   .phone .emote-hide { right: 0; }
   .phone .plate:has(.emote-hide) .info { visibility: hidden; }
+  .phone .plate:has(.emote-hide) .ph-turn { visibility: visible; }
   .phone .clock { width: 84px; height: calc(var(--plate-h) - 8px); padding: 0 8px 0 4px; border-radius: 10px; font-size: 17px; box-shadow: none; }
   .phone .clock-mon { width: 22px; height: 22px; }
 
@@ -163,6 +173,12 @@
     animation: fade-in var(--t-base) ease-out;
   }
 
+  /* Слева — оценка этого хода, справа — цена следующей проверки. Тесно (место в шапке) — двумя строками. */
+  .ph-note:has(.ph-next-price) { flex-wrap: wrap; justify-content: space-between; align-content: center; gap: 0 12px; white-space: nowrap; }
+  .ph-verdict { display: flex; align-items: center; gap: 6px; }
+  .ph-verdict img { margin-block: -3px; }
+  .ph-next-price { font-size: 13px; color: var(--fg-muted); }
+
   .ph-bar {
     position: fixed;
     right: 0;
@@ -183,6 +199,11 @@
   .ph-bar-btn:disabled :is(svg, .ph-bar-badge) { opacity: 0.55; }
   .ph-bar-icon { position: relative; display: grid; place-items: center; width: 24px; height: 24px; }
   .ph-bar-badge { position: absolute; top: -5px; left: 17px; display: flex; align-items: center; gap: 1px; height: 18px; padding: 0 5px 0 3px; border-radius: 999px; background: var(--shop-gold); font: 700 13px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--fg); }
+  /* «Бесплатно» — слово, а не число: значок с иконкой сдвинуты влево и вместе стоят по центру кнопки. */
+  .ph-bar-badge.free { padding: 0 6px; font-family: var(--font-ui); }
+  .ph-bar-icon:has(> .free) { left: -31px; }
+  .ph-bar-badge.done { justify-content: center; width: 18px; padding: 0; background: var(--surface-3); color: var(--accent-text); }
+  .ph-bar-btn:disabled :is(.done, .done svg) { opacity: 1; }
   .ph-bar-dot { position: absolute; top: -2px; right: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); }
 
   /* Ждёт ответа: занимает панель целиком, доску и часы не закрывает. */
@@ -217,8 +238,9 @@
     left: 0;
     z-index: 30;
     display: flex;
-    align-items: center;
-    gap: 12px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
     height: calc(var(--strip) + var(--safe-b));
     padding: 0 calc(var(--safe-r) + 16px) calc(var(--safe-b) + 4px) calc(var(--safe-l) + 16px);
     border-top: 2px solid var(--end-line, var(--gold));
@@ -228,26 +250,21 @@
   @keyframes ph-strip-in { from { transform: translateY(100%); } }
   .ph-strip.win { --end-bg: #e6faec; --end-line: #3db86a; }
   .ph-strip.loss { --end-bg: #ffeaea; --end-line: #e24c4b; }
-  .ph-strip p { flex: 1; min-width: 0; margin: 0; }
-  .ph-strip b { display: block; font: 700 20px/1.15 var(--font-display); color: var(--fg); }
-  .ph-strip span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.2; color: var(--fg-muted); }
-  .ph-strip .btn { flex: none; min-width: 124px; }
+  .ph-strip p { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin: 0; white-space: nowrap; }
+  .ph-strip p b { font: 700 19px/1.15 var(--font-display); color: var(--fg); }
+  .ph-strip p span { overflow: hidden; text-overflow: ellipsis; font-size: 14px; line-height: 1.2; color: var(--fg-muted); }
+  .ph-strip-acts { display: flex; gap: 8px; }
+  .ph-strip-acts .btn { flex: 1 1 auto; min-width: 0; padding-inline: 10px; font-size: 16px; white-space: nowrap; }
 
   .ph-end { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding-top: calc(var(--safe-t) + 44px); background: var(--surface); animation: fade-in var(--t-base) ease-out; }
   .ph-end-body { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 16px calc(var(--safe-r) + 16px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 16px); text-align: center; }
-  .ph-end-players { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 8px; margin-top: auto; }
-  .ph-end-player { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
-  .ph-end-player .avatar { width: min(84px, 13dvh) !important; height: min(84px, 13dvh) !important; border-radius: 50%; }
-  .ph-end-player.won .avatar { box-shadow: 0 0 0 4px var(--shop-gold); }
-  .ph-end-player b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
-  .ph-end-acc { min-height: 24px; font: 700 20px/24px var(--font-display); font-variant-numeric: var(--num); color: var(--accent-text); }
-  .ph-end-why { grid-row: 2; margin: 0; font-size: 13px; line-height: 1.25; color: var(--fg-muted); text-wrap: balance; }
-  .ph-end-why.mine { grid-column: 1; }
-  .ph-end-why.theirs { grid-column: 3; }
-  .ph-end-vs { font-size: 13px; line-height: 24px; color: var(--fg-muted); }
+  /* Три части: результат, точность, что дальше (CHE-287). */
+  .ph-end-text { margin-top: auto; }
+  .ph-end .end-players { padding: 14px 10px; }
+  .ph-end .end-player .avatar { width: min(84px, 13dvh) !important; height: min(84px, 13dvh) !important; }
   .ph-end-text h2 { margin: 0; font: 800 28px/1.1 var(--font-display); }
-  .ph-end-text p { margin: 4px 0 0; font-size: 15px; color: var(--fg-muted); font-variant-numeric: var(--num); }
-  .ph-end-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 24px; }
+  .ph-end-text > p { text-wrap: balance; margin: 4px 0 0; font-size: 15px; color: var(--fg-muted); font-variant-numeric: var(--num); }
+  .ph-end-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 24px; margin-top: 8px; }
   .ph-end .rating-result { margin: 0; }
   .ph-end-brains { display: flex; align-items: center; gap: 6px; font-size: 15px; color: var(--fg-muted); }
   .ph-end-brains b { font: 700 18px/1 var(--font-display); color: var(--fg); }
@@ -408,7 +425,7 @@
   .rv-graph button.gdot::before { inset: -16px; }
   .sound-btn:not(.ph-head *), .guest-icon { justify-content: center; width: 44px; height: 44px; min-width: 44px; border-color: transparent; background: none; }
   .badge-count { top: 0; right: 0; min-width: 18px; height: 18px; font-size: 13px; }
-  :is(.quests-time, .hist-res, .rv-chip, .task-pill, .task-rec, .inv-btn, .daily-secret, .album-how, .album-hint) { font-size: 13px; }
+  :is(.quests-time, .hist-res, .rv-chip, .task-pill, .task-rec, .inv-btn, .daily-secret, .album-how, .album-state, .album-hint) { font-size: 13px; }
   .quests p, .score thead th, .daily-card.grand .daily-card-head { font-size: 13px; }
   .daily-badge-today { font-size: 13px !important; padding: 2px 12px 2px 6px; }
   .album-modal em, .album-modal .album-mark b, .album-stars { font-size: 13px; }
@@ -421,10 +438,15 @@
 }
 
 @media (max-width: 350px) {
+  /* Указатель хода, рейтинг и взятые фигуры рядом: место уступает имя (CHE-262). */
+  .phone .plate .name { gap: 4px; }
+  .phone .plate .nm { min-width: 42px; }
+  .phone .meta:has(.play-material) { min-width: 60px; }
+  .phone .plate[data-emote] .tag.rating { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .ph-review-bar { --btn-primary-size: 15px; }
   .ph-review-bar .btn:not(.primary) { white-space: normal; line-height: 1.1; }
   .ph-reactions .btn { font-size: 14px; }
-  .phone .emote-hide { padding-inline: 6px; font-size: 13px; }
+  .phone .emote-hide { inset-block: 1px; max-width: calc(100% - 54px); padding-inline: 6px; font-size: 13px; white-space: normal; } /* в две строки: слева остаются аватар и указатель хода */
   .ph-bar > .offer p { font-size: 13px; }
   .ph-puzzle .puzzle-goal b { font-size: 14px; }
   .ph-puzzle .puzzle-feedback { font-size: 14px; }
@@ -490,6 +512,12 @@
   .modal-foot:not(.auth-foot) { padding-block: 8px 10px; row-gap: 4px; }
 }
 
+/* Экраны до 620px: итог партии плотнее, все кнопки без прокрутки. */
+@media (max-width: 600px) and (max-height: 620px) and (max-aspect-ratio: 5/4) {
+  .ph-end-body { gap: 12px; padding-top: 12px; }
+  .ph-end .end-players { padding-block: 10px; }
+}
+
 /* 320×460: в карточках бонуса остаются день и награда, на экране итога меньше аватары и отступы. */
 @media (max-width: 600px) and (max-height: 520px) and (max-aspect-ratio: 5/4) {
   .daily-card { height: 64px; }
@@ -499,10 +527,19 @@
   .daily-card:not(.grand) .daily-card-body img { display: none; }
   .ph-end-body { gap: 8px; padding-top: 10px; padding-bottom: calc(var(--safe-b) + 8px); }
   .ph-end .album-new { padding-block: 4px; }
-  .ph-end-player { gap: 4px; }
-  .ph-end-player .avatar { width: 44px !important; height: 44px !important; }
+  .ph-end .end-players { row-gap: 4px; padding: 8px 10px 6px; }
+  .ph-end .end-player { gap: 3px; }
+  .ph-end .end-player .avatar { width: 40px !important; height: 40px !important; }
   .ph-end-text h2 { font-size: 24px; }
+  .ph-end-text > p { margin-top: 2px; }
   .ph-end .acts { gap: 8px; }
+}
+
+/* Полоса конца партии: «Вы победили · У соперника вышло время» в одну строку и на 320px. */
+@media (max-width: 380px) and (max-aspect-ratio: 5/4) {
+  .ph-strip p { gap: 6px; }
+  .ph-strip p b { font-size: 17px; }
+  .ph-strip p span { font-size: 13px; }
 }
 
 /* 320–380px: описание уровня ИИ целиком, точки не вылезают за карточку, заголовок окна в одну строку. */

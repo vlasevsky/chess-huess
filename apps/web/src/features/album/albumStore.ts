@@ -57,6 +57,9 @@ export const SECRET_MONSTERS: readonly AlbumMonster[] = ALBUM.filter((m) => m.no
 /** Остались ли ненайденные секретные монстры. */
 export const hasSecretMonster = (owned: readonly number[]): boolean => SECRET_MONSTERS.some((m) => !owned.includes(m.no));
 
+/** Сколько разных монстров альбома найдено: повторы и чужие номера в сохранении не считаются. */
+export const foundCount = (owned: readonly number[]): number => ALBUM.filter((m) => owned.includes(m.no)).length;
+
 export const ALBUM_KEY = 'chess.album';
 
 export const monsterImage = (no: number): string => `/assets/theme/album/m${String(no).padStart(2, '0')}.webp`;
