@@ -15,11 +15,11 @@ export interface Quest {
   hint: string;
   reward: number;
   image: string;
-  /** Кнопка, пока задача не выполнена. */
+  /** Кнопка, пока цель не достигнута. */
   action: string;
 }
 
-/** Ежедневные задачи на главной (CHE-213). Не путать с «Задачей дня» (`dailyTasks`) — шахматной головоломкой. */
+/** «Цели дня» на главной (CHE-213, название — CHE-263). Не путать с «Задачей дня» (`dailyTasks`) — шахматной головоломкой. */
 export const QUESTS: readonly Quest[] = [
   { id: 'win', title: 'Выиграть 1\u00a0игру', hint: 'С любым соперником', reward: 5, image: '/assets/theme/quests/win.webp', action: 'Играть' },
   { id: 'friend', title: 'Сыграть 1\u00a0игру с\u00a0другом', hint: 'По ссылке, до конца', reward: 5, image: '/assets/theme/quests/friend.webp', action: 'Пригласить' },
@@ -34,7 +34,7 @@ interface QuestsState {
   claimed: QuestId[];
   /** Сколько мозгов начислено при смене дня за награды, которые не забрали. */
   carried: number;
-  /** Новый день: прошлые незабранные награды уходят на счёт, задачи начинаются заново. */
+  /** Новый день: прошлые незабранные награды уходят на счёт, цели начинаются заново. */
   rollover: (now?: Date) => void;
   /** Партия закончилась. Засчитывается дню, в который она доиграна, и только если это сегодня. */
   recordGame: (game: { won: boolean; friend: boolean; finishedAt?: Date }, now?: Date) => void;
@@ -71,7 +71,7 @@ export const useQuestsStore = create<QuestsState>()(
 
       recordGame: ({ won, friend, finishedAt }, now = new Date()) => {
         get().rollover(now);
-        // Вчерашняя партия, открытая сегодня снова, сегодняшнюю задачу не закрывает.
+        // Вчерашняя партия, открытая сегодня снова, сегодняшнюю цель не закрывает.
         if (finishedAt && localDateKey(finishedAt) !== localDateKey(now)) return;
         const { done } = get();
         const fresh = ([won && 'win', friend && 'friend'] as const).filter((id): id is QuestId => !!id && !done.includes(id));

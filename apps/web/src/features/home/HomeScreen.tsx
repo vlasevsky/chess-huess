@@ -120,7 +120,7 @@ export function HomeScreen() {
     home.set({ mode: next });
   };
 
-  /** Кнопки ежедневных задач (CHE-213) начинают партию с настройками из панели. */
+  /** Кнопки целей дня (CHE-213) начинают партию с настройками из панели. */
   const startQuest = (id: QuestId) => {
     if (id === 'friend') {
       pick('friend');

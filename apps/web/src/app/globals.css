@@ -2034,7 +2034,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   .panel-body:has(> .resume-card) { --full: 750px; --body-top: 14px; --body-side: 16px; --body-end: 16px; --body-gap: 12px; --medal: 40px; --mode-pad: 7px; }
   .panel-body:has(> .resume-card):has(.mode:nth-child(3)) { --rated: 62px; }
 }
-/* Задачи дня — строкой в самой панели (условие обратное полю между доской и панелью, см. .quests). */
+/* Цели дня — строкой в самой панели (условие обратное полю между доской и панелью, см. .quests). */
 @media (max-width: 1279px), (max-aspect-ratio: 1599/1000) { .panel-body:has(> .resume-card) { --quests: 80px; } }
 @media (pointer: coarse) { .panel-body:has(> .resume-card) { --touch: 8px; } }
 
@@ -3737,7 +3737,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   .inv-tab { font-size: 13px; }
 }
 
-/* ════════ Ежедневные задачи на главной (CHE-213) ════════
+/* ════════ Цели дня на главной (CHE-213) ════════
    Узкий экран: строка в начале правой панели, раскрывается. Широкий: блок в поле между доской и панелью. */
 .quests { container: quests / inline-size; }
 .quests-box { border: 2px solid var(--clock-line); border-radius: var(--radius-m); background: var(--surface); }
@@ -3750,6 +3750,13 @@ button.back { border: 0; background: none; cursor: pointer; }
 .quests-count { flex: none; padding: 4px 9px; border-radius: 999px; background: var(--surface-sunk); font: 700 14px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--fg-muted); }
 .quests-count.ready { background: var(--quest-ok-lo); color: var(--surface); }
 .quests-toggle { flex: none; display: grid; place-items: center; width: 20px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-s); background: none; color: var(--fg-muted); }
+/* Невзятые награды одной суммой (CHE-263): только в строке, условие как у --quests выше. */
+.quests-sum { display: none; }
+@media (max-width: 1279px), (max-aspect-ratio: 1599/1000) {
+  .quests-sum { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border-radius: 999px; background: var(--quest-ok-lo); font: 700 14px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--surface); white-space: nowrap; }
+  .quests-count.ready { background: var(--surface-sunk); color: var(--fg-muted); }
+  .quests.take .quests-count { display: none; }
+}
 /* Нажимается вся строка. */
 .quests-toggle::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .quests-toggle svg { transition: transform var(--t-fast) var(--ease-out); }
