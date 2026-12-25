@@ -35,19 +35,17 @@ export function badgeVisible(ply: number, plies: number): boolean {
   return ply < plies && plies <= ply + 2;
 }
 
-const BOTH: readonly Color[] = ['w', 'b'];
-
 /**
  * Партия на экране: привязать счётчики к `gameId` (localStorage) и рисовать бейджи
  * использованных проверок над клетками, пока окно проверки открыто. Зовётся всегда,
  * в том числе после конца партии — досчитанный результат показываем.
- * `sides` — чьи бейджи видны: против ИИ и онлайн только свой цвет, на одном экране — оба.
+ * `side` — чей бейдж виден: только своего цвета; null — зритель.
  */
 export function useMoveCheckGame(
   gameId: string | null,
   moves: readonly CheckableMove[],
   initialFen: FEN = START_FEN,
-  sides: readonly Color[] = BOTH,
+  side: Color | null = null,
 ) {
   useEffect(() => {
     useMoveCheck.getState().bind(gameId);
@@ -65,8 +63,7 @@ export function useMoveCheckGame(
   }, [gameId, moves, initialFen]);
 
   const boundId = useMoveCheck((s) => s.gameId);
-  const w = useMoveCheck((s) => s.slots.w.result);
-  const b = useMoveCheck((s) => s.slots.b.result);
+  const result = useMoveCheck((s) => (side ? s.slots[side].result : null));
   const reviewOpen = useReviewStore((s) => s.open);
 
   useEffect(() => {
@@ -93,23 +90,14 @@ export function useMoveCheckGame(
         }
         return null;
       };
-      for (const [color, r] of [['w', w], ['b', b]] as const) {
-        if (!sides.includes(color) || !r || !badgeVisible(r.ply, moves.length) || colorOfPly(r.ply, initialFen) !== color) continue;
-        const sq = moves[r.ply]!.uci.slice(2, 4);
-        if (colorAt(sq) !== color) continue;
-        const badge = MOVE_BADGE[r.cls];
-        marks.push({
-          key: `${gameId}-${r.ply}`,
-          square: sq,
-          mark: badge.mark,
-          label: badge.label,
-          rate: badge.rate,
-          cls: r.cls,
-        });
+      if (result && badgeVisible(result.ply, moves.length) && colorOfPly(result.ply, initialFen) === side) {
+        const square = moves[result.ply]!.uci.slice(2, 4);
+        const { mark, label, rate } = MOVE_BADGE[result.cls];
+        if (colorAt(square) === side) marks.push({ key: `${gameId}-${result.ply}`, square, mark, label, rate, cls: result.cls });
       }
     }
     useBoardStore.getState().setMarks(marks);
-  }, [reviewOpen, gameId, boundId, w, b, moves, initialFen, sides]);
+  }, [reviewOpen, gameId, boundId, result, moves, initialFen, side]);
 
   useEffect(() => () => useBoardStore.getState().setMarks([]), []);
 }
@@ -149,31 +137,24 @@ export function useMoveCheckAction(side: Color | null, moves: readonly Checkable
 
 /**
  * Кнопка «Проверить ход» в панели партии (docs/design/match.md, п. 4). `side` — чью проверку
- * тратим и чей последний ход проверяем: против ИИ и онлайн — свой цвет, на одном экране —
- * цвет стороны, сделавшей последний ход (до первого хода — null).
+ * тратим и чей последний ход проверяем: свой цвет.
  */
 export function MoveCheckSlot({
   side,
   moves,
   initialFen = START_FEN,
-  waitText = 'Станет доступна после вашего хода.',
-  shared = false,
 }: {
-  side: Color | null;
+  side: Color;
   moves: readonly CheckableMove[];
   initialFen?: FEN;
-  /** Подпись, пока проверять нечего. */
-  waitText?: string;
-  /** Играют вдвоём на одном экране: цена у каждой стороны своя, подпись называет сторону. */
-  shared?: boolean;
 }) {
   const { ply, price, brains, canAfford, ready, checking, failed, checkedThisPly, usedBadge, usedCls, onClick } = useMoveCheckAction(side, moves, initialFen);
   const note = failed
     ? 'Не удалось проверить, попробуйте ещё раз.'
     : ply < 0
-      ? waitText
+      ? 'Станет доступна после вашего хода.'
       : checkedThisPly
-        ? `Следующая проверка${shared ? (side === 'w' ? ' белых' : ' чёрных') : ''}: ${brainsText(price)}.`
+        ? `Следующая проверка: ${brainsText(price)}.`
         : !canAfford
           ? `Нужно ${brainsText(price)}, у вас ${brains}. Нажмите, чтобы пополнить.`
           : null;

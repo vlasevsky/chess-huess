@@ -161,24 +161,23 @@ for (const size of SIZES) {
 }
 
 test('ходы касанием и перетаскиванием, доска не прыгает', async ({ browser, baseURL }) => {
-  const page = await phone(browser, baseURL, { width: 390, height: 664 }, '/local');
-  await page.getByRole('button', { name: 'Начать партию' }).tap();
+  const page = await phone(browser, baseURL, { width: 390, height: 664 }, '/ai', { ai: ['e2e4', 'e7e5'] });
   await expect(page.locator('.ph-bar')).toBeVisible();
   const start = await box(page, '.cb');
 
-  await page.locator('[data-square=e2]').tap();
-  await page.locator('[data-square=e4]').tap();
-  await expect(page.locator('.play-moves')).toContainText('e4');
-
-  // Доска могла повернуться к чёрным: клетки ищем заново. Под пальцем — подсветка, фигура выше и крупнее.
-  await touchDrag(page, 'e7', 'e5', async () => {
-    await expect(page.locator('[data-square=e5]')).toHaveClass(/finger/);
-    const cell = await box(page, '[data-square=e5]');
+  await page.locator('[data-square=g1]').tap();
+  await page.locator('[data-square=f3]').tap();
+  await expect(page.locator('.play-moves')).toContainText('f3');
+  // Ответил ИИ — снова мой ход. Под пальцем — подсветка, фигура выше и крупнее.
+  await expect(page.locator('.play-moves .m:not(:empty)')).toHaveCount(4, { timeout: 20_000 });
+  await touchDrag(page, 'h2', 'h3', async () => {
+    await expect(page.locator('[data-square=h3]')).toHaveClass(/finger/);
+    const cell = await box(page, '[data-square=h3]');
     const piece = await box(page, '.cb-piece.touch > *');
     expect(piece.width).toBeGreaterThan(cell.width * 1.5);
     expect(piece.top).toBeLessThan(cell.top - cell.height * 0.5);
   });
-  await expect(page.locator('.play-moves')).toContainText('e5');
+  await expect(page.locator('.play-moves')).toContainText('h3');
   await expect(page.locator('.cb-sq.finger')).toHaveCount(0);
 
   expect(await box(page, '.cb')).toEqual(start);

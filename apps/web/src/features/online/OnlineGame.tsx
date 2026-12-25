@@ -39,7 +39,7 @@ import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/feat
 import { NewRatedGame } from '@/features/rated/NewRatedGame';
 import { RatingResult } from '@/features/rated/RatingChange';
 import { useSettings } from '@/features/settings/settingsStore';
-import { LOW_TIME_MS } from '@/features/local/clock';
+import { LOW_TIME_MS } from '@/features/game/clock';
 import { EmoteBubble } from './Emote';
 import { onlineRemaining, serverNow, timeControlText } from './clock';
 import { firstMoveBanner, firstMoveDeadline, type FirstMoveBanner } from './firstMove';
@@ -531,8 +531,7 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
   const running = !over && game.clockRunningSince !== null;
   const myMs = clockOf(me);
   // «Проверка хода» (CHE-44): только у участника, соперник ничего не видит, сервер не участвует.
-  const checkSides = useMemo(() => (color ? [color] : []), [color]);
-  useMoveCheckGame(color ? game.id : null, moves, game.initialFen, checkSides);
+  useMoveCheckGame(color ? game.id : null, moves, game.initialFen, color);
   const reviewScreen = useReviewScreen();
   const phone = usePhone();
 

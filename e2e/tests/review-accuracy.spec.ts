@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { NO_WEBGL, play, resign } from './board2d';
+import { NO_WEBGL, resign } from './board2d';
+import { game, GAME_ID, mockApi } from './mockApi';
 
 /**
  * Точность, когда считать её не по чему (CHE-250): вместо «0%» — «—» и причина. Партия против ИИ подложена
@@ -82,12 +83,17 @@ for (const [winner, moves] of [['белых', ['e2e4', 'e7e5', 'g1f3']], ['чё�
   test(`карточка итогов: у ${winner} одни книжные ходы — точности нет`, async ({ page }) => {
     test.setTimeout(90_000);
     await hideDevBadge(page);
-    await page.goto('/local');
-    const form = page.getByRole('form', { name: 'Вдвоём на одном экране' });
-    await form.getByText('Без лимита').click();
-    await form.getByRole('button', { name: 'Начать партию' }).click();
-    for (const uci of moves) await play(page, uci);
-    await resign(page);
+    // Соперник сдался: партия с другом, у меня — победитель. Сервер подменён.
+    await mockApi(page, { kind: 'finished' });
+    const base = game('finished');
+    const mine = winner === 'белых' ? base : { ...base, result: '0-1', whiteId: base.blackId, blackId: base.whiteId, white: base.black, black: base.white };
+    const san: Record<string, string> = { e2e4: 'e4', e7e5: 'e5', g1f3: 'Nf3', b8c6: 'Nc6' };
+    await page.route(`**/api/v1/games/${GAME_ID}`, (route) =>
+      route.fulfill({
+        json: { game: mine, moves: moves.map((uci, i) => ({ gameId: GAME_ID, ply: i + 1, uci, san: san[uci], fenAfter: '', clockMs: 500_000, createdAt: '' })) },
+      }),
+    );
+    await page.goto(`/play/${GAME_ID}`);
     await page.getByRole('button', { name: 'Разобрать партию' }).click();
     await expect(page.locator('.cats')).toBeVisible({ timeout: 60_000 });
     await page.getByTestId('review-start').click();

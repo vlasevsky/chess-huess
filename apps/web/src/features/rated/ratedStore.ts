@@ -1,6 +1,6 @@
 import { RATED_TIME_CONTROLS, timeControlLabel, type MatchSearch, type PlayerEvent, type SearchState, type SearchWindow, type TimeControl, type UUID } from '@chess/contract';
 import { create } from 'zustand';
-import type { Preset } from '@/features/local/clock';
+import type { Preset } from '@/features/game/clock';
 import { api, errorCode } from '@/features/online/api';
 import { useOnlineStore } from '@/features/online/onlineStore';
 import type { SocketStatus } from '@/features/online/socket';

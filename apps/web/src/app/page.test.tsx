@@ -62,6 +62,21 @@ describe('Главная', () => {
     expect(JSON.parse(localStorage.getItem('chess.home')!).state.mode).toBe('friend');
   });
 
+  it('у игравших «на одном экране» выбран режим с ИИ, старые записи стёрты, остальные целы (CHE-222)', () => {
+    const state = { ...DEFAULT_HOME, mode: 'local', level: 4, localPreset: '3+2' };
+    localStorage.setItem('chess.home', JSON.stringify({ state, version: 1 }));
+    localStorage.setItem('chess.local', '{"v":1,"preset":"3+2","moves":["e2e4"],"clock":null}');
+    localStorage.setItem('chess.lastGame', '{"v":1,"mode":"local"}');
+    localStorage.setItem('chess.ai', '{"v":1}');
+    render(<HomePage />);
+    expect(radio('Против ИИ')).toHaveAttribute('aria-checked', 'true');
+    expect(radio('Профессор')).toBeChecked();
+    expect(localStorage.getItem('chess.local')).toBeNull();
+    expect(localStorage.getItem('chess.lastGame')).toBeNull();
+    expect(localStorage.getItem('chess.ai')).not.toBeNull();
+    expect(JSON.parse(localStorage.getItem('chess.home')!).state).not.toHaveProperty('localPreset');
+  });
+
   it('ссылка «О проекте» (исходники Stockfish, GPLv3) видна на главной', () => {
     render(<HomePage />);
     expect(screen.getByRole('link', { name: 'О проекте' })).toHaveAttribute('href', '/about');
