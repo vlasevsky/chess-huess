@@ -2071,8 +2071,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   .panel-body:has(> .resume-card) { --full: 750px; --body-top: 14px; --body-side: 16px; --body-end: 16px; --body-gap: 12px; --medal: 40px; --mode-pad: 7px; }
   .panel-body:has(> .resume-card):has(.mode:nth-child(3)) { --rated: 62px; }
 }
-/* Цели дня — строкой в самой панели (условие обратное полю между доской и панелью, см. .quests). */
-@media (max-width: 1279px), (max-aspect-ratio: 1599/1000) { .panel-body:has(> .resume-card) { --quests: 80px; } }
+/* Цели дня — строкой в начале панели. На широком экране у панели своя раскладка: styles/home.css (CHE-277). */
+@media (max-width: 1279px) { .panel-body:has(> .resume-card) { --quests: 80px; } }
 @media (pointer: coarse) { .panel-body:has(> .resume-card) { --touch: 8px; } }
 
 /* Стрелки и подсветка клеток ПКМ на доске (как на Chess.com). */
@@ -3784,7 +3784,8 @@ button.back { border: 0; background: none; cursor: pointer; }
 }
 
 /* ════════ Цели дня на главной (CHE-213) ════════
-   Узкий экран: строка в начале правой панели, раскрывается. Широкий: блок в поле между доской и панелью. */
+   Строка, которая раскрывается: на планшете в начале панели, на телефоне стоя после настроек,
+   на широком экране под кнопкой запуска (styles/home.css, CHE-277). */
 .quests { container: quests / inline-size; }
 .quests-box { border: 2px solid var(--clock-line); border-radius: var(--radius-m); background: var(--surface); }
 .quests-head { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 8px; }
@@ -3794,22 +3795,17 @@ button.back { border: 0; background: none; cursor: pointer; }
 .quests-head p { margin: 2px 0 0; font-size: 12.5px; line-height: 1.25; color: var(--fg-muted); }
 .quests-time { font-variant-numeric: var(--num); white-space: nowrap; }
 .quests-count { flex: none; padding: 4px 9px; border-radius: 999px; background: var(--surface-sunk); font: 700 14px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--fg-muted); }
-.quests-count.ready { background: var(--quest-ok-lo); color: var(--surface); }
 .quests-toggle { flex: none; display: grid; place-items: center; width: 20px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-s); background: none; color: var(--fg-muted); }
-/* Невзятые награды одной суммой (CHE-263): только в строке, условие как у --quests выше. */
-.quests-sum { display: none; }
-@media (max-width: 1279px), (max-aspect-ratio: 1599/1000) {
-  .quests-sum { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border-radius: 999px; background: var(--quest-ok-lo); font: 700 14px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--surface); white-space: nowrap; }
-  .quests-count.ready { background: var(--surface-sunk); color: var(--fg-muted); }
-  .quests.take .quests-count { display: none; }
-  .quests-head h2 { white-space: nowrap; }
-  /* Рядом с суммой тесно: вместо «Обновление через:» — «Ещё», высота строки не меняется. */
-  @container quests (max-width: 400px) {
-    .quests-head:has(.quests-sum) p::before { content: 'Ещё '; content: 'Ещё ' / ''; }
-    .quests-head:has(.quests-sum) p > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  }
-  @container quests (max-width: 310px) { .quests.take .quests-head > img { display: none; } }
+/* Невзятые награды одной суммой (CHE-263). */
+.quests-sum { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border-radius: 999px; background: var(--quest-ok-lo); font: 700 14px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--surface); white-space: nowrap; }
+.quests.take .quests-count { display: none; }
+.quests-head h2 { white-space: nowrap; }
+/* Рядом с суммой тесно: вместо «Обновление через:» — «Ещё», высота строки не меняется. */
+@container quests (max-width: 400px) {
+  .quests-head:has(.quests-sum) p::before { content: 'Ещё '; content: 'Ещё ' / ''; }
+  .quests-head:has(.quests-sum) p > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+@container quests (max-width: 310px) { .quests.take .quests-head > img { display: none; } }
 /* Нажимается вся строка. */
 .quests-toggle::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .quests-toggle svg { transition: transform var(--t-fast) var(--ease-out); }
@@ -3870,29 +3866,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   .quest.done .quest-btn:hover:not(:disabled) { filter: brightness(1.07); border-color: var(--edge); background: linear-gradient(180deg, var(--hi) 0%, var(--lo) 55%); }
 }
 
-/* Поле между доской и панелью ≥ 130px. Ширина поля считается от окна: доска стоит по центру сцены (.stage, .board-col). */
-@media (min-width: 1280px) and (min-aspect-ratio: 8/5) {
-  .quests {
-    --side: calc(100dvh - 2 * var(--pad) - 2 * (var(--plate-h) + var(--plate-gap)));
-    --field: calc((100vw - 3 * var(--pad) - var(--panel-w) - var(--side)) / 2 + var(--pad));
-    position: absolute;
-    /* Верх блока вровень с верхом панели: минус её рамка (браузер округляет 2.5px, поэтому считаем из высоты). */
-    top: calc((100% - 100dvh + 2 * var(--pad)) / 2);
-    right: calc(100% + (var(--field) - var(--quests-w)) / 2);
-    --quests-w: min(var(--field) - 20px, 344px);
-    width: var(--quests-w);
-  }
-  .quests-box { max-height: calc(100dvh - 2 * var(--pad)); overflow-y: auto; scrollbar-width: none; border-width: 2.5px; border-radius: var(--radius-l); box-shadow: var(--shadow-panel); }
-  .quests-list { display: grid; }
-  .quests-toggle { display: none; }
-  .quests-head { gap: 10px; padding: 12px 14px; }
-  .quests-head > img { width: 40px; }
-  .quests-head h2 { font-size: 18px; }
-  .quests-head p { font-size: 13px; }
-  /* Монстрик, выглядывающий из-за панели, уходит ниже блока. */
-  .app:has(.quests) .peek-panel { top: auto; bottom: 44px; }
-}
-/* Узкое поле (1280–1680px): карточки в столбик. */
+/* Самая узкая панель (маленький телефон боком): карточки в столбик. */
 @container quests (max-width: 259px) {
   .quests-head { padding: 9px 6px 8px; justify-content: center; text-align: center; }
   .quests-head > img, .quests-count, .quest-text p { display: none; }
@@ -3909,12 +3883,6 @@ button.back { border: 0; background: none; cursor: pointer; }
   .quests-head h2, .quest h3 { font-size: 13px; }
   .quest-btn { gap: 3px; padding-inline: 0; font-size: 12.5px; }
 }
-/* Низкое окно ноутбука: столбик целиком, без прокрутки. */
-@media (min-width: 1280px) and (max-height: 700px) {
-  .quest-art { height: 44px; }
-  .quests-list { gap: 12px; }
-}
-
 /* ════════ Свободная доска на главной (CHE-256) ════════
    Стоит на месте моей плашки, которой на главной нет: доска, панель и главная кнопка не сдвигаются. */
 .free-bar {

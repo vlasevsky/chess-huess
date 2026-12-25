@@ -6,6 +6,7 @@ import { HOME_TITLE, linkPreview, pageTitle, SITE_DESCRIPTION, SITE_NAME } from 
 import './globals.css';
 import '../styles/responsive.css';
 import '../styles/phone.css';
+import '../styles/home.css';
 
 // Округлые живые шрифты с кириллицей (как на референсе).
 const display = Rubik({

@@ -33,14 +33,25 @@ const button = (page: Page, id: Quest) => card(page, id).getByRole('button');
 const carriedNote = (page: Page) => block(page).getByText(/Прошлая награда уже у вас/);
 const balance = (page: Page) => page.locator('.brain-val');
 
+/** Раскрывает строку: на широком экране она закрыта и с наградой (CHE-277). */
+async function unfold(page: Page) {
+  const toggle = block(page).locator('button[aria-expanded]');
+  await expect(async () => {
+    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click({ timeout: 1_000 });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+}
+
 /** Что показывает блок и сколько мозгов на счёте. */
 async function expectQuests(page: Page, states: Record<Quest, State>, brains: number) {
+  await unfold(page);
   for (const id of ['win', 'friend'] as const) await expect(button(page, id)).toHaveText(LABEL[id][states[id]]);
   await expect(balance(page)).toHaveText(String(brains));
   await expect(block(page).getByRole('heading', { name: 'Цели дня', exact: true })).toBeVisible();
 }
 
 async function claim(page: Page, id: Quest) {
+  await unfold(page);
   await button(page, id).click();
   await expect(button(page, id)).toHaveText('Получено');
 }
@@ -264,6 +275,7 @@ test.describe('партия с другом по ссылке', () => {
         const midnight = await p.evaluate(() => new Date().setHours(24, 0, 0, 0));
         await p.clock.install({ time: midnight - 30_000 });
         await p.goto('/');
+        await unfold(p);
         await expect(button(p, 'friend')).toHaveText('Получено');
         await p.clock.fastForward('02:00');
         await expectQuests(p, { win: 'todo', friend: 'todo' }, brains);
@@ -301,22 +313,28 @@ const isReady = (o: Seed) => !!o.done && !o.yesterday;
 
 for (const [width, height] of [[1440, 900], [1280, 800], [1280, 720]] as const) {
   for (const [title, name, options] of LAYOUTS) {
-    test(`вёрстка ${width}×${height}: блок между доской и панелью, ${title}`, async ({ page, context }) => {
+    test(`вёрстка ${width}×${height}: строка под запуском, ${title}`, async ({ page, context }) => {
       await page.setViewportSize({ width, height });
       await mockApi(page);
       await seed(context, options);
       await page.goto('/');
-      await expect(button(page, 'win')).toHaveText(LABEL.win[isReady(options) ? 'done' : 'todo']);
+      const toggle = block(page).locator('button[aria-expanded]');
+      const start = page.getByRole('button', { name: 'Начать партию' });
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false'); // и с наградой: запуск не сдвигается (CHE-277)
+      if (isReady(options)) await expect(page.getByTestId('quests-sum')).toHaveText('Забрать +10');
       await expect(carriedNote(page)).toHaveCount(options.yesterday ? 1 : 0);
       await expect(page.getByTestId('resume-card')).toHaveCount(options.ai ? 1 : 0);
-      await shot(page, `${name}-${width}x${height}`);
+      await expect(start).toBeInViewport({ ratio: 1 });
+      expect((await boxOf(page, '[data-testid=daily-quests]')).y, 'цели ниже запуска').toBeGreaterThanOrEqual((await boxOf(page, '.panel-foot .btn.primary')).y + 48);
 
+      await toggle.click();
+      await expect(button(page, 'win')).toHaveText(LABEL.win[isReady(options) ? 'done' : 'todo']);
+      await shot(page, `${name}-${width}x${height}`);
       const quests = await boxOf(page, '[data-testid=daily-quests]');
-      for (const css of ['.cb', '.panel']) expect(overlap(quests, await boxOf(page, css)), `блок не закрывает ${css}`).toBe(false);
-      expect(quests.y).toBeGreaterThanOrEqual(0);
+      for (const css of ['.cb', '.panel-body', '.panel-foot']) expect(overlap(quests, await boxOf(page, css)), `блок не закрывает ${css}`).toBe(false);
       expect(quests.y + quests.height).toBeLessThanOrEqual(height);
-      for (const id of ['win', 'friend'] as const) await expect(button(page, id)).toBeInViewport({ ratio: 1 });
-      await expect(page.getByRole('button', { name: 'Начать партию' })).toBeInViewport({ ratio: 1 });
+      for (const id of ['win', 'friend'] as const) await expectOnTop(button(page, id));
+      await expectOnTop(start);
     });
   }
 }
