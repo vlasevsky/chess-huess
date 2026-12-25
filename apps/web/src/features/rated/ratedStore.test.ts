@@ -122,4 +122,17 @@ describe('Поиск соперника', () => {
     await store().loadConfig();
     expect(store().enabled).toBe(false);
   });
+
+  it('правило окна — последнее, что сказал сервер; старый сервер его не отдаёт', async () => {
+    const rule = { start: 80, step: 40, everyMs: 1_500, max: 210 };
+    api.config.mockResolvedValueOnce({ rated: true, searchWindow: rule });
+    await store().loadConfig();
+    expect(store().searchWindow).toEqual(rule);
+    api.config.mockRejectedValueOnce(new Error('сеть'));
+    await store().loadConfig();
+    expect(store().searchWindow).toEqual(rule);
+    api.config.mockResolvedValueOnce({ rated: true });
+    await store().loadConfig();
+    expect(store()).toMatchObject({ enabled: true, searchWindow: null });
+  });
 });

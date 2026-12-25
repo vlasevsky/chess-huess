@@ -27,7 +27,7 @@ public class SearchController {
     @Operation(summary = "Что включено на сервере; доступно без токена")
     @GetMapping("/config")
     public SearchDtos.AppConfig config() {
-        return new SearchDtos.AppConfig(rated.enabled());
+        return SearchDtos.AppConfig.of(rated);
     }
 
     @Operation(summary = "Мой поиск соперника и идущая рейтинговая партия")

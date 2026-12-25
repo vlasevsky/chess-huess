@@ -1,5 +1,6 @@
 package com.chesshuess.server.api.dto;
 
+import com.chesshuess.server.config.RatedProperties;
 import com.chesshuess.server.domain.MatchSearch;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -12,8 +13,15 @@ public final class SearchDtos {
     private SearchDtos() {
     }
 
-    /** {@code rated} — рейтинговый режим включён. */
-    public record AppConfig(boolean rated) {
+    /** {@code rated} — рейтинговый режим включён, {@code searchWindow} — правило окна, по которому сводит подбор. */
+    public record AppConfig(boolean rated, SearchWindow searchWindow) {
+        public static AppConfig of(RatedProperties p) {
+            RatedProperties.Window w = p.window();
+            return new AppConfig(p.enabled(), new SearchWindow(w.start(), w.step(), w.every().toMillis(), w.max()));
+        }
+    }
+
+    public record SearchWindow(int start, int step, long everyMs, int max) {
     }
 
     public record StartSearchRequest(@NotNull @Valid TimeControlDto timeControl) {

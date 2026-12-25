@@ -52,6 +52,7 @@ import {
   invitePath,
   type Analysis,
   type ApiEndpoints,
+  type AppConfig,
   type AvatarId,
   type Eval,
   type Game,
@@ -64,6 +65,7 @@ import {
   type PresenceStatus,
   type Profile,
   type SaveGameRequest,
+  type SearchWindow,
   type GameEventType,
 } from '../src/index.js';
 
@@ -349,6 +351,17 @@ describe('типы', () => {
     expect([...line.matchAll(/`(\d+\+\d+)`/g)].map((m) => m[1])).toEqual(RATED_TIME_CONTROLS.map(timeControlLabel));
     expect(doc).toContain(`пока рейтинговых партий меньше ${RATING_PROVISIONAL_GAMES}`);
     expect(doc).toContain(`дольше ${SEARCH_OFFLINE_TIMEOUT_MS / 1000} с`);
+  });
+
+  it('окно поиска: правило отдаёт сервер, поле необязательное', () => {
+    expectTypeOf<AppConfig>().toEqualTypeOf<{ rated: boolean; searchWindow?: SearchWindow }>();
+    expectTypeOf<SearchWindow>().toEqualTypeOf<{ start: number; step: number; everyMs: number; max: number }>();
+    for (const f of [
+      'searchWindow?: SearchWindow;',
+      'interface SearchWindow { start: number; step: number; everyMs: number; max: number }',
+      '`min(max, start + floor(ждём / everyMs) × step)`',
+    ])
+      expect(doc).toContain(f);
   });
 
   it('рейтинг: точность наружу не отдаётся, ИИ-игрок не помечен', () => {
