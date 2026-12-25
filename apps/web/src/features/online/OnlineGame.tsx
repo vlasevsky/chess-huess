@@ -39,7 +39,7 @@ import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/feat
 import { NewRatedGame } from '@/features/rated/NewRatedGame';
 import { RatingResult } from '@/features/rated/RatingChange';
 import { useSettings } from '@/features/settings/settingsStore';
-import { LOW_TIME_MS } from '@/features/local/clock';
+import { LOW_TIME_MS } from '@/features/game/clock';
 import { EmoteBubble } from './Emote';
 import { onlineRemaining, serverNow, timeControlText } from './clock';
 import { firstMoveBanner, firstMoveDeadline, type FirstMoveBanner } from './firstMove';
@@ -48,7 +48,7 @@ import { useAccountDialog } from '@/features/account/accountDialog';
 import { myColor, rulesFor, useOnlineStore } from './onlineStore';
 import { OnlineRematchRow, useRematchBanner, useRematchRedirect } from './Rematch';
 import { subscribeGame, trackActivity } from './socket';
-import { colorName, ERRORS, resultText } from './texts';
+import { colorName, ERRORS, resultText, START_NOTE } from './texts';
 import { INVITE_SHARE_TEXT, telegramShareUrl, whatsappShareUrl } from './inviteShare';
 import { MoveCheckSlot, useMoveCheckAction, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
 import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
@@ -113,7 +113,8 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
 
   return (
     <AppShell
-      boardRole={view.top ? 'preview' : 'play'}
+      // На телефоне причина ошибки важнее пустой доски: иначе она под нижним краем экрана (CHE-260).
+      boardRole={phase === 'error' ? 'decor' : view.top ? 'preview' : 'play'}
       // Доска на телефоне сразу стоит там же, где в партии: после загрузки она не прыгает.
       phone={phase === 'error' || view.top ? undefined : { view: 'match', title: 'Загрузка' }}
       board={<GameBoard orientation={orientation} />}
@@ -234,7 +235,7 @@ function ErrorPanel() {
         <div className="notice" role="alert">
           <AlertIcon />
           <div>
-            <b>{expired ? 'Нужно войти' : 'Приглашение не сработало'}</b>
+            <b>{expired ? 'Нужно войти' : error === 'aborted' ? 'Приглашение устарело' : 'Приглашение не сработало'}</b>
             <p>{ERRORS[error] ?? ERRORS.network}</p>
           </div>
         </div>
@@ -257,7 +258,7 @@ function ErrorPanel() {
   );
 }
 
-/** Плашки до принятия вызова: сверху вызывающий (в сети), снизу я. */
+/** Плашки до принятия вызова: сверху вызывающий, снизу я. В сети ли он, превью не говорит (контракт, `InvitePreview`). */
 function invitePlates() {
   return { top: <InviteCreatorPlate />, bottom: <MyLobbyPlate pos="bottom" /> };
 }
@@ -269,12 +270,11 @@ function InviteCreatorPlate() {
     <PlayerPlate
       avatar={preview.creator.avatar}
       name={preview.creator.displayName || 'Соперник'}
-      presence="online"
       active={false}
       color={preview.creatorColor}
       pos="top"
     >
-      <span className="muted">в сети</span>
+      <span className="muted">Приглашает вас</span>
     </PlayerPlate>
   );
 }
@@ -312,16 +312,13 @@ function InvitePanel() {
   return (
     <>
       <PanelBody>
-        <div>
-          <h1 className="h2">Вас вызывают на партию</h1>
-        </div>
+        <h1 className="h2">Вас вызывают на партию</h1>
         <div className="challenger">
           <Avatar id={preview.creator.avatar} size={96} />
           <b>{preview.creator.displayName || 'Соперник'}</b>
-          <span>в сети</span>
         </div>
         <Facts color={mine} control={timeControlText(preview.timeControl)} />
-        <p className="hint-text">После принятия партия начнётся сразу. Белые ходят первыми.</p>
+        <p className="start-note">{START_NOTE}</p>
       </PanelBody>
       <PanelFoot>
         <button
@@ -418,6 +415,15 @@ function WaitingPanel() {
           <h1 className="h2">Позовите друга</h1>
           <p className="lede">Отправьте ссылку любым способом.</p>
         </div>
+        <div className="wait" role="status" aria-live="polite">
+          <span className="glass" aria-hidden>
+            <HourglassIcon size={22} />
+          </span>
+          <div>
+            <b>Ждём, пока друг примет вызов</b>
+            <p>{START_NOTE}</p>
+          </div>
+        </div>
         <Facts color={color} control={timeControlText(game.timeControl)} />
         <div className="group">
           <label className="label" htmlFor="invite-link">
@@ -457,29 +463,20 @@ function WaitingPanel() {
             <button
               type="button"
               className="btn"
-              onClick={() => void navigator.share({ title: 'Партия в шахматы', url: link }).catch(() => {})}
+              onClick={() => void navigator.share({ title: 'Партия в шахматы', text: INVITE_SHARE_TEXT, url: link }).catch(() => {})}
             >
               <ShareIcon />
               Поделиться
             </button>
           )}
-        </div>
-        <div className="wait" role="status" aria-live="polite">
-          <span className="glass" aria-hidden>
-            <HourglassIcon size={22} />
-          </span>
-          <div>
-            <b>Ждём соперника…</b>
-            <p>Партия начнётся сама, как только друг откроет ссылку.</p>
+          <div className="invite-terms">
+            <p className="hint-text">Приглашение действует 24 часа.</p>
+            <button type="button" className="btn ghost" disabled={busy} onClick={cancel}>
+              Отменить приглашение
+            </button>
           </div>
         </div>
-        <p className="hint-text">Приглашение действует 24 часа.</p>
       </PanelBody>
-      <PanelFoot>
-        <button type="button" className="btn ghost block" disabled={busy} onClick={cancel}>
-          Отменить приглашение
-        </button>
-      </PanelFoot>
     </>
   );
 }
@@ -534,8 +531,7 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
   const running = !over && game.clockRunningSince !== null;
   const myMs = clockOf(me);
   // «Проверка хода» (CHE-44): только у участника, соперник ничего не видит, сервер не участвует.
-  const checkSides = useMemo(() => (color ? [color] : []), [color]);
-  useMoveCheckGame(color ? game.id : null, moves, game.initialFen, checkSides);
+  useMoveCheckGame(color ? game.id : null, moves, game.initialFen, color);
   const reviewScreen = useReviewScreen();
   const phone = usePhone();
 
@@ -914,14 +910,13 @@ function useOnlinePlayers(color: Color | null): Record<Color, ReviewPlayer> {
 /** Панель разбора онлайн-партии: свой ник — из профиля, соперника — из PlayerInfo + статус (CHE-117). */
 function OnlineReviewPanel({ color }: { color: Color | null }) {
   const game = useOnlineStore((s) => s.game)!;
-  const presence = useOnlineStore((s) => s.presence);
-  const socket = useOnlineStore((s) => s.socket);
+  const away = useOnlineStore((s) => s.opponentAway);
   const plies = useOnlineStore((s) => s.moves.length);
   const players = useOnlinePlayers(color);
   const oppStatus = (c: Color): string | null => {
     if (!color || c === color) return null;
+    if (away) return away === 'gone' ? 'ушёл' : 'не на связи';
     if (game.rematchOfferBy === c) return 'ждёт реванша';
-    if (socket === 'online' && presence?.[c] === 'offline') return 'ушёл';
     return 'смотрит разбор';
   };
   return (

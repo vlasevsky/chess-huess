@@ -153,7 +153,7 @@ test('скины: арт доски, фигур и фона загружаетс
   page.on('response', (r) => {
     if (r.url().includes('/assets/skins/') && r.status() >= 400) broken.push(r.url());
   });
-  for (const path of ['/', '/local', '/tasks']) {
+  for (const path of ['/', '/ai', '/tasks']) {
     await page.goto(path);
     await expect(page.locator('.cb-art')).toHaveJSProperty('complete', true);
     expect(await page.locator('.cb-art').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);

@@ -1,22 +1,20 @@
 'use client';
 
-import type { Color } from '@chess/contract';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useId, type ReactNode } from 'react';
 import { NewRatedGame } from '@/features/rated/NewRatedGame';
 import { myColor, useOnlineStore } from './onlineStore';
 import { linkRematchSeries } from './seriesStore';
 
 /**
- * Состояние реванша онлайн-партии для меня (контракт §3, «Реванш»; docs/design/review.md,
- * состояния rematch-wait / rematch-offer / rematch-declined).
+ * Состояние реванша онлайн-партии для меня (контракт §3, «Реванш»; docs/design/review.md, «Реванш»).
  * - `none` — реванша нет: партия не закончена (идёт, отменена) или я не участник;
- * - `idle` — можно предложить; `gone` — соперник ушёл со страницы, кнопка неактивна;
+ * - `idle` — можно предложить; `lost` — нет связи у меня; `away` — соперник пропал, ждём; `gone` — ушёл;
  * - `wait` — я предложил, ждём; `offer` — предложил соперник;
  * - `declined` — отказ, в этой партии реванша больше не будет (у обоих).
  */
-export type RematchView = 'none' | 'idle' | 'gone' | 'wait' | 'offer' | 'declined';
+export type RematchView = 'none' | 'idle' | 'lost' | 'away' | 'gone' | 'wait' | 'offer' | 'declined';
 
 export function useRematchView(): RematchView {
   return useOnlineStore((s) => {
@@ -26,32 +24,47 @@ export function useRematchView(): RematchView {
     if (g.rematchDeclined) return 'declined';
     if (g.rematchOfferBy === color) return 'wait';
     if (g.rematchOfferBy) return 'offer';
-    if (opponentGone(s.presence, s.socket, color)) return 'gone';
-    return 'idle';
+    if (s.socket === 'reconnecting') return 'lost';
+    return s.opponentAway ?? 'idle';
   });
 }
 
-/** Соперник ушёл: нет ни одной его подписки на топик (статус `offline`), а у нас связь есть. */
-function opponentGone(
-  presence: ReturnType<typeof useOnlineStore.getState>['presence'],
-  socket: ReturnType<typeof useOnlineStore.getState>['socket'],
-  me: Color,
-): boolean {
-  return socket === 'online' && presence?.[me === 'w' ? 'b' : 'w'] === 'offline';
+/** Почему реванша сейчас нет или чего ждём — строкой у кнопки. null — объяснять нечего. */
+function useRematchReason(view: RematchView): string | null {
+  const away = useOnlineStore((s) => s.opponentAway);
+  const expired = useOnlineStore((s) => s.rematchExpired);
+  const untimed = useOnlineStore((s) => s.game?.timeControl === null);
+  const declinedBy = useOnlineStore((s) => s.rematchDeclinedBy);
+  const color = useOnlineStore((s) => myColor(s.game, s.me));
+  switch (view) {
+    case 'lost':
+      return 'Нет связи. Реванш откроется, когда она вернётся.';
+    case 'away':
+      return 'Соперник не на связи, ждём до 30 секунд.';
+    case 'gone':
+      return `Соперник ушёл${expired ? ', предложение снято' : ''}. Реванш откроется, если он вернётся.`;
+    case 'wait':
+      return away && 'Соперник не на связи. Не вернётся за 30 секунд — предложение снимется.';
+    case 'offer':
+      if (away === 'away') return 'Соперник не на связи, но предложение в силе.';
+      if (away === 'gone') return `Соперник ушёл. ${untimed ? 'Новая партия будет его ждать.' : 'Не вернётся — новая партия отменится.'}`;
+      return null;
+    case 'declined':
+      return declinedBy === null ? 'Реванш отклонён.' : declinedBy === color ? 'Вы отказались от реванша.' : 'Соперник отказался от реванша.';
+    default:
+      return null;
+  }
 }
 
 /**
- * Текст баннера у верхней кромки рамки: «Тихий Филин предлагает реванш», «Соперник отказался
- * от реванша», «Соперник ушёл». null — баннера нет.
+ * Текст баннера у верхней кромки рамки: «Тихий Филин зовёт на реванш», «Соперник отказался от реванша».
+ * Уход соперника — только у кнопки реванша: доску и итог он не закрывает (CHE-290). null — баннера нет.
  */
 export function useRematchBanner(): ReactNode {
   const view = useRematchView();
   const busy = useOnlineStore((s) => s.rematchBusy);
   const declinedBy = useOnlineStore((s) => s.rematchDeclinedBy);
-  const presenceGone = useOnlineStore((s) => {
-    const color = myColor(s.game, s.me);
-    return color !== null && s.game?.status === 'finished' && opponentGone(s.presence, s.socket, color);
-  });
+  const away = useOnlineStore((s) => s.opponentAway !== null);
   const color = useOnlineStore((s) => myColor(s.game, s.me));
   const oppName = useOnlineStore((s) => {
     const c = myColor(s.game, s.me);
@@ -59,14 +72,12 @@ export function useRematchBanner(): ReactNode {
     return info?.displayName || 'Соперник';
   });
   const store = useOnlineStore.getState();
-  if (view === 'none') return null;
   if (view === 'declined') {
     // Отказался я сам — баннер не нужен, кнопка просто неактивна.
     if (declinedBy === color) return null;
     return declinedBy ? 'Соперник отказался от реванша' : 'Реванш отклонён';
   }
-  if (presenceGone) return 'Соперник ушёл';
-  if (view === 'offer') {
+  if (view === 'offer' && !away) {
     return (
       <>
         <span>
@@ -99,10 +110,37 @@ export function useRematchRedirect(gameId: string) {
 
 /**
  * Ряд реванша под главной кнопкой — в карточке итога и в подвале разбора:
- * «Реванш / Новая партия», «Ждём ответа соперника… / Отменить», «Принять реванш / Отклонить».
+ * «Реванш / Новая партия», «Ждём ответа соперника… / Отменить», «Принять реванш / Отклонить». Под ним — причина, если реванша нет.
  */
 export function OnlineRematchRow({ primary = false }: { primary?: boolean }) {
   const view = useRematchView();
+  const reason = useRematchReason(view);
+  const noteId = useId();
+  if (view === 'none') {
+    // Зритель: реванша для него нет.
+    return (
+      <div className="row">
+        <Link className="btn block" href="/play">
+          Новая партия
+        </Link>
+        <Link className="btn block" href="/">
+          На главную
+        </Link>
+      </div>
+    );
+  }
+  return (
+    <div className="rematch">
+      <RematchButtons view={view} primary={primary} noteId={reason ? noteId : undefined} />
+      {/* Всегда на месте: скринридер читает изменения только в уже стоящем блоке. */}
+      <p id={noteId} className="rematch-note" role="status" data-testid="rematch-note">
+        {reason}
+      </p>
+    </div>
+  );
+}
+
+function RematchButtons({ view, primary, noteId }: { view: RematchView; primary: boolean; noteId: string | undefined }) {
   const busy = useOnlineStore((s) => s.rematchBusy);
   const rated = useOnlineStore((s) => (s.game?.rated ? s.game.timeControl : null));
   const store = useOnlineStore.getState();
@@ -120,7 +158,7 @@ export function OnlineRematchRow({ primary = false }: { primary?: boolean }) {
   if (view === 'offer') {
     return (
       <div className="row">
-        <button type="button" className="btn gold block" disabled={busy} onClick={() => void store.rematch('accept')}>
+        <button type="button" className="btn gold block" disabled={busy} aria-describedby={noteId} onClick={() => void store.rematch('accept')}>
           Принять реванш
         </button>
         <button type="button" className="btn block" disabled={busy} onClick={() => void store.rematch('decline')}>
@@ -129,29 +167,15 @@ export function OnlineRematchRow({ primary = false }: { primary?: boolean }) {
       </div>
     );
   }
-  if (view === 'none') {
-    // Зритель: реванша для него нет.
-    return (
-      <div className="row">
-        <Link className="btn block" href="/play">
-          Новая партия
-        </Link>
-        <Link className="btn block" href="/">
-          На главную
-        </Link>
-      </div>
-    );
-  }
-  const can = view === 'idle';
   const next = rated ? <NewRatedGame timeControl={rated} /> : <Link className="btn block" href="/play">Новая партия</Link>;
   return (
     <div className="row">
       <button
         type="button"
         className={`btn block${primary ? ' primary' : ''}`}
-        disabled={!can || busy}
+        disabled={view !== 'idle' || busy}
         aria-busy={busy}
-        title={view === 'gone' ? 'Соперник ушёл' : view === 'declined' ? 'Реванш отклонён' : undefined}
+        aria-describedby={noteId}
         onClick={() => void store.rematch('offer')}
       >
         Реванш

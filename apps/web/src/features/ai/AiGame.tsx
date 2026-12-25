@@ -31,7 +31,7 @@ import {
 import { useResultShown, useResultView } from '@/components/game/resultView';
 import { BackIcon, DrawIcon, UndoIcon } from '@/components/ui/icons';
 import { ColorPicker, LevelPicker, TimePicker } from '@/features/home/pickers';
-import { presetById, type PresetId, remaining } from '@/features/local/clock';
+import { presetById, type PresetId, remaining } from '@/features/game/clock';
 import { choosePromotion } from '@/features/game/promotion';
 import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
 import { useSettings } from '@/features/settings/settingsStore';
@@ -189,8 +189,7 @@ function useAiMoveCheck() {
   const gameId = useAiStore((s) => s.gameId);
   const moves = useAiStore((s) => s.moves);
   const me = useAiStore((s) => s.me);
-  const sides = useMemo(() => [me], [me]);
-  useMoveCheckGame(phase !== 'setup' && gameId ? gameId : null, moves, undefined, sides);
+  useMoveCheckGame(phase !== 'setup' && gameId ? gameId : null, moves, undefined, me);
 }
 
 /** Ход ИИ: как только очередь не игрока — спрашиваем движок; смена позиции или уход отменяют запрос. */

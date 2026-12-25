@@ -45,6 +45,14 @@
   --btn-primary-h: 48px;
   --btn-primary-size: 18px;
 
+  /* ── Необратимое действие (CHE-267) ── красная кнопка «Сдаться»: верх, низ, кромка, наведение; белый текст ≥ 4.5:1 */
+  --btn-danger-hi: #d63333;
+  --btn-danger-lo: #b92222;
+  --btn-danger-edge: #861616;
+  --btn-danger-fg: #ffffff;
+  --btn-danger-hover-hi: #da3a3a;
+  --btn-danger-hover-lo: #cb2c2c;
+
   /* ── Сигналы ── */
   --ok: #3db86a;
   --danger: #e24c4b;

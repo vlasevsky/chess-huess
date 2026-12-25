@@ -12,7 +12,7 @@ const ACCURACY_MIN = 10;
 const CROWNED_AVATAR = 8;
 
 /**
- * Чья карточка: победитель; при ничьей — тот, кто делится, а на одном экране (`me` = null) — оба.
+ * Чья карточка: победитель; при ничьей — тот, кто делится, а у зрителя (`me` = null) — оба.
  * null — карточки нет: `me` проиграл или партия не доиграна.
  */
 export function cardSubject(result: GameResult, me: Color | null): Color | 'both' | null {

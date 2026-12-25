@@ -10,7 +10,11 @@ const nextConfig: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   async redirects() {
-    return [{ source: '/history', destination: '/profile', permanent: false }];
+    return [
+      { source: '/history', destination: '/profile', permanent: false },
+      // Режима «вдвоём на одном экране» больше нет (CHE-222).
+      { source: '/local', destination: '/', permanent: false },
+    ];
   },
   async headers() {
     return [

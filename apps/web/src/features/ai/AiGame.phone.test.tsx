@@ -80,7 +80,7 @@ describe('партия с ИИ на телефоне', () => {
     click('Ещё');
     click('Сдаться');
     expect(screen.queryByRole('dialog', { name: 'Партия окончена' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Да' }));
+    fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Сдаться?' })).getByRole('button', { name: 'Сдаться' }));
     expect(screen.getByRole('dialog', { name: 'Партия окончена' })).toHaveTextContent('Поражение');
   });
 

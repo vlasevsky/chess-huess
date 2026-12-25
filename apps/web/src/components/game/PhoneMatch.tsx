@@ -26,7 +26,6 @@ export function PhoneMatch({
   status,
   sans,
   check,
-  checkSide,
   note,
   prompt,
   children,
@@ -35,8 +34,6 @@ export function PhoneMatch({
   status: string;
   sans: readonly string[];
   check?: Check;
-  /** Вдвоём цена у каждой стороны своя: чья следующая проверка («белых»). */
-  checkSide?: string;
   /** Короткая новость вместо списка ходов: «ИИ отклонил ничью». */
   note?: string | null;
   /** Ждёт ответа: предложение ничьей, запрос отмены хода, сбой движка. */
@@ -71,8 +68,7 @@ export function PhoneMatch({
               </span>
             </span>
             <span className="ph-next-price" data-testid="next-check-price">
-              Следующая<span className="visually-hidden"> проверка</span>
-              {checkSide && ` ${checkSide}`}: {brainsText(check.price)}
+              Следующая<span className="visually-hidden"> проверка</span>: {brainsText(check.price)}
             </span>
           </div>
         )
@@ -193,11 +189,9 @@ export function SheetItem({
 /** «Ещё»: перевернуть доску, действия режима, вызовы друзей и «Сдаться» с вопросом. */
 export function PhoneMore({
   onResign,
-  resignDetail,
   children,
 }: {
   onResign: () => void;
-  resignDetail?: string;
   /** Действия режима; `close` закрывает меню. */
   children?: (close: () => void) => ReactNode;
 }) {
@@ -240,7 +234,6 @@ export function PhoneMore({
       )}
       {asking && (
         <ResignDialog
-          detail={resignDetail}
           onYes={() => {
             setAsking(false);
             onResign();
