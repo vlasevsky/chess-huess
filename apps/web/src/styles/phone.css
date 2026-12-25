@@ -241,6 +241,9 @@
   .ph-end-player.won .avatar { box-shadow: 0 0 0 4px var(--shop-gold); }
   .ph-end-player b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
   .ph-end-acc { min-height: 24px; font: 700 20px/24px var(--font-display); font-variant-numeric: var(--num); color: var(--accent-text); }
+  .ph-end-why { grid-row: 2; margin: 0; font-size: 13px; line-height: 1.25; color: var(--fg-muted); text-wrap: balance; }
+  .ph-end-why.mine { grid-column: 1; }
+  .ph-end-why.theirs { grid-column: 3; }
   .ph-end-vs { font-size: 13px; line-height: 24px; color: var(--fg-muted); }
   .ph-end-text h2 { margin: 0; font: 800 28px/1.1 var(--font-display); }
   .ph-end-text p { margin: 4px 0 0; font-size: 15px; color: var(--fg-muted); font-variant-numeric: var(--num); }

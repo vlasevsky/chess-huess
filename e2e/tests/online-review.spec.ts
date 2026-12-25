@@ -58,14 +58,15 @@ test('онлайн-разбор: оба игрока открывают разб
     await expect(b.getByTestId('review-status-w')).toHaveText('смотрит разбор');
 
     // Ждём завершения расчёта у обоих и сверяем точность белых и чёрных.
-    await expect(w.getByTestId('review-w').locator('.acc')).toContainText('%', { timeout: 60_000 });
-    await expect(b.getByTestId('review-w').locator('.acc')).toContainText('%', { timeout: 60_000 });
+    for (const p of [w, b]) await expect(p.locator('.cats')).toBeVisible({ timeout: 60_000 });
     const wAccW = await w.getByTestId('review-w').locator('.acc').textContent();
     const bAccW = await b.getByTestId('review-w').locator('.acc').textContent();
     const wAccB = await w.getByTestId('review-b').locator('.acc').textContent();
     const bAccB = await b.getByTestId('review-b').locator('.acc').textContent();
     expect(wAccW).toBe(bAccW);
     expect(wAccB).toBe(bAccB);
+    // 1. e4 e5 2. ♘f3 — одни книжные ходы: вместо точности прочерк (CHE-250).
+    expect([wAccW, wAccB]).toEqual(['—', '—']);
   } finally {
     await white.context.close();
     await black.context.close();

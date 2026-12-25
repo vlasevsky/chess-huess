@@ -91,8 +91,8 @@ export interface MoveHighlight {
 }
 
 export interface SideSummary {
-  /** Точность стороны (без `book` и `forced`, CHE-96). */
-  accuracy: number;
+  /** Точность стороны (без `book` и `forced`, CHE-96); `null` — оценивать нечего (CHE-250). Измеренный ноль — `0`. */
+  accuracy: number | null;
   /** Сколько ходов с каждым из 5 переходных бейджей (до CHE-97). */
   counts: Record<MoveRate, number>;
   /** Сколько ходов в каждом из 11 классов (CHE-96). */
@@ -195,9 +195,8 @@ export function summarizeGame(analysis: Analysis, pgn: string): Record<Color, Si
       );
     const best = brilliantOrGreat ?? punish;
 
-    // Если все ходы стороны были book/forced (нет оценённых ходов), точность не раздувается до 99–100%.
     const hasRatedMoves = mine.some(({ r }) => !EXCLUDED_FROM_ACCURACY.has(r.a.classification));
-    const accuracy = hasRatedMoves ? analysis.accuracy[c] : 0;
+    const accuracy = hasRatedMoves ? analysis.accuracy[c] : null;
     const blunders = errors.filter((x) => x.r.a.classification === 'blunder');
     const misses = classCounts.miss;
     const res = outcome(replay.result, c);
@@ -223,8 +222,8 @@ export function summarizeGame(analysis: Analysis, pgn: string): Record<Color, Si
     else if (res === 'win' && winPts.some((w) => w <= TITLE_RULES.phoenixMaxWin)) title = 'phoenix';
     else if (res !== 'loss' && longest >= TITLE_RULES.ironDefensePlies) title = 'iron_defense';
     else if (punishes >= TITLE_RULES.trapMasterPunishes) title = 'trap_master';
-    else if (hasRatedMoves && accuracy >= TITLE_RULES.coldStrategistAccuracy && errors.length === 0) title = 'cold_strategist';
-    else if (res === 'win' && mine.length <= TITLE_RULES.blitzMaxMoves && accuracy >= TITLE_RULES.blitzAccuracy)
+    else if (accuracy !== null && accuracy >= TITLE_RULES.coldStrategistAccuracy && errors.length === 0) title = 'cold_strategist';
+    else if (res === 'win' && mine.length <= TITLE_RULES.blitzMaxMoves && accuracy !== null && accuracy >= TITLE_RULES.blitzAccuracy)
       title = 'blitz_assault';
     else if (res !== 'loss' && errors.length >= TITLE_RULES.adventurerErrors) title = 'daring_adventurer';
     else if (res === 'draw') title = 'diplomat';
