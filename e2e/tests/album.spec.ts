@@ -52,7 +52,10 @@ for (const [width, height] of SIZES) {
       await page.goto('/');
       // Награды выданы при входе: закрываем их окна, после перезагрузки новых нет, мозги начислены один раз.
       const reward = page.getByTestId('album-reward');
-      for (let i = 0; i < Math.floor(Number(count) / 5); i++) await reward.getByRole('button', { name: 'Забрать' }).click();
+      for (let i = 0; i < Math.floor(Number(count) / 5); i++) {
+        if (i > 0) await page.waitForTimeout(600); // та же кнопка: сразу второе нажатие — двойной щелчок (CHE-265)
+        await reward.getByRole('button', { name: 'Забрать' }).click();
+      }
       await expect(reward).toHaveCount(0);
       await page.reload();
       await page.getByTestId('hud-album-btn').click();
