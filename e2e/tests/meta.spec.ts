@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { NO_WEBGL, resign } from './board2d';
+import { openEnd } from './openReview';
 
 /** Мета-игры (CHE-160…163): панель слева, бонус дня, задача дня, инвентарь, «Сдаться?». */
 test.use({ ...NO_WEBGL, viewport: { width: 1280, height: 720 } });
@@ -131,6 +132,7 @@ test('альбом: победа над ИИ открывает монстра, 
   await page.goto('/ai');
   await page.locator('[data-square=h5]').click();
   await page.locator('[data-square=f7]').click();
+  await openEnd(page);
   await expect(page.getByTestId('album-new')).toContainText('Малыш');
   await page.getByTestId('album-new').click();
   await expect(page.getByRole('progressbar', { name: 'Прогресс коллекции' })).toHaveAttribute('aria-valuenow', '10');

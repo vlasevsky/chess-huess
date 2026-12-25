@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { NO_WEBGL, play, square } from './board2d';
+import { openEnd } from './openReview';
 
 /**
  * Сквозной e2e релиза v1.0 (CHE-46, CHE-78):
@@ -35,8 +36,9 @@ test('v1.0: проверка хода, итог в правой панели, Ga
   await expect(checkBtn).toContainText('Проверено', { timeout: 25_000 });
   await expect(page.getByTestId('move-badge-5')).toBeVisible();
 
-  // 2. Мат → итог партии в правой панели (CHE-120 / CHE-78), доска не затемнена.
+  // 2. Мат → карточка в правой панели, за ней «Итог партии» (CHE-120, CHE-287), доска не затемнена.
   await play(page, 'h5f7');
+  await openEnd(page);
   const result = page.locator('aside.panel').getByRole('dialog', { name: 'Итог партии' });
   await expect(result).toBeVisible();
   await expect(result).toContainText('Победа!');

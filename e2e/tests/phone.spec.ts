@@ -98,7 +98,7 @@ for (const size of SIZES) {
     }
   });
 
-  test(`после мата доска видна, пока не нажали «Дальше» (${name})`, async ({ browser, baseURL }) => {
+  test(`после мата доска видна, пока не нажали «Итоги и разбор» (${name})`, async ({ browser, baseURL }) => {
     const page = await phone(browser, baseURL, size, '/ai', { ai: MATE_IN_1 });
     await expect(page.locator('.ph-bar')).toBeVisible();
     const before = await box(page, '.cb');
@@ -106,14 +106,22 @@ for (const size of SIZES) {
     await page.locator('[data-square=f7]').tap();
     const strip = page.getByRole('dialog', { name: 'Партия окончена' });
     await expect(strip).toContainText('Мат! Вы победили');
-    await expect.poll(async () => (await box(page, '.ph-strip')).bottom).toBeCloseTo(height, 0);
+    await expect.poll(async () => (await box(page, '.end-step')).bottom).toBeCloseTo(height, 0);
     const after = await box(page, '.cb');
     expect(after).toEqual(before);
-    const stripBox = await box(page, '.ph-strip');
+    const stripBox = await box(page, '.end-step');
     expect(stripBox.top).toBeGreaterThanOrEqual(after.bottom - 0.6);
     expect(stripBox.height).toBeLessThanOrEqual(120.5);
 
-    await strip.getByRole('button', { name: 'Дальше' }).tap();
+    // Кнопки помещаются в полосу и нажимаются на 44px.
+    for (const name of ['Итоги и разбор', 'Реванш']) {
+      const b = (await strip.getByRole('button', { name }).boundingBox())!;
+      expect(b.height).toBeGreaterThanOrEqual(43.5);
+      expect(b.y).toBeGreaterThanOrEqual(stripBox.top);
+      expect(b.y + b.height).toBeLessThanOrEqual(height);
+    }
+
+    await strip.getByRole('button', { name: 'Итоги и разбор' }).tap();
     const end = page.getByRole('dialog', { name: 'Итог партии' });
     for (const button of ['Разобрать партию', 'Реванш', 'Новая партия']) {
       await expect(end.getByRole(button === 'Новая партия' ? 'link' : 'button', { name: button }).or(end.getByRole('button', { name: button })).first()).toBeInViewport({ ratio: 1 });
@@ -124,7 +132,7 @@ for (const size of SIZES) {
   test(`разбор: доска, карточка и панель вместе (${name})`, async ({ browser, baseURL }) => {
     test.setTimeout(90_000);
     const page = await phone(browser, baseURL, size, `/play/${GAME_ID}`, { kind: 'finished' });
-    await page.getByRole('button', { name: 'Дальше' }).tap();
+    await page.getByRole('button', { name: 'Итоги и разбор' }).tap();
     await page.getByRole('button', { name: 'Разобрать партию' }).tap();
     await expect(page.getByTestId('review-start')).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.cb')).toBeHidden();
@@ -188,7 +196,7 @@ test('ходы касанием и перетаскиванием, доска н
 
 test('карточка разбора листается свайпом', async ({ browser, baseURL }) => {
   const page = await phone(browser, baseURL, { width: 390, height: 664 }, `/play/${GAME_ID}`, { kind: 'finished' });
-  await page.getByRole('button', { name: 'Дальше' }).tap();
+  await page.getByRole('button', { name: 'Итоги и разбор' }).tap();
   await page.getByRole('button', { name: 'Разобрать партию' }).tap();
   await page.getByTestId('review-start').tap();
   const card = page.getByTestId('review-current');

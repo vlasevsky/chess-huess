@@ -69,6 +69,7 @@ describe('Рейтинговая партия', () => {
     [{ before: 1247, after: 1247 }, '1247 (0)', '1/2-1/2'],
   ] as const)('итог: %o', async (w, text, result) => {
     await open(game({ status: 'finished', result, endReason: 'agreement', ratingChange: { w, b: { before: 1263, after: 1250 } } }));
+    fireEvent.click(screen.getByRole('button', { name: /^Итоги/ }));
     expect(screen.getByTestId('rating-result')).toHaveTextContent(text);
     expect(screen.getByTestId('rating-result')).toHaveTextContent('Первые 10 партий рейтинг уточняется');
   });
@@ -76,6 +77,7 @@ describe('Рейтинговая партия', () => {
   it('«Новая партия» сразу ищет соперника с тем же временем', async () => {
     api.startSearch.mockResolvedValue({ search: { timeControl: FIVE, startedAt: new Date().toISOString() }, gameId: null });
     await open(game({ status: 'finished', result: '1-0', endReason: 'resign', ratingChange: { w: { before: 1, after: 2 }, b: { before: 2, after: 1 } } }));
+    fireEvent.click(screen.getByRole('button', { name: /^Итоги/ }));
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Новая партия' })));
     expect(api.startSearch).toHaveBeenCalledWith(FIVE);
     expect(push).toHaveBeenCalledWith('/');

@@ -377,27 +377,3 @@ export function ReviewPanel({
 export function useCanReview(): boolean {
   return useReviewStore((s) => s.game !== null);
 }
-
-/** «Разобрать партию» — главная кнопка карточки итога. Разбора нет — кнопки нет. */
-export function ReviewButton() {
-  const can = useCanReview();
-  if (!can) return null;
-  return (
-    <button type="button" className="btn primary block" onClick={() => useReviewStore.getState().openReview()}>
-      Разобрать партию
-    </button>
-  );
-}
-
-/** Строка под кнопками итога: разбор считается в фоне. */
-export function ReviewNote() {
-  const can = useCanReview();
-  const status = useReviewStore((s) => s.status);
-  if (!can) return null;
-  return (
-    <p className="rv-bg-note" aria-live="polite">
-      {status === 'loading' && <span className="spin" aria-hidden />}
-      {status === 'done' ? 'Разбор готов' : status === 'error' ? 'Разбор не удался, его можно повторить' : 'Разбор уже готовится'}
-    </p>
-  );
-}

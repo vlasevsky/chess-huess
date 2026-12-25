@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { moveList, NO_WEBGL, play, resign, square } from './board2d';
+import { openEnd } from './openReview';
 
 /**
  * «Против ИИ» (/ai, CHE-32) — полная партия до итога. Ходы кликами по 2D-доске (Chromium без WebGL).
@@ -12,7 +13,7 @@ test.use(NO_WEBGL);
 
 const SHOTS = !!process.env.E2E_SHOTS;
 const status = (page: Page) => page.locator('.play-status .s1');
-const result = (page: Page) => page.getByRole('dialog', { name: 'Итог партии' });
+const result = (page: Page) => page.getByRole('dialog', { name: /^(Партия окончена|Итог партии)$/ });
 
 test('ИИ: мат в один ход из сохранённой партии', async ({ page }) => {
   // 1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6?? — белые ставят мат Qxf7#.
@@ -31,8 +32,7 @@ test('ИИ: мат в один ход из сохранённой партии',
   await expect(square(page, 'h5')).toHaveAccessibleName('h5, белый ферзь');
 
   await play(page, 'h5f7');
-  await expect(result(page)).toContainText('Победа!');
-  await expect(result(page)).toContainText('Мат');
+  await expect(result(page)).toContainText('Мат! Вы победили');
   await expect(status(page)).toHaveText('Партия окончена');
   await expect(moveList(page)).toContainText('♕xf7#');
   await expect(square(page, 'e8')).toHaveClass(/check/);
@@ -79,6 +79,7 @@ test('ИИ: партия белыми с ответами движка, пере
   await expect(status(page)).toHaveText('Партия окончена');
 
   // «Изменить» — назад к настройке (CHE-85).
+  await openEnd(page);
   await result(page).getByRole('button', { name: 'Изменить' }).click();
   await expect(form).toBeVisible();
 });

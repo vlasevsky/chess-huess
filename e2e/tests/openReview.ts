@@ -1,5 +1,10 @@
 import { expect, type Page } from '@playwright/test';
 
+/** С карточки «Партия окончена» рядом с доской — к «Итогу партии» (CHE-287). */
+export async function openEnd(page: Page) {
+  await page.getByRole('dialog', { name: 'Партия окончена' }).getByRole('button', { name: /^Итоги/ }).click();
+}
+
 /** Сдаться в подложенной партии, дождаться разбора и нажать «Начать разбор». */
 export async function openReview(page: Page, moves: string[], me: 'w' | 'b' = 'w') {
   const save = JSON.stringify({ v: 1, level: 1, colorChoice: me, me, moves });
@@ -15,7 +20,7 @@ export async function openReview(page: Page, moves: string[], me: 'w' | 'b' = 'w
   if (phone) await page.locator('.ph-bar').getByRole('button', { name: 'Ещё' }).click();
   await page.getByRole('button', { name: 'Сдаться' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Да' }).click();
-  if (phone) await page.getByRole('button', { name: 'Дальше' }).click();
+  await openEnd(page);
   await page.getByRole('button', { name: 'Разобрать партию' }).click();
   await expect(page.locator('.cats')).toBeVisible({ timeout: 60_000 }); // разбор готов; точности может и не быть (CHE-250)
   await page.getByTestId('review-start').click();

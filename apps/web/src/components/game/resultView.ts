@@ -3,32 +3,19 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 
-/**
- * Свёрнута ли карточка итога (CHE-71). Одна на экран партии: крестик или Esc прячут карточку
- * и затемнение, игрок смотрит финальную позицию; кнопка «Итог партии» в панели возвращает её.
- * Новая партия, уход со страницы — карточка снова открыта.
- */
+/** Шаг конца партии (CHE-287): `false` — карточка рядом с доской, `true` — «Итог партии». Один на экран партии. */
 export const useResultView = create<{
-  closed: boolean;
-  /** Телефон (CHE-245): «Дальше» нажато, вместо полосы под доской — экран итога. */
   full: boolean;
   setFull: (full: boolean) => void;
-  close: () => void;
-  reopen: () => void;
 }>((set) => ({
-  closed: false,
   full: false,
   setFull: (full) => set({ full }),
-  close: () => set({ closed: true }),
-  reopen: () => set({ closed: false, full: false }),
 }));
 
-/** Видна ли карточка итога. Сбрасывает «свёрнуто», как только партия перестала быть оконченной. */
-export function useResultShown(over: boolean): boolean {
-  const closed = useResultView((s) => s.closed);
+/** Новая партия и уход со страницы возвращают первый шаг. */
+export function useResultReset(over: boolean) {
   useEffect(() => {
-    if (!over) useResultView.getState().reopen();
+    if (!over) useResultView.getState().setFull(false);
   }, [over]);
-  useEffect(() => () => useResultView.getState().reopen(), []);
-  return over && !closed;
+  useEffect(() => () => useResultView.getState().setFull(false), []);
 }

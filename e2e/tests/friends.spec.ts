@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { NO_WEBGL, play, resign } from './board2d';
+import { openEnd } from './openReview';
 
 /**
  * Друзья и вызов на партию против настоящего сервера (CHE-151, CHE-154): заявка по ссылке, поиск по имени,
@@ -67,7 +68,8 @@ test('заявка по ссылке, вызов, партия и отказ', a
   await play(barsuk, 'e7e5');
   await expect(sova.locator('.play-moves')).toContainText('e5');
   await resign(barsuk);
-  await expect(sova.getByRole('dialog', { name: 'Итог партии' })).toContainText('Вы победили');
+  await expect(sova.getByRole('dialog', { name: 'Партия окончена' })).toContainText('Вы победили');
+  await openEnd(sova);
   await expect(sova.getByRole('button', { name: 'Добавить в друзья' })).toHaveCount(0);
 
   // Партия видна в профиле друга глазами друга.

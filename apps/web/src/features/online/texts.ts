@@ -24,7 +24,11 @@ export function resultText(game: Game, me: Color | null): { title: string; detai
   const winner: Color | null = game.result === '1-0' ? 'w' : game.result === '0-1' ? 'b' : null;
   if (!winner) return { title: 'Партия идёт', detail: '' };
   if (!me) return { title: winner === 'w' ? 'Победили белые' : 'Победили чёрные', detail: reason };
-  return { title: winner === me ? 'Вы победили' : 'Вы проиграли', detail: reason };
+  const won = winner === me;
+  const title = won ? 'Вы победили' : 'Вы проиграли';
+  if (game.endReason === 'resign') return { title, detail: won ? 'Соперник сдался' : 'Вы сдались' };
+  if (game.endReason === 'timeout') return { title, detail: won ? 'У соперника вышло время' : 'У вас вышло время' };
+  return { title, detail: reason };
 }
 
 /**

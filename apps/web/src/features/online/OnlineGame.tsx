@@ -16,7 +16,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useSkinnedTheme } from '@/components/board/theme';
 import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene, useReviewScreen } from '@/features/review/hooks';
-import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
+import { ReviewBoardLayer, ReviewPanel, useCanReview } from '@/features/review/Review';
 import type { ReviewPlayer } from '@/features/review/parts';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
@@ -31,8 +31,9 @@ import { useMaterial } from '@/components/game/Material';
 import type { Material } from '@chess/chess-core';
 import { DrawOfferNotice, OfferDrawButton, ResignButton } from '@/components/game/GameActions';
 import { flipBoard, PhoneBarButton, PhoneCheckButton, PhoneMatch, PhoneMore, PhoneReaction, SheetItem } from '@/components/game/PhoneMatch';
-import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ShowResultButton, useCheckedSide } from '@/components/game/Match';
-import { useResultShown, useResultView } from '@/components/game/resultView';
+import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, useCheckedSide } from '@/components/game/Match';
+import { GameEnd } from '@/components/game/GameEnd';
+import { useResultReset } from '@/components/game/resultView';
 import { AlertIcon, BackIcon, CheckIcon, CopyIcon, DrawIcon, FlipIcon, HomeIcon, HourglassIcon, ShareIcon, UndoIcon } from '@/components/ui/icons';
 import { choosePromotion } from '@/features/game/promotion';
 import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
@@ -46,7 +47,7 @@ import { firstMoveBanner, firstMoveDeadline, type FirstMoveBanner } from './firs
 import { clickSquare, EMPTY_INPUT } from './moveInput';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { myColor, rulesFor, useOnlineStore } from './onlineStore';
-import { OnlineRematchRow, useRematchBanner, useRematchRedirect } from './Rematch';
+import { OnlineRematchChip, OnlineRematchRow, useRematchBanner, useRematchRedirect } from './Rematch';
 import { subscribeGame, trackActivity } from './socket';
 import { colorName, ERRORS, resultText } from './texts';
 import { INVITE_SHARE_TEXT, telegramShareUrl, whatsappShareUrl } from './inviteShare';
@@ -514,7 +515,8 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
   const reviewOpen = useReviewOpen();
   const viewPly = useHistoryView((s) => s.viewPly);
   useHistoryControls(moves.length, !over && !reviewOpen);
-  const resultShown = useResultShown(over) && !reviewOpen;
+  useResultReset(over);
+  const resultShown = over && !reviewOpen;
   useTabTitle(reviewOpen ? 'Game Review' : `vs ${player(opp)?.displayName || 'Соперник'}`, !over && turn === color);
   // Срок первого хода (полуходы 0 и 1) в партии с часами; дальше — обычные часы. Без лимита срока нет.
   const deadline = over ? null : firstMoveDeadline(game, moves);
@@ -687,7 +689,6 @@ function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: 
     color !== null && moves.length >= (color === 'w' ? 1 : 2) && !takebackByMe && !takebackByOpp && !takebackBusy;
   const over = phase === 'over';
   const aborted = over && game.status === 'aborted';
-  const resultClosed = useResultView((s) => s.closed) && over;
   const check = !over && color !== null && checked === turn && turn === me;
   const series = color ? getSeriesScore(game.id) : null;
   const controlBase = `${game.rated ? 'Рейтинговая' : 'С другом по ссылке'} · ${timeControlText(game.timeControl)}`;
@@ -742,7 +743,7 @@ function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: 
   );
 
   if (phone) {
-    if (over) return null; // полоса и экран итога — PhoneEnd
+    if (over) return null; // конец партии — GameEnd
     return (
       <PhoneMatch
         status={check ? `${title}. Шах! Защитите короля.` : lowTime ? `${title}. Осталось меньше 30 секунд` : title}
@@ -826,8 +827,7 @@ function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: 
             <FlipBoardButton />
           </div>
         ) : (
-          <div className={`actions${resultClosed ? '' : ' two'}`}>
-            {resultClosed && <ShowResultButton />}
+          <div className="actions two">
             <Link className="btn ghost" href="/">
               На главную
             </Link>
@@ -839,27 +839,27 @@ function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: 
   );
 }
 
-/** Карточка итога поверх доски: лента у победы и ничьей, у поражения и отмены — без ленты. */
+/** Конец онлайн-партии: сыгранной — два шага, отменённой — одна карточка. */
 function OnlineResult({ color }: { color: Color | null }) {
   const newMonster = useOnlineStore((s) => s.newMonster);
   const game = useOnlineStore((s) => s.game)!;
   const plies = useOnlineStore((s) => s.moves.length);
   const { title, detail } = resultText(game, color);
   const aborted = game.status === 'aborted';
-  const ribbon = !aborted && title !== 'Вы проиграли';
   const inviteGone = aborted && (!game.white || !game.black);
   const canReview = useCanReview();
+  const phone = usePhone();
   const players = useOnlinePlayers(color);
   if (!aborted) {
-    // Законченная партия: «Разобрать партию» (если есть разбор), ряд реванша, строка о разборе.
     // Короткая партия без разбора — главной становится «Реванш».
     return (
-      <ResultCard
+      <GameEnd
         title={title}
-        ribbon={ribbon}
         detail={detail}
         meta={movesMeta(plies, timeControlText(game.timeControl))}
-        summary={{ players, me: color, result: game.result, plies }}
+        summary={{ players, me: color, result: game.result }}
+        reward={newMonster && <NewMonsterNote no={newMonster} />}
+        rematch={<OnlineRematchChip />}
         rating={
           color &&
           game.ratingChange && (
@@ -870,18 +870,14 @@ function OnlineResult({ color }: { color: Color | null }) {
           )
         }
       >
-        {newMonster && <NewMonsterNote no={newMonster} />}
-        <ReviewButton />
         <OnlineRematchRow primary={!canReview} />
         {color && <AddOpponent player={color === 'w' ? game.black : game.white} />}
-        <ReviewNote />
-      </ResultCard>
+      </GameEnd>
     );
   }
   return (
-    <ResultCard
+    <GameEnd
       title={inviteGone ? 'Приглашение закрыто' : title}
-      ribbon={ribbon}
       detail={detail}
       meta={game.rated ? 'Рейтинг не изменился' : undefined}
     >
@@ -892,10 +888,13 @@ function OnlineResult({ color }: { color: Color | null }) {
           {inviteGone ? 'Создать новую ссылку' : 'Новая партия'}
         </Link>
       )}
-      <Link className="btn block" href="/">
-        На главную
-      </Link>
-    </ResultCard>
+      {/* На широком экране «На главную» уже стоит в подвале панели. */}
+      {phone && (
+        <Link className="btn block" href="/">
+          На главную
+        </Link>
+      )}
+    </GameEnd>
   );
 }
 

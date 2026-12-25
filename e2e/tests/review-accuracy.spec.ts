@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { NO_WEBGL, play, resign } from './board2d';
+import { openEnd } from './openReview';
 
 /**
  * Точность, когда считать её не по чему (CHE-250): вместо «0%» — «—» и причина. Партия против ИИ подложена
@@ -51,17 +52,15 @@ for (const size of SIZES) {
         if (phone) await page.locator('.ph-bar').getByRole('button', { name: 'Ещё' }).click();
         await resign(page);
 
-        if (phone) {
-          await page.getByRole('button', { name: 'Дальше' }).click();
-          await expect(page.locator('.ph-end .skel')).toHaveCount(0, { timeout: 60_000 });
-          for (const c of ['w', 'b'] as const) {
-            const none = g[c] === NONE;
-            await expect(page.getByTestId(`end-accuracy-${c}`)).toHaveText(none ? '—' : PERCENT);
-            await expect(page.getByTestId(`end-accuracy-why-${c}`)).toHaveText(none ? ['Все ходы книжные'] : []);
-          }
-          await expectFits(page, '.ph-end-why');
-          await shot(page, `end-${g.name}`);
+        await openEnd(page);
+        await expect(page.locator('.end .skel')).toHaveCount(0, { timeout: 60_000 });
+        for (const c of ['w', 'b'] as const) {
+          const none = g[c] === NONE;
+          await expect(page.getByTestId(`end-accuracy-${c}`)).toHaveText(none ? '—' : PERCENT);
+          await expect(page.getByTestId(`end-accuracy-why-${c}`)).toHaveText(none ? ['Все ходы книжные'] : []);
         }
+        await expectFits(page, '.end-why');
+        await shot(page, `end-${g.name}`);
 
         await page.getByRole('button', { name: 'Разобрать партию' }).click();
         await expect(page.locator('.cats')).toBeVisible({ timeout: 60_000 });
@@ -88,6 +87,7 @@ for (const [winner, moves] of [['белых', ['e2e4', 'e7e5', 'g1f3']], ['чё�
     await form.getByRole('button', { name: 'Начать партию' }).click();
     for (const uci of moves) await play(page, uci);
     await resign(page);
+    await openEnd(page);
     await page.getByRole('button', { name: 'Разобрать партию' }).click();
     await expect(page.locator('.cats')).toBeVisible({ timeout: 60_000 });
     await page.getByTestId('review-start').click();

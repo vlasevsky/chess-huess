@@ -33,11 +33,9 @@ interface Screen {
   visible?: string[];
 }
 const hud = (id: string) => (page: Page) => page.getByTestId(id).click();
-/** На телефоне стоя кнопки итога — на втором шаге, за «Дальше» (CHE-245). */
+/** «Итог партии» — второй шаг, за «Итоги и разбор» (CHE-287). */
 const result = async (page: Page) => {
-  const strip = page.locator('.ph-strip');
-  await page.locator('.result').or(strip).waitFor();
-  if (await strip.isVisible()) await strip.getByRole('button', { name: 'Дальше' }).click();
+  await page.locator('.end-step .btn.primary').click();
 };
 const review = async (page: Page) => {
   await result(page);
@@ -69,7 +67,8 @@ const SCREENS: Record<string, Screen> = {
   'приглашение': { url: `/play/${GAME_ID}`, kind: 'waiting' },
   'онлайн': { url: `/play/${GAME_ID}`, kind: 'active', visible: ['.cb', ACTIONS, '.plate-row.top', '.plate-row.bottom .plate'] },
   'предложение ничьей': { url: `/play/${GAME_ID}`, kind: 'offer', visible: ['.play-offer'] },
-  'итог партии': { url: `/play/${GAME_ID}`, kind: 'finished', open: result, visible: ['.result .btn.primary, .ph-end .btn.primary'] },
+  'партия окончена': { url: `/play/${GAME_ID}`, kind: 'finished', visible: ['.cb', '.end-step'] },
+  'итог партии': { url: `/play/${GAME_ID}`, kind: 'finished', open: result, visible: ['.end .btn.primary'] },
   'превращение у края доски': {
     url: '/ai',
     ai: ['h2h4', 'g7g5', 'h4g5', 'h7h6', 'g5h6', 'f8g7', 'h6g7', 'b8c6'],

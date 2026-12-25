@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { NO_WEBGL, moveList, play, resign, square } from './board2d';
+import { openEnd } from './openReview';
 
 /**
  * Рейтинговая игра против настоящего сервера (CHE-202): живой соперник, ИИ-игрок, отмена, гость, выключенный режим.
@@ -39,7 +40,7 @@ async function search(page: Page, time: string) {
   await page.getByRole('button', { name: 'Найти соперника' }).click();
 }
 
-const result = (page: Page) => page.getByRole('dialog', { name: 'Итог партии' });
+const result = (page: Page) => page.getByRole('dialog', { name: /^(Партия окончена|Итог партии)$/ });
 const rating = (page: Page) => page.getByTestId('rating-result');
 
 /** Кто играет белыми, тот видит «Ваш ход». */
@@ -65,7 +66,8 @@ test('два игрока находят друг друга, рейтинг м�
   for (const [page, uci] of [[white, 'f2f3'], [black, 'e7e5'], [white, 'g2g4'], [black, 'd8h4']] as const) {
     await play(page, uci);
   }
-  await expect(result(black)).toContainText('Вы победили');
+  await expect(result(black)).toContainText('Мат! Вы победили');
+  for (const p of [white, black]) await openEnd(p);
   await expect(rating(black)).toContainText(/1[23]\d\d \(\+\d+\)/);
   await expect(rating(white)).toContainText(/1[01]\d\d \(−\d+\)/);
 
@@ -108,6 +110,7 @@ test('живого соперника нет: приходит ИИ-игрок, 
   await expect(page.getByText('Ваш ход')).toBeVisible({ timeout: 15_000 });
   await resign(page);
   await expect(result(page)).toContainText('Вы проиграли');
+  await openEnd(page);
   await expect(rating(page)).toContainText(/1[01]\d\d \(−\d+\)/);
 
   // «Новая партия» сразу ищет соперника с тем же временем.

@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { NO_WEBGL, play, resign } from './board2d';
+import { openEnd } from './openReview';
 
 /**
  * Совместный онлайн-разбор в двух контекстах браузера против настоящего сервера (CHE-117):
@@ -47,6 +48,7 @@ test('онлайн-разбор: оба игрока открывают разб
     await resign(b);
 
     for (const p of [w, b]) {
+      await openEnd(p);
       const card = p.getByRole('dialog', { name: 'Итог партии' });
       await expect(card).toBeVisible({ timeout: 15_000 });
       await card.getByRole('button', { name: 'Разобрать партию' }).click();

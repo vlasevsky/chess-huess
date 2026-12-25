@@ -7,7 +7,7 @@ import { GameBoard } from '@/components/board/GameBoard';
 import { useTabTitle } from '@/features/about/useTabTitle';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene, useReviewScreen } from '@/features/review/hooks';
-import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
+import { ReviewBoardLayer, ReviewPanel, useCanReview } from '@/features/review/Review';
 import type { ReviewPlayer } from '@/features/review/parts';
 import { useReviewStore } from '@/features/review/reviewStore';
 import { useBoardStore } from '@/components/board/game/boardStore';
@@ -24,11 +24,11 @@ import {
   MoveList,
   movesMeta,
   PlayerPlate,
-  ResultCard,
-  ShowResultButton,
   useCheckedSide,
 } from '@/components/game/Match';
-import { useResultShown, useResultView } from '@/components/game/resultView';
+import { GameEnd } from '@/components/game/GameEnd';
+import { RematchChip } from '@/components/game/RematchChip';
+import { useResultReset } from '@/components/game/resultView';
 import { BackIcon, DrawIcon, UndoIcon } from '@/components/ui/icons';
 import { ColorPicker, LevelPicker, TimePicker } from '@/features/home/pickers';
 import { presetById, type PresetId, remaining } from '@/features/local/clock';
@@ -99,14 +99,14 @@ export function AiGame() {
   const movesLen = useAiStore((s) => s.moves.length);
   const viewPly = useHistoryView((s) => s.viewPly);
   useHistoryControls(movesLen, phase === 'playing' && !reviewOpen);
-  const resultShown = useResultShown(phase === 'over');
+  useResultReset(phase === 'over');
 
   const setup = phase === 'setup';
   const level = useAiStore((s) => s.level);
   const myTurn = useAiStore((s) => s.phase === 'playing' && turnOf(s.moves) === s.me);
   useTabTitle(reviewOpen ? 'Game Review' : setup ? null : `vs ${AI_LEVEL_NAMES[level]}`, myTurn);
   // На разборе карточки итога нет: панель разбора вместо неё (CHE-45).
-  const overShown = resultShown && !reviewOpen;
+  const overShown = phase === 'over' && !reviewOpen;
   // Игрок всегда внизу; на настройке доска уже повёрнута к выбранному цвету.
   const orientation: Color = setup ? (colorChoice === 'b' ? 'b' : 'w') : me;
   const reviewScreen = useReviewScreen();
@@ -402,7 +402,6 @@ function AiPanel() {
   const [drawBusy, setDrawBusy] = useState(false);
   const checked = useCheckedSide();
   const over = phase === 'over';
-  const resultClosed = useResultView((s) => s.closed) && over;
   const turn = turnOf(moves);
   const store = useAiStore.getState();
   const check = !over && checked === turn && turn === me;
@@ -454,7 +453,7 @@ function AiPanel() {
   const viewPly = useHistoryView((s) => s.viewPly);
 
   if (phone) {
-    if (over) return null; // полоса и экран итога — PhoneEnd
+    if (over) return null; // конец партии — GameEnd
     return (
       <PhoneMatch
         status={check ? `${status}. Шах! Защитите короля.` : status}
@@ -517,8 +516,7 @@ function AiPanel() {
       </PanelBody>
       <PanelFoot>
         {over ? (
-          <div className={`actions${resultClosed ? '' : ' two'}`}>
-            {resultClosed && <ShowResultButton />}
+          <div className="actions two">
             <Link className="btn ghost" href="/">
               На главную
             </Link>
@@ -569,19 +567,21 @@ function AiResult() {
   const controlLabel = controlLabelOf(preset);
   const meta = [movesMeta(plies, controlLabel), takebacks > 0 ? `Отмен: ${takebacks}` : null].filter(Boolean).join(' · ');
   return (
-    <ResultCard
+    <GameEnd
       title={title}
-      ribbon={title !== 'Поражение'}
       detail={detail}
       meta={meta}
-      summary={{ players: useAiPlayers(), me, result, plies }}
+      summary={{ players: useAiPlayers(), me, result }}
+      reward={
+        <>
+          {newMonster && <NewMonsterNote no={newMonster} />}
+          {brilliantMonster && <NewMonsterNote no={brilliantMonster} />}
+        </>
+      }
+      rematch={<RematchChip onClick={() => useAiStore.getState().rematch()} />}
     >
-      {newMonster && <NewMonsterNote no={newMonster} />}
-      {brilliantMonster && <NewMonsterNote no={brilliantMonster} />}
-      <ReviewButton />
       <AiAgainButtons primary={!canReview} />
-      <ReviewNote />
-    </ResultCard>
+    </GameEnd>
   );
 }
 

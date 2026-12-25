@@ -3,9 +3,9 @@ import type { Analysis, Color, MoveClass } from '@chess/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { useResultView } from '@/components/game/resultView';
-import { PhoneEnd } from '@/components/game/PhoneEnd';
+import { GameEnd } from '@/components/game/GameEnd';
 import { useReviewScene } from './hooks';
-import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel } from './Review';
+import { ReviewBoardLayer, ReviewPanel } from './Review';
 import { RETRY_SHOW_MS, useReviewRetry } from './retry';
 import { setReviewAnalyzer, useReviewStore } from './reviewStore';
 import { fakeAnalysis, scholarAnalysis, scholarGame } from './testing';
@@ -312,7 +312,7 @@ describe('точность считать не по чему (CHE-250)', () => {
     ],
   ];
 
-  it.each(CASES)('%s: в сводке и на итоге телефона', async (_, classes, accuracy, seen) => {
+  it.each(CASES)('%s: в сводке и на экране итога', async (_, classes, accuracy, seen) => {
     const g = scholarGame();
     useReviewStore.getState().prepare(g);
     const plies = g.plies.map((p, i) => ({ cls: classes[p.color][i < 2 ? 0 : 1], cp: 30 }));
@@ -322,9 +322,9 @@ describe('точность считать не по чему (CHE-250)', () => {
     render(
       <>
         <Screen />
-        <PhoneEnd title="Победа" summary={{ players: PLAYERS, me: 'b', result: '1-0', plies: 7 }}>
+        <GameEnd title="Победа" summary={{ players: PLAYERS, me: 'b', result: '1-0' }}>
           {null}
-        </PhoneEnd>
+        </GameEnd>
       </>,
     );
     for (const c of ['w', 'b'] as const) {
@@ -339,23 +339,34 @@ describe('точность считать не по чему (CHE-250)', () => {
 });
 
 describe('вход в разбор из итога', () => {
-  it('«Разобрать партию» и строка о фоне; короткая партия — ничего', async () => {
-    const { rerender } = render(
-      <>
-        <ReviewButton />
-        <ReviewNote />
-      </>,
-    );
+  const end = (
+    <GameEnd title="Победа" summary={{ players: PLAYERS, me: 'w', result: '1-0' }}>
+      {null}
+    </GameEnd>
+  );
+  beforeEach(() => useResultView.getState().setFull(true));
+  afterEach(() => useResultView.getState().setFull(false));
+
+  it('короткая партия — объяснение; есть разбор — кнопка и готов ли он', () => {
+    render(end);
     expect(screen.queryByRole('button', { name: 'Разобрать партию' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Разбор' })).toHaveTextContent('Разбор доступен со второго хода белых');
     act(() => useReviewStore.getState().prepare(scholarGame()));
-    rerender(
-      <>
-        <ReviewButton />
-        <ReviewNote />
-      </>,
-    );
     expect(screen.getByText('Разбор уже готовится')).toBeInTheDocument();
+    expect(screen.getAllByLabelText('считаем')).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'Разобрать партию' }));
     expect(useReviewStore.getState()).toMatchObject({ open: true, cursor: { ply: 7, step: 'played' } });
+  });
+
+  it('движок упал: у обоих цветов «—» и причина, разбор можно открыть и повторить', () => {
+    act(() => useReviewStore.getState().prepare(scholarGame()));
+    act(() => useReviewStore.setState({ status: 'error' }));
+    render(end);
+    for (const c of ['w', 'b']) {
+      expect(screen.getByTestId(`end-accuracy-${c}`)).toHaveTextContent('—');
+      expect(screen.getByTestId(`end-accuracy-why-${c}`)).toHaveTextContent('Не удалось посчитать');
+    }
+    expect(screen.getByText('Разбор не удался, его можно повторить')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Разобрать партию' })).toBeEnabled();
   });
 });

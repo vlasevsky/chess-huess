@@ -160,13 +160,12 @@ describe('AiGame', () => {
     square('g2');
     square('g4');
     await think();
+    expect(screen.getByRole('dialog', { name: 'Партия окончена' })).toHaveTextContent('Мат! Вы проиграли');
+    click('Итоги и разбор');
     const result = screen.getByRole('dialog', { name: 'Итог партии' });
     expect(result).toHaveTextContent('Поражение');
     expect(result).toHaveTextContent('Мат');
-    // Крестик (CHE-71): карточка свёрнута, в панели «Итог партии» возвращает её.
-    click('Закрыть итог');
-    expect(screen.queryByRole('dialog', { name: 'Итог партии' })).toBeNull();
-    click('Итог партии');
+    expect(screen.queryByTestId('rating-result')).toBeNull();
     click('Изменить');
     expect(screen.getByRole('form', { name: 'Против ИИ' })).toBeInTheDocument();
   });
@@ -184,7 +183,7 @@ describe('AiGame', () => {
     click('Сдаться');
     click('Да');
     expect(signal?.aborted).toBe(true);
-    expect(screen.getByRole('dialog', { name: 'Итог партии' })).toHaveTextContent('Вы сдались');
+    expect(screen.getByRole('dialog', { name: 'Партия окончена' })).toHaveTextContent('Вы сдались');
   });
 
   it('движок упал → сообщение и «Повторить»', async () => {
@@ -269,7 +268,7 @@ describe('AiGame', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Ничья' }));
     });
     expect(evaluate).toHaveBeenCalledTimes(1);
-    const dlg = screen.getByRole('dialog', { name: 'Итог партии' });
+    const dlg = screen.getByRole('dialog', { name: 'Партия окончена' });
     expect(dlg).toHaveTextContent('Ничья');
     expect(dlg).toHaveTextContent('Ничья по согласию');
   });

@@ -161,7 +161,7 @@ for (const size of SIZES) {
 
     test(`итог (${name})`, async ({ browser, baseURL }) => {
       const page = await open(browser, baseURL, size, `/play/${GAME_ID}`, { kind: 'finished' }, inset);
-      await page.getByRole('button', { name: 'Дальше' }).tap();
+      await page.getByRole('button', { name: 'Итоги и разбор' }).tap();
       await expectReachable(page, height, inset, ['.ph-end .ph-head-btn', '.ph-end .btn.primary']);
       // Без выреза видны все кнопки; с вырезом последнюю можно докрутить.
       if (!inset.top) expect(await page.locator('.ph-end').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);

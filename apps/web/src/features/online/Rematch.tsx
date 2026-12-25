@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import { NewRatedGame } from '@/features/rated/NewRatedGame';
+import { RematchChip } from '@/components/game/RematchChip';
 import { myColor, useOnlineStore } from './onlineStore';
 import { linkRematchSeries } from './seriesStore';
 
@@ -98,7 +99,29 @@ export function useRematchRedirect(gameId: string) {
 }
 
 /**
- * Ряд реванша под главной кнопкой — в карточке итога и в подвале разбора:
+ * Реванш на первом шаге конца партии, рядом с «Итоги и разбор» (CHE-287). Одна кнопка на все состояния;
+ * почему она ждёт или недоступна — в `note` под подписью. Отклонить предложение можно в баннере или на втором шаге.
+ */
+export function OnlineRematchChip() {
+  const view = useRematchView();
+  const busy = useOnlineStore((s) => s.rematchBusy);
+  const { rematch } = useOnlineStore.getState();
+  switch (view) {
+    case 'none':
+      return null; // зритель
+    case 'wait':
+      return <RematchChip label="Отменить" note="Ждём ответа…" busy={busy} onClick={() => void rematch('cancel')} />;
+    case 'offer':
+      return <RematchChip label="Принять реванш" gold busy={busy} onClick={() => void rematch('accept')} />;
+    case 'idle':
+      return <RematchChip busy={busy} onClick={() => void rematch('offer')} />;
+    default:
+      return <RematchChip disabled title={view === 'gone' ? 'Соперник ушёл' : 'Реванш отклонён'} />;
+  }
+}
+
+/**
+ * Ряд реванша под главной кнопкой — на втором шаге итога и в подвале разбора:
  * «Реванш / Новая партия», «Ждём ответа соперника… / Отменить», «Принять реванш / Отклонить».
  */
 export function OnlineRematchRow({ primary = false }: { primary?: boolean }) {

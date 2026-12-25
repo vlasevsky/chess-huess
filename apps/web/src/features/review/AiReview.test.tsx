@@ -64,6 +64,7 @@ describe('Game Review против ИИ', () => {
     analyze.mockResolvedValueOnce(analysis);
     await playScholar();
     expect(useAlbumStore.getState().owned.includes(18)).toBe(opened);
+    fireEvent.click(screen.getByRole('button', { name: 'Итоги и разбор' }));
     expect(screen.getAllByTestId('album-new')).toHaveLength(opened ? 2 : 1); // Бро за победу над Хитрецом — всегда
   });
 
@@ -72,6 +73,7 @@ describe('Game Review против ИИ', () => {
     expect(useAiStore.getState().phase).toBe('over');
     expect(analyze).toHaveBeenCalledTimes(1);
     expect(analyze.mock.calls[0]![0]).toBe(scholarGame().pgn);
+    fireEvent.click(screen.getByRole('button', { name: 'Итоги и разбор' }));
     fireEvent.click(screen.getByRole('button', { name: 'Разобрать партию' }));
     expect(screen.getByRole('heading', { name: 'Разбор партии' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Итог партии' })).toBeNull();
@@ -98,7 +100,8 @@ describe('Game Review против ИИ', () => {
     square('e4');
     await think();
     act(() => useAiStore.getState().resign());
-    expect(screen.getByRole('dialog', { name: 'Итог партии' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Итоги' }));
+    expect(screen.getByRole('dialog', { name: 'Итог партии' })).toHaveTextContent('Разбор доступен со второго хода белых');
     expect(screen.queryByRole('button', { name: 'Разобрать партию' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Реванш' })).toHaveClass('primary');
     expect(analyze).not.toHaveBeenCalled();

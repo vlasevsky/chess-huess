@@ -6,7 +6,7 @@ test.use(NO_WEBGL);
 
 const SHOTS = !!process.env.E2E_SHOTS;
 const status = (page: Page) => page.locator('.play-status .s1');
-const result = (page: Page) => page.getByRole('dialog', { name: 'Итог партии' });
+const result = (page: Page) => page.getByRole('dialog', { name: 'Партия окончена' });
 const clock = (page: Page, side: 'белые' | 'чёрные') => page.getByRole('timer', { name: `Часы: ${side}` });
 
 test('вдвоём: детский мат 5+0 — часы, перезагрузка, мат и итог', async ({ page }) => {

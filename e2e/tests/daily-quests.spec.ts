@@ -76,7 +76,7 @@ const muteStorageEvent = (context: BrowserContext) =>
 async function winVsAi(page: Page) {
   await page.goto('/ai');
   await play(page, 'h5f7');
-  await expect(page.getByRole('dialog', { name: 'Итог партии' })).toContainText('Победа!');
+  await expect(page.getByRole('dialog', { name: 'Партия окончена' })).toContainText('Вы победили');
 }
 
 test('победа над ИИ: «Забрать» даёт +5 один раз, перезагрузка и вторая победа не повторяют', async ({ page, context }) => {
@@ -233,7 +233,7 @@ test.describe('партия с другом по ссылке', () => {
         await play(mover, uci);
       }
       for (const p of [loser, winner]) {
-        await expect(p.getByRole('dialog', { name: 'Итог партии' })).toContainText('Мат', { timeout: 30_000 });
+        await expect(p.getByRole('dialog', { name: 'Партия окончена' })).toContainText('Мат', { timeout: 30_000 });
       }
       const gameUrl = loser.url();
 
@@ -243,7 +243,7 @@ test.describe('партия с другом по ссылке', () => {
       await claim(loser, 'friend');
       await expectQuests(loser, { win: 'todo', friend: 'claimed' }, START + 5);
       await loser.goto(gameUrl);
-      await expect(loser.getByRole('dialog', { name: 'Итог партии' })).toBeVisible({ timeout: 30_000 });
+      await expect(loser.getByRole('dialog', { name: 'Партия окончена' })).toBeVisible({ timeout: 30_000 });
       await loser.goto('/');
       await expectQuests(loser, { win: 'todo', friend: 'claimed' }, START + 5);
 

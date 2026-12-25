@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene, useReviewScreen } from '@/features/review/hooks';
 import { useTabTitle } from '@/features/about/useTabTitle';
-import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
+import { ReviewBoardLayer, ReviewPanel, useCanReview } from '@/features/review/Review';
 import type { ReviewPlayer } from '@/features/review/parts';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
@@ -14,8 +14,10 @@ import { useMaterial } from '@/components/game/Material';
 import { AgreeDrawButton, AgreeDrawDialog, ConfirmDialog, ResignButton } from '@/components/game/GameActions';
 import { PhoneBarButton, PhoneCheckButton, PhoneMatch, PhoneMore } from '@/components/game/PhoneMatch';
 import { usePhone } from '@/components/layout/usePhone';
-import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ShowResultButton, useCheckedSide } from '@/components/game/Match';
-import { useResultShown, useResultView } from '@/components/game/resultView';
+import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, useCheckedSide } from '@/components/game/Match';
+import { GameEnd } from '@/components/game/GameEnd';
+import { RematchChip } from '@/components/game/RematchChip';
+import { useResultReset } from '@/components/game/resultView';
 import { BackIcon, DrawIcon, UndoIcon } from '@/components/ui/icons';
 import { TimePicker } from '@/features/home/pickers';
 import { choosePromotion } from '@/features/game/promotion';
@@ -58,11 +60,11 @@ export function LocalGame() {
   const movesLen = useLocalStore((s) => s.moves.length);
   const viewPly = useHistoryView((s) => s.viewPly);
   useHistoryControls(movesLen, phase === 'playing' && !reviewOpen);
-  const resultShown = useResultShown(phase === 'over');
+  useResultReset(phase === 'over');
   const setup = phase === 'setup';
   const hud = useLocalHud(!setup);
   // На разборе карточки итога нет: панель разбора вместо неё (CHE-45).
-  const overShown = resultShown && !reviewOpen;
+  const overShown = phase === 'over' && !reviewOpen;
   const reviewScreen = useReviewScreen();
 
   return (
@@ -286,7 +288,6 @@ function LocalPanel() {
   const over = phase === 'over';
   const turn = turnOf(moves);
   const store = useLocalStore.getState();
-  const resultClosed = useResultView((s) => s.closed) && over;
   const check = !over && checked === turn;
   const canTakeback = !over && moves.length > 0;
   const [askTakeback, setAskTakeback] = useState(false);
@@ -323,7 +324,7 @@ function LocalPanel() {
   );
 
   if (phone) {
-    if (over) return null; // полоса и экран итога — PhoneEnd
+    if (over) return null; // конец партии — GameEnd
     return (
       <>
         <PhoneMatch
@@ -377,8 +378,7 @@ function LocalPanel() {
       </PanelBody>
       <PanelFoot>
         {over ? (
-          <div className={`actions${resultClosed ? '' : ' two'}`}>
-            {resultClosed && <ShowResultButton />}
+          <div className="actions two">
             <Link className="btn ghost" href="/">
               На главную
             </Link>
@@ -426,17 +426,15 @@ function LocalResult() {
     .filter(Boolean)
     .join(' · ');
   return (
-    <ResultCard
+    <GameEnd
       title={shortTitle(result, endReason)}
-      ribbon
-      detail={resultReason(localResultText(result, endReason, flaggedSide))}
+      detail={endReason === 'timeout' && result !== '1/2-1/2' ? `У ${result === '1-0' ? 'чёрных' : 'белых'} вышло время` : resultReason(localResultText(result, endReason, flaggedSide))}
       meta={meta}
-      summary={{ players: useLocalPlayers(), me: null, result, plies }}
+      summary={{ players: useLocalPlayers(), me: null, result }}
+      rematch={<RematchChip onClick={() => useLocalStore.getState().rematch()} />}
     >
-      <ReviewButton />
       <LocalAgainButtons primary={!canReview} />
-      <ReviewNote />
-    </ResultCard>
+    </GameEnd>
   );
 }
 

@@ -72,34 +72,43 @@ describe('LocalGame', () => {
       'Сдаются белые, побеждают чёрные.',
     );
     click('Да');
-    expect(screen.getByRole('dialog', { name: 'Итог партии' })).toHaveTextContent('Белые сдались');
+    expect(screen.getByRole('dialog', { name: 'Партия окончена' })).toHaveTextContent('Белые сдались');
     expect(screen.queryByRole('button', { name: 'Сдаться' })).toBeNull();
+    click('Итоги');
     click('Изменить');
     expect(screen.getByRole('form', { name: 'Вдвоём на одном экране' })).toBeInTheDocument();
   });
 
-  it('крестик сворачивает итог, «Итог партии» возвращает, новая партия — снова открыт (CHE-71)', () => {
+  it('два шага: «Итоги» открывает итог, «К доске» и Esc возвращают ту же партию, новая — снова с первого (CHE-287)', () => {
     const { container } = render(<LocalGame />);
+    const step = () => screen.queryByRole('dialog', { name: 'Партия окончена' });
+    const end = () => screen.queryByRole('dialog', { name: 'Итог партии' });
     click('Начать партию');
+    act(() => void useLocalStore.getState().move('e2e4'));
     click('Сдаться');
     click('Да');
-    expect(container.querySelector('.panel-over-layer')).not.toBeNull();
+    expect(step()).toHaveTextContent('Чёрные сдались');
+    expect(screen.getByRole('button', { name: 'Итоги' })).toHaveFocus();
+    // Доска не затемнена, ходы на месте.
     expect(container.querySelector('.board-dim')).toBeNull();
-    click('Закрыть итог');
-    expect(screen.queryByRole('dialog', { name: 'Итог партии' })).toBeNull();
-    // Доска без затемнения: видна финальная позиция.
-    expect(container.querySelector('.board-dim')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Итог партии' })).toHaveFocus();
-    click('Итог партии');
-    expect(screen.getByRole('dialog', { name: 'Итог партии' })).toHaveTextContent('Белые сдались');
-    expect(screen.queryByRole('button', { name: 'Итог партии' })).toBeNull();
-    // Esc тоже сворачивает.
+    expect(screen.getByRole('list', { name: 'История ходов' })).toHaveTextContent('e4');
+
+    click('Итоги');
+    expect(step()).toBeNull();
+    expect(end()).toHaveTextContent('Чёрные сдались');
+    click('К доске');
+    expect(end()).toBeNull();
+    expect(step()).toBeInTheDocument();
+    click('Итоги');
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Итог партии' })).toBeNull();
-    // Следующая партия заканчивается — карточка снова показывается сама.
+    expect(end()).toBeNull();
+    expect(useLocalStore.getState()).toMatchObject({ phase: 'over', moves: [{ san: 'e4' }] });
+
+    click('Итоги');
     act(() => useLocalStore.getState().start());
     act(() => useLocalStore.getState().resign());
-    expect(screen.getByRole('dialog', { name: 'Итог партии' })).toBeInTheDocument();
+    expect(step()).toBeInTheDocument();
+    expect(end()).toBeNull();
   });
 
   it('флаг: итог «Победа чёрных — время»', () => {
@@ -111,10 +120,11 @@ describe('LocalGame', () => {
       useLocalStore.getState().move('e7e5');
     });
     act(() => vi.advanceTimersByTime(61_200));
+    click('Итоги');
     const card = screen.getByRole('dialog', { name: 'Итог партии' });
     // Лента называет победителя, подпись — причину.
     expect(within(card).getByRole('heading', { name: 'Победа чёрных' })).toBeInTheDocument();
-    expect(card).toHaveTextContent('Время');
+    expect(card).toHaveTextContent('У белых вышло время');
     expect(screen.getByRole('timer', { name: 'Часы: белые' })).toHaveTextContent('0.0');
   });
 

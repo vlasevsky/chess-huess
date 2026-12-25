@@ -28,7 +28,17 @@ const MOVES = [
 
 export type GameKind = 'waiting' | 'active' | 'offer' | 'finished';
 
-function game(kind: GameKind) {
+/** Как закончилась партия `finished`: поля `Game` поверх обычных. */
+export type GameEnding = Partial<{
+  status: 'finished' | 'aborted';
+  result: string;
+  endReason: string | null;
+  rated: boolean;
+  ratingChange: { w: { before: number; after: number }; b: { before: number; after: number } };
+  rematchOfferBy: 'w' | 'b' | null;
+}>;
+
+function game(kind: GameKind, ending: GameEnding = {}) {
   const waiting = kind === 'waiting';
   const finished = kind === 'finished';
   return {
@@ -39,6 +49,7 @@ function game(kind: GameKind) {
     drawOfferBy: kind === 'offer' ? 'b' : null, rematchOfferBy: null, rematchDeclined: false, rematchGameId: null,
     clock: waiting ? null : { w: 545_000, b: 28_000 }, clockRunningSince: null,
     createdAt: NOW, updatedAt: NOW, finishedAt: finished ? NOW : null,
+    ...ending,
   };
 }
 
@@ -51,7 +62,7 @@ const friends = {
 };
 const stats = { online: { wins: 128, draws: 14, losses: 96 }, vsAi: { wins: 31, draws: 2, losses: 40 } };
 
-export async function mockApi(page: Page, { kind = 'active', account = true, rated = true }: { kind?: GameKind; account?: boolean; rated?: boolean } = {}) {
+export async function mockApi(page: Page, { kind = 'active', account = true, rated = true, ending, plies }: { kind?: GameKind; account?: boolean; rated?: boolean; ending?: GameEnding; /** Сколько полуходов сыграно; по умолчанию все. */ plies?: number } = {}) {
   const mine = { ...profile, isGuest: !account };
   const tokens = { accessToken: `x.${btoa(JSON.stringify({ exp: 4102444800 }))}.x`, refreshToken: 'refresh', profile: mine };
   if (account) await page.addInitScript((t) => localStorage.setItem('chess.auth', t), JSON.stringify(tokens));
@@ -73,8 +84,8 @@ export async function mockApi(page: Page, { kind = 'active', account = true, rat
       [`GET /players/${FRIEND_ID}`]: { player: rival, relation: 'friend', requestsOpen: true, stats },
       [`GET /players/${FRIEND_ID}/games`]: { items: [game('finished')], nextCursor: null },
       [`GET /games/${GAME_ID}`]: {
-        game: game(kind),
-        moves: kind === 'waiting' ? [] : MOVES.map(([uci, san], i) => ({ gameId: GAME_ID, ply: i + 1, san, uci, fenAfter: START_FEN, clockMs: 500_000, createdAt: NOW })),
+        game: game(kind, ending),
+        moves: kind === 'waiting' ? [] : MOVES.slice(0, plies).map(([uci, san], i) => ({ gameId: GAME_ID, ply: i + 1, san, uci, fenAfter: START_FEN, clockMs: 500_000, createdAt: NOW })),
       },
       [`GET /games/${GAME_ID}/invite`]: { gameId: GAME_ID, status: 'waiting', creator: rival, creatorColor: 'b', timeControl: TC },
     };

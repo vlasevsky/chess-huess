@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { NO_WEBGL, play, resign, square } from './board2d';
+import { openEnd } from './openReview';
 
 /**
  * Онлайн-реванш в двух контекстах браузера против настоящего сервера (CHE-118):
@@ -39,11 +40,11 @@ async function playAndResign(w: Page, b: Page, loser: Page) {
   await expect(square(w, 'e5')).toHaveAccessibleName(/чёрная пешка/, { timeout: 30_000 });
 
   await resign(loser);
-  // На телефоне итог — сначала полоса «Партия окончена» под доской.
-  for (const p of [w, b]) await expect(p.getByRole('dialog', { name: /^(Итог партии|Партия окончена)$/ })).toBeVisible({ timeout: 15_000 });
+  for (const p of [w, b]) await expect(card(p)).toBeVisible({ timeout: 15_000 });
 }
 
-const card = (p: Page) => p.getByRole('dialog', { name: 'Итог партии' });
+/** Первый шаг конца партии: реванш доступен сразу (CHE-287). */
+const card = (p: Page) => p.getByRole('dialog', { name: 'Партия окончена' });
 const bannerButton = (p: Page, name: 'Принять' | 'Отклонить') => p.getByTestId('rematch-banner').getByRole('button', { name });
 
 /** id партии из адреса (у приглашённого в нём ещё и `?code=`). */
@@ -73,17 +74,17 @@ test('онлайн-реванш: отмена, принятие (смена цв
     const firstUrl = w.url();
 
     // 1. Предложение и отмена.
-    await w.getByRole('dialog', { name: 'Итог партии' }).getByRole('button', { name: 'Реванш' }).click();
-    await expect(w.getByText('Ждём ответа соперника…')).toBeVisible();
+    await card(w).getByRole('button', { name: 'Реванш' }).click();
+    await expect(w.getByText('Ждём ответа…')).toBeVisible();
     await expect(b.getByTestId('rematch-banner')).toContainText('зовёт на реванш', { timeout: 15_000 });
 
-    await w.getByRole('dialog', { name: 'Итог партии' }).getByRole('button', { name: 'Отменить' }).click();
+    await card(w).getByRole('button', { name: 'Отменить' }).click();
     await expect(b.getByTestId('rematch-banner')).toHaveCount(0, { timeout: 15_000 });
 
     // 2. Повторное предложение и принятие → новая партия со сменой цветов и часами 5:00.
-    await w.getByRole('dialog', { name: 'Итог партии' }).getByRole('button', { name: 'Реванш' }).click();
+    await card(w).getByRole('button', { name: 'Реванш' }).click();
     await expect(b.getByTestId('rematch-banner')).toContainText('зовёт на реванш', { timeout: 15_000 });
-    await b.getByRole('dialog', { name: 'Итог партии' }).getByRole('button', { name: 'Принять реванш' }).click();
+    await card(b).getByRole('button', { name: 'Принять реванш' }).click();
 
     await expect(w).not.toHaveURL(firstUrl, { timeout: 15_000 });
     await expect(b).not.toHaveURL(firstUrl, { timeout: 15_000 });
@@ -94,13 +95,14 @@ test('онлайн-реванш: отмена, принятие (смена цв
 
     // 3. Отказ от реванша в новой партии.
     await resign(w);
-    await expect(b.getByRole('dialog', { name: 'Итог партии' })).toBeVisible({ timeout: 15_000 });
+    await expect(card(b)).toBeVisible({ timeout: 15_000 });
 
-    await b.getByRole('dialog', { name: 'Итог партии' }).getByRole('button', { name: 'Реванш' }).click();
+    await card(b).getByRole('button', { name: 'Реванш' }).click();
     await expect(w.getByTestId('rematch-banner')).toContainText('зовёт на реванш', { timeout: 15_000 });
+    await openEnd(w); // отклонить можно и на втором шаге
     await w.getByRole('dialog', { name: 'Итог партии' }).getByRole('button', { name: 'Отклонить' }).click();
     await expect(b.getByTestId('rematch-banner')).toContainText('Соперник отказался от реванша', { timeout: 15_000 });
-    await expect(b.getByRole('dialog', { name: 'Итог партии' }).getByRole('button', { name: 'Реванш' })).toBeDisabled();
+    await expect(card(b).getByRole('button', { name: 'Реванш' })).toBeDisabled();
   } finally {
     await white.context.close();
     await black.context.close();

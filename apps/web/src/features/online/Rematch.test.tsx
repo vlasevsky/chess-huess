@@ -57,6 +57,8 @@ async function open(g: Game = game(), moves: Move[] = MOVES) {
   vi.mocked(api.me).mockResolvedValue(me);
   vi.mocked(api.getGame).mockResolvedValue({ game: g, moves });
   render(<OnlineGame gameId={g.id} code={null} />);
+  // Ряд реванша — на втором шаге; у отменённой партии шаг один.
+  if (g.status === 'finished') fireEvent.click(await screen.findByRole('button', { name: /^Итоги/ }));
   await screen.findByRole('dialog', { name: 'Итог партии' });
   act(() => handlers.onStatus!('online'));
   ev({ type: 'presence', status: { w: 'online', b: 'online' } });
@@ -224,6 +226,27 @@ describe('онлайн-реванш на карточке итога и в ра�
   it('сдача на 2-м ходу (3 полухода) — кнопка «Разобрать партию» доступна (CHE-117)', async () => {
     await open(game(), MOVES.slice(0, 3));
     expect(within(card()).getByRole('button', { name: 'Разобрать партию' })).toHaveClass('primary');
+  });
+
+  it('первый шаг: реванш рядом с «Итоги и разбор» — позвать, отменить, принять, недоступен', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'К доске' }));
+    const step = () => screen.getByRole('dialog', { name: 'Партия окончена' });
+    vi.mocked(api.rematch).mockResolvedValueOnce(game({ rematchOfferBy: 'w' }));
+    fireEvent.click(within(step()).getByRole('button', { name: 'Реванш' }));
+    expect(api.rematch).toHaveBeenLastCalledWith('g1', 'offer');
+    expect(await within(step()).findByRole('status')).toHaveTextContent('Ждём ответа…');
+    vi.mocked(api.rematch).mockResolvedValueOnce(game());
+    fireEvent.click(within(step()).getByRole('button', { name: /^Отменить/ }));
+    expect(api.rematch).toHaveBeenLastCalledWith('g1', 'cancel');
+    expect(await within(step()).findByRole('button', { name: 'Реванш' })).toBeEnabled();
+    ev({ type: 'presence', status: { w: 'online', b: 'offline' } });
+    expect(within(step()).getByRole('button', { name: 'Реванш' })).toBeDisabled();
+    ev({ type: 'presence', status: { w: 'online', b: 'online' } });
+    ev({ type: 'rematch_offer', by: 'b' });
+    vi.mocked(api.rematch).mockResolvedValueOnce(game({ rematchGameId: 'g2' }));
+    fireEvent.click(within(step()).getByRole('button', { name: 'Принять реванш' }));
+    expect(api.rematch).toHaveBeenLastCalledWith('g1', 'accept');
   });
 
   it('отменённая партия — реванша нет', async () => {

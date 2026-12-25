@@ -348,7 +348,7 @@ button { cursor: pointer; }
 }
 /* Живой мат: затемнение и карточка итога ждут вспышку и погасшего короля (~0.6 с), а не перекрывают их.
    После перезагрузки (эффектов нет) итог появляется сразу. */
-.board-box:has([data-fx='mate']) :is(.board-dim, .result) { animation-delay: 600ms; animation-fill-mode: backwards; }
+.board-box:has([data-fx='mate']) .board-dim { animation-delay: 600ms; animation-fill-mode: backwards; }
 @keyframes cb-mate-flash {
   0% { opacity: 0; transform: scale(0.4); }
   25% { opacity: 1; }
@@ -1048,81 +1048,66 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .actions.two { grid-template-columns: 1fr 42px; }
 .actions .btn { min-width: 0; padding-inline: 10px; }
 
-/* Итог партии в правой панели (CHE-120): финальная позиция на доске видна целиком. */
-.panel-over-layer {
+/* Конец партии (CHE-287). Шаг 1 — карточка в самой панели, под ходами: доска, плашки и ходы открыты. */
+.panel-over-layer { display: contents; }
+.panel:has(.end-step) > .panel-foot { order: 1; }
+.end-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 18px;
+  border-top: 3px solid var(--end-line, var(--gold));
+  background: var(--end-bg, var(--surface-3));
+  text-align: center;
+  animation: end-step-in 280ms var(--ease-out);
+}
+@keyframes end-step-in { from { transform: translateY(12px); opacity: 0; } }
+.end-step.win { --end-bg: #e6faec; --end-line: #3db86a; }
+.end-step.loss { --end-bg: #ffeaea; --end-line: #e24c4b; }
+.end-step p { margin: 0; }
+.end-step b { display: block; font: 700 26px/1.15 var(--font-display); color: var(--fg); }
+.end-step p span { display: block; margin-top: 2px; font-size: 17px; line-height: 1.25; color: var(--fg-muted); }
+.end-step-acts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.end-step-acts .btn { min-width: 0; min-height: 48px; padding: 4px 8px; }
+.end-rematch { flex-direction: column; gap: 1px; line-height: 1.15; }
+.end-rematch small { font-size: 13px; font-weight: 500; line-height: 1.15; color: var(--fg-muted); }
+
+/* Шаг 2 — «Итог партии»: занимает панель под шапкой, доска рядом открыта. */
+.panel-over-layer:has(> .end) {
   position: absolute;
   inset: 58px 0 0 0;
   z-index: 10;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 18px 20px;
-  border-radius: 0 0 var(--radius-l) var(--radius-l);
-  background: linear-gradient(180deg, rgba(34, 23, 15, 0.98), rgba(18, 12, 8, 0.99));
+  overflow: hidden;
+  border-radius: 0 0 17px 17px;
+  background: var(--surface);
   animation: fade-in var(--t-base) ease-out;
 }
-.result {
-  position: relative;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 28px 20px 22px;
-  border-radius: var(--radius-m);
-  text-align: center;
-  background: var(--color-surface-wood);
-  border: 1px solid var(--gold-line);
-  box-shadow: var(--shadow-btn);
-  animation: result-in 260ms var(--ease-out);
-}
-.result.plain { padding-top: 28px; }
-.result-head.win h2 {
-  margin: 0;
-  font: 700 28px/1.1 var(--font-display);
-  color: var(--color-gold-primary);
-  letter-spacing: 0.02em;
-}
-/* Красный крестик (CHE-71): сворачивает карточку, доска остаётся с финальной позицией. Поверх ленты. */
-.result-x {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 2;
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--danger);
-  transition: background-color var(--t-fast), border-color var(--t-fast), transform var(--t-fast) var(--ease-out);
-}
-@media (hover: hover) { .result-x:hover { background: var(--danger-bg); border-color: var(--danger); } }
-.result-x:active { transform: scale(0.94); }
-@keyframes result-in { from { transform: translateY(4%) scale(0.96); opacity: 0; } }
-.ribbon { position: relative; width: 118%; margin-top: -15%; aspect-ratio: 1024 / 213; display: grid; place-items: center; }
-.ribbon img { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.5)); }
-.ribbon h2 {
-  position: relative;
-  /* Центр красного поля картуша — y≈90 из 213 px banner.webp (42.5% высоты ленты), выше середины картинки:
-     нижний отступ поднимает заголовок на половину себя. 3.2% — от ширины ленты (CHE-73). */
-  margin: 0 0 3.2%;
-  max-width: 62%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font: 700 calc(var(--board) * 0.037) / 1 var(--font-display); /* «Победа!» целиком в красном поле картуша */
-  color: #fff3d6;
-  letter-spacing: 0.03em;
-  text-shadow: 0 2px 0 #6e1a10, 0 0 12px rgba(0, 0, 0, 0.35);
-}
-.ribbon h2.long { font-size: calc(var(--board) * 0.036); }
-.result-title { margin: 0 0 4px; font: 700 28px/1.1 var(--font-display); color: var(--fg); }
-.result .why { margin: 0; font: 500 19px/1.3 var(--font-ui); color: var(--fg); }
-.result .why small { display: block; font-size: 15px; color: var(--fg-muted); font-variant-numeric: var(--num); }
-.result .acts { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.end { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 10px 20px 18px; overflow-y: auto; }
+.end-back { align-self: flex-start; min-height: 40px; margin-left: -8px; padding: 6px 12px 6px 8px; }
+.end-body { flex: 1; display: flex; flex-direction: column; gap: 16px; text-align: center; }
+.end-body p, .end-body h2, .end-body h3 { margin: 0; }
+.end-result h2 { font: 800 30px/1.1 var(--font-display); color: var(--fg); }
+.end-result > p { margin-top: 4px; font-size: 16px; line-height: 1.3; color: var(--fg-muted); font-variant-numeric: var(--num); text-wrap: balance; }
+.end-stats { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; margin-top: 8px; }
+.end .rating-result { margin: 0; }
+.end-brains { display: flex; align-items: center; gap: 6px; font-size: 15px; color: var(--fg-muted); }
+.end-brains b { font: 700 18px/1 var(--font-display); color: var(--fg); }
+.end-accuracy { padding: 12px; border: 1.5px solid #d2e0ec; border-radius: var(--radius-m); background: #f6fafd; }
+.end-accuracy h3 { font: 700 16px/1.2 var(--font-ui); color: var(--fg-muted); }
+.end-players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+.end-player { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.end-player .avatar { flex: none; margin-bottom: 6px; border-radius: 50%; }
+.end-player.won .avatar { box-shadow: 0 0 0 4px var(--shop-gold); }
+.end-player b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.end-side { font-size: 13px; line-height: 1.2; color: var(--fg-muted); }
+.end-acc { min-height: 32px; font: 700 26px/32px var(--font-display); font-variant-numeric: var(--num); color: var(--accent-text); }
+.end-why { font-size: 13px; line-height: 1.25; color: var(--fg-muted); text-wrap: balance; }
+.end-review-note { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 20px; margin-top: 6px !important; font-size: 14px; color: var(--fg-muted); }
+.end-review-note .spin { width: 12px; height: 12px; border-width: 2px; }
+.end-no-review { font-size: 15px; line-height: 1.35; color: var(--fg-muted); text-wrap: balance; }
+.end .acts { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
 
 /* ════════ Lobby ════════ */
 .facts { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1375,8 +1360,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   .moves .m { padding: 3px 8px; }
   .review { min-height: 46px; }
   .review .lbl { font-size: 17px; }
-  .result .acts { margin-top: 8px; gap: 6px; }
-  .result .why { font-size: 17px; }
+  .end-body { gap: 12px; }
+  .end-accuracy { padding: 10px; }
   .challenger { padding: 12px; }
   .challenger .avatar { width: 72px; height: 72px; }
   .wait { padding: 12px; }
@@ -1397,7 +1382,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   .cb-fx { display: none; }
   /* Бейдж проверки просто появляется, без вспышки. */
   .cb-mark-flash { display: none; }
-  .board-box:has([data-fx='mate']) :is(.board-dim, .result) { animation-delay: 0ms; }
+  .board-box:has([data-fx='mate']) .board-dim { animation-delay: 0ms; }
   .cb-piece.fallen img { transform: none; transition-delay: 0ms !important; }
 }
 
@@ -1639,10 +1624,6 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-progress .bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); transition: width var(--t-base) var(--ease-out); }
 .rv-progress .t { display: flex; justify-content: space-between; font-size: 14px; color: var(--fg-muted); font-variant-numeric: var(--num); }
 .rv-progress .t b { color: var(--fg); }
-
-/* Карточка итога: строка о разборе в фоне, ряд второстепенных действий. */
-.rv-bg-note { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 0 0; font-size: 13.5px; color: var(--fg-faint); }
-.rv-bg-note .spin { width: 12px; height: 12px; border-width: 2px; color: var(--gold-lo); }
 
 /* Реванш онлайн (CHE-76): «Ждём ответа соперника…» со спиннером и «Отменить» вместо ряда кнопок. */
 .rematch-wait { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 3px 4px 3px 14px; border-radius: var(--radius-m); background: rgba(226, 191, 106, 0.1); border: 1px solid var(--gold-line); font-size: 15px; color: var(--fg); }
@@ -2235,11 +2216,6 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   border: 2px solid #232b3d;
   box-shadow: 0 8px 20px rgba(31, 38, 56, 0.16);
 }
-.result {
-  background: #ffffff !important;
-  border: 2.5px solid #232b3d !important;
-  color: #1f2638;
-}
 .moves { background: #f4f9fc; border: 1.5px solid #d2e0ec; }
 .moves li:nth-child(even) { background: rgba(38, 181, 206, 0.05); }
 .moves .m.cur, .rv-mv.cur { background: #fff4c2; border-color: #f0b429; color: #1f2638; }
@@ -2464,12 +2440,7 @@ button.emote::after { content: ''; position: absolute; inset: -7px -6px; }
   .mp-body, .mp-eyes, .mp-sweat, .peek-monster, .peek-eyes, .clock .clock-mon, .clock .cm-eyes, .clock.pulse::after { animation: none !important; }
 }
 
-/* ════════ Фиксы светлой темы: оверлей итога (.panel-over-layer), превращение (.promo) ════════ */
-.panel-over-layer {
-  background: rgba(232, 244, 251, 0.82) !important;
-  backdrop-filter: blur(4px);
-  border-radius: 0 0 17px 17px;
-}
+/* ════════ Фиксы светлой темы: превращение (.promo) ════════ */
 
 .promo-backdrop { background: rgba(31, 38, 56, 0.28) !important; }
 .promo {

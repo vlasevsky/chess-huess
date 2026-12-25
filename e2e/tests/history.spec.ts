@@ -10,7 +10,7 @@ test.skip(!process.env.E2E_API_URL, 'нужен сервер: задайте E2E
 
 const rows = (page: Page) => page.getByTestId('history-list').getByRole('button');
 const vsAi = (page: Page) => page.getByTestId('stats').getByRole('row', { name: /Против ИИ/ }).getByRole('cell');
-const result = (page: Page) => page.getByRole('dialog', { name: 'Итог партии' });
+const result = (page: Page) => page.getByRole('dialog', { name: 'Партия окончена' });
 const myTurn = (page: Page) => expect(page.locator('.play-status .s1')).toHaveText('Ваш ход', { timeout: 20_000 });
 
 /** Продолжает подложенную партию (белые ставят мат в один ход) и доигрывает её. */
@@ -22,7 +22,7 @@ async function winVsAi(page: Page) {
   await page.goto('/ai', { waitUntil: 'networkidle' });
   await myTurn(page);
   await play(page, 'h5f7');
-  await expect(result(page)).toContainText('Победа!');
+  await expect(result(page)).toContainText('Вы победили');
 }
 
 async function loseVsAi(page: Page) {

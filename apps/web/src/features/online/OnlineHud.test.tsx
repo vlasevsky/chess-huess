@@ -11,7 +11,7 @@ vi.mock('./api', async (original) => ({
   api: { me: vi.fn(), getGame: vi.fn() },
 }));
 
-const handlers: { onEvent?: (e: GameEvent) => void; onStatus?: (s: SocketStatus) => void } = {};
+const handlers: { onEvent?: (e: GameEvent) => void; onStatus?: (s: SocketStatus) => void; onConnected?: () => void } = {};
 vi.mock('./socket', () => ({
   subscribeGame: (_id: string, h: typeof handlers) => {
     Object.assign(handlers, h);
@@ -201,15 +201,30 @@ describe('онлайн: карточка итога партии', () => {
   async function finish(g: Game) {
     vi.mocked(api.getGame).mockResolvedValue({ game: g, moves: [] });
     act(() => handlers.onEvent!({ type: 'game_over', game: g, serverNow: NOW }));
+    if (g.status === 'finished') fireEvent.click(await screen.findByRole('button', { name: /^Итоги/ }));
     return screen.findByRole('dialog', { name: 'Итог партии' });
   }
+
+  it('партия закончилась, пока не было связи: после возврата — итог с причиной, баннера нет', async () => {
+    await open(game());
+    act(() => handlers.onStatus!('reconnecting'));
+    expect(screen.getByText('Соединение потеряно, переподключаемся…')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    vi.mocked(api.getGame).mockResolvedValue({ game: game({ status: 'finished', result: '0-1', endReason: 'timeout' }), moves: [] });
+    act(() => handlers.onStatus!('online'));
+    act(() => handlers.onConnected!());
+    const step = await screen.findByRole('dialog', { name: 'Партия окончена' });
+    expect(step).toHaveTextContent('Вы проиграли');
+    expect(step).toHaveTextContent('У вас вышло время');
+    expect(screen.queryByText('Соединение потеряно, переподключаемся…')).toBeNull();
+  });
 
   it('флаг: у победителя карточка «Вы победили» с причиной, в панели — «Партия окончена»', async () => {
     await open(game());
     expect(screen.queryByRole('dialog', { name: 'Итог партии' })).not.toBeInTheDocument();
     const card = await finish(game({ status: 'finished', result: '1-0', endReason: 'timeout', clock: { w: 25_000, b: 0 } }));
     expect(card).toHaveTextContent('Вы победили');
-    expect(card).toHaveTextContent('Время вышло');
+    expect(card).toHaveTextContent('У соперника вышло время');
     expect(screen.getByText('Партия окончена')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: 'Новая партия' })).toHaveAttribute('href', '/play');
     // Партия без ходов — разбора нет, главная кнопка — «Реванш» (CHE-76).
@@ -224,15 +239,15 @@ describe('онлайн: карточка итога партии', () => {
     expect(card).toHaveTextContent('Мат');
   });
 
-  it('крестик сворачивает карточку и затемнение, «Итог партии» в панели возвращает (CHE-71)', async () => {
+  it('короткая партия: вместо разбора объяснение, у каждого цвета причина без точности', async () => {
     await open(game());
-    const card = await finish(game({ status: 'finished', result: '0-1', endReason: 'checkmate' }));
-    fireEvent.click(within(card).getByRole('button', { name: 'Закрыть итог' }));
-    expect(screen.queryByRole('dialog', { name: 'Итог партии' })).not.toBeInTheDocument();
-    expect(document.querySelector('.board-dim')).toBeNull();
-    expect(screen.getByRole('link', { name: 'На главную' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Итог партии' }));
-    expect(screen.getByRole('dialog', { name: 'Итог партии' })).toHaveTextContent('Вы проиграли');
+    const card = await finish(game({ status: 'finished', result: '0-1', endReason: 'resign' }));
+    expect(card).toHaveTextContent('Вы сдались');
+    expect(card).toHaveTextContent('Партия слишком короткая. Разбор доступен со второго хода белых.');
+    for (const c of ['w', 'b']) {
+      expect(within(card).getByTestId(`end-accuracy-${c}`)).toHaveTextContent('—');
+      expect(within(card).getByTestId(`end-accuracy-why-${c}`)).toHaveTextContent('Слишком мало ходов');
+    }
   });
 
   it('ничья по согласию — тоже карточкой', async () => {
@@ -255,7 +270,8 @@ describe('онлайн: карточка итога партии', () => {
       moves: [],
     });
     render(<OnlineGame gameId="g1" code={null} />);
-    const card = await screen.findByRole('dialog', { name: 'Итог партии' });
+    const card = await screen.findByRole('dialog', { name: 'Партия окончена' });
+    expect(within(card).queryByRole('button', { name: 'Реванш' })).toBeNull();
     expect(card).toHaveTextContent('Победили чёрные');
     expect(card).toHaveTextContent('Сдача');
   });
