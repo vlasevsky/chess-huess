@@ -474,6 +474,8 @@
 
 /* 320×460 и ниже: окна с одной главной кнопкой помещаются целиком. */
 @media (max-width: 600px) and (max-height: 520px) and (max-aspect-ratio: 5/4) {
+  /* «Ещё» с часами и «Сдаться» целиком на экране 320×460 (CHE-283). */
+  .ph-sheet .ph-sheet-item { min-height: 44px; }
   .daily-card { height: 70px; }
   .daily-card-body img { height: 24px; }
   .daily-grid { gap: 7px; }
