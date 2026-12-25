@@ -12,13 +12,12 @@ type Size = (typeof SIZES)[number];
 const AI = ['e2e4', 'e7e5', 'g1f3', 'b8c6'];
 const DAY = '2027-01-01'; // лёгкая задача этого дня — мат Фd3xh7
 
-interface Seed { kind?: GameKind; ai?: string[]; reward?: boolean; noFonts?: boolean; storage?: Record<string, unknown> }
+interface Seed { kind?: GameKind; ai?: string[]; reward?: boolean; storage?: Record<string, unknown> }
 
-async function open(browser: Browser, baseURL: string | undefined, viewport: Size, url: string, { kind, ai, reward, noFonts, storage = {} }: Seed = {}) {
+async function open(browser: Browser, baseURL: string | undefined, viewport: Size, url: string, { kind, ai, reward, storage = {} }: Seed = {}) {
   const context = await browser.newContext({ baseURL, viewport, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   const page = await context.newPage();
   await mockApi(page, { kind, account: false });
-  if (noFonts) await page.route(/\.woff2?(\?|$)/, (route) => route.abort());
   await page.clock.setFixedTime(new Date(`${DAY}T12:00:00`));
   const seed: Record<string, unknown> = { 'chess.dailyBonus': { state: { streakDay: 2, lastClaimDate: DAY }, version: 1 }, ...storage };
   if (ai) seed['chess.ai'] = { v: 1, level: 3, colorChoice: 'w', me: 'w', moves: ai };
@@ -128,16 +127,16 @@ for (const size of SIZES) {
   });
 }
 
-/** Шрифт шире (в CI — из-за других системных шрифтов) переносит подписи на вторую строку: место под неё есть. */
+/** Пока шрифт сайта не загрузился, виден системный. DejaVu Sans — самый широкий, с ним переносятся и подписи, и названия целей. */
 for (const size of [PORTRAIT, { width: 744, height: 1133 }]) {
   for (const resume of [false, true]) {
-    test(`режимы нажимаются при раскрытых целях и запасном шрифте (${size.width}×${size.height}, ${resume ? 'с сохранением' : 'без сохранения'})`, async ({ browser, baseURL }) => {
-      const page = await open(browser, baseURL, size, '/', { ai: resume ? AI : undefined, reward: true, noFonts: true });
+    test(`режимы нажимаются при раскрытых целях и широком шрифте (${size.width}×${size.height}, ${resume ? 'с сохранением' : 'без сохранения'})`, async ({ browser, baseURL }) => {
+      const page = await open(browser, baseURL, size, '/', { ai: resume ? AI : undefined, reward: true });
       await expect(page.getByTestId('resume-card')).toHaveCount(resume ? 1 : 0);
       const modes = page.locator('.modes .mode');
       await expect(modes).toHaveCount(3);
-      // Худший случай: подпись в две строки (2 × 1.25em) у каждого режима.
-      await page.addStyleTag({ content: '.mode .d { min-height: 2.5em; }' });
+      // Худший случай: ещё и подпись в две строки (2 × 1.25em) у каждого режима.
+      await page.addStyleTag({ content: '* { font-family: "DejaVu Sans", sans-serif !important; } .mode .d { min-height: 2.5em; }' });
       for (const css of ['.quest.win .quest-btn', '.modes', '.level-card', '.segment', START]) await expectReachable(page, css);
       const ai = page.getByRole('radio', { name: /Против ИИ/ });
       const link = page.getByRole('radio', { name: /С другом по ссылке/ });

@@ -200,7 +200,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* Планшет стоя: панель в две колонки, доска настройки меньше. Всё видно вместе с кнопкой запуска. */
 @media (min-width: 601px) and (max-width: 860px) and (min-height: 501px), (min-width: 601px) and (max-width: 860px) and (max-aspect-ratio: 5/4), (min-width: 601px) and (max-width: 1100px) and (orientation: portrait) {
-  .board-preview .stage { --below: 648px; }
+  .board-preview .stage { --below: 660px; }
   .panel-body:is(:has(> .modes), :has(> .group > .level-card)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; align-items: start; gap: 12px 16px; }
   .panel-body:has(> .modes) > * { grid-column: 2; min-width: 0; }
   .panel-body > .home-title { grid-column: 1 / -1; }
@@ -232,7 +232,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* Уже 760px (iPad mini) мозги и кнопки наград стоят отдельной строкой: доска уступает и её высоту. */
 @media (min-width: 601px) and (max-width: 759px) and (min-height: 501px), (min-width: 601px) and (max-width: 759px) and (max-aspect-ratio: 5/4) {
-  .board-preview .stage { --below: 704px; }
+  .board-preview .stage { --below: 748px; }
 }
 
 /* Планшет стоя: в шапке есть место для мозгов и кнопок наград, отдельная строка досталась доске и настройкам. */
