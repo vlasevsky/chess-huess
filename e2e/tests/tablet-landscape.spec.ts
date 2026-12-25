@@ -159,7 +159,7 @@ const TURNS = [
 for (const { name, from, to } of TURNS) {
   test(`поворот во время разминки сохраняет ходы свободной доски и настройки (${name})`, async ({ browser, baseURL }) => {
     const page = await open(browser, baseURL, from, '/');
-    await page.getByRole('button', { name: 'Ежедневные задачи' }).tap();
+    await page.getByRole('button', { name: 'Цели дня' }).tap();
     await page.getByRole('radio', { name: 'С другом по ссылке' }).tap();
     await page.getByText('Чёрные', { exact: true }).tap();
     await page.getByText('3+2', { exact: true }).tap();

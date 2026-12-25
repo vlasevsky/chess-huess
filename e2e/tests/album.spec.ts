@@ -35,7 +35,6 @@ const overflowing = (page: Page) =>
 
 for (const [width, height] of SIZES) {
   test(`альбом ${width}×${height}: ближайшая награда и подписи карточек`, async ({ browser, baseURL }) => {
-    test.setTimeout(180_000); // 16 загрузок главной: на раннере CI при 1440 px это ровно минута
     for (const [count, text] of Object.entries(NEXT)) {
       const context = await browser.newContext({ baseURL, viewport: { width, height }, hasTouch: width < 1000, isMobile: width < 1000, reducedMotion: 'reduce' });
       const page = await context.newPage();
