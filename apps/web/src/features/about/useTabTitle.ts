@@ -10,11 +10,11 @@ function subscribeHidden(listener: () => void) {
 
 /**
  * Заголовок вкладки по состоянию экрана (CHE-241): «{page} · ChessBerry», а пока вкладка в фоне и ход
- * мой — «● Your move · ChessBerry». `page: null` оставляет заголовок страницы из `metadata`.
+ * мой — «● Ваш ход · ChessBerry». `page: null` оставляет заголовок страницы из `metadata`.
  */
 export function useTabTitle(page: string | null, myTurn = false) {
   const hidden = useSyncExternalStore(subscribeHidden, () => document.hidden, () => false);
-  const shown = myTurn && hidden ? '● Your move' : page;
+  const shown = myTurn && hidden ? '● Ваш ход' : page;
 
   useEffect(() => {
     if (shown === null) return;

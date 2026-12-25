@@ -337,14 +337,17 @@ export function cardFileName(date: Date): string {
   return `chessberry-${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}.png`;
 }
 
+const plural = new Intl.PluralRules('ru');
+const MOVES: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'ход', few: 'хода' };
+
 /**
  * Текст к карточке в системном «Поделиться» (CHE-241). После поражения и в чужой партии
- * текста нет — уходит только картинка.
+ * текста нет — уходит только картинка. `opponent` — в творительном падеже: «над Пупсиком».
  */
 export function shareText(game: Pick<ReviewGame, 'result' | 'plies'>, me: Color | null, opponent: string): string | null {
   if (!me) return null;
-  if (game.result === '1/2-1/2') return `Hard-fought draw on ${SITE_NAME} 🍓♟ Rematch? ${SITE_DOMAIN}`;
+  if (game.result === '1/2-1/2') return `Ничья. Сыграем ещё? ${SITE_DOMAIN}`;
   if (winnerOf(game.result) !== me) return null;
   const moves = Math.ceil(game.plies.length / 2);
-  return `I just beat ${opponent} in ${moves} moves on ${SITE_NAME} 🍓♟ Think you can beat me? ${SITE_DOMAIN}`;
+  return `Победа над ${opponent} за ${moves} ${MOVES[plural.select(moves)] ?? 'ходов'} на ${SITE_NAME} 🍓♟ Сыграем? ${SITE_DOMAIN}`;
 }
