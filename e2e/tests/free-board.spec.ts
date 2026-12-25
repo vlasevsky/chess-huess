@@ -13,6 +13,7 @@ const bar = (page: Page) => page.getByTestId('free-board');
 const button = (page: Page, name: string) => bar(page).getByRole('button', { name, exact: true });
 const history = (page: Page) => bar(page).getByRole('list', { name: 'История ходов' });
 const status = (page: Page) => bar(page).getByRole('status');
+const opening = (page: Page) => bar(page).getByTestId('free-opening');
 const line = async (page: Page, moves: string[]) => {
   for (const uci of moves) await play(page, uci);
 };
@@ -117,6 +118,84 @@ test('правила: нелегальный ход, шах, рокировка 
   await button(page, 'Собрать фигуры').click();
   await expect(status(page)).toHaveText('Ход белых');
 });
+
+test('дебют: название по базе, откат, выбор хода, новая ветка, разворот и сброс; партия начинается с начала, движок на главной не грузится (CHE-264)', async ({ page }) => {
+  const engine: string[] = [];
+  page.on('request', (r) => r.url().includes('/engine/') && engine.push(r.url()));
+  page.on('worker', (w) => engine.push(w.url()));
+  await mockApi(page, { account: false });
+  await page.addInitScript(() => localStorage.setItem('chess.settings', JSON.stringify({ state: { notation: 'ru' }, version: 0 })));
+  await page.goto('/');
+  await expect(square(page, 'e2')).toBeEnabled();
+  const start = await position(page);
+  const move = (name: string) => history(page).getByRole('button', { name, exact: true });
+
+  await line(page, ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5']);
+  await expect(opening(page)).toHaveText('Испанская партия');
+  await line(page, ['h7h5']);
+  await expect(opening(page)).toHaveText('Последний известный дебют: Испанская партия');
+
+  // Выбранный ход — на доске, продолжение ждёт; другой ход его заменяет.
+  await move('Ход 2 чёрных: Кc6').click();
+  await expect(move('Ход 2 чёрных: Кc6')).toHaveAttribute('aria-current', 'step');
+  await expect(square(page, 'f1')).toHaveAccessibleName('f1, белый слон');
+  await expect(opening(page)).toHaveText('Дебют королевского коня');
+  await expect(history(page)).toHaveText('1.e4e52.Кf3Кc63.Сb5h5');
+  await play(page, 'f1c4');
+  await expect(history(page)).toHaveText('1.e4e52.Кf3Кc63.Сc4');
+  await expect(opening(page)).toHaveText('Итальянская партия');
+
+  await button(page, 'Перевернуть доску').click();
+  await expect(opening(page)).toHaveText('Итальянская партия');
+  await button(page, 'Собрать фигуры').click();
+  await expect(opening(page)).toHaveText('Начальная позиция');
+  await button(page, 'Вернуть позицию').click();
+  await expect(opening(page)).toHaveText('Итальянская партия');
+  await button(page, 'Собрать фигуры').click();
+  await play(page, 'a2a3');
+  await expect(opening(page)).toHaveText('Дебюта нет в базе');
+  expect(engine).toEqual([]);
+
+  await page.getByRole('button', { name: 'Начать партию' }).click();
+  await expect(page).toHaveURL(/\/ai$/);
+  await expect(page.locator('.play-moves')).toContainText('Ходов пока нет');
+  expect(await position(page)).toEqual(start);
+  await expect(page.getByTestId('free-opening')).toHaveCount(0);
+});
+
+for (const [width, height] of [[844, 390], [667, 375], [568, 320], [768, 1024]] as const) {
+  test(`дебют на сенсорном экране ${width}×${height}: название целиком, меню не перекрыто, ход выбирается пальцем`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport: { width, height }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await mockApi(page, { account: false });
+    await page.goto('/');
+    await line(page, ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5', 'g8f6', 'd2d3']);
+    await expect(opening(page)).toHaveText('Последний известный дебют: Испанская партия (берлинская защита)');
+    const seen = await page.evaluate(() => {
+      const r = (css: string) => document.querySelector(css)!.getBoundingClientRect();
+      const text = document.querySelector('.free-opening')!;
+      return {
+        cut: text.scrollWidth > text.clientWidth,
+        barToPanel: r('.panel').top - r('.free-bar').bottom,
+        startBottom: innerHeight - r('.panel-foot .btn.primary').bottom,
+        sideways: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    expect(seen.cut).toBe(false);
+    expect(seen.barToPanel).toBeGreaterThanOrEqual(0);
+    expect(seen.startBottom).toBeGreaterThanOrEqual(0);
+    expect(seen.sideways).toBeLessThanOrEqual(0);
+
+    // Палец попадает в ход и на 18px ниже середины: запас вокруг строки.
+    const last = history(page).getByRole('button', { name: /^Ход 3 чёрных/ });
+    const box = (await last.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(40);
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2 + 18);
+    await expect(last).toHaveAttribute('aria-current', 'step');
+    await expect(opening(page)).toHaveText('Испанская партия (берлинская защита)');
+    await context.close();
+  });
+}
 
 test('ход перетаскиванием', async ({ page }) => {
   await mockApi(page, { account: false });

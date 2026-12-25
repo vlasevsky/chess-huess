@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { useSettings } from '@/features/settings/settingsStore';
-import { freeBoardStatus, onFreeSquare, useFreeBoard } from './freeBoardStore';
+import { freeBoardStatus, freeOpenings, onFreeSquare, useFreeBoard } from './freeBoardStore';
 
 const free = useFreeBoard.getState;
 const board = useBoardStore.getState;
@@ -147,6 +147,55 @@ describe('Свободная доска (CHE-256)', () => {
     expect(free().orientation).toBe('w');
     free().clear();
     expect(free().orientation).toBe('w');
+  });
+
+  describe('дебют (CHE-264)', () => {
+    /** Дебют позиции на доске: первые `ply` полуходов. */
+    const opening = () => freeOpenings(free().moves)[free().ply - 1];
+    const SPANISH = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5'];
+
+    it('1.e4 e5 2.Кf3 Кc6 3.Сb5 — «Испанская партия», откат и новая ветка меняют название', () => {
+      play(...SPANISH);
+      expect(opening()).toEqual({ name: 'Испанская партия', known: true });
+      free().back();
+      expect(opening()).toEqual({ name: 'Дебют королевского коня', known: true });
+      play('f1c4');
+      expect(opening()).toEqual({ name: 'Итальянская партия', known: true });
+      free().flip();
+      expect(opening()?.name).toBe('Итальянская партия');
+      free().clear();
+      expect(opening()).toBeUndefined();
+      free().restore();
+      expect(opening()?.name).toBe('Итальянская партия');
+    });
+
+    it('неизвестная линия без названия, вышедшая из базы помнит последнее, перестановка узнаётся', () => {
+      play('a2a3', 'a7a6');
+      expect(opening()).toEqual({ name: null, known: false });
+      free().open();
+      play(...SPANISH, 'h7h5');
+      expect(opening()).toEqual({ name: 'Испанская партия', known: false });
+      free().open();
+      play('g1f3', 'b8c6', 'e2e4', 'e7e5', 'f1b5');
+      expect(opening()).toEqual({ name: 'Испанская партия', known: true });
+    });
+
+    it('выбор хода ставит его позицию и сохраняет продолжение, другой ход его заменяет', () => {
+      play(...SPANISH);
+      free().goTo(2);
+      expect(free().ply).toBe(2);
+      expect(at('g1')).toBeDefined();
+      expect(sans()).toHaveLength(5);
+      free().goTo(3);
+      expect(at('f3')).toBeDefined();
+      free().goTo(9);
+      free().goTo(-1);
+      expect(free().ply).toBe(3);
+      free().goTo(2);
+      play('f2f4');
+      expect(sans()).toEqual(['e4', 'e5', 'f4']);
+      expect(opening()?.name).toBe('Королевский гамбит');
+    });
   });
 
   it('ничего не пишет в localStorage, а уход оставляет общую доску чистой', () => {
