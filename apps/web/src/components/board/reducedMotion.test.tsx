@@ -25,7 +25,7 @@ describe('CHE-286: уменьшение анимаций и сохранение
     expect(document.documentElement.dataset.reduceMotion).toBe('true');
     expect(useSettings.getState().sound).toBe(true);
 
-    const { container } = render(<ChessBoard interactive={false} />);
+    const { container } = render(<ChessBoard />);
     act(() => {
       useBoardStore.getState().playMove(['e2e4', 'e4']);
       useBoardStore.getState().playMove(['d7d5', 'd5']);
@@ -37,9 +37,15 @@ describe('CHE-286: уменьшение анимаций и сохранение
     expect(container.querySelector('.cb-piece.vanishing')).toBeNull();
     expect(animate).not.toHaveBeenCalled();
 
-    // Выключение снимает атрибут и не трогает звук.
-    useSettings.getState().setReduceMotion(false);
+    // Выключение снимает атрибут, не трогает звук и снова включает VFX при взятии.
+    act(() => useSettings.getState().setReduceMotion(false));
     expect(document.documentElement.dataset.reduceMotion).toBeUndefined();
     expect(useSettings.getState().sound).toBe(true);
+    act(() => {
+      useBoardStore.getState().playMove(['d8d5', 'Qxd5']);
+    });
+    expect(container.querySelector('.cb-fx')).not.toBeNull();
+    expect(container.querySelector('.cb-piece.vanishing')).not.toBeNull();
+    expect(animate).toHaveBeenCalled();
   });
 });
