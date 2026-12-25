@@ -282,7 +282,7 @@ function SetupPanel() {
         </Link>
         <div>
           <h1 className="h2">Против ИИ</h1>
-          <p className="lede">Компьютер играет прямо в браузере, без сети. Выберите сложность, цвет и контроль времени.</p>
+          <p className="lede">ИИ играет прямо в браузере, без сети. Выберите сложность, цвет и контроль времени.</p>
         </div>
         <LevelPicker level={level} onChange={(l) => store.setLevel(l)} />
         <ColorPicker value={colorChoice} onChange={(c) => store.setColorChoice(c)} />
@@ -554,7 +554,7 @@ function AiPanel() {
   );
 }
 
-const controlLabelOf = (preset: PresetId): string => (preset === 'none' ? undefined : presetById(preset)?.label) ?? 'без часов';
+const controlLabelOf = (preset: PresetId): string => (preset === 'none' ? undefined : presetById(preset)?.label) ?? 'без лимита';
 
 function AiResult() {
   const result = useAiStore((s) => s.result);

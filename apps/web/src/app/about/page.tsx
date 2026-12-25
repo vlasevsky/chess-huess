@@ -36,7 +36,7 @@ export default function AboutPage() {
         <section className="about-credit" aria-labelledby="about-engine">
           <h3 id="about-engine">Шахматный движок: Stockfish (GPLv3)</h3>
           <p>
-            Бот и анализ работают на Stockfish {STOCKFISH_VERSION} (сборка stockfish.js {STOCKFISH_JS_VERSION}). Движок
+            ИИ и анализ работают на Stockfish {STOCKFISH_VERSION} (сборка stockfish.js {STOCKFISH_JS_VERSION}). Движок
             запускается прямо в браузере отдельным файлом, мы его не меняем. Он распространяется по лицензии GNU GPL
             версии 3.
           </p>

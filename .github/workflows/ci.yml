@@ -60,7 +60,8 @@ jobs:
     # Сценарии Playwright: Chromium headless, WebGL через SwiftShader (см. e2e/playwright.config.ts).
     # Онлайн-сценарии идут против настоящего сервера: Postgres-сервис + jar из server/ (CHE-35).
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # 430 сценариев на двух воркерах идут 13–25 минут, смотря какой попался раннер.
+    timeout-minutes: 40
     services:
       postgres:
         image: postgres:16-alpine

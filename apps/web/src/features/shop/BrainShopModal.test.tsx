@@ -176,7 +176,7 @@ describe('случайный монстр (CHE-212, CHE-261)', () => {
     setup(100, [1, 4, 5, 6]);
     fireEvent.click(cardButton());
     fireEvent.click(buyButton());
-    expect(screen.getByTestId('album-reward').textContent).toContain('+50 Мозгов');
+    expect(screen.getByTestId('album-reward').textContent).toContain('+50 мозгов');
     expect(balance()).toBe(50);
   });
 });

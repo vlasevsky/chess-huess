@@ -101,7 +101,7 @@ describe('/tasks', () => {
     vi.setSystemTime(new Date(2027, 0, day, 12, 0, 0));
     useDailyTasksStore.setState({ date: key(day), chosenDifficulty: 'easy' });
     render(<DailyPuzzleScreen />);
-    expect(screen.getByText(/Найди сильнейшее продолжение за/)).toBeTruthy();
+    expect(screen.getByText(/Найдите сильнейшее продолжение за/)).toBeTruthy();
     const [uci] = getDailyPuzzle(key(day), 'easy').solution;
     click(uci!.slice(0, 2));
     click(uci!.slice(2, 4));

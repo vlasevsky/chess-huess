@@ -66,7 +66,7 @@ test('обычная сборка: кнопок и страниц цели не�
   await seed(context);
   await page.goto('/');
   await openAlbum(page);
-  await expect(at(page, 6)).toHaveText('#06БроПобеди Хитреца');
+  await expect(at(page, 6)).toHaveText('#06БроПобедите Хитреца');
   await expect(page.getByRole('button', { name: /^Сыграть/ })).toHaveCount(0);
   expect((await page.request.get('/goal/6')).status()).toBe(404);
 });

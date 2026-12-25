@@ -97,7 +97,7 @@ describe('карточка итогов', () => {
     expect(card.querySelectorAll('.avatar')).toHaveLength(1);
     expect(screen.getByTestId('card-crown')).toBeInTheDocument();
     expect(screen.getByTestId('card-advantage')).toHaveTextContent('Мат на 4-м ходу');
-    expect(card).toHaveTextContent(/Точность\d+%Ходов4Рейтинг\+14/);
+    expect(card).toHaveTextContent(/Точность\d+%Хода4Рейтинг\+14/);
     expect(card).toHaveTextContent('мат · 5+0');
     expect(card).toHaveTextContent('ChessBerrychessberry.app');
   });
@@ -126,7 +126,7 @@ describe('карточка итогов', () => {
     unmount();
     await openForeign(game('1/2-1/2', 'agreement'));
     const card = screen.getByTestId('share-card');
-    expect(card).toHaveTextContent('НичьяИгрок #482 и ЧародейХодов3по согласию');
+    expect(card).toHaveTextContent('НичьяИгрок #482 и ЧародейХода3по согласию');
     expect(card.querySelectorAll('.avatar')).toHaveLength(2);
     expect(card).not.toHaveTextContent('Точность');
   });

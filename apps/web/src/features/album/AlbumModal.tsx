@@ -141,7 +141,7 @@ export function AlbumModal({ playing = false }: { playing?: boolean }) {
           ))}
         </ul>
         {hasSecretMonster(owned) && (
-          <p className="album-hint">Секретные монстры прячутся в ежедневном бонусе, сложных задачах и магазине мозгов</p>
+          <p className="album-hint">Секретные монстры прячутся в подарке дня, сложных задачах и магазине мозгов</p>
         )}
       </div>
     </div>,

@@ -142,7 +142,7 @@ export function AlbumGoalScreen({ no }: { no: number }) {
                       <b>
                         {AI_LEVEL_NAMES[goal.level]} · уровень {goal.level}
                       </b>
-                      <p>{AI_LEVEL_NOTES[goal.level]} Партия без часов.</p>
+                      <p>{AI_LEVEL_NOTES[goal.level]} Партия без лимита времени.</p>
                     </div>
                   </div>
                 )}

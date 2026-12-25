@@ -34,7 +34,7 @@ export function EmoteBubble({ color, mine }: { color: Color; mine: boolean }) {
             {text}
           </span>
         ) : (
-          <button key={reaction.at} {...bubble} type="button" title="Скрыть эмоции соперника" aria-label={`${text} Скрыть эмоции соперника`} onClick={() => setAsking(true)}>
+          <button key={reaction.at} {...bubble} type="button" title="Скрыть реакции соперника" aria-label={`${text} Скрыть реакции соперника`} onClick={() => setAsking(true)}>
             {text}
           </button>
         ))
