@@ -938,6 +938,9 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .notice b { display: block; color: #ffe0d6; }
 .notice p { margin: 2px 0 0; color: #f3c9bd; }
 .notice .row { margin-top: 10px; }
+/* Ссылка не сработала: объяснение — главный текст экрана, на низких экранах не прячется (в отличие от .lede). */
+.link-error p { margin: 8px 0 0; font-size: 16px; line-height: 1.45; color: var(--fg); text-wrap: pretty; }
+.link-error-mine { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 15px; }
 
 .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
