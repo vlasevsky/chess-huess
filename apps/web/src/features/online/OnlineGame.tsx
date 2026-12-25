@@ -2,6 +2,7 @@
 
 import {
   invitePath,
+  REACTION_IDS,
   REACTION_LABELS,
   TAKEBACK_TIMEOUT_MS,
   type Color,
@@ -39,6 +40,7 @@ import { NewRatedGame } from '@/features/rated/NewRatedGame';
 import { RatingResult } from '@/features/rated/RatingChange';
 import { useSettings } from '@/features/settings/settingsStore';
 import { LOW_TIME_MS } from '@/features/local/clock';
+import { EmoteBubble } from './Emote';
 import { onlineRemaining, serverNow, timeControlText } from './clock';
 import { firstMoveBanner, firstMoveDeadline, type FirstMoveBanner } from './firstMove';
 import { clickSquare, EMPTY_INPUT } from './moveInput';
@@ -640,9 +642,7 @@ function TakebackOfferNotice({
   );
 }
 
-const BOTTOM_REACTIONS: readonly ReactionId[] = ['gl', 'sorry', 'noob'];
-
-/** Отправка реакции с паузой 3 с между ними. */
+/** Отправка эмоции с паузой 3 с между ними. */
 function useReactionSend(onReact: (code: ReactionId) => void) {
   const [cooling, setCooling] = useState(false);
   const send = (code: ReactionId) => {
@@ -657,28 +657,13 @@ function useReactionSend(onReact: (code: ReactionId) => void) {
 function ReactionBar({ onReact }: { onReact: (code: ReactionId) => void }) {
   const { cooling, send } = useReactionSend(onReact);
   return (
-    <div className="react-bar react-bar-bottom" role="group" aria-label="Быстрые реакции" data-testid="reaction-bar">
-      {BOTTOM_REACTIONS.map((id) => (
+    <div className="react-bar react-bar-bottom" role="group" aria-label="Эмоции" data-testid="reaction-bar">
+      {REACTION_IDS.map((id) => (
         <button key={id} type="button" className="react-chip" disabled={cooling} onClick={() => send(id)}>
           {REACTION_LABELS[id]}
         </button>
       ))}
     </div>
-  );
-}
-
-function ReactionBubble({ color }: { color: Color }) {
-  const reaction = useOnlineStore((s) => s.reactions[color]);
-  useEffect(() => {
-    if (!reaction) return;
-    const id = window.setTimeout(() => useOnlineStore.getState().clearReaction(color, reaction.at), 3500);
-    return () => window.clearTimeout(id);
-  }, [color, reaction]);
-  if (!reaction) return null;
-  return (
-    <span className="react-bubble" role="status" data-testid={`reaction-bubble-${color}`}>
-      {REACTION_LABELS[reaction.code]}
-    </span>
   );
 }
 
@@ -774,7 +759,7 @@ function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: 
               disabled={moves.length < 2 || offerByMe || offerByOpp}
               onClick={() => void store.draw('offer')}
             />
-            <PhoneReaction codes={BOTTOM_REACTIONS} cooling={reaction.cooling} onSend={reaction.send} />
+            <PhoneReaction cooling={reaction.cooling} onSend={reaction.send} />
             <PhoneMore onResign={() => void store.resign()}>
               {(close) =>
                 !game.rated && (
@@ -980,6 +965,7 @@ export function Plate({
 }) {
   const myName = useProfile((s) => s.displayName);
   const myAvatar = useProfile((s) => s.avatar);
+  const emote = useOnlineStore((s) => s.reactions[color]?.code);
   const name = you ? myName : info?.displayName || 'Соперник';
   return (
     <>
@@ -992,11 +978,12 @@ export function Plate({
         active={active}
         color={color}
         material={material}
+        emote={emote}
+        bubble={<EmoteBubble color={color} mine={you} />}
         testId={`plate-${pos}`}
         pos={pos}
       >
         {!you && presence !== 'online' && <span className="muted play-presence">{PRESENCE_TEXT[presence]}</span>}
-        <ReactionBubble color={color} />
       </PlayerPlate>
       {ms !== null && <Clock ms={ms} running={running} active={active} label={you ? 'Ваши часы' : 'Часы соперника'} />}
     </>

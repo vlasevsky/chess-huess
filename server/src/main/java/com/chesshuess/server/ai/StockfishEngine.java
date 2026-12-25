@@ -82,7 +82,7 @@ public class StockfishEngine implements ChessEngine, AutoCloseable {
                 && target(position.moves().getLast()).equals(target(best.move))
                 && best.eval - lines.get(1).eval >= RECAPTURE_GAP;
         return new Thought(chosen.move, best.eval, 1 + 2 * Math.min(1, (close - 1) / 5.0),
-                lines.size() == 1 || recapture);
+                best.eval - chosen.eval, lines.size() == 1 || recapture);
     }
 
     @Override

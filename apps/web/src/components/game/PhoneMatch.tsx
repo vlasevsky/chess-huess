@@ -1,7 +1,7 @@
 'use client';
 
 import { MOVE_BADGE } from '@chess/chess-core';
-import { REACTION_LABELS, type ReactionId } from '@chess/contract';
+import { REACTION_IDS, REACTION_LABELS, type ReactionId } from '@chess/contract';
 import { useState, type ReactNode } from 'react';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { FriendNotices, useHasNotices } from '@/components/friends/FriendNotices';
@@ -229,8 +229,8 @@ export function flipBoard() {
   s.setOrientation(s.orientation === 'w' ? 'b' : 'w');
 }
 
-/** «Реакция»: три быстрые фразы сопернику, пауза между ними та же, что у строки реакций. */
-export function PhoneReaction({ codes, cooling, onSend }: { codes: readonly ReactionId[]; cooling: boolean; onSend: (code: ReactionId) => void }) {
+/** «Реакция»: три эмоции (CHE-254), пауза между ними та же, что у строки на большом экране. */
+export function PhoneReaction({ cooling, onSend }: { cooling: boolean; onSend: (code: ReactionId) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -238,7 +238,7 @@ export function PhoneReaction({ codes, cooling, onSend }: { codes: readonly Reac
       {open && (
         <Sheet title="Реакция" onClose={() => setOpen(false)}>
           <div className="ph-reactions" data-testid="reaction-bar">
-            {codes.map((id) => (
+            {REACTION_IDS.map((id) => (
               <button
                 key={id}
                 type="button"

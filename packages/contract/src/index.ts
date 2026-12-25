@@ -1,12 +1,12 @@
 /**
- * Общие типы проекта. Источник истины — docs/contract.md (v0.14), §1–4.
+ * Общие типы проекта. Источник истины — docs/contract.md (v0.15), §1–4.
  * Любое изменение — отдельным PR с префиксом `contract:` (см. AGENTS.md).
  *
  * Перечисления заданы как `as const`-массивы: из них выводятся типы,
  * а сами массивы пригодны для рантайм-проверок (валидация ответов API, UI-списки).
  */
 
-export const CONTRACT_VERSION = '0.14' as const;
+export const CONTRACT_VERSION = '0.15' as const;
 
 // ───────────────────────── §1. Базовые типы ─────────────────────────
 
@@ -90,16 +90,16 @@ export const isAvatarId = (v: unknown): v is AvatarId => (AVATAR_IDS as readonly
 export const PRESENCE_STATUSES = ['online', 'idle', 'offline'] as const;
 export type PresenceStatus = (typeof PRESENCE_STATUSES)[number];
 
-/** Быстрые фразы-реакции в онлайн-партии (рассылаются через WebSocket без хранения в БД). */
-export const REACTION_IDS = ['gl', 'nice', 'sorry', 'noob', 'gg'] as const;
+/** Эмоции в онлайн-партии (§4, «Эмоции»): рассылаются через WebSocket, в БД не хранятся. */
+export const REACTION_IDS = ['gl', 'wow', 'oops'] as const;
 export type ReactionId = (typeof REACTION_IDS)[number];
 export const REACTION_LABELS: Readonly<Record<ReactionId, string>> = {
   gl: 'Удачи!',
-  nice: 'Отличный ход!',
-  sorry: 'Прости!',
-  noob: 'Ну ты и лох!',
-  gg: 'GG!',
+  wow: 'Вау!',
+  oops: 'Упс!',
 };
+/** Знакомый ли код: остальные клиент молча пропускает. */
+export const isReactionId = (code: string): code is ReactionId => (REACTION_IDS as readonly string[]).includes(code);
 
 // ───────────────────────── §2. Модели данных ─────────────────────────
 
@@ -680,12 +680,17 @@ export const WS_PATH = '/ws' as const;
 export const gameTopic = (gameId: UUID): string => `/topic/games/${gameId}`;
 /** STOMP-назначение сигнала активности (`SEND`, тело `ActivityMessage`). */
 export const gameActivityDestination = (gameId: UUID): string => `/app/games/${gameId}/activity`;
-/** STOMP-назначение быстрой реакции (`SEND`, тело `{ code: ReactionId }`). */
+/** STOMP-назначение эмоции (`SEND`, тело `ReactionMessage`). */
 export const gameReactionDestination = (gameId: UUID): string => `/app/games/${gameId}/reaction`;
 
 /** Тело `SEND /app/games/{id}/activity`: `true` — активность, `false` — вкладка скрыта. */
 export interface ActivityMessage {
   active: boolean;
+}
+
+/** Тело `SEND /app/games/{id}/reaction`. */
+export interface ReactionMessage {
+  code: ReactionId;
 }
 
 /** Каждое событие несёт `serverNow` — серверное время отправки (для сдвига часов клиента). */
@@ -714,7 +719,7 @@ export type GameEvent = (
   | { type: 'rematch_declined'; by: Color }
   /** Создана партия-реванш: клиент переходит на `/play/{gameId}`. */
   | { type: 'rematch'; gameId: UUID }
-  /** Быстрая фраза-реакция игрока в онлайне. */
+  /** Эмоция игрока; приходит обоим, `by` — кто отправил. */
   | { type: 'reaction'; by: Color; code: ReactionId }
 ) & { serverNow: ISODate };
 
