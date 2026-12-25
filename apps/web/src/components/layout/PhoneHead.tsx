@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { AccountDialogs } from '@/components/account/AccountDialogs';
 import { ConfirmDialog } from '@/components/game/GameActions';
 import { BackIcon } from '@/components/ui/icons';
 import type { PhoneScreen } from './AppShell';
@@ -19,6 +20,8 @@ export function PhoneHead({ title, onBack, leaveNote }: PhoneScreen) {
       </button>
       <h1 className="ph-head-title">{title}</h1>
       <SoundButton />
+      {/* Плашки гостя, которая рисует эти окна, здесь нет, а вход открывают и отсюда: из магазина мозгов (CHE-261). */}
+      <AccountDialogs />
       {asking && leaveNote && (
         <ConfirmDialog
           title="Выйти из партии?"

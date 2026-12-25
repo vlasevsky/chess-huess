@@ -2582,7 +2582,7 @@ button.emote::after { content: ''; position: absolute; inset: -7px -6px; }
 }
 .shop-packs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
 .shop-pack {
@@ -2598,10 +2598,33 @@ button.emote::after { content: ''; position: absolute; inset: -7px -6px; }
   box-shadow: inset 0 0 0 3px var(--surface);
   text-align: center;
 }
-.shop-pack.small { --amount: var(--shop-small-fg); --hi: var(--shop-teal); --lo: var(--shop-teal-lo); --edge: var(--shop-teal-edge); }
-.shop-pack.medium { --line: var(--shop-hit-line); --amount: var(--shop-hit-fg); --hi: var(--shop-gold); --lo: var(--shop-gold-lo); --edge: var(--shop-gold-edge); --label: var(--shop-gold-fg); border-width: 3px; padding: 17px 15px 19px; background: var(--shop-hit-bg); box-shadow: inset 0 0 0 3px var(--surface-2), 0 8px 22px var(--shop-hit-glow); }
-.shop-pack.mega { --amount: var(--shop-mega-fg); --hi: var(--shop-violet); --lo: var(--shop-violet-lo); --edge: var(--shop-violet-edge); }
-.shop-pack.monster { --line: var(--shop-monster-line); --hi: var(--shop-pink); --lo: var(--shop-pink-lo); --edge: var(--shop-pink-edge); background: var(--shop-monster-bg); }
+.shop-pack.small { --amount: var(--shop-small-fg); }
+.shop-pack.medium { --line: var(--shop-hit-line); --amount: var(--shop-hit-fg); border-width: 3px; padding: 17px 15px 19px; background: var(--shop-hit-bg); box-shadow: inset 0 0 0 3px var(--surface-2), 0 8px 22px var(--shop-hit-glow); }
+.shop-pack.mega { --amount: var(--shop-mega-fg); }
+/* Покупка за мозги — строка во всю ширину: пополнение и трата не выглядят одним рядом товаров (CHE-261). */
+.shop-pack.monster { --line: var(--shop-monster-line); flex-direction: row; gap: 18px; padding: 12px 20px 12px 14px; background: var(--shop-monster-bg); text-align: left; }
+.shop-pack.monster .shop-pack-art { flex: none; width: 132px; }
+.shop-pack.monster .shop-pack-text { align-items: flex-start; margin: 0; }
+.shop-pack.monster .shop-buy { flex: none; width: 190px; }
+.shop-section { display: flex; flex-direction: column; gap: 12px; }
+.shop-section h3 { margin: 0; font: 800 20px/1.2 var(--font-display); color: var(--fg); }
+.shop-section .shop-packs { margin-top: 8px; }
+.shop-note { margin: 0; font: 600 15px/1.4 var(--font-ui); color: var(--fg-muted); text-wrap: pretty; }
+.shop-note.test { padding: 10px 14px; border: 2px dashed var(--shop-hit-line); border-radius: 14px; background: var(--shop-bg); color: var(--fg); }
+
+/* Подтверждение покупки: стоимость и баланс до и после. */
+.modal.shop-modal.confirming { width: min(440px, calc(100vw - 32px)); }
+.shop-modal .shop-confirm { align-items: center; gap: 14px; padding-top: 18px; text-align: center; }
+.shop-confirm-art { width: 148px; height: auto; }
+.shop-confirm-what { margin: 0; font: 800 18px/1.25 var(--font-ui); color: var(--fg); text-wrap: balance; }
+.shop-sum { width: 100%; margin: 0; padding: 4px 16px; border: 2px solid var(--shop-line); border-radius: 16px; background: var(--shop-bg); }
+.shop-sum > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.shop-sum > div + div { border-top: 1px solid var(--shop-line); }
+.shop-sum dt { font: 600 16px/1.2 var(--font-ui); color: var(--fg-muted); }
+.shop-sum dd { display: flex; align-items: center; gap: 6px; margin: 0; font: 800 20px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--fg); }
+.shop-sum dd img { object-fit: contain; }
+.shop-confirm-acts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; width: 100%; }
+.shop-confirm-acts > .btn, .shop-confirm-acts > .shop-buy { min-height: var(--btn-primary-h); font-size: var(--btn-primary-size); white-space: nowrap; }
 .shop-badge {
   position: absolute;
   z-index: 1;
@@ -2613,7 +2636,7 @@ button.emote::after { content: ''; position: absolute; inset: -7px -6px; }
   color: var(--surface);
   font: 800 16px/1 var(--font-display);
 }
-.shop-pack-art { position: relative; width: 100%; }
+.shop-pack-art { position: relative; width: min(100%, 210px); }
 .shop-pack-art img { position: relative; display: block; width: 100%; height: auto; }
 .shop-pack-art svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .shop-pack-art .rays { fill: var(--surface); opacity: 0.5; mask-image: radial-gradient(circle closest-side, #000 55%, transparent); }
@@ -2622,6 +2645,7 @@ button.emote::after { content: ''; position: absolute; inset: -7px -6px; }
 .shop-pack-title { font: 800 20px/1.2 var(--font-ui); color: var(--fg); text-wrap: balance; }
 .shop-pack-sub { font: 600 15px/1.25 var(--font-ui); color: var(--fg-muted); text-wrap: balance; }
 .shop-buy {
+  --edge: var(--shop-gold-edge);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2631,14 +2655,14 @@ button.emote::after { content: ''; position: absolute; inset: -7px -6px; }
   padding: 4px 8px 8px;
   border: 1.5px solid var(--edge);
   border-radius: 16px;
-  background: linear-gradient(180deg, var(--hi) 0%, var(--lo) 78%);
+  background: linear-gradient(180deg, var(--shop-gold) 0%, var(--shop-gold-lo) 78%);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), inset 0 -5px 0 var(--edge), 0 4px 8px rgba(31, 38, 56, 0.16);
-  color: var(--label, var(--surface));
+  color: var(--shop-gold-fg);
   font: 700 24px/1 var(--font-display);
-  text-shadow: 0 1px 2px rgba(31, 38, 56, 0.3);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
   transition: transform var(--t-fast) var(--ease-out), filter var(--t-fast);
 }
-.shop-pack.medium .shop-buy { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45); }
+.shop-buy.free { font-size: 17px; }
 .shop-buy img { width: 30px; height: 30px; object-fit: contain; }
 @media (hover: hover) and (pointer: fine) { .shop-buy:hover:not(:disabled) { filter: brightness(1.05); } }
 .shop-buy:active:not(:disabled) { transform: translateY(2px) scale(0.98); }
@@ -2653,18 +2677,45 @@ button.emote::after { content: ''; position: absolute; inset: -7px -6px; }
   .shop-status { order: 1; flex: 0 0 100%; }
   .shop-status > * { margin-top: 8px; }
   .shop-status .album-new { width: 100%; }
-  .shop-packs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
-  .shop-pack { padding: 10px 10px 12px; border-radius: 20px; }
-  .shop-pack.medium { padding: 9px 9px 11px; }
-  .shop-badge { padding: 6px 11px; font-size: 14px; }
-  .shop-pack-art { width: min(100%, 136px); }
-  .shop-pack-text { gap: 4px; margin: 6px 0 10px; }
-  .shop-pack-amount { font-size: 26px; }
-  .shop-pack-title { font-size: 17px; }
+  /* Наборы строками: картинка, текст, кнопка. */
+  .shop-packs { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .shop-pack, .shop-pack.medium, .shop-pack.monster { flex-direction: row; gap: 10px; padding: 8px 12px 8px 8px; border-radius: 20px; text-align: left; }
+  .shop-badge { top: -8px; right: auto; left: 6px; padding: 5px 9px; font-size: 13px; }
+  .shop-pack .shop-pack-art, .shop-pack.monster .shop-pack-art { flex: none; width: 84px; }
+  .shop-pack-text { align-items: flex-start; gap: 3px; margin: 0; }
+  .shop-pack-amount { font-size: 22px; }
+  .shop-pack-title { font-size: 16px; }
   .shop-pack-sub { font-size: 14px; }
   .shop-buy { min-height: 48px; font-size: 20px; }
+  .shop-pack .shop-buy, .shop-pack.monster .shop-buy { flex: none; width: 112px; }
+  .shop-buy.free { font-size: 14px; line-height: 1.15; }
   .shop-buy:disabled:not(:has(img)) { font-size: 16px; }
   .shop-buy img { width: 26px; height: 26px; }
+}
+/* Слово «Случайный» не уже своей ширины: место ему отдаёт кнопка, на 320px ещё и картинка. */
+@media (max-width: 400px) {
+  .shop-pack.monster .shop-buy { width: 88px; }
+  .shop-pack.monster .shop-buy:not(:has(img)) { padding-inline: 2px; }
+}
+@media (max-width: 374px) {
+  .shop-pack .shop-pack-art, .shop-pack.monster .shop-pack-art { width: 60px; }
+  .shop-pack .shop-buy { width: 90px; }
+  .shop-confirm-acts { grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+  .shop-confirm-acts > .shop-buy { gap: 4px; font-size: 16px; }
+  .shop-confirm-acts > .shop-buy img { width: 22px; height: 22px; }
+}
+@media (max-width: 350px) {
+  .shop-pack.monster { gap: 8px; padding: 8px 8px 8px 6px; }
+  .shop-pack.monster .shop-pack-art { width: 48px; }
+  .shop-pack.monster .shop-buy { width: 78px; gap: 4px; }
+  .shop-pack.monster .shop-buy img { width: 22px; height: 22px; }
+  .shop-pack.monster .shop-pack-title { font-size: 15px; }
+  .shop-pack.monster .shop-buy:not(:has(img)) { font-size: 14px; }
+}
+@media (max-height: 600px) {
+  .shop-modal .shop-confirm { gap: 10px; padding-block: 12px; }
+  .shop-confirm-art { display: none; }
+  .shop-sum > div { min-height: 34px; }
 }
 
 /* 3 быстрые эмоции снизу (рядом с нижней плашкой игрока) */

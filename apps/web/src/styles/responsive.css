@@ -351,13 +351,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .shop-modal .modal-body { padding-top: 18px; }
   .shop-head-title > img { width: 34px; height: 34px; }
   .shop-status { order: 0; flex: none; }
-  .shop-packs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-  .shop-pack, .shop-pack.medium { padding: 6px 7px 9px; border-radius: 16px; }
-  .shop-pack-art { width: min(100%, 24vh); }
-  .shop-pack-text { gap: 2px; margin: 2px 0 6px; }
-  .shop-pack-amount { font-size: 21px; }
-  .shop-pack-title { font-size: 14px; }
-  .shop-pack-sub { font-size: 12px; }
+  .shop-section { gap: 6px; }
+  .shop-section .shop-packs { margin-top: 0; }
+  .shop-pack .shop-pack-art, .shop-pack.monster .shop-pack-art { width: 64px; }
+  .shop-modal .shop-confirm { gap: 8px; padding-top: 8px; }
+  .shop-sum > div { min-height: 28px; }
   .shop-buy { min-height: 42px; font-size: 18px; }
 
   .meta-modal { margin-top: 34px; padding: 34px 14px 10px; }
