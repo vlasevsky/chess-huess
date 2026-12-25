@@ -165,11 +165,9 @@ export function SheetItem({
 /** «Ещё»: перевернуть доску, действия режима, вызовы друзей и «Сдаться» с вопросом. */
 export function PhoneMore({
   onResign,
-  resignDetail,
   children,
 }: {
   onResign: () => void;
-  resignDetail?: string;
   /** Действия режима; `close` закрывает меню. */
   children?: (close: () => void) => ReactNode;
 }) {
@@ -212,7 +210,6 @@ export function PhoneMore({
       )}
       {asking && (
         <ResignDialog
-          detail={resignDetail}
           onYes={() => {
             setAsking(false);
             onResign();

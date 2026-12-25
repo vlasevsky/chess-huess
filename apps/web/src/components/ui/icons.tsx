@@ -47,16 +47,6 @@ export const LinkIcon = ({ size = 26 }: P) => (
     <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2" />
   </Svg>
 );
-/** На одном экране: двое за одним столом. */
-export const DuoIcon = ({ size = 26 }: P) => (
-  <Svg size={size} width={1.75}>
-    <circle cx="7" cy="8" r="2.6" />
-    <circle cx="17" cy="8" r="2.6" />
-    <path d="M2.5 17.5c.6-2.8 2.4-4.3 4.5-4.3s3.9 1.5 4.5 4.3" />
-    <path d="M12.5 17.5c.6-2.8 2.4-4.3 4.5-4.3s3.9 1.5 4.5 4.3" />
-    <path d="M2 20.5h20" />
-  </Svg>
-);
 /** Друзья: двое рядом. */
 export const FriendsIcon = ({ size = 18 }: P) => (
   <Svg size={size} width={2}>

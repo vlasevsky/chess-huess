@@ -96,7 +96,7 @@
       </div>
       ${state === 'joined'
         ? `<div class="wait ok" role="status"><span class="glass">${ICON.check}</span><div><b>${FRIEND.name} с вами</b><p>Начинаем партию<span class="dots"></span></p></div></div>`
-        : `<div class="wait" role="status" aria-live="polite"><span class="glass">${ICON.hourglass}</span><div><b>Ждём соперника<span class="dots"></span></b><p>Партия начнётся сама, как только друг откроет ссылку.</p></div></div>`}
+        : `<div class="wait" role="status" aria-live="polite"><span class="glass">${ICON.hourglass}</span><div><b>Ждём, пока друг примет вызов<span class="dots"></span></b><p>После принятия партия начнётся сразу. Белые ходят первыми.</p></div></div>`}
       <p class="hint-text">Приглашение действует 24 часа.</p>`;
     foot = `<button class="btn ghost block" type="button" ${state === 'joined' ? 'disabled' : ''}>Отменить приглашение</button>`;
   } else if (state === 'cancelled') {

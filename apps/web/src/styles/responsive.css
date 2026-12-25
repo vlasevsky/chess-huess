@@ -67,10 +67,29 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .rv-foot > :is(*, .btn.block) { flex: none; width: auto; margin: 0 14px 10px; }
   .panel:not(:has(.rv-nav)) .rv-foot > .btn.primary:first-child { position: sticky; bottom: calc(var(--safe-b) + 8px); z-index: 5; }
 
-  /* Закреплён только подвал с главным действием: «Отменить приглашение» и ссылка «добавь меня» не заслоняют панель. */
+  /* Закреплён только подвал с главным действием: ссылка «добавь меня» не заслоняет панель. */
   .panel-foot:not(:has(.btn.primary, .actions, .search-time)) { position: static; }
 
   .result { max-width: 460px; max-height: 100%; margin-inline: auto; padding: 22px 18px 16px; overflow-y: auto; box-shadow: 0 18px 44px rgba(20, 32, 54, 0.32); }
+}
+
+/* ════════ Приглашение (CHE-260): условия и кнопки важнее превью доски ════════ */
+@media (max-width: 860px), (max-width: 1100px) and (orientation: portrait), (max-height: 500px) {
+  .challenger { flex-direction: row; gap: 12px; padding: 8px 12px; text-align: left; }
+  .challenger .avatar { width: 48px !important; height: 48px !important; }
+  .challenger b { min-width: 0; overflow-wrap: anywhere; }
+  .wait { padding: 10px 12px; gap: 12px; }
+}
+@media (max-width: 860px) and (min-height: 501px), (max-width: 860px) and (max-aspect-ratio: 5/4), (max-width: 1100px) and (orientation: portrait) {
+  .board-preview:has(.plate) .stage { order: 1; }
+  .board-preview:has(.plate) .panel { flex: none; }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 5/4) {
+  /* Боком мало высоты: ссылка — до карточки ожидания; кто зовёт, написано на плашке прямо над панелью. */
+  .board-preview:has(.plate) .wait { order: 1; }
+  .challenger { display: none; }
+  .panel-body:has(> .challenger) + .panel-foot { flex-direction: row; }
+  .panel-body:has(> .challenger) + .panel-foot .btn { width: auto; min-width: 0; flex: 1 1 auto; padding-inline: 8px; font-size: 16px; }
 }
 
 /* ════════ «Стоя» ════════ */
@@ -343,8 +362,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 .modal:not(.inv-modal) { max-height: calc(100dvh - 32px - var(--safe-t) - var(--safe-b)); }
 .meta-modal:not(.inv-modal, .album-modal) { max-height: none; }
-/* Арт 560×459: окно «Сдаться?» не выше экрана. */
-.surrender-full-dialog { width: min(560px, 100vw - 24px, (100dvh - 32px) * 1.2); }
 
 @media (max-width: 600px) and (max-aspect-ratio: 5/4) {
   .modal-head { padding-left: 16px; }
@@ -507,7 +524,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   /* Мелкие ссылки и значки выглядят как раньше, но нажимаются с запасом. */
   :is(.link-btn, .quiet-link, .back, .brand, .panel-notes a, .legal a, .brain-pill) { position: relative; }
   :is(.link-btn, .quiet-link, .back, .brand, .panel-notes a, .legal a, .brain-pill)::after { content: ''; position: absolute; inset: -10px -4px; }
-  .surrender-hit::after { content: ''; position: absolute; inset: -5px -2px; }
   /* В партии знак без названия и обрезан: запас даёт сама ссылка. */
   .app:has(> .has-plates) .brand { height: 40px; }
 }

@@ -191,7 +191,7 @@ export function ReviewPanel({
   actions,
 }: {
   players: Record<Color, ReviewPlayer>;
-  /** Мой цвет; null — на одном экране или зритель. */
+  /** Мой цвет; null — зритель. */
   me: Color | null;
   /** `false` — чужая партия: `me` только сторона, с которой на неё смотрят. */
   own?: boolean;

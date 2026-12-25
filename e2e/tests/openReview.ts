@@ -14,7 +14,7 @@ export async function openReview(page: Page, moves: string[], me: 'w' | 'b' = 'w
   const phone = (page.viewportSize()?.width ?? 0) <= 600;
   if (phone) await page.locator('.ph-bar').getByRole('button', { name: 'Ещё' }).click();
   await page.getByRole('button', { name: 'Сдаться' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Да' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Сдаться' }).click();
   if (phone) await page.getByRole('button', { name: 'Дальше' }).click();
   await page.getByRole('button', { name: 'Разобрать партию' }).click();
   await expect(page.locator('.cats')).toBeVisible({ timeout: 60_000 }); // разбор готов; точности может и не быть (CHE-250)
