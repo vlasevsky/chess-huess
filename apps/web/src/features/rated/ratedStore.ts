@@ -19,7 +19,7 @@ export const RATED_PRESETS: readonly Preset[] = RATED_TIME_CONTROLS.map((tc) => 
   timeControl: tc,
 }));
 
-/** localStorage: режим был включён при прошлом заходе — карточка на главной не появляется с задержкой. */
+/** localStorage: был ли режим при прошлом заходе, `1` или `0`, — карточка на главной не ждёт ответа. */
 const ENABLED_KEY = 'chess.rated';
 /** localStorage: когда поиск отменил сам игрок. По нему соседняя вкладка отличает отмену от сбоя. */
 const CANCELLED_KEY = 'chess.search.cancelled';
@@ -27,6 +27,8 @@ const CANCELLED_MS = 10_000;
 
 export interface RatedStore {
   enabled: boolean;
+  /** Знаем ли, есть ли режим: ждём первого ответа, знаем, сервер не ответил (CHE-266). */
+  config: 'loading' | 'ready' | 'offline';
   /** Правило окна поиска с сервера; `null` — неизвестно, диапазон не показываем. */
   searchWindow: SearchWindow | null;
   /** Аккаунт, чей поиск здесь показан. */
@@ -38,6 +40,10 @@ export interface RatedStore {
   openGame: UUID | null;
   /** Поиск снял сервер. */
   interrupted: boolean;
+  /** Игрок попросил отменить поиск, сервер ещё не подтвердил: найденная партия сама не открывается (CHE-266). */
+  cancelWanted: boolean;
+  /** Соперник нашёлся раньше, чем дошла отмена. */
+  foundLate: boolean;
   /** Личный канал оборвался: сообщение о сопернике придёт после переподключения. */
   offline: boolean;
   busy: boolean;
@@ -61,6 +67,8 @@ const blank = {
   gameId: null as UUID | null,
   openGame: null as UUID | null,
   interrupted: false,
+  cancelWanted: false,
+  foundLate: false,
   offline: false,
   busy: false,
   error: null as string | null,
@@ -74,6 +82,11 @@ const START_ERRORS: Record<string, string> = {
   network: 'Сервер недоступен. Проверьте интернет и попробуйте ещё раз.',
 };
 
+const CANCEL_ERRORS = {
+  network: 'Сервер не подтвердил отмену. Отменим сами, когда вернётся связь.',
+  other: 'Не удалось отменить поиск. Попробуйте ещё раз.',
+};
+
 export const useRated = create<RatedStore>((set, get) => {
   const apply = (s: SearchState) => {
     const before = get();
@@ -82,42 +95,65 @@ export const useRated = create<RatedStore>((set, get) => {
       found(s.gameId);
       return;
     }
-    const lost = before.search !== null && s.search === null && !cancelledByPlayer() && !inOnlineGame();
-    set({ search: s.search, gameId: null, interrupted: s.search ? false : before.interrupted || lost });
+    const lost = before.search !== null && s.search === null && !before.cancelWanted && !cancelledByPlayer() && !inOnlineGame();
+    set({
+      search: s.search,
+      gameId: null,
+      foundLate: false,
+      interrupted: s.search ? false : before.interrupted || lost,
+      cancelWanted: s.search !== null && before.cancelWanted,
+      // Поиск всё-таки начался или уже снят: прежняя ошибка неправда.
+      error: (s.search === null) === (before.search === null) ? before.error : null,
+    });
   };
 
-  /** Ждали соперника в этой вкладке — открываем партию сразу; иначе предлагаем кнопку. */
+  /** Ждали соперника в этой вкладке — открываем партию сразу; отменяли поиск или не ждали — предлагаем кнопку. */
   const found = (gameId: UUID) => {
     version++;
-    const waited = get().search !== null;
-    const open = waited && document.visibilityState === 'visible' && !inOnlineGame();
-    set({ search: null, interrupted: false, error: null, gameId, openGame: open ? gameId : get().openGame });
+    const { search, cancelWanted } = get();
+    const waited = search !== null;
+    const open = waited && !cancelWanted && document.visibilityState === 'visible' && !inOnlineGame();
+    set({
+      search: null,
+      interrupted: false,
+      cancelWanted: false,
+      foundLate: cancelWanted || (get().foundLate && get().gameId === gameId),
+      error: null,
+      gameId,
+      openGame: open ? gameId : get().openGame,
+    });
   };
 
   return {
     ...blank,
     enabled: false,
+    config: 'loading',
     searchWindow: null,
 
     loadConfig: async () => {
-      if (localStorage.getItem(ENABLED_KEY)) set({ enabled: true });
+      const last = localStorage.getItem(ENABLED_KEY);
+      if (last) set({ enabled: last === '1', config: 'ready' });
       try {
         const { rated, searchWindow } = await api.config();
-        set({ enabled: rated === true, searchWindow: usableWindow(searchWindow) });
-        if (rated === true) localStorage.setItem(ENABLED_KEY, '1');
-        else localStorage.removeItem(ENABLED_KEY);
+        set({ enabled: rated === true, config: 'ready', searchWindow: usableWindow(searchWindow) });
+        localStorage.setItem(ENABLED_KEY, rated === true ? '1' : '0');
         return true;
       } catch (e) {
         // Нет связи — верим прошлому ответу. Старый сервер о режиме не знает, значит, его нет.
-        if (errorCode(e) === 'network') return false;
-        set({ enabled: false, searchWindow: null });
+        if (errorCode(e) === 'network') {
+          if (!last) set({ config: 'offline' });
+          return false;
+        }
+        set({ enabled: false, config: 'ready', searchWindow: null });
         return true;
       }
     },
 
     refresh: async () => {
-      const { playerId } = get();
+      const { playerId, cancelWanted, search, busy } = get();
       if (!playerId) return;
+      // Отмена не дошла: сначала она, а не чтение того же поиска.
+      if (cancelWanted && search && !busy) return get().cancel();
       const seen = version;
       try {
         const s = await api.search();
@@ -132,7 +168,7 @@ export const useRated = create<RatedStore>((set, get) => {
     start: async (timeControl) => {
       if (get().busy) return;
       const { playerId } = get();
-      set({ busy: true, error: null, interrupted: false });
+      set({ busy: true, error: null, interrupted: false, cancelWanted: false });
       try {
         localStorage.removeItem(CANCELLED_KEY);
         const s = await api.startSearch(timeControl);
@@ -145,6 +181,8 @@ export const useRated = create<RatedStore>((set, get) => {
         const code = errorCode(e);
         if (code === 'rated_disabled') set({ enabled: false });
         set({ error: START_ERRORS[code] ?? (e as Error).message });
+        // Мог пропасть только ответ, а поиск на сервере уже идёт: спрашиваем. Идёт — панель поиска откроется сама.
+        if (code === 'network') void get().refresh();
       } finally {
         set({ busy: false });
       }
@@ -153,13 +191,18 @@ export const useRated = create<RatedStore>((set, get) => {
     cancel: async () => {
       if (get().busy) return;
       const { playerId } = get();
-      set({ busy: true, error: null });
+      set({ busy: true, cancelWanted: true, error: null });
       localStorage.setItem(CANCELLED_KEY, String(Date.now()));
       try {
         const s = await api.cancelSearch();
-        if (get().playerId === playerId) apply(s);
-      } catch {
-        if (get().playerId === playerId) set({ error: 'Не удалось отменить поиск. Попробуйте ещё раз.' });
+        if (get().playerId !== playerId) return;
+        // Ответ мог идти долго: соседняя вкладка узнаёт об отмене от сервера только сейчас.
+        localStorage.setItem(CANCELLED_KEY, String(Date.now()));
+        apply(s);
+      } catch (e) {
+        if (get().playerId !== playerId || !get().search) return;
+        const network = errorCode(e) === 'network';
+        set({ cancelWanted: network, error: network ? CANCEL_ERRORS.network : CANCEL_ERRORS.other });
       } finally {
         set({ busy: false });
       }
@@ -176,7 +219,7 @@ export const useRated = create<RatedStore>((set, get) => {
     setSocket: (s) => set({ offline: s === 'reconnecting' }),
     gameOpened: () => set({ openGame: null }),
     forgetGame: (id) => {
-      if (get().gameId === id) set({ gameId: null });
+      if (get().gameId === id) set({ gameId: null, foundLate: false });
     },
     clearError: () => set({ error: null, interrupted: false }),
   };

@@ -35,7 +35,7 @@ beforeEach(() => {
   useRated.setState({ search: null, busy: false, error: null });
 });
 
-describe('кнопки ежедневных задач (CHE-213)', () => {
+describe('кнопки целей дня (CHE-213)', () => {
   it('«Играть» начинает партию с ИИ', async () => {
     await press('win', 'Играть');
     expect(useAiStore.getState().phase).toBe('playing');

@@ -34,6 +34,7 @@ import { flipBoard, PhoneBarButton, PhoneCheckButton, PhoneMatch, PhoneMore, Pho
 import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ShowResultButton, useCheckedSide } from '@/components/game/Match';
 import { useResultShown, useResultView } from '@/components/game/resultView';
 import { AlertIcon, BackIcon, CheckIcon, CopyIcon, DrawIcon, FlipIcon, HomeIcon, HourglassIcon, ShareIcon, UndoIcon } from '@/components/ui/icons';
+import { useWaitStage, WaitNote } from '@/components/ui/WaitNote';
 import { choosePromotion } from '@/features/game/promotion';
 import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
 import { NewRatedGame } from '@/features/rated/NewRatedGame';
@@ -45,11 +46,12 @@ import { onlineRemaining, serverNow, timeControlText } from './clock';
 import { firstMoveBanner, firstMoveDeadline, type FirstMoveBanner } from './firstMove';
 import { clickSquare, EMPTY_INPUT } from './moveInput';
 import { useAccountDialog } from '@/features/account/accountDialog';
+import { useSession } from '@/features/account/useSession';
 import { myColor, rulesFor, useOnlineStore } from './onlineStore';
 import { PhoneRematch } from './PhoneRematch';
 import { OnlineRematchRow, useRematchBanner, useRematchRedirect } from './Rematch';
 import { subscribeGame, trackActivity } from './socket';
-import { colorName, ERRORS, resultText, START_NOTE } from './texts';
+import { colorName, linkError, resultText, START_NOTE } from './texts';
 import { INVITE_SHARE_TEXT, telegramShareUrl, whatsappShareUrl } from './inviteShare';
 import { MoveCheckSlot, useMoveCheckAction, useMoveCheckGame } from '@/features/moveCheck/MoveCheck';
 import { HistoryBanner, useHistoryControls, useHistoryView } from '@/features/game/historyView';
@@ -61,6 +63,7 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
   const phase = useOnlineStore((s) => s.phase);
   const game = useOnlineStore((s) => s.game);
   const preview = useOnlineStore((s) => s.preview);
+  const error = useOnlineStore((s) => s.error);
   const me = useOnlineStore((s) => s.me);
   const color = myColor(game, me);
   const participant = color !== null;
@@ -109,7 +112,7 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
 
   let view: { top?: ReactNode; bottom?: ReactNode; panel: ReactNode; label: string };
   if (phase === 'invite') view = { ...invitePlates(), panel: <InvitePanel />, label: 'Вас вызывают на партию' };
-  else if (phase === 'error') view = { panel: <ErrorPanel />, label: 'Не получилось' };
+  else if (phase === 'error') view = { panel: <ErrorPanel />, label: linkError(error).title };
   else view = { panel: <LoadingPanel />, label: 'Загрузка' };
 
   return (
@@ -213,6 +216,7 @@ async function promote(from: string, to: string, color: Color) {
 }
 
 function LoadingPanel() {
+  const slow = useWaitStage(true) === 'slow';
   return (
     <PanelBody>
       <div className="loading brand-loading" role="status">
@@ -221,34 +225,68 @@ function LoadingPanel() {
           <span className="spin" aria-hidden />
           Расставляем фигуры…
         </span>
+        {slow && <p className="hint-text">Связь медленная, ждём ответа сервера.</p>}
       </div>
     </PanelBody>
   );
 }
 
+/** Ссылка не открылась: почему и что делать дальше (docs/design/lobby.md, «Ссылка не сработала»). */
 function ErrorPanel() {
-  const error = useOnlineStore((s) => s.error) ?? 'network';
-  const expired = error === 'session_expired';
+  const error = useOnlineStore((s) => s.error);
+  const busy = useOnlineStore((s) => s.busy);
+  const session = useSession();
+  const { title, text, retry } = linkError(error);
+  const again = () => void useOnlineStore.getState().retry();
+  const login = () => useAccountDialog.getState().openAuth('login');
+
+  // Вошли в аккаунт на этом экране или в соседней вкладке — партия могла оказаться своей.
+  const player = session.profile?.id;
+  const seen = useRef(player);
+  useEffect(() => {
+    if (!player || player === seen.current) return;
+    seen.current = player;
+    void useOnlineStore.getState().retry();
+  }, [player]);
+
+  // Связь вернулась — пробуем сами.
+  useEffect(() => {
+    if (error !== 'network') return;
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, [error]);
+
+  const maybeMine = (error === 'already_full' || error === 'foreign_game') && session.status !== 'expired';
   return (
     <>
       <PanelBody>
-        <h1 className="h2">Не получилось</h1>
-        <div className="notice" role="alert">
-          <AlertIcon />
-          <div>
-            <b>{expired ? 'Нужно войти' : error === 'aborted' ? 'Приглашение устарело' : 'Приглашение не сработало'}</b>
-            <p>{ERRORS[error] ?? ERRORS.network}</p>
-          </div>
+        <div className="link-error" role="alert">
+          <h1 className="h2">{title}</h1>
+          <p>{text}</p>
         </div>
+        {maybeMine && (
+          <div className="link-error-mine">
+            <p className="hint-text">Это ваша партия? Откройте ссылку в том же браузере, где начали играть, или войдите в свой аккаунт.</p>
+            {session.status !== 'account' && (
+              <button type="button" className="link-btn" onClick={login}>
+                Войти в аккаунт
+              </button>
+            )}
+          </div>
+        )}
       </PanelBody>
       <PanelFoot>
-        {expired ? (
-          <button type="button" className="btn primary block" onClick={() => useAccountDialog.getState().openAuth('login')}>
+        {error === 'session_expired' ? (
+          <button type="button" className="btn primary block" onClick={login}>
             Войти снова
+          </button>
+        ) : retry ? (
+          <button type="button" className="btn primary block" disabled={busy} aria-busy={busy} onClick={again}>
+            {busy ? 'Пробуем…' : 'Повторить'}
           </button>
         ) : (
           <Link className="btn primary block" href="/play">
-            Создать свою партию
+            Создать приглашение
           </Link>
         )}
         <Link className="btn ghost block" href="/">
@@ -308,6 +346,7 @@ function Facts({ color, control }: { color: Color; control: string }) {
 function InvitePanel() {
   const preview = useOnlineStore((s) => s.preview);
   const busy = useOnlineStore((s) => s.busy);
+  const failed = useOnlineStore((s) => s.error !== null);
   if (!preview) return null;
   const mine: Color = preview.creatorColor === 'w' ? 'b' : 'w';
   return (
@@ -320,8 +359,18 @@ function InvitePanel() {
         </div>
         <Facts color={mine} control={timeControlText(preview.timeControl)} />
         <p className="start-note">{START_NOTE}</p>
+        {failed && (
+          <div className="notice" role="alert">
+            <AlertIcon />
+            <div>
+              <b>Не удалось принять вызов</b>
+              <p>Сервер не ответил. Приглашение в силе, проверьте интернет и повторите.</p>
+            </div>
+          </div>
+        )}
       </PanelBody>
       <PanelFoot>
+        <WaitNote text={busy ? 'Принимаем вызов…' : null} />
         <button
           type="button"
           className="btn primary block"
@@ -329,7 +378,7 @@ function InvitePanel() {
           aria-busy={busy}
           onClick={() => void useOnlineStore.getState().join()}
         >
-          Принять вызов
+          {failed ? 'Повторить' : 'Принять вызов'}
         </button>
         <Link className="btn ghost block" href="/">
           Не сейчас
@@ -387,6 +436,7 @@ function WaitingPanel() {
   const game = useOnlineStore((s) => s.game);
   const me = useOnlineStore((s) => s.me);
   const busy = useOnlineStore((s) => s.busy);
+  const abortFailed = useOnlineStore((s) => s.abortFailed);
   const [copied, setCopied] = useState(false);
   const link = useMemo(
     () => (game?.inviteCode && typeof window !== 'undefined' ? window.location.origin + invitePath(game.id, game.inviteCode) : ''),
@@ -469,6 +519,15 @@ function WaitingPanel() {
               <ShareIcon />
               Поделиться
             </button>
+          )}
+          {abortFailed && (
+            <div className="notice" role="alert">
+              <AlertIcon />
+              <div>
+                <b>Не удалось отменить приглашение</b>
+                <p>Оно ещё действует. Проверьте интернет и попробуйте ещё раз.</p>
+              </div>
+            </div>
           )}
           <div className="invite-terms">
             <p className="hint-text">Приглашение действует 24 часа.</p>
@@ -714,7 +773,7 @@ function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: 
   const router = useRouter();
   const moveCheck = useMoveCheckAction(color, moves, game.initialFen);
   const reaction = useReactionSend(onReact);
-  const title = aborted ? 'Партия отменена' : over ? 'Партия окончена' : !color ? `Ход ${turn === 'w' ? 'белых' : 'чёрных'}` : turn === me ? 'Ваш ход' : 'Ход соперника';
+  const title = aborted ? resultText(game, color).title : over ? 'Партия окончена' : !color ? `Ход ${turn === 'w' ? 'белых' : 'чёрных'}` : turn === me ? 'Ваш ход' : 'Ход соперника';
   const drawOffer = offerByOpp && !over && (
     <DrawOfferNotice onAccept={() => void store.draw('accept')} onDecline={() => void store.draw('decline')} />
   );
@@ -878,7 +937,7 @@ function OnlineResult({ color }: { color: Color | null }) {
   }
   return (
     <ResultCard
-      title={inviteGone ? 'Приглашение закрыто' : title}
+      title={title}
       ribbon={ribbon}
       detail={detail}
       meta={game.rated ? 'Рейтинг не изменился' : undefined}
@@ -887,7 +946,7 @@ function OnlineResult({ color }: { color: Color | null }) {
         <NewRatedGame timeControl={game.timeControl} primary />
       ) : (
         <Link className="btn primary block" href="/play">
-          {inviteGone ? 'Создать новую ссылку' : 'Новая партия'}
+          {inviteGone ? 'Создать приглашение' : 'Новая партия'}
         </Link>
       )}
       <Link className="btn block" href="/">
@@ -971,7 +1030,7 @@ export function Plate({
         name={name}
         rating={rated && info ? info : undefined}
         tag={you ? 'Вы' : undefined}
-        presence={you ? undefined : presence}
+        presence={you || !info ? undefined : presence}
         active={active}
         color={color}
         material={material}
@@ -981,7 +1040,9 @@ export function Plate({
         pos={pos}
         mine={you}
       >
-        {!you && presence !== 'online' && <span className="muted play-presence">{PRESENCE_TEXT[presence]}</span>}
+        {/* Закрытое приглашение: соперника не было, «не в сети» говорить не о ком. */}
+        {!you && !info && <span className="muted">Никто не вошёл</span>}
+        {!you && info && presence !== 'online' && <span className="muted play-presence">{PRESENCE_TEXT[presence]}</span>}
       </PlayerPlate>
       {ms !== null && <Clock ms={ms} running={running} active={active} label={you ? 'Ваши часы' : 'Часы соперника'} />}
     </>
