@@ -127,6 +127,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .board-preview .board-col { --board: min(100cqw, max(200px, min(42dvh, 100dvh - var(--below)))); }
   /* Доска уменьшена, а плашки приглашения нет: имена должны читаться. */
   .board-preview .plate-row { --row: min(100cqw, max(var(--board), 440px)); width: var(--row); margin-left: calc((var(--board) - var(--row)) / 2); }
+  .board-preview .plate-row:has(> .free-bar) { --row: min(100cqw, max(var(--board), 520px)); }
   .stage:has(.rv-evalbar) { padding-left: 32px; }
   .rv-evalbar { right: calc(100% + 5px); width: 26px; }
   .rv-evalbar-lbl { font-size: 10px; }
@@ -204,6 +205,12 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .plate-row.top { grid-column: 2; grid-row: 2; padding: 0; }
   .panel { grid-column: 2; grid-row: 3; }
   .plate-row.bottom { grid-column: 2; grid-row: 4; flex-wrap: wrap; }
+  /* Свободная доска: строка над панелью, чтобы главная кнопка осталась у нижнего края. До первого хода место занято панелью. */
+  .plate-row.bottom:has(> .free-bar) { grid-row: 2; }
+  .plate-row:has(> .free-hint) { display: none; }
+  .free-bar { height: 48px; padding: 3px 4px 3px 10px; gap: 4px; }
+  .free-reset { min-width: 44px; padding: 0; }
+  .free-reset span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .left-hud.has-plates { position: static; grid-row: 3; place-self: start; margin: 5px 0 0 calc(var(--mark) + 18px); }
   .plate { padding: 3px 8px 3px 5px; gap: 8px; }
   .plate-row.bottom .plate { flex-basis: 0; }

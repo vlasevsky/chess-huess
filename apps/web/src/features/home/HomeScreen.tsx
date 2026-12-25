@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
-import { useBoardStore } from '@/components/board/game/boardStore';
 import { ConfirmDialog } from '@/components/game/GameActions';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AlertIcon, CloseIcon, LinkIcon, OrbIcon, TrophyIcon } from '@/components/ui/icons';
@@ -14,6 +13,7 @@ import { useSession } from '@/features/account/useSession';
 import { useAiStore } from '@/features/ai/aiStore';
 import { DailyQuests } from '@/features/dailyQuests/DailyQuests';
 import type { QuestId } from '@/features/dailyQuests/questsStore';
+import { FreeBoardBar, useFreeBoardScene } from '@/features/freeBoard/FreeBoard';
 import { presetById } from '@/features/local/clock';
 import { api } from '@/features/online/api';
 import { createOnlineGame } from '@/features/online/createGame';
@@ -30,7 +30,7 @@ const MODES: { id: HomeMode; icon: React.ReactNode; title: string; desc: React.R
   { id: 'friend', icon: <LinkIcon />, title: 'С другом по ссылке', desc: 'Партия по ссылке-приглашению' },
 ];
 
-/** Главная (docs/design/home.md): доска в стартовой позиции, справа выбор режима и быстрый старт. */
+/** Главная (docs/design/home.md): свободная доска (CHE-256), справа выбор режима и быстрый старт. */
 export function HomeScreen() {
   const home = useHome();
   const router = useRouter();
@@ -45,22 +45,12 @@ export function HomeScreen() {
     if (useHome.getState().mode === 'local') {
       useHome.getState().set({ mode: 'ai' });
     }
-    const board = useBoardStore.getState();
-    board.setOnSquare(null);
   }, []);
-
-  useEffect(() => {
-    const board = useBoardStore.getState();
-    const active = saved[0];
-    if (active && active.moves.length > 0) {
-      board.loadMoves(active.moves);
-    } else {
-      board.loadMoves([]);
-    }
-  }, [saved]);
 
   const rated = useRatedEnabled();
   const search = useRated((s) => s.search);
+  // Пока идёт поиск соперника, доска ходов не принимает: найденная партия откроется сама.
+  const flipped = useFreeBoardScene(!search);
   useTabTitle(search ? 'Finding opponent…' : null);
   const searchBusy = useRated((s) => s.busy);
   const searchError = useRated((s) => s.error);
@@ -88,11 +78,11 @@ export function HomeScreen() {
   useEffect(() => {
     if (rated && accountId) void api.fetchMe().catch(() => {});
   }, [rated, accountId]);
-  const orientation = saved[0]
+  const orientation = flipped ?? (saved[0]
     ? saved[0].me
     : (mode === 'ai' && home.aiColor === 'b') || (mode === 'friend' && home.friendColor === 'b')
       ? 'b'
-      : 'w';
+      : 'w');
 
   const startAiNow = () => {
     const ai = useAiStore.getState();
@@ -156,6 +146,7 @@ export function HomeScreen() {
     <AppShell
       boardRole="preview"
       board={<GameBoard orientation={orientation} />}
+      tools={<FreeBoardBar />}
       panelLabel="Новая партия"
       panel={
         <>

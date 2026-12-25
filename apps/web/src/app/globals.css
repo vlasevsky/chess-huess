@@ -3822,3 +3822,33 @@ button.back { border: 0; background: none; cursor: pointer; }
   .quest-art { height: 44px; }
   .quests-list { gap: 12px; }
 }
+
+/* ════════ Свободная доска на главной (CHE-256) ════════
+   Стоит на месте моей плашки, которой на главной нет: доска, панель и главная кнопка не сдвигаются. */
+.free-bar {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: var(--plate-h);
+  padding: 5px 8px 5px 14px;
+  border: 1px solid var(--gold-line-soft);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: var(--shadow-btn);
+}
+.free-hint { justify-content: center; border-color: transparent; background: none; box-shadow: none; text-align: center; }
+.free-info { flex: 1 1 0; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.free-status { margin: 0; overflow: hidden; font: 700 15px/1.3 var(--font-ui); color: var(--fg); text-overflow: ellipsis; white-space: nowrap; }
+.free-hint .free-status { font-size: 16px; }
+.free-moves { display: flex; gap: 3px; margin: 0; padding: 0; overflow: auto hidden; scrollbar-width: none; list-style: none; font: 600 14px/20px var(--font-ui); font-variant-numeric: var(--num); }
+.free-moves::-webkit-scrollbar { display: none; }
+.free-moves li { flex: none; padding: 0 4px; border-radius: 6px; }
+.free-moves [aria-current] { background: var(--turn-bg); color: var(--accent-text); }
+.free-moves .ahead { color: var(--fg-faint); }
+.free-moves .n { margin-right: 3px; color: var(--fg-muted); }
+.free-bar .btn { flex: none; min-height: 40px; }
+.free-bar .btn.icon { min-width: 40px; }
+/* Ширина одна на обе подписи: соседние кнопки не прыгают из-под курсора. */
+.free-reset { min-width: 166px; padding-inline: 10px; font-size: 15px; }
