@@ -231,4 +231,35 @@ describe('карточка итогов', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('Safari/iOS WebKit прогревает html-to-image вторым проходом, чтобы не пропадали аватары (CHE-232)', async () => {
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+      clipboard: { write },
+    });
+    vi.stubGlobal('ClipboardItem', FakeClipboardItem);
+    await openShare();
+    await press('Поделиться');
+    expect(toBlob).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: 'Скопировано' })).toBeInTheDocument();
+  });
+
+  it('Firefox: если ClipboardItem не принимает Promise, повторяет запись с готовым Blob (CHE-232)', async () => {
+    class SyncOnlyClipboardItem {
+      constructor(public items: Record<string, Blob | Promise<Blob>>) {
+        const val = items['image/png'];
+        if (val && typeof (val as Promise<Blob>).then === 'function') {
+          throw new TypeError('ClipboardItem does not accept Promise in this browser');
+        }
+      }
+    }
+    vi.stubGlobal('ClipboardItem', SyncOnlyClipboardItem);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { write } });
+    await openShare();
+    await press('Поделиться');
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write.mock.calls[0]![0][0]!.items['image/png']).toBe(png);
+    expect(screen.getByRole('button', { name: 'Скопировано' })).toBeInTheDocument();
+  });
 });
