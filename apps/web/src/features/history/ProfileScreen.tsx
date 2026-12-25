@@ -13,7 +13,7 @@ import { AlertIcon } from '@/components/ui/icons';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
 import { NO_FILTER, withMoves, type HistoryFilter } from './entries';
-import { Filters, GameList, ListSkeleton, StatsTable } from './HistoryList';
+import { Filters, GameList, ListSkeleton, noGames, StatsTable } from './HistoryList';
 import { HistoryReview } from './HistoryReview';
 import { clearHistory, type HistoryEntry } from './historyStore';
 import { useHistory, type History } from './useHistory';
@@ -64,9 +64,10 @@ export function ProfileScreen() {
             {guest && <GuestHint expired={session.status === 'expired'} />}
             <div className="group" ref={listRef}>
               <h2 className="label">Партии</h2>
-              <Filters value={filter} onChange={setFilter} />
+              {/* Партий нет совсем — выбирать не из чего. */}
+              {!(client && noGames(history, filter)) && <Filters value={filter} onChange={setFilter} />}
               <TransferNotice history={history} />
-              {client ? <GameList history={history} filter={filter} onOpen={open} /> : <ListSkeleton />}
+              {client ? <GameList history={history} filter={filter} onOpen={open} own /> : <ListSkeleton />}
             </div>
           </PanelBody>
           <PanelFoot>
@@ -76,7 +77,7 @@ export function ProfileScreen() {
               </button>
             )}
             <Link className="btn primary block" href="/">
-              Играть
+              {client && noGames(history, filter) ? 'Сыграть' : 'Играть'}
             </Link>
           </PanelFoot>
         </>

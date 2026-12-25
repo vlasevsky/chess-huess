@@ -3,6 +3,7 @@
 import type { PlayerStats, ScoreLine } from '@chess/contract';
 import { useEffect, useId, useRef } from 'react';
 import { AlertIcon } from '@/components/ui/icons';
+import { StateArt } from '@/components/ui/StateArt';
 import { outcomeOf, reviewable, type HistoryFilter } from './entries';
 import type { HistoryEntry } from './historyStore';
 import type { History } from './useHistory';
@@ -82,15 +83,23 @@ export function Filters({ value, onChange }: { value: HistoryFilter; onChange: (
 
 export type PagedHistory = Pick<History, 'entries' | 'status' | 'hasMore' | 'more' | 'loadMore' | 'retry'>;
 
+/** Законченных партий нет совсем: не загрузка, не ошибка и не фильтр. */
+export function noGames({ entries, status, hasMore }: PagedHistory, filter: HistoryFilter): boolean {
+  return status === 'ready' && entries.length === 0 && !hasMore && filter.mode === 'all' && filter.result === 'all';
+}
+
 export function GameList({
   history,
   filter,
   onOpen,
+  own = false,
   emptyHint = 'Сыграйте с ИИ или с другом: законченная партия сама появится здесь.',
 }: {
   history: PagedHistory;
   filter: HistoryFilter;
   onOpen: (e: HistoryEntry) => void;
+  /** Своя история: у пустой есть рисунок, а у экрана — «Сыграть». */
+  own?: boolean;
   emptyHint?: string;
 }) {
   const { entries, status, hasMore, more, loadMore, retry } = history;
@@ -122,7 +131,8 @@ export function GameList({
       )}
       {status === 'loading' && <ListSkeleton />}
       {status === 'ready' && entries.length === 0 && !hasMore && (
-        <div className="empty-card" role="status">
+        <div className={`empty-card${own && !filtered ? ' with-art hist-empty' : ''}`} role="status">
+          {own && noGames(history, filter) && <StateArt name="history" />}
           <b>{filtered ? 'Таких партий нет' : 'Сыгранных партий пока нет'}</b>
           <p>
             {filtered

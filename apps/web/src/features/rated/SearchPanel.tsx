@@ -3,7 +3,7 @@
 import { timeControlLabel, type MatchSearch } from '@chess/contract';
 import { useEffect, useRef } from 'react';
 import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
-import { TrophyIcon } from '@/components/ui/icons';
+import { StateArt, useOfflineArt } from '@/components/ui/StateArt';
 import { useSession } from '@/features/account/useSession';
 import { useRated } from './ratedStore';
 import { searchRange } from './rating';
@@ -15,6 +15,7 @@ export function SearchPanel({ search }: { search: MatchSearch }) {
   const { profile } = useSession();
   const offline = useRated((s) => s.offline);
   const busy = useRated((s) => s.busy);
+  useOfflineArt(!offline);
   const error = useRated((s) => s.error);
   // Кнопка, с которой начали поиск, исчезла: фокус переходит на заголовок, клавиатура не теряется.
   const title = useRef<HTMLHeadingElement>(null);
@@ -31,9 +32,7 @@ export function SearchPanel({ search }: { search: MatchSearch }) {
           <p className="lede search-mode">Рейтинговая игра · {timeControlLabel(search.timeControl)}</p>
         </div>
         <div className="search-card" data-testid="search">
-          <span className="medal" aria-hidden>
-            <TrophyIcon size={44} />
-          </span>
+          <StateArt name={offline ? 'offline' : 'waiting'} />
           {profile && (
             <p className="search-rating">
               <span className="visually-hidden">Ваш рейтинг: </span>

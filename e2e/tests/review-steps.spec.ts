@@ -75,9 +75,15 @@ test('партия со своим зевком проходится кнопк�
     await next(page).click();
     await expect(card(page)).toContainText(san);
   }
-  await expect(next(page)).toHaveText('К сводке');
+  // «Завершить разбор» → «Разбор завершён» (CHE-270); «Назад» возвращает последний ход, «Вернуться к партии» — итог.
+  await expect(next(page)).toHaveText('Завершить разбор');
   await next(page).click();
-  await expect(page.getByTestId('review-start')).toBeVisible();
+  await expect(page.getByTestId('review-finished')).toContainText('Разбор завершён');
+  await page.keyboard.press('ArrowLeft');
+  await expect(card(page)).toContainText('♘f6');
+  await next(page).click();
+  await page.getByRole('button', { name: 'Вернуться к партии' }).click();
+  await expect(page.getByRole('dialog', { name: 'Итог партии' })).toBeVisible();
 });
 
 for (const [me, blunder] of [['w', '5'], ['b', '8']] as const) {
@@ -104,7 +110,7 @@ for (const [me, theirs] of [['w', '♕g5'], ['b', '♕xf7+']] as const) {
     test.setTimeout(120_000);
     await openReview(page, me === 'w' ? BOTH_BLUNDER.slice(0, 10) : BOTH_BLUNDER, me);
     let seen = false;
-    for (let i = 0; (await next(page).innerText()) !== 'К сводке'; i++) {
+    for (let i = 0; (await next(page).innerText()) !== 'Завершить разбор'; i++) {
       expect(i).toBeLessThan(40);
       await next(page).click();
       const a = await arrows(page);
@@ -128,7 +134,7 @@ test('без своих ошибок: кнопки «К моей ошибке» 
     await next(page).click();
     await expect(page.locator('.rv-nav-pos')).toHaveText(`${i} / ${CLEAN.length}`);
   }
-  await expect(next(page)).toHaveText('К сводке');
+  await expect(next(page)).toHaveText('Завершить разбор');
 });
 
 test('«Найти лучший ход»: неверный ход, ответ, дальше по шагам', async ({ page }) => {
@@ -181,7 +187,7 @@ for (const [width, height] of [[390, 664], [320, 460]] as const) {
       await check();
       await shot(i + 1);
     }
-    await expect(next(page)).toHaveText('К сводке');
+    await expect(next(page)).toHaveText('Завершить разбор');
     await context.close();
   });
 }

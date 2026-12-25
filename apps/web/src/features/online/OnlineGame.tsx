@@ -33,6 +33,7 @@ import { DrawOfferNotice, OfferDrawButton, ResignButton } from '@/components/gam
 import { flipBoard, PhoneBarButton, PhoneCheckButton, PhoneMatch, PhoneMore, PhoneReaction, SheetItem } from '@/components/game/PhoneMatch';
 import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ShowResultButton, useCheckedSide } from '@/components/game/Match';
 import { useResultShown, useResultView } from '@/components/game/resultView';
+import { StateArt, useOfflineArt } from '@/components/ui/StateArt';
 import { AlertIcon, BackIcon, CheckIcon, CopyIcon, DrawIcon, FlipIcon, HomeIcon, HourglassIcon, ShareIcon, UndoIcon } from '@/components/ui/icons';
 import { choosePromotion } from '@/features/game/promotion';
 import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
@@ -113,7 +114,8 @@ export function OnlineGame({ gameId, code }: { gameId: string; code: string | nu
 
   return (
     <AppShell
-      boardRole={view.top ? 'preview' : 'play'}
+      // На телефоне причина ошибки важнее пустой доски: иначе она под нижним краем экрана (CHE-260).
+      boardRole={phase === 'error' ? 'decor' : view.top ? 'preview' : 'play'}
       // Доска на телефоне сразу стоит там же, где в партии: после загрузки она не прыгает.
       phone={phase === 'error' || view.top ? undefined : { view: 'match', title: 'Загрузка' }}
       board={<GameBoard orientation={orientation} />}
@@ -224,9 +226,37 @@ function LoadingPanel() {
   );
 }
 
+/** Партия не открылась: сервер не ответил. Приглашение тут ни при чём, поэтому главное действие — «Повторить». */
+function NoConnectionPanel() {
+  const retry = () => {
+    const { gameId, code, open } = useOnlineStore.getState();
+    if (gameId) void open(gameId, code);
+  };
+  return (
+    <>
+      <PanelBody>
+        <div className="empty-card with-art" role="alert">
+          <StateArt name="offline" />
+          <b>Нет связи с сервером</b>
+          <p>Проверьте интернет и попробуйте ещё раз.</p>
+        </div>
+      </PanelBody>
+      <PanelFoot>
+        <button type="button" className="btn primary block" onClick={retry}>
+          Повторить
+        </button>
+        <Link className="btn ghost block" href="/">
+          На главную
+        </Link>
+      </PanelFoot>
+    </>
+  );
+}
+
 function ErrorPanel() {
   const error = useOnlineStore((s) => s.error) ?? 'network';
   const expired = error === 'session_expired';
+  if (error === 'network') return <NoConnectionPanel />;
   return (
     <>
       <PanelBody>
@@ -465,9 +495,7 @@ function WaitingPanel() {
           )}
         </div>
         <div className="wait" role="status" aria-live="polite">
-          <span className="glass" aria-hidden>
-            <HourglassIcon size={22} />
-          </span>
+          <StateArt name="waiting" />
           <div>
             <b>Ждём соперника…</b>
             <p>Партия начнётся сама, как только друг откроет ссылку.</p>
@@ -559,7 +587,7 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
       }
       banner={
         connection ? (
-          <ReconnectBanner key={connection} text={connection} />
+          <ReconnectBanner key={connection} text={connection} inPanel={socket === 'reconnecting' && !over} />
         ) : !over && !reviewOpen && viewPly !== null ? (
           <HistoryBanner />
         ) : firstMove ? (
@@ -671,6 +699,8 @@ function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: 
   const game = useOnlineStore((s) => s.game)!;
   const moves = useOnlineStore((s) => s.moves);
   const phase = useOnlineStore((s) => s.phase);
+  const offline = useOnlineStore((s) => s.socket === 'reconnecting');
+  const online = useOnlineStore((s) => s.socket === 'online');
   const takebackBusy = useOnlineStore((s) => s.takebackBusy);
   const takebackOfferAt = useOnlineStore((s) => s.takebackOfferAt);
   const checked = useCheckedSide();
@@ -716,6 +746,7 @@ function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: 
   const phone = usePhone();
   const router = useRouter();
   const moveCheck = useMoveCheckAction(color, moves, game.initialFen);
+  useOfflineArt(!phone && online && !over);
   const reaction = useReactionSend(onReact);
   const title = aborted ? 'Партия отменена' : over ? 'Партия окончена' : !color ? `Ход ${turn === 'w' ? 'белых' : 'чёрных'}` : turn === me ? 'Ваш ход' : 'Ход соперника';
   const drawOffer = offerByOpp && !over && (
@@ -795,6 +826,15 @@ function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: 
           detail={aborted ? resultText(game, color).detail : check ? 'Шах! Защитите короля.' : lowTime ? 'Осталось меньше 30 секунд' : control}
           alert={check || lowTime}
         />
+        {!over && offline && (
+          <div className="wait offline-note" aria-hidden>
+            <StateArt name="offline" />
+            <div>
+              <b>Соединение потеряно</b>
+              <p>Переподключаемся сами. {game.timeControl ? 'Часы продолжают идти.' : 'Партия не пропадёт.'}</p>
+            </div>
+          </div>
+        )}
         {drawOffer}
         {takebackOffer}
         {takebackWait}
@@ -1015,10 +1055,13 @@ function useFlagResync(flagged: boolean) {
   }, [flagged]);
 }
 
-/** Баннер связи: «Соединение потеряно…», «Соперник переподключается…». */
-function ReconnectBanner({ text }: { text: string }) {
+/**
+ * Баннер связи: «Соединение потеряно…», «Соперник переподключается…».
+ * `inPanel` — то же написано в панели: на широком экране баннер остаётся только скринридеру и не закрывает клетки (CHE-270).
+ */
+function ReconnectBanner({ text, inPanel }: { text: string; inPanel: boolean }) {
   return (
-    <div className="banner play-banner warn" role="status">
+    <div className={`banner play-banner warn${inPanel ? ' in-panel' : ''}`} role="status">
       <span className="spin" aria-hidden />
       {text}
     </div>

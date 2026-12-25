@@ -13,8 +13,9 @@ import { cardSubject } from './card';
 import { reviewHeadline, shareText } from './model';
 import { EvalBar } from './EvalBar';
 import { BestArrow, RateMark, type ReviewPlayer } from './parts';
+import { FinishedCard, type ReviewExit } from './FinishedCard';
 import { PhoneMoves, PhoneSummary } from './PhoneReview';
-import { useReviewKeys, useReviewRetryInput, useVariationInput } from './hooks';
+import { exitReview, useReviewKeys, useReviewRetryInput, useVariationInput } from './hooks';
 import { useMoveCard, useReviewNav, useReviewStep } from './moveCard';
 import { useReviewStore } from './reviewStore';
 import { ShareModal } from './ShareModal';
@@ -189,6 +190,7 @@ export function ReviewPanel({
   meta,
   ratingChange = null,
   actions,
+  exit,
 }: {
   players: Record<Color, ReviewPlayer>;
   /** Мой цвет; null — на одном экране или зритель. */
@@ -201,6 +203,8 @@ export function ReviewPanel({
   ratingChange?: Game['ratingChange'];
   /** Под «Поделиться»: ряд «Реванш / Новая партия» или состояние реванша онлайн. */
   actions: ReactNode;
+  /** Куда ведёт «Разбор завершён». Без него — «Вернуться к партии», к её итогу; со своим `actions` после завершения не нужны. */
+  exit?: ReviewExit;
 }) {
   useReviewKeys();
   useReviewRetryInput();
@@ -215,6 +219,8 @@ export function ReviewPanel({
   const opening = useReviewStore((s) => s.analysis?.opening);
   const shareOpen = useReviewStore((s) => s.shareOpen);
   const tab = useReviewStore((s) => s.tab);
+  const finished = useReviewStore((s) => s.finished) && !variation;
+  const leave = exit ?? { label: 'Вернуться к партии', run: exitReview };
   const headline = useHeadline(me);
   const shareRef = useRef<HTMLButtonElement>(null);
   const phone = usePhone();
@@ -259,7 +265,7 @@ export function ReviewPanel({
             actions={actions}
           />
         ) : (
-          <PhoneMoves players={players} openingStep={openingStep} />
+          <PhoneMoves players={players} openingStep={openingStep} exit={leave} />
         )}
         {shareModal}
       </>
@@ -314,7 +320,7 @@ export function ReviewPanel({
             <AnalysisBlock />
             <ReviewChips />
             <ReviewMoveList />
-            {variation ? <VariationCard /> : <CurrentMove players={players} openingStep={openingStep} />}
+            {variation ? <VariationCard /> : finished ? <FinishedCard /> : <CurrentMove players={players} openingStep={openingStep} />}
             <NavRow />
           </>
         )}
@@ -340,15 +346,17 @@ export function ReviewPanel({
               <button
                 type="button"
                 className="btn primary"
-                data-testid={variation ? 'variation-back' : 'review-next'}
+                data-testid={variation ? 'variation-back' : finished ? 'review-exit' : 'review-next'}
                 onClick={() => {
                   const store = useReviewStore.getState();
                   if (variation) store.stopVariation();
+                  else if (finished) leave.run();
+                  else if (nav.canFinish) store.finish();
                   else if (nav.atEnd) store.setTab('summary');
                   else store.go('next');
                 }}
               >
-                {variation ? 'Вернуться к разбору' : nav.atEnd ? 'К сводке' : 'Дальше'}
+                {variation ? 'Вернуться к разбору' : finished ? leave.label : nav.canFinish ? 'Завершить разбор' : nav.atEnd ? 'К сводке' : 'Дальше'}
               </button>
               {canShare && !variation && (
                 <button
@@ -365,7 +373,7 @@ export function ReviewPanel({
               )}
             </div>
           )}
-          {actions}
+          {!(finished && exit) && actions}
         </div>
       </PanelFoot>
       {shareModal}

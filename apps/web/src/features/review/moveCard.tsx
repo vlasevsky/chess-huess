@@ -33,7 +33,12 @@ function useReviewContext(): ReviewContext {
 export function useReviewNav() {
   const ctx = useReviewContext();
   const cursor = useReviewStore((s) => s.cursor);
-  return useMemo(() => ({ atEnd: atEnd(ctx, cursor), ownError: nextOwnError(ctx, cursor) }), [ctx, cursor]);
+  const ready = useReviewStore((s) => s.status === 'done');
+  return useMemo(() => {
+    const end = atEnd(ctx, cursor);
+    // Пока движок считает или упал, завершать нечего: с последнего хода — к сводке.
+    return { atEnd: end, canFinish: end && ready, ownError: nextOwnError(ctx, cursor) };
+  }, [ctx, cursor, ready]);
 }
 
 /** Шаги хода, на котором стоит разбор, и стрелки этого шага. */

@@ -54,7 +54,7 @@ export function useReviewScreen(onExit: () => void = exitReview): PhoneScreen {
   return { view: 'moves', title: 'Разбор по ходам', onBack: () => useReviewStore.getState().setTab('summary') };
 }
 
-function exitReview() {
+export function exitReview() {
   const { game, closeReview } = useReviewStore.getState();
   if (game) useBoardStore.getState().loadMoves(game.plies.map((p) => [p.uci, p.san] as const));
   closeReview();

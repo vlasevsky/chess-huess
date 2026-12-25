@@ -114,9 +114,18 @@ describe('экран разбора', () => {
     expect(current()).toHaveTextContent('3…♘f6Зевок');
     fireEvent.click(next);
     expect(useReviewStore.getState().cursor).toEqual({ ply: 7, step: 'played' });
-    expect(next).toHaveTextContent('К сводке');
+    expect(next).toHaveTextContent('Завершить разбор');
     fireEvent.click(next);
-    expect(screen.getByTestId('review-start')).toBeInTheDocument();
+    expect(screen.getByTestId('review-finished')).toHaveTextContent('Разбор завершён');
+    expect(screen.queryByTestId('review-current')).toBeNull();
+    // Вперёд идти некуда, «Назад» возвращает последний ход.
+    key('ArrowRight');
+    expect(screen.getByTestId('review-finished')).toBeInTheDocument();
+    key('ArrowLeft');
+    expect(current()).toHaveTextContent('4.♕xf7#');
+    fireEvent.click(screen.getByTestId('review-next'));
+    fireEvent.click(screen.getByRole('button', { name: 'Вернуться к партии' }));
+    expect(useReviewStore.getState()).toMatchObject({ open: false, finished: false });
   });
 
   it('своя ошибка: четыре шага, на каждом не больше одной стрелки, «Назад» — на шаг', async () => {

@@ -92,6 +92,7 @@ export function HistoryReview({ entry, own = true, onBack }: { entry: HistoryEnt
           own={own}
           meta={entry.meta}
           ratingChange={entry.ratingChange}
+          exit={{ label: 'К истории партий', run: onBack }}
           actions={
             <button type="button" className="btn block" onClick={onBack}>
               <BackIcon />

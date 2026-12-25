@@ -113,6 +113,19 @@ describe('блок на главной', () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
+  it('все задачи выполнены: остаток награды, потом «Всё получено»; рисунок один и не озвучивается', () => {
+    quests().recordGame({ won: true, friend: true });
+    open();
+    const text = () => screen.getByTestId('daily-quests').textContent!.replace(/\u00a0/g, ' ');
+    expect(text()).toContain('Осталось забрать: +10 мозгов');
+    fireEvent.click(card('win').getByRole('button', { name: 'Забрать' }));
+    expect(text()).toContain('Осталось забрать: +5 мозгов');
+    fireEvent.click(card('friend').getByRole('button', { name: 'Забрать' }));
+    expect(text()).toContain('Всё получено');
+    expect(document.querySelectorAll('.state-art, .quest-art')).toHaveLength(1);
+    expect(document.querySelector('.state-art')).toHaveAttribute('alt', '');
+  });
+
   it('полночь на открытой странице: награда начислена, задачи новые, таймер идёт', () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 22, 23, 59, 58) });
     quests().recordGame({ won: true, friend: false });

@@ -8,6 +8,7 @@ import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
 import { AnalysisBlock, Duel, MissedMoveCard, ReviewChips, ReviewMoveList } from './blocks';
 import { formatEvalLabel } from './EvalBar';
+import { FinishedCard, type ReviewExit } from './FinishedCard';
 import { boardPly } from './cursor';
 import { analysisAt, type reviewHeadline } from './model';
 import { useMoveCard, useReviewNav } from './moveCard';
@@ -85,10 +86,11 @@ const SWIPE_PX = 40;
  * Разбор по ходам на телефоне (CHE-245): доска, карточка хода и панель видны вместе, график и список — ниже.
  * Высота карточки постоянная: при листании доска не прыгает.
  */
-export function PhoneMoves({ players, openingStep }: { players: Record<Color, ReviewPlayer>; openingStep: OpeningStep | null }) {
+export function PhoneMoves({ players, openingStep, exit }: { players: Record<Color, ReviewPlayer>; openingStep: OpeningStep | null; exit: ReviewExit }) {
   useScrollTop();
   const cursor = useReviewStore((s) => s.cursor);
-  const { atEnd, ownError } = useReviewNav();
+  const { atEnd, canFinish, ownError } = useReviewNav();
+  const finished = useReviewStore((s) => s.finished);
   const line = useReviewStore((s) => s.previewLine);
   const store = useReviewStore.getState();
   // Пока показано продолжение, «‹» и «Дальше» листают его; после последнего хода линии идём дальше по партии.
@@ -119,6 +121,22 @@ export function PhoneMoves({ players, openingStep }: { players: Record<Color, Re
       </>
     );
   }
+  if (finished) {
+    return (
+      <>
+        <FinishedCard phone />
+        <PhoneMore />
+        <div className="ph-foot ph-review-bar" role="group" aria-label="Разбор завершён">
+          <button type="button" className="btn ph-nav" aria-label="Предыдущий ход" onClick={() => store.go('prev')}>
+            <PrevIcon size={24} />
+          </button>
+          <button type="button" className="btn primary" data-testid="review-exit" onClick={exit.run}>
+            {exit.label}
+          </button>
+        </div>
+      </>
+    );
+  }
   return (
     <>
       <MoveCard players={players} openingStep={openingStep} onStep={step} />
@@ -133,8 +151,8 @@ export function PhoneMoves({ players, openingStep }: { players: Record<Color, Re
           </button>
         )}
         {done ? (
-          <button type="button" className="btn primary" data-testid="review-next" onClick={() => store.setTab('summary')}>
-            К сводке
+          <button type="button" className="btn primary" data-testid="review-next" onClick={() => (canFinish ? store.finish() : store.setTab('summary'))}>
+            {canFinish ? 'Завершить разбор' : 'К сводке'}
           </button>
         ) : (
           <button type="button" className="btn primary" data-testid="review-next" onClick={() => step(1)}>

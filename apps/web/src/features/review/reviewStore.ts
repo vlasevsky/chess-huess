@@ -47,6 +47,8 @@ export interface ReviewState {
   shareOpen: boolean;
   /** Активная вкладка панели разбора: сначала сводка, затем пошаговый разбор по ходам. */
   tab: 'summary' | 'moves';
+  /** После последнего хода нажали «Завершить разбор»: «Разбор завершён» вместо карточки хода (CHE-270). */
+  finished: boolean;
   /** Проигрывание линии продолжения («Показать продолжение» на ошибке). */
   previewLine: { basePly: number; moves: { uci: string; san: string }[]; step: number } | null;
 
@@ -69,6 +71,8 @@ export interface ReviewState {
   setTab: (tab: 'summary' | 'moves') => void;
   /** «Начать разбор» из сводки: с начальной позиции (CHE-253). */
   startReview: () => void;
+  /** «Завершить разбор». Любой переход по ходам возвращает к разбору. */
+  finish: () => void;
   /** «К моей ошибке»: первый шаг следующей своей ошибки. */
   toOwnError: () => void;
   /** Показать линию движка от позиции, которая сейчас на доске разбора. */
@@ -95,6 +99,7 @@ const empty = {
   cursor: START_CURSOR,
   shareOpen: false,
   tab: 'summary' as 'summary' | 'moves',
+  finished: false,
   previewLine: null as { basePly: number; moves: { uci: string; san: string }[]; step: number } | null,
 };
 
@@ -110,7 +115,7 @@ export const useReviewStore = create<ReviewState>((set, get) => {
   const jump = (cursor: ReviewCursor) => {
     useVariation.getState().close();
     useReviewRetry.getState().close();
-    set({ cursor, tab: 'moves', previewLine: null });
+    set({ cursor, tab: 'moves', finished: false, previewLine: null });
   };
 
   const run = (game: ReviewGame) => {
@@ -185,7 +190,10 @@ export const useReviewStore = create<ReviewState>((set, get) => {
     setViewer: (viewer) => set({ viewer }),
     go: (where) => {
       if (useVariation.getState().base) return useVariation.getState().go(where);
-      if (get().game) jump(moveCursor(get(), get().cursor, where));
+      if (!get().game) return;
+      // «Назад» с «Разбор завершён» — на последний ход, вперёд идти некуда.
+      if (get().finished && where !== 'first') return where === 'next' ? undefined : set({ finished: false });
+      jump(moveCursor(get(), get().cursor, where));
     },
     goTo: (cursor) => {
       if (get().game) jump(cursor);
@@ -197,10 +205,16 @@ export const useReviewStore = create<ReviewState>((set, get) => {
     setTab: (tab) => {
       useReviewRetry.getState().close();
       useVariation.getState().close();
-      set({ tab, previewLine: null });
+      set({ tab, finished: false, previewLine: null });
     },
     startReview: () => {
       if (get().game) jump(START_CURSOR);
+    },
+    finish: () => {
+      const { game } = get();
+      if (!game) return;
+      jump(endOf(game));
+      set({ finished: true });
     },
     toOwnError: () => {
       const next = nextOwnError(get(), get().cursor);

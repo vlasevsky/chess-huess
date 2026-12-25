@@ -320,6 +320,7 @@
   .ph-card-btn { grid-column: 3; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-3); color: var(--accent-text); }
   .ph-card-btn:active { background: #d4f3fa; }
   /* «Ваш вариант» (CHE-255): заголовок и оценка, под ними ходы одной строкой вбок. */
+  .ph-card.rv-finished { --art: 68px; grid-template-columns: auto minmax(0, 1fr); justify-items: start; touch-action: auto; }
   .ph-card.rv-var { grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: stretch; gap: 0; padding: 0; touch-action: auto; }
   .ph-card .rv-var-head { padding: 0 calc(var(--safe-r) + 12px) 0 calc(var(--safe-l) + 12px); }
   .ph-card .rv-var-note { font-size: 14px; }

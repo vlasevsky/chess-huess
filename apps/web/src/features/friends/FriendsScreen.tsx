@@ -11,6 +11,7 @@ import { Avatar } from '@/components/profile/Avatar';
 import { useIsClient } from '@/components/profile/GuestBadge';
 import { ProfileTabs } from '@/components/profile/ProfileTabs';
 import { AlertIcon, CheckIcon, CopyIcon } from '@/components/ui/icons';
+import { StateArt } from '@/components/ui/StateArt';
 import { TextField } from '@/components/ui/TextField';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
@@ -137,10 +138,14 @@ function FriendsPanel({ onPlay }: { onPlay: (p: PlayerInfo) => void }) {
               {status !== 'ready' && status !== 'error' && <RowSkeleton n={3} label="Загружаем друзей" />}
               {status === 'error' && <LoadError />}
               {status === 'ready' && data.friends.length === 0 && (
-                <li className="empty-card">
-                  <b>Пока никого</b>
-                  <p>Найдите друга по имени или отправьте ему ссылку ниже.</p>
-                </li>
+                data.incoming.length > 0 ? (
+                  <li className="empty-card">
+                    <b>Пока никого</b>
+                    <p>Примите заявку выше или найдите друга по имени.</p>
+                  </li>
+                ) : (
+                  <NoFriends />
+                )
               )}
             </Section>
             {data.outgoing.length > 0 && (
@@ -225,10 +230,37 @@ function RowSkeleton({ n, label }: { n: number; label: string }) {
   );
 }
 
+/** Друзей нет: одно действие — отправить свою ссылку «добавь меня». */
+function NoFriends() {
+  const { link, copied, copy } = useMyLink();
+  const invite = async () => {
+    if (!navigator.share) return copy();
+    try {
+      await navigator.share({ title: 'Добавь меня в друзья', url: link });
+    } catch (e) {
+      // Меню закрыли — это не ошибка. Не открылось — копируем.
+      if (!(e instanceof DOMException && e.name === 'AbortError')) await copy();
+    }
+  };
+  return (
+    <li className="empty-card with-art">
+      <StateArt name="friends" />
+      <b>Пока никого</b>
+      <p>Отправьте другу свою ссылку или найдите его по имени.</p>
+      <button type="button" className="btn primary block" disabled={!link} onClick={() => void invite()}>
+        {copied ? 'Ссылка скопирована' : 'Пригласить друга'}
+      </button>
+      <span className="visually-hidden" aria-live="polite">
+        {copied ? 'Ссылка скопирована' : ''}
+      </span>
+    </li>
+  );
+}
+
 const COPIED_MS = 2000;
 
 /** Ссылка «добавь меня» ведёт на мою страницу игрока. */
-function MyLink() {
+function useMyLink() {
   const session = useSession();
   const [copied, setCopied] = useState(false);
   const id = session.status === 'account' ? session.profile.id : null;
@@ -239,9 +271,15 @@ function MyLink() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), COPIED_MS);
     } catch {
-      // Нет доступа к буферу — ссылку можно скопировать из поля вручную.
+      // Нет доступа к буферу — выделяем ссылку в поле: её можно скопировать вручную.
+      document.getElementById('my-link')?.focus();
     }
   };
+  return { link, copied, copy };
+}
+
+function MyLink() {
+  const { link, copied, copy } = useMyLink();
   return (
     <div className="group">
       <label className="label" htmlFor="my-link">
