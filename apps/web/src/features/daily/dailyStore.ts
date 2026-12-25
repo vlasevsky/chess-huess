@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { unlockSecretMonster } from '@/features/album/albumStore';
-import { syncAcrossTabs } from '@/features/shop/syncTabs';
+import { rehydrate, syncAcrossTabs } from '@/features/shop/syncTabs';
 
 export interface DailyReward {
   day: number;
@@ -77,6 +77,7 @@ export const useDailyBonusStore = create<DailyBonusState>()(
 
       claimToday: (now = new Date()) => {
         const today = localDateKey(now);
+        rehydrate(useDailyBonusStore);
         const s = get();
         if (s.lastClaimDate === today) return null;
 

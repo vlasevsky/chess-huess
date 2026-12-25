@@ -167,6 +167,12 @@ export const useMoveCheck = create<MoveCheckState>((set, get) => {
         patch(color, { checking: false, failedPly: input.ply });
         return;
       }
+      // Пока считали, этот же ход проверили в другой вкладке: второй раз не списываем (CHE-265).
+      const checked = readChecks(gameId, color);
+      if (checked.some((c) => sameMove(c, input.ply, move))) {
+        patch(color, { checking: false, checks: checked, result: currentResult(checked, get().line) });
+        return;
+      }
       // Пока считали, мозги потратили на другое: оценку не показываем, проверка не засчитана.
       if (!useBrainStore.getState().spendBrains(price)) {
         patch(color, { checking: false });

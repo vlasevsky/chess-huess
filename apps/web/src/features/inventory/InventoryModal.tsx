@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { bgArtUrl } from '@/components/board/BoardBackground';
 import { preloadImage } from '@/components/board/preloadAssets';
 import { boardArtUrl } from '@/components/board/theme';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { usePressGuard } from '@/components/ui/pressGuard';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { playCoinSound } from '@/features/sound/sounds';
 import {
@@ -47,7 +48,7 @@ export function SkinCard({
   category: SkinCategory;
   active: boolean;
   owned: boolean;
-  onPick: () => void;
+  onPick: (e: MouseEvent) => void;
 }) {
   const locked = !owned && item.albumMonsters !== undefined;
   return (
@@ -106,12 +107,12 @@ function InventoryDialog() {
   const ownedPieces = useInventoryStore((s) => s.ownedPieces);
   const ownedBackgrounds = useInventoryStore((s) => s.ownedBackgrounds);
   const buyAndEquip = useInventoryStore((s) => s.buyAndEquip);
-  const brains = useBrainStore((s) => s.balance);
   const setShopOpen = useBrainStore((s) => s.setShopOpen);
 
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmBuy, setConfirmBuy] = useState<{ category: SkinCategory; item: SkinItem } | null>(null);
   const [tab, setTab] = useState<SkinCategory>('board');
+  const repeated = usePressGuard();
   const tabsId = useId();
   const titleId = useId();
   const confirmTitleId = useId();
@@ -149,7 +150,9 @@ function InventoryDialog() {
     document.getElementById(`${tabsId}-${next}`)?.focus();
   };
 
-  const handleClickItem = (category: SkinCategory, item: SkinItem) => {
+  const handleClickItem = (e: MouseEvent, category: SkinCategory, item: SkinItem) => {
+    // Второе нажатие по «Да» попало на карточку под окном.
+    if (repeated(e)) return;
     if (isOwned(category, item.id) || item.price === 0) {
       buyAndEquip(category, item.id);
       return;
@@ -157,13 +160,14 @@ function InventoryDialog() {
     setConfirmBuy({ category, item });
   };
 
-  const handleConfirmPurchase = () => {
-    if (!confirmBuy) return;
+  const handleConfirmPurchase = (e: MouseEvent) => {
+    // Второе нажатие по цене попало на «Да»: это ещё не согласие.
+    if (repeated(e) || !confirmBuy) return;
     const { category, item } = confirmBuy;
     const res = buyAndEquip(category, item.id);
     setConfirmBuy(null);
     if (res === 'need_brains') {
-      setNotice(`Не хватает мозгов (нужно ${item.price}, у вас ${brains}). Открываем магазин…`);
+      setNotice(`Не хватает мозгов (нужно ${item.price}, у вас ${useBrainStore.getState().balance}). Открываем магазин…`);
       window.setTimeout(() => {
         setNotice(null);
         setOpen(false);
@@ -171,9 +175,9 @@ function InventoryDialog() {
       }, 950);
       return;
     }
-    if (res === 'ok') {
-      playCoinSound();
-      setNotice(`Куплен и применён скин «${item.name}»!`);
+    if (res === 'ok' || res === 'owned') {
+      if (res === 'ok') playCoinSound();
+      setNotice(res === 'ok' ? `Куплен и применён скин «${item.name}»!` : `Скин «${item.name}» уже куплен, мозги не списаны.`);
       window.setTimeout(() => setNotice(null), 2200);
     }
   };
@@ -182,7 +186,7 @@ function InventoryDialog() {
     <div
       className="scrim modal-backdrop"
       onPointerDown={(e) => {
-        if (e.target === e.currentTarget) {
+        if (e.target === e.currentTarget && !repeated(e)) {
           if (confirmBuy) setConfirmBuy(null);
           else setOpen(false);
         }
@@ -235,7 +239,7 @@ function InventoryDialog() {
             <button type="button" className="btn buy-yes-btn" onClick={handleConfirmPurchase}>
               ✓ Да
             </button>
-            <button type="button" className="btn buy-no-btn" onClick={() => setConfirmBuy(null)}>
+            <button type="button" className="btn buy-no-btn" onClick={(e) => !repeated(e) && setConfirmBuy(null)}>
               ✕ Нет
             </button>
           </div>
@@ -302,7 +306,7 @@ function InventoryDialog() {
                 category={tab}
                 active={selected[tab] === item.id}
                 owned={isOwned(tab, item.id)}
-                onPick={() => handleClickItem(tab, item)}
+                onPick={(e) => handleClickItem(e, tab, item)}
               />
             ))}
           </div>

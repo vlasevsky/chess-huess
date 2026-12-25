@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { syncAcrossTabs } from './syncTabs';
+import { rehydrate, syncAcrossTabs } from './syncTabs';
 
 export interface BrainPack {
   id: 'small' | 'medium' | 'mega';
@@ -81,13 +81,20 @@ export const useBrainStore = create<BrainState>()(
       testGranted: 0,
       testUnknown: false,
       shopOpen: false,
-      addBrains: (amount) => set((s) => ({ balance: s.balance + amount })),
+      // Перед каждой выдачей и тратой — последняя запись (CHE-265): событие `storage` могло не дойти,
+      // а вкладка из кэша «назад/вперёд» не получает его вовсе.
+      addBrains: (amount) => {
+        rehydrate(useBrainStore);
+        set((s) => ({ balance: s.balance + amount }));
+      },
       grantTestPack: ({ amount }) => {
         if (!isTestShop()) return false;
+        rehydrate(useBrainStore);
         set((s) => ({ balance: s.balance + amount, testGranted: s.testGranted + amount }));
         return true;
       },
       spendBrains: (amount) => {
+        rehydrate(useBrainStore);
         if (get().balance < amount) return false;
         set((s) => ({ balance: s.balance - amount }));
         return true;

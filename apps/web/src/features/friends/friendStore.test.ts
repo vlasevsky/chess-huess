@@ -227,4 +227,46 @@ describe('вызов', () => {
     await flush();
     expect(useFriends.getState().data.challenges).toHaveLength(0);
   });
+
+  const started = { game: { id: 'c2', status: 'active' }, moves: [] };
+
+  it('ответ на «Принять» потерялся: повтор открывает уже начатую партию (CHE-265)', async () => {
+    server.state = state({ challenges: [got] });
+    const { useFriends } = await tab();
+    api.answerChallenge.mockRejectedValueOnce(new Fail('network')).mockRejectedValueOnce(new Fail('not_found'));
+    await expect(useFriends.getState().accept('c2')).rejects.toThrow('network');
+    expect(useFriends.getState().data.challenges).toHaveLength(1);
+    api.getGame.mockResolvedValue(started);
+    await useFriends.getState().accept('c2');
+    expect(useFriends.getState()).toMatchObject({ openGame: 'c2', data: { challenges: [] } });
+  });
+
+  it('ответ потерялся, а вызов уже пропал из списка: партия находится сама и открывается один раз (CHE-265)', async () => {
+    server.state = state({ challenges: [got] });
+    const { useFriends } = await tab();
+    api.answerChallenge.mockRejectedValue(new Fail('network'));
+    await expect(useFriends.getState().accept('c2')).rejects.toThrow('network');
+    api.getGame.mockResolvedValue(started);
+    server.state = state();
+    server.tabs[0]!.onConnected();
+    await flush();
+    expect(useFriends.getState().openGame).toBe('c2');
+    useFriends.getState().gameOpened();
+    await emit(closed('c2', 'accepted', 'c2'));
+    expect(useFriends.getState().openGame).toBeNull();
+  });
+
+  it('ответ на мой вызов потерялся: повтор находит его, вторая попытка с другими условиями — нет (CHE-265)', async () => {
+    const { useFriends } = await tab();
+    const req = { playerId: 'bob', color: 'w', timeControl: { incrementSec: 2, initialSec: 180 } } as const;
+    api.challenge.mockRejectedValueOnce(new Fail('network')).mockRejectedValue(new Fail('challenge_exists'));
+    await expect(useFriends.getState().challenge(req)).rejects.toThrow('network');
+    server.state = state({ challenges: [sent] });
+    await expect(useFriends.getState().challenge({ ...req, color: 'b' })).rejects.toThrow('challenge_exists');
+    await useFriends.getState().challenge(req);
+    expect(useFriends.getState().data.challenges).toEqual([sent]);
+    // Партию откроет эта вкладка: вызов отправила она.
+    await emit(closed('c1', 'accepted', 'c1'));
+    expect(useFriends.getState().openGame).toBe('c1');
+  });
 });

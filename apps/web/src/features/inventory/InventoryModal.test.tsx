@@ -52,6 +52,35 @@ describe('Инвентарь с вкладками (CHE-205)', () => {
     expect(useInventoryStore.getState().background).toBe('light');
   });
 
+  it('двойное нажатие: одно списание, второе касание ничего не выбирает и не подтверждает (CHE-265)', () => {
+    render(<InventoryModal />);
+    const at = { clientX: 300, clientY: 400 };
+    fireEvent.click(screen.getByRole('button', { name: '50' }), at);
+    fireEvent.click(screen.getByRole('button', { name: '✓ Да' }), at);
+    expect(useBrainStore.getState().balance).toBe(200);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
+    fireEvent.click(screen.getByRole('button', { name: '✓ Да' }), at);
+    fireEvent.click(screen.getByRole('button', { name: '100' }), at);
+    vi.restoreAllMocks();
+    expect(screen.queryByTestId('inventory-buy-confirm')).toBeNull();
+    expect(useBrainStore.getState().balance).toBe(150);
+    expect(useInventoryStore.getState().ownedBoards).toEqual(['cyan', 'classic']);
+  });
+
+  it('скин уже купили в другой вкладке, событие не дошло: второй раз не списывает (CHE-265)', () => {
+    render(<InventoryModal />);
+    fireEvent.click(screen.getByRole('button', { name: '50' }));
+    const s = useInventoryStore.getState();
+    const state = { board: 'classic', pieces: s.pieces, background: s.background, ownedBoards: ['cyan', 'classic'], ownedPieces: ['fluffy'], ownedBackgrounds: ['light'] };
+    localStorage.setItem(INVENTORY_KEY, JSON.stringify({ state, version: 3 }));
+    localStorage.setItem('chess.brains.v1', JSON.stringify({ state: { balance: 150, testGranted: 0, testUnknown: false }, version: 0 }));
+    fireEvent.click(screen.getByRole('button', { name: '✓ Да' }));
+    expect(screen.getByRole('status').textContent).toBe('Скин «Классическая» уже куплен, мозги не списаны.');
+    expect(useInventoryStore.getState().ownedBoards).toEqual(['cyan', 'classic']);
+    useBrainStore.getState().addBrains(0);
+    expect(useBrainStore.getState().balance).toBe(150);
+  });
+
   it('цены скинов: в карточке и при списании (CHE-242)', () => {
     const paid = [...BOARD_SKINS, ...PIECE_SKINS, ...BG_SKINS].filter((x) => x.price > 0);
     expect(Object.fromEntries(paid.map((x) => [x.id, x.price]))).toEqual({
