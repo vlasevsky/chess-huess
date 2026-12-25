@@ -1,11 +1,12 @@
 import type { AuthTokens, Profile } from '@chess/contract';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { __resetAuth, api, ApiRequestError, authApi, getSession } from '@/features/online/api';
 import { useOnlineStore } from '@/features/online/onlineStore';
 import { useProfile } from '@/features/profile/profileStore';
 import { GuestBadge } from '@/components/profile/GuestBadge';
+import { AccountDialogs } from './AccountDialogs';
 
 const account: Profile = {
   id: 'a1',
@@ -28,7 +29,21 @@ const store = (p: Profile) => {
   window.dispatchEvent(new StorageEvent('storage', { key: 'chess.auth' }));
   return tokens(p);
 };
+/** Как на экране: плашка в шапке, окна рядом (AppShell). */
+const renderBadge = () =>
+  render(
+    <>
+      <GuestBadge />
+      <AccountDialogs />
+    </>,
+  );
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+/** Как браузер: Enter отправляет форму, если его не перехватили и кнопка отправки доступна. */
+const enter = (label: string) => {
+  const input = screen.getByLabelText<HTMLInputElement>(label);
+  const send = input.form!.querySelector<HTMLButtonElement>('[type="submit"]')!;
+  if (fireEvent.keyDown(input, { key: 'Enter' }) && !send.disabled) fireEvent.submit(input.form!);
+};
 const press = (name: string) => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }));
 
 describe('вход и аккаунт', () => {
@@ -36,7 +51,7 @@ describe('вход и аккаунт', () => {
     vi.restoreAllMocks();
     localStorage.clear();
     __resetAuth();
-    useAccountDialog.setState({ view: null, welcome: false });
+    useAccountDialog.setState({ view: null, welcome: false, draft: { email: '', username: '' } });
     useOnlineStore.setState({ phase: 'loading', gameId: null });
     useProfile.getState().setProfile({ displayName: 'Плут', avatar: 2 });
     vi.spyOn(api, 'fetchMe').mockResolvedValue(account);
@@ -55,7 +70,7 @@ describe('вход и аккаунт', () => {
       return t;
     });
     useAccountDialog.getState().openAuth('register');
-    render(<GuestBadge />);
+    renderBadge();
     type('Почта', 'owl@example.com');
     type('Пароль', 'secret123');
     type('Имя для друзей', 'night_owl');
@@ -68,7 +83,7 @@ describe('вход и аккаунт', () => {
   it('регистрация: проверяет поля, переносит ник гостя и открывает профиль', async () => {
     const reg = vi.spyOn(authApi, 'register').mockImplementation(async () => store({ ...account, displayName: 'Игрок #100' }));
     const update = vi.spyOn(api, 'updateMe').mockResolvedValue(account);
-    render(<GuestBadge />);
+    renderBadge();
     fireEvent.click(screen.getByRole('button', { name: /Профиль/ }));
     press('Создать аккаунт');
 
@@ -94,7 +109,7 @@ describe('вход и аккаунт', () => {
   it('занятое имя показывает ошибку у поля', async () => {
     vi.spyOn(authApi, 'register').mockRejectedValue(new ApiRequestError(409, 'username_taken', ''));
     useAccountDialog.getState().openAuth('register');
-    render(<GuestBadge />);
+    renderBadge();
     type('Почта', 'owl@example.com');
     type('Пароль', 'secret123');
     type('Имя для друзей', 'night_owl');
@@ -103,10 +118,68 @@ describe('вход и аккаунт', () => {
     expect(screen.getByLabelText('Имя для друзей')).toHaveFocus();
   });
 
+  it('Enter ведёт к следующему пустому полю, а с заполненными отправляет форму один раз', async () => {
+    let answer = () => {};
+    const reg = vi.spyOn(authApi, 'register').mockImplementation(() => new Promise((ok) => {
+      answer = () => ok(store(account));
+    }));
+    useAccountDialog.getState().openAuth('register');
+    renderBadge();
+    const [mail, pass, name] = ['Почта', 'Пароль', 'Имя для друзей'].map((l) => screen.getByLabelText(l));
+    expect(mail).toHaveAttribute('enterkeyhint', 'next');
+    expect(name).toHaveAttribute('enterkeyhint', 'go');
+    type('Почта', 'owl@example.com');
+    enter('Почта');
+    expect(pass).toHaveFocus();
+    type('Пароль', 'secret123');
+    enter('Пароль');
+    expect(name).toHaveFocus();
+    expect(pass).toHaveAttribute('enterkeyhint', 'next');
+    expect(reg).not.toHaveBeenCalled();
+    type('Имя для друзей', 'night_owl');
+    for (let i = 0; i < 3; i++) enter('Имя для друзей');
+    expect(pass).toHaveAttribute('enterkeyhint', 'go');
+    await waitFor(() => expect(reg).toHaveBeenCalled());
+    answer();
+    expect(await screen.findByText(/Аккаунт создан/)).toBeInTheDocument();
+    expect(reg).toHaveBeenCalledTimes(1);
+  });
+
+  it('автозаполнение обоих полей и Enter в почте — сразу вход', async () => {
+    const login = vi.spyOn(authApi, 'login').mockImplementation(async () => store(account));
+    useAccountDialog.getState().openAuth();
+    renderBadge();
+    type('Почта', 'owl@example.com');
+    type('Пароль', 'secret123');
+    enter('Почта');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(login).toHaveBeenCalledExactlyOnceWith({ email: 'owl@example.com', password: 'secret123' });
+  });
+
+  it('закрытое и открытое снова окно помнит почту и имя, но не пароль; после входа — ничего', async () => {
+    vi.spyOn(authApi, 'login').mockImplementation(async () => store(account));
+    act(() => useAccountDialog.getState().openAuth('register'));
+    renderBadge();
+    type('Почта', 'owl@example.com');
+    type('Пароль', 'secret123');
+    type('Имя для друзей', 'night_owl');
+    press('Закрыть');
+    act(() => useAccountDialog.getState().openAuth('register'));
+    expect(screen.getByLabelText('Почта')).toHaveValue('owl@example.com');
+    expect(screen.getByLabelText('Имя для друзей')).toHaveValue('night_owl');
+    expect(screen.getByLabelText('Пароль')).toHaveValue('');
+    press('Войти');
+    type('Пароль', 'secret123');
+    press('Войти');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    act(() => useAccountDialog.getState().openAuth());
+    expect(screen.getByLabelText('Почта')).toHaveValue('');
+  });
+
   it('вход берёт ник и аватар аккаунта; ошибки — словами', async () => {
     const login = vi.spyOn(authApi, 'login').mockRejectedValueOnce(new ApiRequestError(429, 'too_many_requests', '', 130));
     useAccountDialog.getState().openAuth();
-    render(<GuestBadge />);
+    renderBadge();
     type('Почта', 'owl@example.com');
     type('Пароль', 'secret123');
     press('Войти');
@@ -121,7 +194,7 @@ describe('вход и аккаунт', () => {
   it('во время онлайн-партии войти нельзя', () => {
     useOnlineStore.setState({ phase: 'playing' });
     useAccountDialog.getState().openAuth();
-    render(<GuestBadge />);
+    renderBadge();
     expect(screen.getByRole('alert')).toHaveTextContent('Сначала доиграйте');
     expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Войти' })).toBeDisabled();
   });
@@ -130,7 +203,7 @@ describe('вход и аккаунт', () => {
     store(account);
     useProfile.getState().setProfile({ displayName: 'Сова', avatar: 3 });
     const update = vi.spyOn(api, 'updateMe').mockRejectedValueOnce(new TypeError('Failed to fetch'));
-    render(<GuestBadge />);
+    renderBadge();
     fireEvent.click(screen.getByRole('button', { name: /Профиль/ }));
     expect(screen.getByText('owl@example.com')).toBeInTheDocument();
     type('Ник', 'Филин');
@@ -154,7 +227,7 @@ describe('вход и аккаунт', () => {
   it('выход начинает нового гостя', () => {
     store(account);
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
-    render(<GuestBadge />);
+    renderBadge();
     fireEvent.click(screen.getByRole('button', { name: /Профиль/ }));
     press('Выйти');
     expect(getSession().status).toBe('none');
@@ -164,7 +237,7 @@ describe('вход и аккаунт', () => {
 
   it('истёкшая сессия: зовёт войти снова', () => {
     localStorage.setItem('chess.auth.expired', '1');
-    render(<GuestBadge />);
+    renderBadge();
     fireEvent.click(screen.getByRole('button', { name: /войдите снова/ }));
     expect(screen.getByText('Сессия закончилась')).toBeInTheDocument();
     press('Войти снова');

@@ -5,7 +5,7 @@ import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
 import { AuthModal } from './AuthModal';
 
-/** Модалки профиля и входа: одна пара на экран, рядом с плашкой гостя. */
+/** Модалки профиля и входа: одна пара на экран (AppShell). */
 export function AccountDialogs() {
   const { view, mode, welcome, close, openProfile } = useAccountDialog();
   const session = useSession();

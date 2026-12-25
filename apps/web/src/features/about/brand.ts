@@ -14,21 +14,23 @@ export const BRAND_LOGO = '/assets/brand/logo-v1.webp';
 
 /** Заголовок вкладки: «страница · ChessBerry». */
 export const pageTitle = (page: string): string => `${page} · ${SITE_NAME}`;
-export const HOME_TITLE = `${SITE_NAME} — Cute Chess with Friends`;
+export const HOME_TITLE = `${SITE_NAME} — Шахматы с друзьями`;
+/** Превью главной и описание сайта: мета-теги, manifest.json. */
+export const SITE_DESCRIPTION =
+  'Играйте с друзьями по ссылке или с одним из пяти монстров. После партии разбирайте ходы прямо в браузере. Это бесплатно.';
 
 const OG_IMAGE = {
-  url: '/assets/brand/og-v1.jpg',
+  url: '/assets/brand/og-v2.jpg',
   width: 1200,
   height: 630,
-  alt: `${SITE_NAME} — chess with cute monsters`,
+  alt: `${SITE_NAME} — шахматы с милыми монстрами`,
 };
 
 /** Превью ссылки в мессенджерах. `openGraph` страницы заменяет общий целиком, поэтому собираем его здесь. */
-export function linkPreview(title: string, description: string, lang: 'en' | 'ru' = 'en'): Pick<Metadata, 'openGraph' | 'twitter'> {
-  const ru = lang === 'ru';
-  const images = [ru ? { ...OG_IMAGE, alt: `${SITE_NAME} — шахматы с милыми монстрами` } : OG_IMAGE];
+export function linkPreview(title: string, description: string): Pick<Metadata, 'openGraph' | 'twitter'> {
+  const images = [OG_IMAGE];
   return {
-    openGraph: { siteName: SITE_NAME, title, description, type: 'website', locale: ru ? 'ru_RU' : 'en_US', images },
+    openGraph: { siteName: SITE_NAME, title, description, type: 'website', locale: 'ru_RU', images },
     twitter: { card: 'summary_large_image', title, description, images },
   };
 }

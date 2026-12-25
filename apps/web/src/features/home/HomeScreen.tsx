@@ -51,7 +51,7 @@ export function HomeScreen() {
   const search = useRated((s) => s.search);
   // Пока идёт поиск соперника, доска ходов не принимает: найденная партия откроется сама.
   const flipped = useFreeBoardScene(!search);
-  useTabTitle(search ? 'Finding opponent…' : null);
+  useTabTitle(search ? 'Поиск соперника…' : null);
   const searchBusy = useRated((s) => s.busy);
   const searchError = useRated((s) => s.error);
   const interrupted = useRated((s) => s.interrupted);
