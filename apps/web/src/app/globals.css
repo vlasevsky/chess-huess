@@ -3443,11 +3443,11 @@ button.back { border: 0; background: none; cursor: pointer; }
 
 /* ════════ Инвентарь: вкладки Доски / Фигуры / Фоны, макет CHE-205 ════════ */
 .inv-modal {
-  /* Два ряда карточек целиком влезают в 1280×720. */
-  --thumb: clamp(84px, calc((100dvh - 470px) / 2), 170px);
+  /* Два ряда карточек целиком влезают в 1280×720 вместе со строкой выбора и примеркой (CHE-295). */
+  --thumb: clamp(58px, calc((100dvh - 550px) / 2), 144px);
   width: min(820px, calc(100vw - 32px));
-  padding: 50px 14px 16px;
-  /* Лента торчит над окном: длинный список прокручивается, «Сохранить» остаётся на экране. */
+  padding: 44px 14px 12px;
+  /* Лента торчит над окном: длинный список прокручивается, кнопка закрытия остаётся на экране. */
   max-height: calc(100dvh - 84px);
 }
 .inv-modal > * { flex-shrink: 0; }
@@ -3482,8 +3482,8 @@ button.back { border: 0; background: none; cursor: pointer; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 9px 10px 10px;
+  gap: 5px;
+  padding: 7px 9px 8px;
   border-radius: 18px;
   background: #ffffff;
   border: 2.5px solid #DFE0EF;
@@ -3525,8 +3525,8 @@ button.back { border: 0; background: none; cursor: pointer; }
   color: #334155;
   font: 800 12px/1.2 var(--font-ui);
 }
-.inv-card-acts { display: flex; flex-direction: column; gap: 5px; width: 100%; }
-.inv-foot { margin-top: 10px; }
+.inv-card-acts { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.inv-foot { margin-top: 6px; }
 
 /* ════════ Поп-ап «ВЫ УВЕРЕНЫ?» при покупке скина за Мозги ════════ */
 .buy-confirm-modal {
@@ -3699,19 +3699,21 @@ button.back { border: 0; background: none; cursor: pointer; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px;
   width: 100%;
-  min-height: 32px;
+  min-height: 30px;
   padding: 4px 8px;
   border-radius: 999px;
   border: 2px solid #232B3D;
   font: 900 13px/1.1 var(--font-ui);
+  text-align: center;
 }
 .inv-btn.selected { background: #22C55E; color: #ffffff; cursor: default; }
 .inv-btn.choose { background: #38BDF8; color: #ffffff; }
 .inv-btn.album { background: #5F677A; border-color: #4A5164; color: #ffffff; cursor: pointer; }
 .inv-btn.buy { background: linear-gradient(180deg, #FDE047 0%, #F59E0B 100%); color: #232B3D; }
-.inv-btn.preview { background: #F1F5F9; border-color: #94A3B8; color: #334155; min-height: 28px; font-size: 12px; }
+.inv-btn.preview { background: #F1F5F9; border-color: #94A3B8; color: #334155; }
 .inv-btn.preview.on { background: #E0F2FE; border-color: #0284C7; color: #0369A1; }
 
 /* ════════ Скины досок из Инвентаря (CHE-164): рамка и клетки — одна картинка под сеткой ════════ */

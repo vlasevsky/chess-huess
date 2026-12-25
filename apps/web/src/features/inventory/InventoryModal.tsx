@@ -294,10 +294,10 @@ function InventoryDialog() {
 
           <div className="buy-confirm-acts">
             <button type="button" className="btn buy-yes-btn" onClick={handleConfirmPurchase}>
-              {canAffordConfirm ? `✓ Купить за ${confirmBuy.item.price}` : 'Пополнить мозги'}
+              {canAffordConfirm ? '✓ Да' : 'Пополнить мозги'}
             </button>
             <button type="button" className="btn buy-no-btn" onClick={() => setConfirmBuy(null)}>
-              ✕ Отмена
+              ✕ Нет
             </button>
           </div>
         </div>

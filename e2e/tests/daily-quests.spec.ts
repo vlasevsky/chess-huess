@@ -190,7 +190,7 @@ test.describe('полночь на открытой главной', () => {
     await wake(page);
     await expectQuests(page, { win: 'todo', friend: 'todo' }, START + 10);
     await page.getByTestId('hud-inventory-btn').click();
-    await page.getByTestId('inv-board-classic').getByRole('button').click(); // доска за 50
+    await page.getByTestId('inv-board-classic').getByRole('button', { name: /Купить за/ }).click(); // доска за 50
     await page.getByTestId('inventory-buy-confirm').getByRole('button', { name: 'ДА' }).click();
     await expect(balance(page)).toHaveText('10');
 

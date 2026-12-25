@@ -74,7 +74,7 @@ describe('Инвентарь с вкладками и примеркой (CHE-20
     fireEvent.click(screen.getByRole('button', { name: 'Купить за 75' }));
     expect(screen.getByTestId('buy-confirm-balance')).toHaveTextContent('Стоимость: 75 · Останется: 125 мозгов');
 
-    fireEvent.click(screen.getByRole('button', { name: '✓ Купить за 75' }));
+    fireEvent.click(screen.getByRole('button', { name: '✓ Да' }));
     expect(useBrainStore.getState().balance).toBe(125);
     expect(useInventoryStore.getState().background).toBe('lab');
     expect(tab('Фоны').getAttribute('aria-selected')).toBe('true');

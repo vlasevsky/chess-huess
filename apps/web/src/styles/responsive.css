@@ -355,8 +355,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .daily-grand-art { height: 108%; }
   .daily-cta { min-height: 46px; padding-inline: 20px; font-size: 16px; white-space: nowrap; }
   .daily-card.grand .daily-card-head { padding-top: 2px; font-size: 12px; }
-  .inv-btn { padding-inline: 4px; font-size: 12px; white-space: nowrap; }
-  .inv-btn.album { white-space: normal; }
+  .inv-btn { padding-inline: 6px; font-size: 12px; white-space: normal; }
   .tasks-modal { margin-top: 34px; padding: 26px 10px 10px; }
   .tasks-modal .meta-header-img { width: min(80%, 300px); }
   .tasks-grid { gap: 12px; }
