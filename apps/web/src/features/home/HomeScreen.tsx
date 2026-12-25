@@ -7,6 +7,7 @@ import { GameBoard } from '@/components/board/GameBoard';
 import { ConfirmDialog } from '@/components/game/GameActions';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AlertIcon, CloseIcon, LinkIcon, OrbIcon, TrophyIcon } from '@/components/ui/icons';
+import { WaitNote } from '@/components/ui/WaitNote';
 import { useTabTitle } from '@/features/about/useTabTitle';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
@@ -16,7 +17,7 @@ import type { QuestId } from '@/features/dailyQuests/questsStore';
 import { FreeBoardBar, useFreeBoardScene } from '@/features/freeBoard/FreeBoard';
 import { presetById } from '@/features/game/clock';
 import { api } from '@/features/online/api';
-import { createOnlineGame } from '@/features/online/createGame';
+import { useCreateLink } from '@/features/online/useCreateLink';
 import { RATED_PRESETS, useRated } from '@/features/rated/ratedStore';
 import { SearchPanel } from '@/features/rated/SearchPanel';
 import { useRatedEnabled } from '@/features/rated/useRatedEnabled';
@@ -36,8 +37,7 @@ export function HomeScreen() {
   const home = useHome();
   const router = useRouter();
   const session = useSession();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, create, clearError } = useCreateLink();
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
   const saved = useSyncExternalStore(subscribeSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot);
 
@@ -47,6 +47,7 @@ export function HomeScreen() {
   }, []);
 
   const rated = useRatedEnabled();
+  const config = useRated((s) => s.config);
   const search = useRated((s) => s.search);
   // Пока идёт поиск соперника, доска ходов не принимает: найденная партия откроется сама.
   const flipped = useFreeBoardScene(!search);
@@ -102,25 +103,18 @@ export function HomeScreen() {
       }
       startAiNow();
     } else {
-      setBusy(true);
-      setError(null);
-      const r = await createOnlineGame(home.friendColor, presetById(home.friendPreset)?.timeControl ?? null);
-      if (r.ok) router.push(`/play/${r.id}`);
-      else {
-        setError(r.error);
-        setBusy(false);
-      }
+      await create(home.friendColor, presetById(home.friendPreset)?.timeControl ?? null);
     }
   };
 
   const pick = (next: HomeMode) => {
     if (busy || searchBusy) return;
-    setError(null);
+    clearError();
     useRated.getState().clearError();
     home.set({ mode: next });
   };
 
-  /** Кнопки ежедневных задач (CHE-213) начинают партию с настройками из панели. */
+  /** Кнопки целей дня (CHE-213) начинают партию с настройками из панели. */
   const startQuest = (id: QuestId) => {
     if (id === 'friend') {
       pick('friend');
@@ -183,6 +177,8 @@ export function HomeScreen() {
               </div>
             )}
             <div className="modes" role="radiogroup" aria-label="Режим">
+              {/* Место рейтинговой игры занято до ответа сервера: карточки под ней не прыгают (CHE-266). */}
+              {!rated && config !== 'ready' && <RatedPending offline={config === 'offline'} />}
               {modes.map((m) => (
                 <button
                   key={m.id}
@@ -257,6 +253,7 @@ export function HomeScreen() {
             )}
           </PanelBody>
           <PanelFoot>
+            <WaitNote text={busy ? 'Создаём ссылку…' : searchBusy ? 'Начинаем поиск…' : null} />
             <button type="button" className="btn primary block" disabled={busy || searchBusy} aria-busy={busy || searchBusy} onClick={() => void start(mode)}>
               {mode === 'rated'
                 ? !account
@@ -264,12 +261,12 @@ export function HomeScreen() {
                     ? 'Войти снова'
                     : 'Создать аккаунт'
                   : searchError
-                    ? 'Попробовать ещё раз'
+                    ? 'Повторить'
                     : 'Найти соперника'
                 : mode !== 'friend'
                   ? 'Начать партию'
                   : error
-                    ? 'Попробовать ещё раз'
+                    ? 'Повторить'
                     : 'Создать ссылку'}
             </button>
           </PanelFoot>
@@ -306,6 +303,24 @@ export function HomeScreen() {
   );
 }
 
+/** Есть ли режим, ещё неизвестно: первый заход в этом браузере, ответа `GET /config` нет. */
+function RatedPending({ offline }: { offline: boolean }) {
+  return (
+    <button type="button" role="radio" aria-checked={false} className="mode pending" disabled aria-label="Рейтинговая игра" aria-describedby="mode-rated-d" data-testid="rated-pending">
+      <span className="medal">
+        <TrophyIcon />
+      </span>
+      <span>
+        <span className="t">Рейтинговая игра</span>
+        <span className="d" id="mode-rated-d">
+          {offline ? 'Сервер не отвечает' : 'Загружаем…'}
+        </span>
+      </span>
+      <span className="radio" aria-hidden />
+    </button>
+  );
+}
+
 /** Стрелки внутри радиогруппы из кнопок (role="radio"): выбор и фокус на соседа. */
 function arrowRadio<T extends string>(e: React.KeyboardEvent<HTMLElement>, ids: T[], current: T, pick: (id: T) => void) {
   const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
@@ -314,5 +329,5 @@ function arrowRadio<T extends string>(e: React.KeyboardEvent<HTMLElement>, ids: 
   const next = ids[(ids.indexOf(current) + step + ids.length) % ids.length]!;
   pick(next);
   const group = e.currentTarget.parentElement;
-  group?.querySelectorAll<HTMLElement>('[role="radio"]')[ids.indexOf(next)]?.focus();
+  group?.querySelectorAll<HTMLElement>('[role="radio"]:not(:disabled)')[ids.indexOf(next)]?.focus();
 }

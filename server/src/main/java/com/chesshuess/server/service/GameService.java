@@ -134,8 +134,8 @@ public class GameService {
         String creatorColor = g.getCreatedBy().equals(g.getWhiteId()) ? "w" : "b";
         TimeControlDto tc = g.getTimeInitialSec() == null ? null
                 : new TimeControlDto(g.getTimeInitialSec(), g.getTimeIncrementSec());
-        return new GameResponses.InvitePreview(g.getId(), g.getStatus(), PlayerInfoDto.from(creator), creatorColor,
-                tc);
+        return new GameResponses.InvitePreview(g.getId(), g.inviteStatus(), PlayerInfoDto.from(creator),
+                creatorColor, tc, g.inviteCloseReason());
     }
 
     @Transactional(noRollbackFor = ApiException.class)
