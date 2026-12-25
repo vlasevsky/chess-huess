@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { AiGame } from '@/features/ai/AiGame';
 
 export const metadata: Metadata = {
-  title: 'Play vs AI',
-  description: 'Play chess against five monster bots, right in your browser.',
+  title: 'Против ИИ',
+  description: 'Сыграйте в шахматы с одним из пяти монстров прямо в браузере.',
 };
 
 export default function AiGamePage() {

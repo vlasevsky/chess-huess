@@ -11,7 +11,7 @@ function setHidden(v: boolean) {
 beforeEach(() => {
   hidden = false;
   vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
-  document.title = 'Play vs AI · ChessBerry';
+  document.title = 'Против ИИ · ChessBerry';
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -20,35 +20,35 @@ const setup = (page: string | null, myTurn = false) =>
 
 describe('useTabTitle (CHE-241)', () => {
   it('ставит заголовок экрана и возвращает прежний при уходе', () => {
-    const { rerender, unmount } = setup('vs Boris');
-    expect(document.title).toBe('vs Boris · ChessBerry');
+    const { rerender, unmount } = setup('Против Boris');
+    expect(document.title).toBe('Против Boris · ChessBerry');
     rerender({ page: null, myTurn: false });
-    expect(document.title).toBe('Play vs AI · ChessBerry');
-    rerender({ page: 'Game Review', myTurn: false });
-    expect(document.title).toBe('Game Review · ChessBerry');
+    expect(document.title).toBe('Против ИИ · ChessBerry');
+    rerender({ page: 'Разбор партии', myTurn: false });
+    expect(document.title).toBe('Разбор партии · ChessBerry');
     unmount();
-    expect(document.title).toBe('Play vs AI · ChessBerry');
+    expect(document.title).toBe('Против ИИ · ChessBerry');
   });
 
-  it('«● Your move» — только в фоне и в мой ход', () => {
-    const { rerender } = setup('vs Boris', true);
-    expect(document.title).toBe('vs Boris · ChessBerry');
+  it('«● Ваш ход» — только в фоне и в мой ход', () => {
+    const { rerender } = setup('Против Boris', true);
+    expect(document.title).toBe('Против Boris · ChessBerry');
     setHidden(true);
-    expect(document.title).toBe('● Your move · ChessBerry');
-    rerender({ page: 'vs Boris', myTurn: false });
-    expect(document.title).toBe('vs Boris · ChessBerry');
-    rerender({ page: 'vs Boris', myTurn: true }); // соперник ответил, вкладка всё ещё в фоне
-    expect(document.title).toBe('● Your move · ChessBerry');
+    expect(document.title).toBe('● Ваш ход · ChessBerry');
+    rerender({ page: 'Против Boris', myTurn: false });
+    expect(document.title).toBe('Против Boris · ChessBerry');
+    rerender({ page: 'Против Boris', myTurn: true }); // соперник ответил, вкладка всё ещё в фоне
+    expect(document.title).toBe('● Ваш ход · ChessBerry');
     setHidden(false);
-    expect(document.title).toBe('vs Boris · ChessBerry');
+    expect(document.title).toBe('Против Boris · ChessBerry');
   });
 
   it('заголовок из metadata, пришедший позже, не затирает наш', async () => {
-    const { unmount } = setup('vs Boris');
-    document.title = 'Game Invite · ChessBerry';
+    const { unmount } = setup('Против Boris');
+    document.title = 'Приглашение в партию · ChessBerry';
     await act(async () => {});
-    expect(document.title).toBe('vs Boris · ChessBerry');
+    expect(document.title).toBe('Против Boris · ChessBerry');
     unmount();
-    expect(document.title).toBe('Game Invite · ChessBerry');
+    expect(document.title).toBe('Приглашение в партию · ChessBerry');
   });
 });

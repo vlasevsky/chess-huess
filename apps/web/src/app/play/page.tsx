@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { CreateGame } from '@/features/online/CreateGame';
 
 export const metadata: Metadata = {
-  title: 'Play with a Friend',
-  description: 'Create a private game and send the link to a friend.',
+  title: 'Игра с другом',
+  description: 'Создайте партию и отправьте ссылку другу.',
 };
 
 export default function PlayPage() {
