@@ -34,9 +34,9 @@ export function LeftHud({ playing = false, hasPlates = false }: { playing?: bool
   const taskSolved = useDailyTasksStore((s) => s.solved);
   const setTasksOpen = useDailyTasksStore((s) => s.setModalOpen);
 
-  const boardSkin = useInventoryStore((s) => s.board);
-  const pieceSkin = useInventoryStore((s) => s.pieces);
-  const bgSkin = useInventoryStore((s) => s.background);
+  const boardSkin = useInventoryStore((s) => s.preview.board ?? s.board);
+  const pieceSkin = useInventoryStore((s) => s.preview.pieces ?? s.pieces);
+  const bgSkin = useInventoryStore((s) => s.preview.background ?? s.background);
   const setInventoryOpen = useInventoryStore((s) => s.setOpen);
 
   const albumUnseen = useAlbumStore((s) => s.unseen);
