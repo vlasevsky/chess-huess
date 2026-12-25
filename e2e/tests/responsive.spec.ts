@@ -57,6 +57,17 @@ const resign = async (page: Page) => {
 
 const SCREENS: Record<string, Screen> = {
   'главная': { url: '/', account: false, visible: ['.panel-foot .btn.primary'] },
+  'главная: свободная доска': {
+    url: '/',
+    // На телефоне стоя доски на главной нет (CHE-245).
+    open: async (p) => {
+      await p.locator('.panel-foot .btn.primary').waitFor();
+      if (!(await p.locator('.cb').isVisible())) return;
+      for (const sq of ['e2', 'e4', 'e7', 'e5']) await p.locator(`[data-square=${sq}]`).click();
+      await p.getByRole('button', { name: 'Собрать фигуры' }).waitFor();
+    },
+    visible: ['.panel-foot .btn.primary'],
+  },
   'главная: рейтинговая, гость': {
     url: '/',
     account: false,

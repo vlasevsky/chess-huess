@@ -32,6 +32,7 @@ export function AppShell({
   board,
   top,
   bottom,
+  tools,
   overlay,
   banner,
   dim = false,
@@ -46,6 +47,8 @@ export function AppShell({
   top?: ReactNode;
   /** Моя плашка и часы. */
   bottom?: ReactNode;
+  /** Панель под доской на экране без плашек (свободная доска на главной): занимает место моей плашки. */
+  tools?: ReactNode;
   /** Слой поверх окна доски: карточка итога. */
   overlay?: ReactNode;
   /** Баннер связи / первого хода — свисает с верхней кромки рамки, клетки не закрывает. */
@@ -81,7 +84,7 @@ export function AppShell({
               </div>
             )}
           </div>
-          <div className="plate-row bottom">{bottom}</div>
+          <div className="plate-row bottom">{bottom ?? tools}</div>
         </div>
       </section>
       <aside className="panel" aria-label={panelLabel}>

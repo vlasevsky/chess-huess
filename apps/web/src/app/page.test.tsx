@@ -9,6 +9,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 const create = vi.fn();
 vi.mock('@/features/online/createGame', () => ({ createOnlineGame: (...a: unknown[]) => create(...a) }));
 
+import { useBoardStore } from '@/components/board/game/boardStore';
 import { useAiStore } from '@/features/ai/aiStore';
 import { DEFAULT_HOME, useHome } from '@/features/home/homeStore';
 import HomePage from './page';
@@ -70,5 +71,34 @@ describe('Главная', () => {
     render(<HomePage />);
     expect(screen.getByRole('link', { name: 'Конфиденциальность' })).toHaveAttribute('href', '/privacy');
     expect(screen.getByRole('link', { name: 'Условия' })).toHaveAttribute('href', '/terms');
+  });
+
+  it('свободная доска (CHE-256): подсказка, после хода — очередь, история и кнопки; выбор цвета доску уже не крутит', () => {
+    const { unmount } = render(<HomePage />);
+    const click = (...squares: string[]) => act(() => squares.forEach((sq) => useBoardStore.getState().onSquare!(sq)));
+    const button = (name: string) => screen.getByRole('button', { name });
+    const bar = screen.getByRole('group', { name: 'Свободная доска' });
+    expect(bar).toHaveTextContent('Пробуйте ходы за обе стороны');
+    expect(screen.queryByRole('button', { name: 'Собрать фигуры' })).toBeNull();
+
+    click('e2', 'e4');
+    expect(bar).toHaveTextContent('Ход чёрных');
+    expect(screen.getByRole('list', { name: 'История ходов' })).toHaveTextContent('1.e4');
+    expect(button('Вперёд')).toBeDisabled();
+    fireEvent.click(button('Назад'));
+    expect(button('Назад')).toBeDisabled();
+    expect(button('Вперёд')).toBeEnabled();
+    fireEvent.click(radio('Чёрные'));
+    expect(screen.getByTestId('board-stub')).toHaveAttribute('data-orientation', 'w');
+    fireEvent.click(button('Перевернуть доску'));
+    expect(screen.getByTestId('board-stub')).toHaveAttribute('data-orientation', 'b');
+
+    fireEvent.click(button('Собрать фигуры'));
+    expect(button('Вперёд')).toBeDisabled();
+    fireEvent.click(button('Вернуть позицию'));
+    expect(button('Вперёд')).toBeEnabled();
+
+    unmount();
+    expect(useBoardStore.getState()).toMatchObject({ onSquare: null, ply: 0 });
   });
 });
