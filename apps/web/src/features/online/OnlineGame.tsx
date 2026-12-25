@@ -40,7 +40,7 @@ import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/feat
 import { NewRatedGame } from '@/features/rated/NewRatedGame';
 import { RatingResult } from '@/features/rated/RatingChange';
 import { useSettings } from '@/features/settings/settingsStore';
-import { LOW_TIME_MS } from '@/features/local/clock';
+import { LOW_TIME_MS } from '@/features/game/clock';
 import { EmoteBubble } from './Emote';
 import { onlineRemaining, serverNow, timeControlText } from './clock';
 import { firstMoveBanner, firstMoveDeadline, type FirstMoveBanner } from './firstMove';
@@ -558,8 +558,7 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
   const running = !over && game.clockRunningSince !== null;
   const myMs = clockOf(me);
   // «Проверка хода» (CHE-44): только у участника, соперник ничего не видит, сервер не участвует.
-  const checkSides = useMemo(() => (color ? [color] : []), [color]);
-  useMoveCheckGame(color ? game.id : null, moves, game.initialFen, checkSides);
+  useMoveCheckGame(color ? game.id : null, moves, game.initialFen, color);
   const reviewScreen = useReviewScreen();
   const phone = usePhone();
 
@@ -950,14 +949,13 @@ function useOnlinePlayers(color: Color | null): Record<Color, ReviewPlayer> {
 /** Панель разбора онлайн-партии: свой ник — из профиля, соперника — из PlayerInfo + статус (CHE-117). */
 function OnlineReviewPanel({ color }: { color: Color | null }) {
   const game = useOnlineStore((s) => s.game)!;
-  const presence = useOnlineStore((s) => s.presence);
-  const socket = useOnlineStore((s) => s.socket);
+  const away = useOnlineStore((s) => s.opponentAway);
   const plies = useOnlineStore((s) => s.moves.length);
   const players = useOnlinePlayers(color);
   const oppStatus = (c: Color): string | null => {
     if (!color || c === color) return null;
+    if (away) return away === 'gone' ? 'ушёл' : 'не на связи';
     if (game.rematchOfferBy === c) return 'ждёт реванша';
-    if (socket === 'online' && presence?.[c] === 'offline') return 'ушёл';
     return 'смотрит разбор';
   };
   return (

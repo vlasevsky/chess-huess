@@ -30,7 +30,7 @@ const MOVES = [
 export type GameKind = 'waiting' | 'active' | 'offer' | 'finished' | 'invite';
 export type TimeControl = { initialSec: number; incrementSec: number } | null;
 
-function game(kind: GameKind, timeControl: TimeControl = TC) {
+export function game(kind: GameKind, timeControl: TimeControl = TC) {
   const waiting = kind === 'waiting';
   const finished = kind === 'finished';
   return {

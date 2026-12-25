@@ -1639,6 +1639,10 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rematch-wait .spin { color: var(--gold); flex: none; width: 16px; height: 16px; border-width: 2px; }
 .rematch-wait span:not(.spin) { flex: 1; text-align: left; }
 .rematch-wait .btn { min-height: 34px; font-size: 14px; padding: 6px 12px; }
+/* Почему реванша нет — сразу под рядом кнопок (CHE-290). */
+.rematch { display: flex; flex-direction: column; gap: 6px; }
+.rematch-note { margin: 0; font-size: 14px; line-height: 1.3; text-align: center; text-wrap: balance; color: var(--fg-muted); }
+.rematch-note:empty { margin-top: -6px; }
 
 /* Окно карточки итогов (CHE-233): карточка во всё окно, крестик поверх неё, действия внизу. Ширина — от высоты экрана. */
 .modal.share-modal {

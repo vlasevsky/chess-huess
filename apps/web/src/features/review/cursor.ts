@@ -15,7 +15,7 @@ export interface ReviewCursor {
   step: ReviewStep;
 }
 
-/** Что определяет шаги: партия, оценки и кто смотрит (null — зритель или партия вдвоём, своих ошибок нет). */
+/** Что определяет шаги: партия, оценки и кто смотрит (null — зритель, своих ошибок нет). */
 export interface ReviewContext {
   game: ReviewGame | null;
   analysis: Analysis | null;

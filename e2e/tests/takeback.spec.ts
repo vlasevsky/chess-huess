@@ -2,7 +2,7 @@ import { expect, test, type Browser } from '@playwright/test';
 import { NO_WEBGL, play, square } from './board2d';
 
 /**
- * E2E: отмена хода во всех режимах (CHE-108): против ИИ, вдвоём за одним экраном и онлайн.
+ * E2E: отмена хода во всех режимах (CHE-108): против ИИ и онлайн.
  */
 test.use(NO_WEBGL);
 
@@ -14,16 +14,6 @@ test('отмена хода против ИИ откатывает пару по
   // Ждём ответа ИИ, затем отменяем ход.
   await expect(page.getByText('Ваш ход')).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Отменить' }).click();
-  await expect(square(page, 'e2')).toHaveAccessibleName('e2, белая пешка');
-});
-
-test('отмена хода вдвоём (Pass & Play) откатывает последний полуход', async ({ page }) => {
-  await page.goto('/local');
-  await page.getByRole('button', { name: 'Начать партию' }).click();
-  await play(page, 'e2e4');
-  await expect(square(page, 'e4')).toHaveAccessibleName('e4, белая пешка');
-  await page.getByRole('button', { name: 'Отменить' }).click();
-  await page.getByRole('button', { name: 'Да', exact: true }).click();
   await expect(square(page, 'e2')).toHaveAccessibleName('e2, белая пешка');
 });
 

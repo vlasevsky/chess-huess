@@ -6,10 +6,10 @@ import { useSkinnedTheme } from '@/components/board/theme';
 import { AiAvatar } from '@/components/profile/Avatar';
 import { NextIcon, PrevIcon } from '@/components/ui/icons';
 import { AI_LEVEL_NOTES } from '@/features/ai/texts';
-import { PRESETS, type Preset, type PresetId } from '@/features/local/clock';
+import { PRESETS, type Preset, type PresetId } from '@/features/game/clock';
 
 /**
- * Настройки партии — общие для главной и экранов настройки /ai, /local, /play.
+ * Настройки партии — общие для главной и экранов настройки /ai и /play.
  * Настоящие радиокнопки: Tab до группы, стрелки внутри, скринридер читает выбор.
  */
 

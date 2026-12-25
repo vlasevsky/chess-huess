@@ -314,7 +314,7 @@ function neutralReason(result: GameResult, reason: EndReason | null): string {
 
 /**
  * Строка итога в панели разбора: «**Победа** · соперник сдался». `me` — мой цвет;
- * null — на одном экране или зритель: «Победа белых · чёрные сдались».
+ * null — зритель: «Победа белых · чёрные сдались».
  */
 export function reviewHeadline(result: GameResult, reason: EndReason | null, me: Color | null): { lead: string; reason: string } {
   const w = winnerOf(result);
@@ -338,7 +338,7 @@ export function cardFileName(date: Date): string {
 }
 
 /**
- * Текст к карточке в системном «Поделиться» (CHE-241). После поражения, на одном экране и в чужой партии
+ * Текст к карточке в системном «Поделиться» (CHE-241). После поражения и в чужой партии
  * текста нет — уходит только картинка.
  */
 export function shareText(game: Pick<ReviewGame, 'result' | 'plies'>, me: Color | null, opponent: string): string | null {
