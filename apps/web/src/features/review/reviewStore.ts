@@ -10,7 +10,7 @@ import {
 } from '@chess/chess-core';
 import type { Analysis, Color, UCI } from '@chess/contract';
 import { create } from 'zustand';
-import { boardPly, moveCursor, nextOwnError, START_CURSOR, stepsAt, type ReviewCursor } from './cursor';
+import { atEnd, boardPly, moveCursor, nextOwnError, reviewErrors, START_CURSOR, stepsAt, type ReviewCursor } from './cursor';
 import type { NavTarget, ReviewGame } from './model';
 import { useReviewRetry } from './retry';
 import { useVariation, variationBase } from './variation';
@@ -47,6 +47,10 @@ export interface ReviewState {
   shareOpen: boolean;
   /** Активная вкладка панели разбора: сначала сводка, затем пошаговый разбор по ходам. */
   tab: 'summary' | 'moves';
+  /** Линейный проход разбора завершён на последнем шаге (CHE-292). */
+  completed: boolean;
+  /** Полуходы ошибок, которые игрок уже просмотрел в этом разборе (CHE-292). */
+  visitedErrors: number[];
   /** Проигрывание линии продолжения («Показать продолжение» на ошибке). */
   previewLine: { basePly: number; moves: { uci: string; san: string }[]; step: number } | null;
 
@@ -69,6 +73,10 @@ export interface ReviewState {
   setTab: (tab: 'summary' | 'moves') => void;
   /** «Начать разбор» из сводки: с начальной позиции (CHE-253). */
   startReview: () => void;
+  /** Явно завершить линейный проход на последнем шаге (CHE-292). */
+  finishReview: () => void;
+  /** «К ошибкам» после завершения разбора: первая подходящая позиция (CHE-292). */
+  toFirstError: () => void;
   /** «К моей ошибке»: первый шаг следующей своей ошибки. */
   toOwnError: () => void;
   /** Показать линию движка от позиции, которая сейчас на доске разбора. */
@@ -95,12 +103,15 @@ const empty = {
   cursor: START_CURSOR,
   shareOpen: false,
   tab: 'summary' as 'summary' | 'moves',
+  completed: false,
+  visitedErrors: [] as number[],
   previewLine: null as { basePly: number; moves: { uci: string; san: string }[]; step: number } | null,
 };
 
 let running: AbortController | null = null;
-/** Вкладка, на которой начался вариант. */
+/** Вкладка и флаг завершения, с которых начался пробный вариант. */
 let variationTab: ReviewState['tab'] = 'moves';
+let variationCompleted = false;
 
 /** Место в конце партии. */
 const endOf = (game: ReviewGame): ReviewCursor => ({ ply: game.plies.length, step: 'played' });
@@ -110,7 +121,13 @@ export const useReviewStore = create<ReviewState>((set, get) => {
   const jump = (cursor: ReviewCursor) => {
     useVariation.getState().close();
     useReviewRetry.getState().close();
-    set({ cursor, tab: 'moves', previewLine: null });
+    const s = get();
+    const errs = reviewErrors(s);
+    const visitedErrors =
+      cursor.ply > 0 && errs.includes(cursor.ply) && !s.visitedErrors.includes(cursor.ply)
+        ? [...s.visitedErrors, cursor.ply]
+        : s.visitedErrors;
+    set({ cursor, tab: 'moves', completed: false, visitedErrors, previewLine: null });
   };
 
   const run = (game: ReviewGame) => {
@@ -185,7 +202,13 @@ export const useReviewStore = create<ReviewState>((set, get) => {
     setViewer: (viewer) => set({ viewer }),
     go: (where) => {
       if (useVariation.getState().base) return useVariation.getState().go(where);
-      if (get().game) jump(moveCursor(get(), get().cursor, where));
+      const s = get();
+      if (!s.game) return;
+      if (where === 'next' && atEnd(s, s.cursor)) {
+        if (!s.completed) set({ completed: true, previewLine: null });
+        return;
+      }
+      jump(moveCursor(s, s.cursor, where));
     },
     goTo: (cursor) => {
       if (get().game) jump(cursor);
@@ -197,10 +220,21 @@ export const useReviewStore = create<ReviewState>((set, get) => {
     setTab: (tab) => {
       useReviewRetry.getState().close();
       useVariation.getState().close();
-      set({ tab, previewLine: null });
+      set({ tab, completed: false, previewLine: null });
     },
     startReview: () => {
       if (get().game) jump(START_CURSOR);
+    },
+    finishReview: () => {
+      if (!get().game) return;
+      useReviewRetry.getState().close();
+      useVariation.getState().close();
+      set({ completed: true, tab: 'moves', previewLine: null });
+    },
+    toFirstError: () => {
+      const s = get();
+      const first = reviewErrors(s)[0];
+      if (first !== undefined) jump({ ply: first, step: stepsAt(s, first)[0]! });
     },
     toOwnError: () => {
       const next = nextOwnError(get(), get().cursor);
@@ -224,11 +258,12 @@ export const useReviewStore = create<ReviewState>((set, get) => {
       useVariation.getState().play(from, uci);
       if (started || !useVariation.getState().base) return;
       variationTab = get().tab;
+      variationCompleted = get().completed;
       set({ tab: 'moves' });
     },
     stopVariation: () => {
       useVariation.getState().close();
-      set({ tab: variationTab });
+      set({ tab: variationTab, completed: variationCompleted });
     },
     setShareOpen: (shareOpen) => set({ shareOpen }),
   };

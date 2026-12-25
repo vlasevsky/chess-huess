@@ -8,6 +8,7 @@ import { classColor } from '@/components/game/moveClass';
 import { AlertIcon, RetryIcon } from '@/components/ui/icons';
 import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
+import { reviewErrors } from './cursor';
 import { analysisAt, classTooltip, plyVerdict, punishmentOf, type PlyVerdict, type PunishmentInfo, type ReviewPly } from './model';
 import { EvalGraph, formatAccuracy, RateMark, ReviewAvatar, SIDE_NAME, useGraphDots, type ReviewPlayer } from './parts';
 import { useReviewStore } from './reviewStore';
@@ -293,5 +294,42 @@ export function formatOpeningChain(chain: readonly OpeningInfo[]): string {
 export function openingStepText(step: OpeningStep | null): string | null {
   if (!step) return null;
   return step.prev ? `Переход: ${step.prev.name} → ${step.opening.name}` : `Дебют: ${step.opening.eco} ${step.opening.name}`;
+}
+
+/** Явное завершение линейного разбора на последнем шаге (CHE-292). */
+export function ReviewCompleteCard() {
+  const game = useReviewStore((s) => s.game);
+  const analysis = useReviewStore((s) => s.analysis);
+  const viewer = useReviewStore((s) => s.viewer);
+  const visitedErrors = useReviewStore((s) => s.visitedErrors);
+  const errors = useMemo(() => reviewErrors({ game, analysis, viewer }), [game, analysis, viewer]);
+  const visitedCount = useMemo(() => errors.filter((p) => visitedErrors.includes(p)).length, [errors, visitedErrors]);
+  const store = useReviewStore.getState();
+
+  return (
+    <section className="rv-complete" aria-label="Разбор завершён" data-testid="review-complete">
+      <h2 className="rv-complete-title">Разбор завершён</h2>
+      <p className="rv-complete-meta" data-testid="review-complete-count">
+        {errors.length > 0
+          ? `Просмотрено ошибок: ${visitedCount} из ${errors.length}`
+          : viewer
+            ? 'Ваших ошибок в партии нет'
+            : 'Ошибок в партии нет'}
+      </p>
+      <div className="rv-complete-acts">
+        {errors.length > 0 && (
+          <button type="button" className="btn primary" data-testid="review-to-errors" onClick={() => store.toFirstError()}>
+            К ошибкам
+          </button>
+        )}
+        <button type="button" className={`btn${errors.length === 0 ? ' primary' : ''}`} data-testid="review-back-to-game" onClick={() => store.setTab('summary')}>
+          Вернуться к партии
+        </button>
+        <button type="button" className="btn" data-testid="review-restart" onClick={() => store.startReview()}>
+          С начала
+        </button>
+      </div>
+    </section>
+  );
 }
 

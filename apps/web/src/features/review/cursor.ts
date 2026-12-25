@@ -36,6 +36,15 @@ export function ownErrors({ game, analysis, viewer }: ReviewContext): number[] {
     .map((p) => p.ply);
 }
 
+/** Ошибки для повтора в разборе: свои (если смотрим за сторону) или все в партии (для зрителя). */
+export function reviewErrors(ctx: ReviewContext): number[] {
+  if (!ctx.game) return [];
+  if (ctx.viewer) return ownErrors(ctx);
+  return ctx.game.plies
+    .filter((p) => OWN_ERRORS.has(analysisAt(ctx.analysis, p.ply)?.classification ?? 'good'))
+    .map((p) => p.ply);
+}
+
 /** Шаги полухода `ply` по порядку. */
 export function stepsAt(ctx: ReviewContext, ply: number): readonly ReviewStep[] {
   const p = ctx.game?.plies[ply - 1];

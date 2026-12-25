@@ -2280,6 +2280,19 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .rv-moves li.cur-row { background: #ffffff; box-shadow: 0 2px 8px rgba(31, 38, 56, 0.14); }
 .rv-cur { background: #f6fafd; border: 1.5px solid #d2e0ec; }
 .rv-cur-why { color: #c93232; font-weight: 600; }
+.rv-complete {
+  background: #f6fafd;
+  border: 1.5px solid #d2e0ec;
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rv-complete-title { margin: 0; font: 800 17px/1.2 var(--font-display); color: #1f2638; }
+.rv-complete-meta { margin: 0; font-size: 14px; color: #54647a; }
+.rv-complete-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.rv-complete-acts .btn { flex: 1 1 auto; min-height: 36px; font-size: 13px; }
 .rv-duel { background: #f6fafd; border: 1.5px solid #d2e0ec; box-shadow: none; }
 .rv-acc-pill.w { background: #ffffff; color: #1f2638; border: 2px solid #232b3d; }
 .rv-acc-pill.b { background: #7b52dc; color: #ffffff; border: 2px solid #232b3d; }
