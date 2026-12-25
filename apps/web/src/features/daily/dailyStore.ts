@@ -55,11 +55,25 @@ interface DailyBonusState {
   lastClaimDate: string | null;
   open: boolean;
   lastRewardText: string | null;
+  /** Короткий тост после закрытия окна («Получено +N мозгов», CHE-294). */
+  toastText: string | null;
   /** Монстр, открытый последней наградой (7-й день). */
   lastMonster: number | null;
   setOpen: (open: boolean) => void;
+  clearToast: () => void;
   canClaimToday: (now?: Date) => boolean;
   claimToday: (now?: Date) => string | null;
+}
+
+function readStoredClaimDate(): string | null {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(DAILY_BONUS_KEY) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { state?: { lastClaimDate?: unknown } };
+    return typeof parsed?.state?.lastClaimDate === 'string' ? parsed.state.lastClaimDate : null;
+  } catch {
+    return null;
+  }
 }
 
 export const useDailyBonusStore = create<DailyBonusState>()(
@@ -69,29 +83,35 @@ export const useDailyBonusStore = create<DailyBonusState>()(
       lastClaimDate: null,
       open: false,
       lastRewardText: null,
+      toastText: null,
       lastMonster: null,
 
       setOpen: (open) => set({ open }),
+      clearToast: () => set({ toastText: null }),
 
-      canClaimToday: (now = new Date()) => get().lastClaimDate !== localDateKey(now),
+      canClaimToday: (now = new Date()) => {
+        const today = localDateKey(now);
+        return get().lastClaimDate !== today && readStoredClaimDate() !== today;
+      },
 
       claimToday: (now = new Date()) => {
         const today = localDateKey(now);
         const s = get();
-        if (s.lastClaimDate === today) return null;
+        if (s.lastClaimDate === today || readStoredClaimDate() === today) return null;
 
         const dayIndex = ((s.streakDay - 1) % 7) + 1;
         const reward = DAILY_REWARDS[dayIndex - 1]!;
         useBrainStore.getState().addBrains(reward.brains);
         const monster = reward.isGrand ? unlockSecretMonster() : null;
         // Монстра показывает своя плашка «Новый монстр в альбоме».
-        const text = `Начислено +${reward.brains} мозгов!`;
+        const text = `Получено +${reward.brains} мозгов`;
 
         const nextDay = dayIndex >= 7 ? 1 : dayIndex + 1;
         set({
           lastClaimDate: today,
           streakDay: nextDay,
           lastRewardText: text,
+          toastText: text,
           lastMonster: monster?.no ?? null,
         });
         return text;
