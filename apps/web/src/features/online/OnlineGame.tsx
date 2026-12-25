@@ -654,7 +654,7 @@ function useReactionSend(onReact: (code: ReactionId) => void) {
 function ReactionBar({ onReact }: { onReact: (code: ReactionId) => void }) {
   const { cooling, send } = useReactionSend(onReact);
   return (
-    <div className="react-bar react-bar-bottom" role="group" aria-label="Эмоции" data-testid="reaction-bar">
+    <div className="react-bar react-bar-bottom" role="group" aria-label="Реакции" data-testid="reaction-bar">
       {REACTION_IDS.map((id) => (
         <button key={id} type="button" className="react-chip" disabled={cooling} onClick={() => send(id)}>
           {REACTION_LABELS[id]}

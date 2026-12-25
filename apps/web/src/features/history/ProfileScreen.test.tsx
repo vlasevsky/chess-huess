@@ -42,7 +42,7 @@ describe('ProfileScreen', () => {
       endReason: g.endReason,
       ucis: g.plies.map((p) => p.uci),
       initialFen: g.initialFen,
-      meta: '4 хода · без часов',
+      meta: '4 хода · без лимита',
     });
 
     render(<ProfileScreen />);
@@ -78,7 +78,7 @@ describe('история и счёт аккаунта', () => {
       q.get('cursor') === 'next' ? { items: [ai(3)], nextCursor: null } : { items: [ai(9), ai(8)], nextCursor: 'next' };
     render(<ProfileScreen />);
     await waitFor(() => expect(rows()).toHaveLength(2));
-    expect(rows()[0]).toHaveTextContent('ПобедаИИ · Профессор2 хода · без часов');
+    expect(rows()[0]).toHaveTextContent('ПобедаИИ · Профессор2 хода · без лимита');
     expect(cells('Онлайн')).toEqual(['4', '1', '2']);
     expect(cells('Против ИИ')).toEqual(['7', '0', '3']);
     expect(screen.queryByText('Создать аккаунт')).toBeNull();

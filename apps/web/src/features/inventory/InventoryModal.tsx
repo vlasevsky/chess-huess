@@ -6,6 +6,7 @@ import { bgArtUrl } from '@/components/board/BoardBackground';
 import { preloadImage } from '@/components/board/preloadAssets';
 import { boardArtUrl } from '@/components/board/theme';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { ModalRibbon } from '@/components/ui/ModalRibbon';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { playCoinSound } from '@/features/sound/sounds';
 import {
@@ -257,12 +258,7 @@ function InventoryDialog() {
             if (e.key === 'Tab') trapFocus(e, dialogRef.current);
           }}
         >
-          <img
-            className="meta-header-img"
-            src="/assets/theme/monsters/header-inventory.png"
-            alt="Инвентарь"
-            draggable={false}
-          />
+          <ModalRibbon title="Инвентарь" sub="Выберите стиль доски, фигур и фона!" />
           <h2 className="visually-hidden" id={titleId}>
             Инвентарь
           </h2>

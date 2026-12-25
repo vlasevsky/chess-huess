@@ -4,12 +4,13 @@ import Link from 'next/link';
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { ModalRibbon } from '@/components/ui/ModalRibbon';
 import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
 import { useToday } from '@/features/daily/useToday';
 import { TASK_DIFFICULTIES, type TaskDifficulty } from './puzzlesDb';
 import { useDailyTasksStore } from './dailyTasksStore';
 
-/** Модалка «Ежедневная задача»: выбор одной сложности в сутки (Лёгкая / Средняя / Сложная). */
+/** Модалка «Задача дня»: выбор одной сложности в сутки (Лёгкая / Средняя / Сложная). */
 export function DailyTasksModal() {
   const open = useDailyTasksStore((s) => s.modalOpen);
   const setOpen = useDailyTasksStore((s) => s.setModalOpen);
@@ -60,14 +61,9 @@ export function DailyTasksModal() {
           if (e.key === 'Tab') trapFocus(e, dialogRef.current);
         }}
       >
-        <img
-          className="meta-header-img"
-          src="/assets/theme/monsters/header-tasks.png"
-          alt="Ежедневная задача"
-          draggable={false}
-        />
+        <ModalRibbon title="Задача дня" sub="Выберите сложность и начинайте!" />
         <h2 className="visually-hidden" id={titleId}>
-          Ежедневная задача
+          Задача дня
         </h2>
         <button type="button" className="meta-close" aria-label="Закрыть" onClick={() => setOpen(false)}>
           ✕
@@ -76,8 +72,8 @@ export function DailyTasksModal() {
         {(solved || chosenDifficulty) && (
           <p className="meta-sub">
             {solved
-              ? 'ЗАДАЧА ДНЯ УЖЕ РЕШЕНА! ЗАХОДИ ЗАВТРА В 00:00.'
-              : 'ТЫ ВЫБРАЛ ЗАДАЧУ НА СЕГОДНЯ — ПРОДОЛЖАЙ И ЗАБИРАЙ МОЗГИ!'}
+              ? 'ЗАДАЧА ДНЯ УЖЕ РЕШЕНА! НОВАЯ ПОЯВИТСЯ В 00:00.'
+              : 'ВЫ ВЫБРАЛИ ЗАДАЧУ НА СЕГОДНЯ — ПРОДОЛЖАЙТЕ И ЗАБИРАЙТЕ МОЗГИ!'}
           </p>
         )}
 

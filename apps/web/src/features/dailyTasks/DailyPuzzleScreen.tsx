@@ -37,13 +37,13 @@ function ChooseScreen({ ready }: { ready: boolean }) {
   return (
     <AppShell
       boardRole="decor"
-      panelLabel="Ежедневная задача"
+      panelLabel="Задача дня"
       board={<GameBoard orientation="w" />}
       panel={
         <>
           <PanelBody>
-            <h1 className="h2">Ежедневная задача</h1>
-            {ready && <p className="hint-text">Выбери сложность. В сутки доступна одна задача.</p>}
+            <h1 className="h2">Задача дня</h1>
+            {ready && <p className="hint-text">Выберите сложность. В сутки доступна одна задача.</p>}
           </PanelBody>
           <PanelFoot>
             <button
@@ -156,7 +156,7 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
                 playChessSound(oppRes.san.includes('x') ? 'capture' : 'move');
               }
               setStep((s) => s + 1);
-              setFeedback({ kind: 'info', text: 'Найди следующий ход!' });
+              setFeedback({ kind: 'info', text: 'Найдите следующий ход!' });
             }, 420);
           }
         }
@@ -193,7 +193,7 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
     const targets = g.legalMoves(fromSq).map((m) => m.to);
     inputRef.current = { selected: fromSq, targets };
     useBoardStore.getState().setInput({ selected: fromSq, targets });
-    setFeedback({ kind: 'info', text: `Подсказка: походи фигурой с клетки ${fromSq.toUpperCase()}.` });
+    setFeedback({ kind: 'info', text: `Подсказка: походите фигурой с клетки ${fromSq.toUpperCase()}.` });
   };
 
   const onRestart = () => {
@@ -317,7 +317,7 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
           {hintButton}
           {restartButton}
           <button type="button" className="btn block" onClick={() => setModalOpen(true)}>
-            Карточки задач дня
+            Другие задачи
           </button>
         </div>
       </PanelBody>
@@ -331,8 +331,8 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
 
   return (
     <AppShell
-      panelLabel="Ежедневная задача"
-      phone={{ view: 'puzzle', title: 'Ежедневная задача' }}
+      panelLabel="Задача дня"
+      phone={{ view: 'puzzle', title: 'Задача дня' }}
       board={<GameBoard orientation={puzzle.side} />}
       panel={phone ? phonePanel : panel}
     />

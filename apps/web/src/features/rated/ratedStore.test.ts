@@ -111,6 +111,12 @@ describe('Поиск соперника', () => {
     expect(store().enabled).toBe(false);
   });
 
+  it.each(['forbidden', 'invalid_params', 'too_many_requests', 'conflict', 'internal_error'])('%s: текст по-русски, а не ответ сервера (CHE-276)', async (code) => {
+    api.startSearch.mockRejectedValueOnce(Object.assign(new Fail(code), { message: 'Rated games need an account' }));
+    await store().start(FIVE);
+    expect(store().error).toMatch(/^[А-ЯЁа-яё ,.-]+$/);
+  });
+
   it('конфиг: нет связи — верим прошлому ответу, старый сервер — режима нет', async () => {
     api.config.mockResolvedValueOnce({ rated: true });
     await store().loadConfig();

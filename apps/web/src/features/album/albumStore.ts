@@ -20,13 +20,13 @@ export const ALBUM: readonly AlbumMonster[] = [
   { no: 1, name: 'Рожок', stars: 1 },
   { no: 2, name: 'Сквиш', stars: 2 },
   { no: 3, name: 'Кепка', stars: 1 },
-  { no: 4, name: 'Малыш', stars: 1, how: 'Победи Пупсика' },
-  { no: 5, name: 'Знайка', stars: 2, how: 'Победи Знайку' },
-  { no: 6, name: 'Бро', stars: 2, how: 'Победи Хитреца' },
-  { no: 7, name: 'Профи', stars: 2, how: 'Победи Профессора' },
-  { no: 8, name: 'Король', stars: 3, how: 'Победи Мегамозга' },
+  { no: 4, name: 'Малыш', stars: 1, how: 'Победите Пупсика' },
+  { no: 5, name: 'Знайка', stars: 2, how: 'Победите Знайку' },
+  { no: 6, name: 'Бро', stars: 2, how: 'Победите Хитреца' },
+  { no: 7, name: 'Профи', stars: 2, how: 'Победите Профессора' },
+  { no: 8, name: 'Король', stars: 3, how: 'Победите Мегамозга' },
   { no: 9, name: 'Ворчун', stars: 3 },
-  { no: 10, name: 'Ушастик', stars: 2, how: 'Сыграй с другом по ссылке' },
+  { no: 10, name: 'Ушастик', stars: 2, how: 'Сыграйте с другом по ссылке' },
   { no: 11, name: 'Слизняк', stars: 1 },
   { no: 12, name: 'Спарк', stars: 3 },
   { no: 13, name: 'Капитан', stars: 3 },
@@ -34,7 +34,7 @@ export const ALBUM: readonly AlbumMonster[] = [
   { no: 15, name: 'Клык', stars: 2 },
   { no: 16, name: 'Няша', stars: 2 },
   { no: 17, name: 'Космо', stars: 3 },
-  { no: 18, name: 'Огонёк', stars: 3, how: 'Победи ИИ с «Блестящим» ходом' },
+  { no: 18, name: 'Огонёк', stars: 3, how: 'Победите ИИ с «Блестящим» ходом' },
   { no: 19, name: 'Пончик', stars: 1 },
   { no: 20, name: 'Астро', stars: 3 },
 ];
@@ -51,7 +51,7 @@ export const FRIEND_MONSTER = 10;
 /** Огонёк: победа над ИИ, в которой разбор нашёл у игрока «Блестящий» ход. */
 export const BRILLIANT_MONSTER = 18;
 
-/** Секретные монстры (CHE-204): их дают 7-й день бонуса, сложная задача дня и магазин (CHE-212). */
+/** Секретные монстры (CHE-204): их дают 7-й день подарка, сложная задача дня и магазин (CHE-212). */
 export const SECRET_MONSTERS: readonly AlbumMonster[] = ALBUM.filter((m) => m.no !== FIRST_MONSTER && !m.how);
 
 /** Остались ли ненайденные секретные монстры. */

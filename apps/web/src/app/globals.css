@@ -3137,6 +3137,10 @@ button.back { border: 0; background: none; cursor: pointer; }
   pointer-events: none;
   filter: drop-shadow(0 4px 8px rgba(20, 32, 54, 0.16));
 }
+/* Слова на лентах рисует код (CHE-276): размеры — в единицах картинки, вместе с ней и уменьшаются. */
+.ribbon-title { font: 800 41px/1 var(--font-display); letter-spacing: 0.01em; stroke: #235062; stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; }
+.ribbon-sub { font: 700 17px/1 var(--font-display); fill: #1F3A4D; }
+.daily-ribbon-title { font: 800 104px/1 var(--font-display); letter-spacing: 0.01em; stroke: #8A4F16; stroke-width: 13px; stroke-linejoin: round; paint-order: stroke; }
 .meta-ribbon {
   position: absolute;
   top: -24px;

@@ -199,8 +199,7 @@ export function punishmentOf(
   } else if (oppMate && a.evalAfter.type === 'mate') {
     kind = 'mate';
     const n = Math.abs(a.evalAfter.value);
-    const word = n === 1 ? 'ход' : n < 5 ? 'хода' : 'ходов';
-    reason = `Ведёт к мату в ${n} ${word} (${replyText})`;
+    reason = `Ведёт к мату в ${movesText(n)} (${replyText})`;
   } else if (first.san.includes('x')) {
     kind = 'capture';
     const victim = pieceAtFen(p.fenAfter, to);
@@ -339,6 +338,7 @@ export function cardFileName(date: Date): string {
 
 const plural = new Intl.PluralRules('ru');
 const MOVES: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'ход', few: 'хода' };
+const movesText = (n: number): string => `${n} ${MOVES[plural.select(n)] ?? 'ходов'}`;
 
 /**
  * Текст к карточке в системном «Поделиться» (CHE-241). После поражения и в чужой партии
@@ -349,5 +349,5 @@ export function shareText(game: Pick<ReviewGame, 'result' | 'plies'>, me: Color 
   if (game.result === '1/2-1/2') return `Ничья. Сыграем ещё? ${SITE_DOMAIN}`;
   if (winnerOf(game.result) !== me) return null;
   const moves = Math.ceil(game.plies.length / 2);
-  return `Победа над ${opponent} за ${moves} ${MOVES[plural.select(moves)] ?? 'ходов'} на ${SITE_NAME} 🍓♟ Сыграем? ${SITE_DOMAIN}`;
+  return `Победа над ${opponent} за ${movesText(moves)} на ${SITE_NAME} 🍓♟ Сыграем? ${SITE_DOMAIN}`;
 }
