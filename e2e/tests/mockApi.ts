@@ -22,7 +22,7 @@ const rival = player(FRIEND_ID, 'Александра Велик', 2);
 const profile = { ...me, avatarUrl: null, createdAt: NOW, email: 'maximilian.grozny@example.com', hasPassword: true, hasGoogle: false };
 
 /** 1. e4 d5 2. exd5 Qxd5 3. Nc3 Qxg2 4. Bxg2: взятые фигуры у обоих; 4… Nc6, ход белых. */
-const MOVES = [
+export const MOVES = [
   ['e2e4', 'e4'], ['d7d5', 'd5'], ['e4d5', 'exd5'], ['d8d5', 'Qxd5'], ['b1c3', 'Nc3'], ['d5g2', 'Qxg2'], ['f1g2', 'Bxg2'], ['b8c6', 'Nc6'],
 ] as const;
 
@@ -59,7 +59,8 @@ export async function mockApi(page: Page, {
   rated = true,
   timeControl = TC,
   inviteStatus = 'waiting',
-}: { kind?: GameKind; account?: boolean; rated?: boolean; timeControl?: TimeControl; inviteStatus?: 'waiting' | 'active' | 'aborted' } = {}) {
+  closeReason = null,
+}: { kind?: GameKind; account?: boolean; rated?: boolean; timeControl?: TimeControl; inviteStatus?: 'waiting' | 'active' | 'aborted'; closeReason?: 'cancelled' | 'expired' | null } = {}) {
   const mine = { ...profile, isGuest: !account };
   const tokens = { accessToken: `x.${btoa(JSON.stringify({ exp: 4102444800 }))}.x`, refreshToken: 'refresh', profile: mine };
   if (account) await page.addInitScript((t) => localStorage.setItem('chess.auth', t), JSON.stringify(tokens));
@@ -84,7 +85,7 @@ export async function mockApi(page: Page, {
         game: game(kind, timeControl),
         moves: kind === 'waiting' ? [] : MOVES.map(([uci, san], i) => ({ gameId: GAME_ID, ply: i + 1, san, uci, fenAfter: START_FEN, clockMs: 500_000, createdAt: NOW })),
       },
-      [`GET /games/${GAME_ID}/invite`]: { gameId: GAME_ID, status: inviteStatus, creator: rival, creatorColor: 'b', timeControl },
+      [`GET /games/${GAME_ID}/invite`]: { gameId: GAME_ID, status: inviteStatus, creator: rival, creatorColor: 'b', timeControl, closeReason },
     };
     const json = answers[`${route.request().method()} ${path}`];
     if (json) return route.fulfill({ json });
