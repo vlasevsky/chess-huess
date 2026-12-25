@@ -389,15 +389,15 @@ export function ReviewButton() {
   );
 }
 
-/** Строка под кнопками итога: разбор считается в фоне. */
+/** Строка под кнопками итога: разбор считается в фоне. О сбое и короткой партии говорит `EndAccuracy`. */
 export function ReviewNote() {
   const can = useCanReview();
   const status = useReviewStore((s) => s.status);
-  if (!can) return null;
+  if (!can || status === 'error') return null;
   return (
     <p className="rv-bg-note" aria-live="polite">
       {status === 'loading' && <span className="spin" aria-hidden />}
-      {status === 'done' ? 'Разбор готов' : status === 'error' ? 'Разбор не удался, его можно повторить' : 'Разбор уже готовится'}
+      {status === 'done' ? 'Разбор готов' : 'Разбор уже готовится'}
     </p>
   );
 }

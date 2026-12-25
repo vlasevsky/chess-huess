@@ -87,7 +87,7 @@ async function join(browser: Browser, baseURL: string | undefined, server: Serve
   await page.route('**/rematch', (r) => r.fulfill({ json: server.rematch(color, r.request().postDataJSON().action) }));
   await page.routeWebSocket(/\/ws$/, (ws) => server.socket(color, ws));
   await page.goto(`/play/${GAME_ID}`);
-  if (viewport.width < 600) await page.getByRole('button', { name: 'Дальше' }).click();
+  if (viewport.width < 600) await page.getByRole('button', { name: 'Итоги и разбор' }).click();
   await expect(card(page)).toBeVisible();
   return { context, page };
 }

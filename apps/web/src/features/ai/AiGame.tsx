@@ -574,6 +574,11 @@ function AiResult() {
       detail={detail}
       meta={meta}
       summary={{ players: useAiPlayers(), me, result, plies }}
+      rematch={
+        <button type="button" className="btn" onClick={() => useAiStore.getState().rematch()}>
+          Реванш
+        </button>
+      }
     >
       {newMonster && <NewMonsterNote no={newMonster} />}
       {brilliantMonster && <NewMonsterNote no={brilliantMonster} />}

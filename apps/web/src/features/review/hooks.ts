@@ -30,7 +30,7 @@ export function useReviewSource(game: ReviewGame | null) {
 
 /**
  * Законченная партия режима → разбор. `over` — партия окончена (не отменена); ходы в UCI.
- * Короткая партия (меньше 2 ходов у стороны) разбора не получает.
+ * Короткая партия (меньше 3 полуходов) разбора не получает.
  */
 export function useReviewGame(over: boolean, ucis: readonly UCI[], result: GameResult, endReason: EndReason | null, initialFen?: FEN) {
   const key = over ? [result, endReason ?? '', initialFen ?? '', ucis.join(' ')].join('|') : null;

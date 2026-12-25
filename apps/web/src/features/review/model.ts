@@ -327,7 +327,7 @@ export function reviewHeadline(result: GameResult, reason: EndReason | null, me:
   return { lead, reason: why };
 }
 
-function capital(s: string): string {
+export function capital(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
