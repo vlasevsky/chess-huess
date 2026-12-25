@@ -3756,6 +3756,13 @@ button.back { border: 0; background: none; cursor: pointer; }
   .quests-sum { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border-radius: 999px; background: var(--quest-ok-lo); font: 700 14px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--surface); white-space: nowrap; }
   .quests-count.ready { background: var(--surface-sunk); color: var(--fg-muted); }
   .quests.take .quests-count { display: none; }
+  .quests-head h2 { white-space: nowrap; }
+  /* Рядом с суммой тесно: вместо «Обновление через:» — «Ещё», высота строки не меняется. */
+  @container quests (max-width: 400px) {
+    .quests-head:has(.quests-sum) p::before { content: 'Ещё '; content: 'Ещё ' / ''; }
+    .quests-head:has(.quests-sum) p > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  }
+  @container quests (max-width: 310px) { .quests.take .quests-head > img { display: none; } }
 }
 /* Нажимается вся строка. */
 .quests-toggle::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }

@@ -429,6 +429,7 @@ for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1024, 768]]
         await expect(sum).toHaveText('Забрать +10');
         await expect(sum).toBeVisible();
         await expect(count).toBeHidden();
+        expect((await boxOf(page, '.quests-head p')).height, 'таймер в одну строку').toBeLessThanOrEqual(20);
         const [head, pill] = [await boxOf(page, '.quests-head'), await boxOf(page, '.quests-sum')];
         expect(pill.height, 'подпись в одну строку').toBeLessThanOrEqual(30);
         expect(pill.x + pill.width).toBeLessThanOrEqual(head.x + head.width);

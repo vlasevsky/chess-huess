@@ -53,7 +53,7 @@ export function DailyQuests({ onAction, disabled }: { onAction: (id: QuestId) =>
           <div>
             <h2 id={titleId}>Цели дня</h2>
             <p>
-              Обновление через: <Countdown key={today} live={today !== ''} />
+              <span>Обновление через:</span> <Countdown key={today} live={today !== ''} />
             </p>
           </div>
           <span className={`quests-count${sum > 0 ? ' ready' : ''}`}>
