@@ -10,7 +10,8 @@ import { useOnlineStore } from '@/features/online/onlineStore';
 import { useRated } from '@/features/rated/ratedStore';
 import { AlbumGoalScreen } from './AlbumGoalScreen';
 import { ALBUM, ALBUM_KEY, useAlbumStore } from './albumStore';
-import { GOAL_NUMBERS, monsterGoal, openGoal } from './goals';
+import { openGoal } from './goalNav';
+import { GOAL_NUMBERS, monsterGoal } from './goals';
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }));
 const createOnlineGame = vi.hoisted(() => vi.fn());
@@ -99,18 +100,23 @@ describe('«Сыграть» в альбоме (CHE-297)', () => {
     expect(screen.queryByTestId('album-modal')).toBeNull();
     const origin: unknown = window.history.state;
     window.history.pushState(null, '', '/goal/6');
-    render(<AlbumGoalScreen no={6} />);
+    const goal = render(<AlbumGoalScreen no={6} />);
     fireEvent.click(screen.getByRole('button', { name: 'В альбом' }));
     expect(router.back).toHaveBeenCalledOnce();
-    act(() => void window.dispatchEvent(new PopStateEvent('popstate', { state: origin })));
+    window.history.replaceState(origin, '', '/');
+    goal.unmount();
+    cleanup();
+    render(<LeftHud />);
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Сыграть: Бро. Победи Хитреца');
-    expect(screen.getAllByTestId('album-6')[0]!.className).toContain('back');
+    expect(screen.getByTestId('album-6').className).toContain('came');
   });
 
   it('переход вперёд по истории альбом не открывает, прямая ссылка ведёт в альбом на главной', () => {
-    render(<AlbumGoalScreen no={6} />);
-    act(() => void window.dispatchEvent(new PopStateEvent('popstate', { state: null })));
+    const goal = render(<AlbumGoalScreen no={6} />);
+    window.history.pushState(null, '', '/ai');
+    goal.unmount();
     expect(useAlbumStore.getState().open).toBe(false);
+    render(<AlbumGoalScreen no={6} />);
     fireEvent.click(screen.getByRole('button', { name: 'В альбом' }));
     expect(router.back).not.toHaveBeenCalled();
     expect(router.replace).toHaveBeenCalledWith('/');

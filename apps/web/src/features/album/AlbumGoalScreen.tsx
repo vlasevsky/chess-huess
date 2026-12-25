@@ -10,6 +10,7 @@ import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { AiAvatar } from '@/components/profile/Avatar';
 import { useIsClient } from '@/components/profile/GuestBadge';
 import { AlertIcon, BackIcon } from '@/components/ui/icons';
+import { LockIcon } from '@/components/ui/LockIcon';
 import { WaitNote } from '@/components/ui/WaitNote';
 import { useAiStore } from '@/features/ai/aiStore';
 import { AI_LEVEL_CASES, AI_LEVEL_NOTES } from '@/features/ai/texts';
@@ -21,7 +22,8 @@ import { useCreateLink } from '@/features/online/useCreateLink';
 import { useRated } from '@/features/rated/ratedStore';
 import { rehydrate } from '@/features/shop/syncTabs';
 import { monsterByNo, monsterImage, useAlbumStore } from './albumStore';
-import { backToAlbum, monsterGoal, watchGoalBack, type MonsterGoal } from './goals';
+import { backToAlbum, watchGoal } from './goalNav';
+import { monsterGoal, type MonsterGoal } from './goals';
 
 /** Что нужно сделать. Обещаем только то, что проверяет игра. */
 function goalText(goal: MonsterGoal, name: string): { what: string; note: string } {
@@ -56,8 +58,8 @@ export function AlbumGoalScreen({ no }: { no: number }) {
     rehydrate(useHome);
     // Карточка с кнопкой исчезла: клавиатура и скринридер продолжают с заголовка.
     if (document.activeElement === document.body) title.current?.focus({ preventScroll: true });
-    return watchGoalBack();
-  }, []);
+    return watchGoal(no);
+  }, [no]);
 
   const friend = goal.kind === 'friend';
   const aiLevel = goal.kind === 'ai' ? goal.level : (level ?? home.level);
@@ -100,12 +102,19 @@ export function AlbumGoalScreen({ no }: { no: number }) {
               В альбом
             </button>
             <header className="goal-head">
-              <img src={found ? monsterImage(no) : '/assets/theme/album/locked.webp'} alt="" width={84} height={84} draggable={false} />
+              <span className="album-pic">
+                <img src={found ? monsterImage(no) : '/assets/theme/album/locked.webp'} alt="" draggable={false} />
+                {!found && (
+                  <em>
+                    <LockIcon />#{String(no).padStart(2, '0')}
+                  </em>
+                )}
+              </span>
               <div>
                 <h1 className="h2" ref={title} tabIndex={-1}>
                   {monster.name}
                 </h1>
-                <p className="lede" data-testid="goal-text">
+                <p className="goal-text" data-testid="goal-text">
                   {found ? `${monster.name} уже в альбоме.` : what}
                 </p>
               </div>

@@ -1,5 +1,4 @@
-import type { AiLevel } from '@chess/contract';
-import { AI_LEVEL_MONSTER, ALBUM, BRILLIANT_MONSTER, FRIEND_MONSTER, useAlbumStore } from './albumStore';
+import { AI_LEVEL_MONSTERS, AI_LEVELS, AVATAR_IDS, BRILLIANT_MONSTER, FRIEND_MONSTER, type AiLevel } from '@chess/contract';
 
 /**
  * «Сыграть» на карточке закрытого монстра (CHE-297). Вариант включает `NEXT_PUBLIC_ALBUM_PLAY=1` при сборке;
@@ -14,55 +13,10 @@ export type MonsterGoal = { kind: 'ai'; level: AiLevel } | { kind: 'friend' } | 
 export function monsterGoal(no: number): MonsterGoal | null {
   if (no === FRIEND_MONSTER) return { kind: 'friend' };
   if (no === BRILLIANT_MONSTER) return { kind: 'brilliant' };
-  const level = Object.entries(AI_LEVEL_MONSTER).find(([, monster]) => monster === no)?.[0];
-  return level ? { kind: 'ai', level: Number(level) as AiLevel } : null;
+  const level = AI_LEVELS.find((l) => AI_LEVEL_MONSTERS[l] === no);
+  return level ? { kind: 'ai', level } : null;
 }
 
-export const GOAL_NUMBERS: readonly number[] = ALBUM.map((m) => m.no).filter((no) => monsterGoal(no) !== null);
+export const GOAL_NUMBERS: readonly number[] = AVATAR_IDS.filter((no) => monsterGoal(no) !== null);
 
 export const goalPath = (no: number): string => `/goal/${no}`;
-
-/** Пометки в `history.state`: они переживают перезагрузку и видны только своей записи истории. */
-interface GoalMarks {
-  /** На записи, откуда ушли: какую карточку показать, когда игрок вернётся. */
-  albumCard?: number;
-  /** На экране цели: предыдущая запись — альбом. */
-  fromAlbum?: boolean;
-}
-const marks = (): GoalMarks => (window.history.state ?? {}) as GoalMarks;
-const mark = (m: GoalMarks) => window.history.replaceState({ ...window.history.state, ...m }, '');
-
-let leaving = false;
-
-/** Из альбома на экран цели. Партию не начинает и ничего не сохраняет. */
-export function openGoal(no: number, push: (path: string) => void): void {
-  useAlbumStore.getState().setOpen(false);
-  if (window.location.pathname === goalPath(no)) return;
-  mark({ albumCard: no });
-  leaving = true;
-  push(goalPath(no));
-}
-
-/** Экран цели открыт: «Назад» браузера вернёт в альбом к той же карточке. Возвращает отписку. */
-export function watchGoalBack(): () => void {
-  if (leaving) {
-    leaving = false;
-    mark({ fromAlbum: true });
-  }
-  const onPop = (e: PopStateEvent) => {
-    const card = (e.state as GoalMarks | null)?.albumCard;
-    if (card) useAlbumStore.getState().openAt(card);
-  };
-  window.addEventListener('popstate', onPop);
-  return () => window.removeEventListener('popstate', onPop);
-}
-
-/** Кнопка «В альбом». Экран открыли по прямой ссылке — альбом откроется на главной. */
-export function backToAlbum(no: number, router: { back: () => void; replace: (path: string) => void }): void {
-  if (marks().fromAlbum) {
-    router.back();
-    return;
-  }
-  useAlbumStore.getState().openAt(no);
-  router.replace('/');
-}

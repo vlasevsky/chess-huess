@@ -8,7 +8,8 @@ import { LockIcon } from '@/components/ui/LockIcon';
 import { useProfile } from '@/features/profile/profileStore';
 import { ALBUM_REWARDS, nextReward, useAlbumRewards } from './albumRewards';
 import { ALBUM, foundCount, hasSecretMonster, monsterImage, silhouetteImage, useAlbumStore, type AlbumMonster } from './albumStore';
-import { isAlbumPlay, monsterGoal, openGoal } from './goals';
+import { openGoal } from './goalNav';
+import { isAlbumPlay, monsterGoal } from './goals';
 
 /**
  * Модалка «Альбом коллекции монстров» (CHE-171): ближайшая награда и 20 карточек (CHE-296).
@@ -152,7 +153,7 @@ export function AlbumModal({ playing = false }: { playing?: boolean }) {
 function Card({ monster: m, has, worn, play, back }: { monster: AlbumMonster; has: boolean; worn: boolean; play: boolean; back: boolean }) {
   return (
     <li
-      className={`album-card${has ? '' : ' locked'}${has && worn ? ' worn' : ''}${back ? ' back' : ''}`}
+      className={`album-card${has ? '' : ' locked'}${has && worn ? ' worn' : ''}${back ? ' came' : ''}`}
       data-testid={`album-${m.no}`}
       tabIndex={back ? -1 : undefined}
     >
