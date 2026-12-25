@@ -26,6 +26,25 @@ describe('ChessBoard', () => {
     expect(screen.getByRole('button', { name: 'e8, чёрный король' })).toBeInTheDocument();
   });
 
+  it('шах и мат: отметка и имя клетки короля, при пате и после ответа их нет (CHE-284)', () => {
+    const board = useBoardStore.getState();
+    const { container } = render(<ChessBoard />);
+    act(() => board.loadFen('4k3/8/8/8/8/8/8/K2R4 w - -', [['d1e1', 'Re1+']]));
+    expect(screen.getByRole('button', { name: 'e8, чёрный король, шах' })).toHaveClass('check');
+    expect(container.querySelectorAll('.cb-alert')).toHaveLength(1);
+    act(() => board.playMove(['e8d8', 'Kd8']));
+    expect(container.querySelector('.cb-alert')).toBeNull();
+
+    act(() => board.loadFen('k7/8/1K6/8/8/8/8/7R w - -', [['h1h8', 'Rh8#']]));
+    // На левой вертикали слева стоит цифра: значок справа.
+    expect(screen.getByRole('button', { name: 'a8, чёрный король, мат' }).querySelector('.cb-alert')).toHaveClass('right');
+
+    act(() => board.loadFen('k7/8/1K6/8/8/8/8/2Q5 w - -', [['c1c7', 'Qc7']]));
+    expect(screen.getByRole('button', { name: 'a8, чёрный король' })).not.toHaveClass('check');
+    expect(container.querySelector('.cb-alert')).toBeNull();
+    expect(container.querySelectorAll('.cb-sq.last')).toHaveLength(2);
+  });
+
   it('без обработчика клетки неактивны, с обработчиком клик уходит в onSquare', () => {
     const { rerender } = render(<ChessBoard />);
     expect(screen.getByRole('button', { name: 'e2, белая пешка' })).toBeDisabled();

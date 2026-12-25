@@ -126,7 +126,13 @@
   --sq-last: rgba(255, 214, 72, 0.52);
   --sq-selected: rgba(255, 206, 48, 0.72);
   --sq-hint: rgba(35, 43, 61, 0.32);
-  --sq-check: rgba(236, 64, 56, 0.85);
+  --sq-selected-ring: #8a5a00;
+  /* Клетка короля под шахом и матом (CHE-284): непрозрачная, чтобы король и буквы читались на любой доске. */
+  --sq-check: #ffd3cd;
+  --sq-check-selected: #ffdc6a;
+  --sq-mate: #ffa195;
+  --sq-check-ring: #c81e1e;
+  --sq-alert-line: #ffffff;
   --sq-premove: rgba(255, 138, 56, 0.52);
   --sq-premove-hint: rgba(235, 108, 28, 0.72);
   --coord: #232b3d;
