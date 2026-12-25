@@ -1,4 +1,4 @@
-# Контракт (черновик v0.16)
+# Контракт (черновик v0.17)
 
 Общий для всех ролей. Изменения — отдельным PR `contract: ...`. Типы дублируются в `packages/contract/src/index.ts` (TS) и в DTO сервера `server/` (Java).
 
@@ -77,6 +77,7 @@ interface Game {
   finishedAt: ISODate | null; // когда партия закончилась; null, пока не `finished`
   rated?: boolean;            // партия на рейтинг (только online); нет поля = false
   ratingChange?: { w: RatingChange; b: RatingChange } | null; // только у `finished` на рейтинг, иначе null
+  takebacks?: number | null;  // vs_ai: сколько раз игрок отменял ход; null или нет поля = неизвестно
 }
 
 interface PlayerInfo {
@@ -98,6 +99,7 @@ interface Move {
   uci: UCI;
   fenAfter: FEN;
   clockMs: number | null;   // остаток у сходившего после прибавки, мс; null = без часов
+  timeMs?: number | null;   // vs_ai: сколько сторона думала, мс; null или нет поля = неизвестно
   createdAt: ISODate;
 }
 
@@ -131,7 +133,7 @@ type MoveClass =
   | 'inaccuracy' | 'mistake' | 'miss' | 'blunder' | 'forced';
 ```
 
-Таблицы: `users`, `games`, `moves`, `analyses`, `friendships`, `friend_requests`, `blocks`, `challenges`. Доступ: партию читают только её участники; ходы онлайн-партии пишет только сервер после проверки. Законченную партию с ИИ клиент сохраняет целиком (`PUT /games/{id}`, §3 «История и статистика»); партии `local` живут только в браузере.
+Таблицы: `users`, `games`, `moves`, `analyses`, `friendships`, `friend_requests`, `blocks`, `challenges`; прогресс аккаунта — `player_progress`, `brain_operations`, `player_monsters`, `player_skins`, `album_rewards`, `daily_quests`, `daily_puzzles`, `move_checks` (состав колонок решает сервер, CHE-224). Доступ: партию читают только её участники; ходы онлайн-партии пишет только сервер после проверки. Законченную партию с ИИ клиент сохраняет целиком (`PUT /games/{id}`, §3 «История и статистика»); партии `local` живут только в браузере.
 
 ## 3. REST API (Spring Boot)
 
@@ -169,6 +171,13 @@ type MoveClass =
 | `POST /me/challenges/{id}` | `{ action: ChallengeAction }` | `{ gameId: UUID \| null }` | `not_found`, `forbidden` |
 | `GET  /me/privacy` | — | `PrivacySettings` | `forbidden` |
 | `PATCH /me/privacy` | `{ history?, friendRequests? }` | `PrivacySettings` | `invalid_params`, `forbidden` |
+| `GET  /me/progress?timeZone` | — | `PlayerProgress` | `account_required` |
+| `POST /me/progress/actions` | `{ opId, action: ProgressAction }` | `ProgressActionResult` | `account_required`, `invalid_params`, `not_found`, `not_enough_brains`, `already_claimed`, `not_available`, `price_changed` |
+| `GET  /me/checks?gameId` | — | `{ items: MoveCheck[] }` | `account_required`, `invalid_params` |
+| `POST /me/progress/import/preview` | `GuestProgress` | `GuestImport` | `account_required`, `invalid_params` |
+| `POST /me/progress/import` | `GuestImportRequest` | `GuestImportResult` | `account_required`, `invalid_params`, `already_imported`, `import_changed` |
+| `GET  /me/settings` | — | `{ settings: AccountSettings \| null }` | `account_required` |
+| `PATCH /me/settings` | `Partial<AccountSettings>` | `{ settings: AccountSettings }` | `account_required`, `invalid_params` |
 | `DELETE /me` | — | — (204) | `forbidden` |
 | `GET  /config` | — | `AppConfig` | |
 | `GET  /me/search` | — | `SearchState` | `forbidden` |
@@ -197,6 +206,8 @@ interface SaveGameRequest {
   result: GameResult;              // кроме '*'
   endReason: EndReason;
   finishedAt: ISODate;             // когда партия закончилась на устройстве
+  moveTimesMs?: number[];          // время каждого хода из moves, мс; нет = неизвестно
+  takebacks?: number;              // сколько раз игрок отменял ход; нет = неизвестно
 }
 type PlayerOutcome = 'win' | 'loss' | 'draw'; // итог глазами игрока
 interface ScoreLine { wins: number; draws: number; losses: number }
@@ -269,6 +280,8 @@ interface SearchState {
 - **Сохранение партии с ИИ:** `id` придумывает клиент (UUID). Партия идёт целиком на устройстве, на сервер уходит один раз, уже законченной; `POST /games` для неё не нужен. Ответ — `Game` со `status: 'finished'`, `createdAt` = `finishedAt`; время из будущего или до 2025 года (сбились часы устройства) сервер заменяет на своё.
 - **Повтор безопасен:** если партия с этим `id` уже сохранена этим же игроком, сервер отвечает ею и ничего не меняет, даже если тело другое. `id` занят чем-то ещё (чужая партия, онлайн-партия) → `forbidden`.
 - **Проверка:** сервер проигрывает ходы от стартовой позиции. Нелегальный ход или ход после конца партии → `illegal_move`. Если партия закончилась по правилам, `result` и `endReason` обязаны совпасть с позицией. Иначе причина — только `resign` (сдаётся игрок, ИИ не сдаётся), `timeout` (проиграла сторона, чей ход, или ничья) или `agreement` (ничья). Остальное → `invalid_params`.
+- **Время ходов и отмены:** `moveTimesMs` — сколько думала сторона над каждым ходом из `moves`, целые числа от 0 до 86 400 000 (24 часа, большее клиент обрезает), длина как у `moves`. Отменённые ходы и их время не передаются. `takebacks` — целое 0–1000. Иначе → `invalid_params`. Полей нет — партия сохраняется как раньше, а `Move.timeMs` и `Game.takebacks` равны `null`: так читаются и старые записи. `Move.clockMs` у партии с ИИ всегда `null`.
+- **Короткие партии:** сохраняется любая законченная партия с ИИ от 1 полухода. Разбирать ли её, решает клиент. Свободная доска в историю не попадает.
 - **Только аккаунт:** гость → `forbidden`. Его партии с ИИ остаются в браузере и переезжают в аккаунт после регистрации или входа.
 - **`GET /me/games`:** только `finished`, новые сверху (`finishedAt`). Фильтры: `mode` — `online` или `vs_ai`; `result` — `win`, `loss`, `draw` глазами игрока; `opponent` — `id` соперника. `limit` 1–50, по умолчанию 20. `cursor` — непрозрачная строка из `nextCursor`; `null` — страниц больше нет. Неверное значение → `invalid_params`. Доступно и гостю: он видит свои онлайн-партии.
 - **`GET /me/stats`:** победы, ничьи и поражения отдельно онлайн и против ИИ. Итог партии с ИИ сервер принимает со слов клиента, поэтому в онлайн-счёт и рейтинг он не попадает никогда. Отменённые партии (`aborted`) не считаются.
@@ -310,7 +323,7 @@ interface SearchState {
 - **`PrivacySettings.history`** — кто видит историю и счёт: все, друзья (по умолчанию) или никто. Кому нельзя: `stats: null`, а `GET /players/{id}/games` → `forbidden`. Сам игрок видит своё всегда.
 - **`GET /players/{id}/games`:** фильтры, страницы и ошибки как у `GET /me/games`; `result` — глазами этого игрока. `inviteCode` в партиях всегда `null`. Ходы — в `pgn`; `GET /games/{id}` остаётся только для участников.
 - **`PrivacySettings.friendRequests`** — кто может прислать заявку: все (по умолчанию) или никто.
-- **`DELETE /me`:** удаляет аккаунт сразу и навсегда: почту, способы входа, ник, `username`, друзей, заявки, блокировки, вызовы и партии с ИИ. Идущие онлайн-партии считаются сданными, законченные остаются у соперников, вместо игрока там «Удалённый игрок» (`isGuest: true`, профиля нет). Все токены аккаунта перестают действовать. Гость → `forbidden`.
+- **`DELETE /me`:** удаляет аккаунт сразу и навсегда: почту, способы входа, ник, `username`, друзей, заявки, блокировки, вызовы, партии с ИИ, прогресс с журналом мозгов и настройки. Идущие онлайн-партии считаются сданными, законченные остаются у соперников, вместо игрока там «Удалённый игрок» (`isGuest: true`, профиля нет). Все токены аккаунта перестают действовать. Гость → `forbidden`.
 - Прежние access-токены удалённого аккаунта сервер отклоняет сразу (`unauthorized`), не дожидаясь срока. Почта и `username` свободны для новой регистрации.
 
 Детали аутентификации:
@@ -336,6 +349,206 @@ interface SearchState {
 - `username` (`guest_…`) остаётся техническим и в UI не показывается. Фильтра мата в v1.0 нет. При регистрации гостя `displayName` и `avatar` переходят без изменений.
 - Плашки игроков берут `displayName` и `avatar` из `PlayerInfo` (`Game.white`/`Game.black`, `InvitePreview.creator`). Сервер берёт их из текущего профиля, копии в партии нет.
 - **Переход на 1–20:** пока сервер не обновлён (CHE-186), он принимает только 1–3, а на 4–20 отвечает `invalid_params`. До этого клиент шлёт вместо 4–20 единицу.
+
+### Прогресс игрока
+
+Мозги, монстры, скины, награды и общие настройки. У аккаунта всё это на сервере, у гостя — только в браузере: гость копит мозги, получает награды, проверяет ходы и покупает скины локально. На все запросы этого раздела гость получает HTTP 403 `account_required`.
+
+```ts
+type LocalDate = string;           // 'YYYY-MM-DD', местная дата игрока
+type SkinCategory = 'board' | 'pieces' | 'background';
+type BoardSkinId = 'cyan' | 'classic' | 'magic' | 'factory' | 'stickers';
+type PieceSkinId = 'fluffy' | 'workers' | 'aliens' | 'dragons' | 'album';
+type BackgroundSkinId = 'light' | 'lab' | 'space' | 'castle' | 'album';
+type SkinRef =
+  | { category: 'board'; id: BoardSkinId }
+  | { category: 'pieces'; id: PieceSkinId }
+  | { category: 'background'; id: BackgroundSkinId };
+interface EquippedSkins { board: BoardSkinId; pieces: PieceSkinId; background: BackgroundSkinId }
+type AlbumStep = 5 | 10 | 15 | 20;         // сколько монстров нужно для награды
+type BonusDay = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+type QuestId = 'win' | 'friend';
+type PuzzleDifficulty = 'easy' | 'medium' | 'hard';
+
+interface OwnedMonster { no: AvatarId; obtainedAt: ISODate; seen: boolean }  // seen — уже смотрели в альбоме
+interface AlbumReward { step: AlbumStep; claimedAt: ISODate; seen: boolean } // seen — окно награды показано
+interface DailyPuzzleState { difficulty: PuzzleDifficulty | null; hintUsed: boolean; solved: boolean }
+
+interface PlayerProgress {
+  revision: number;                // растёт с каждым изменением: ответ с меньшим номером клиент отбрасывает
+  brains: number;
+  monsters: OwnedMonster[];
+  albumRewards: AlbumReward[];     // только полученные; ступень 20 даёт значок «Полный альбом»
+  skins: { owned: SkinRef[]; equipped: EquippedSkins };
+  dailyBonus: { day: BonusDay; claimedToday: boolean }; // day — какой день серии выдаст следующий подарок
+  quests: { done: QuestId[]; claimed: QuestId[]; carried: number }; // за сегодня; carried — начислено за прошлые незабранные
+  dailyPuzzle: DailyPuzzleState;   // за сегодня
+  today: LocalDate;                // сегодня у игрока, по времени сервера
+  nextDayAt: ISODate;              // ближайшая местная полночь
+  timeZone: string;                // пояс IANA, по которому сервер считает день
+  importAvailable: boolean;        // перенос прогресса гостя ещё не использован
+}
+
+type ProgressAction =
+  | { type: 'claim_bonus' }
+  | { type: 'claim_quest'; quest: QuestId }
+  | { type: 'claim_album_reward'; step: AlbumStep }
+  | { type: 'choose_puzzle'; difficulty: PuzzleDifficulty }
+  | { type: 'use_puzzle_hint' }
+  | { type: 'solve_puzzle' }
+  | { type: 'buy_skin'; skin: SkinRef; price: number }
+  | { type: 'equip_skin'; skin: SkinRef }
+  | { type: 'buy_monster'; price: number }
+  | { type: 'pay_check'; gameId: UUID; ply: number; fenBefore: FEN; uci: UCI; classification: MoveClass; price: number }
+  | { type: 'brilliant_move'; gameId: UUID }
+  | { type: 'mark_seen'; monsters: AvatarId[]; albumRewards: AlbumStep[] };
+interface ProgressActionRequest { opId: UUID; action: ProgressAction }
+interface ProgressActionResult {
+  progress: PlayerProgress;
+  brains: number;                  // на сколько действие изменило баланс: награда больше нуля, трата меньше
+  monster: AvatarId | null;        // монстр, которого открыло действие
+}
+interface MoveCheck { gameId: UUID; ply: number; fenBefore: FEN; uci: UCI; classification: MoveClass; price: number; createdAt: ISODate }
+
+type BrainReason =                 // журнал мозгов на сервере, наружу не отдаётся
+  | 'start' | 'guest_import' | 'daily_bonus' | 'quest' | 'daily_puzzle' | 'album_reward'
+  | 'skin' | 'monster' | 'move_check' | 'purchase';
+
+interface AccountSettings {        // настройки игры, кроме звука
+  showMoves: boolean;              // по умолчанию true
+  autoQueen: boolean;              // false
+  premoves: boolean;               // true
+  notation: NotationStyle;         // 'figurine'
+  showCoords: boolean;             // true
+  pieceSet: PieceSetId;            // 'master-hall'
+}
+type NotationStyle = 'figurine' | 'ru';
+type PieceSetId = 'master-hall' | 'cburnett';
+```
+
+**Состояние**
+- **Первое обращение** к прогрессу аккаунта создаёт его: 50 мозгов (`start`), Рожок (№1), бесплатные скины и монстры за уже сохранённые партии. Так же для аккаунтов, созданных раньше.
+- **Баланс** не бывает меньше нуля и всегда равен сумме журнала. Действия одного игрока сервер выполняет по одному, проверка и списание — в одной транзакции.
+- **Аватар** монстра не открывает: `PATCH /me` альбом не меняет.
+- **`GET /me/checks`** — оплаченные проверки хода в этой партии, по порядку оплаты. По их числу клиент показывает цену следующей.
+- `purchase` оставлено для настоящих платежей. Тестовых наборов мозгов у аккаунта нет.
+
+**День для наград**
+- Новый день начинается в местную полночь игрока, время берётся с сервера. Часы устройства ни на что не влияют.
+- Пояс (`Europe/Minsk`) клиент передаёт в `timeZone`. Первый сервер запоминает сразу, следующий — если с прошлой смены прошло 24 часа, иначе день считается по прежнему, он и стоит в `PlayerProgress.timeZone`. Параметра нет или пояс незнаком — остаётся прежний, а если его не было, `UTC`.
+- `today` после смены пояса никогда не идёт назад: полученное сегодня второй раз не выдаётся.
+- При смене дня сервер сам начисляет награды за выполненные, но не забранные ежедневные задачи (`quests.carried`), по одному разу.
+
+**Действия** (`POST /me/progress/actions`)
+- **Повтор безопасен.** `opId` придумывает клиент, один на нажатие, и повторяет его при обрыве связи. Сервер помнит его не меньше 30 дней и на повтор отвечает прежними `brains` и `monster` с текущим `progress`, ничего не меняя. Тот же `opId` с другим действием → `invalid_params`.
+- **Одна награда на событие.** Другая вкладка с новым `opId` → `already_claimed`.
+- **Цены, суммы и монстра определяет сервер.** `price` — цена, которую видел игрок; у сервера другая → `price_changed`. При любой ошибке ничего не списано и не выдано.
+- Ошибки `already_claimed`, `not_available`, `not_enough_brains`, `price_changed`, `already_imported` и `import_changed` — HTTP 409.
+
+| Действие | Что делает | Ошибки |
+|---|---|---|
+| `claim_bonus` | подарок текущего дня серии, следующий день +1, после 7 снова 1. Пропущенный день серию не сбрасывает | сегодня уже получен → `already_claimed` |
+| `claim_quest` | награда за выполненную сегодня задачу | не выполнена → `not_available`; уже забрана → `already_claimed` |
+| `claim_album_reward` | награда за ступень альбома | монстров меньше → `not_available`; уже получена → `already_claimed` |
+| `choose_puzzle` | выбор задачи дня, один на день; повтор той же сложности ничего не меняет | выбрана другая → `already_claimed` |
+| `use_puzzle_hint` | единственная подсказка дня | задача не выбрана или решена → `not_available`; подсказка взята → `already_claimed` |
+| `solve_puzzle` | награда за выбранную сегодня задачу | не выбрана → `not_available`; уже решена → `already_claimed` |
+| `buy_skin` | покупает и надевает | уже есть → `already_claimed`; награда альбома → `not_available`; `not_enough_brains`; `price_changed` |
+| `equip_skin` | надевает свой скин | скина нет → `not_available` |
+| `buy_monster` | случайный ненайденный секретный монстр, шансы равны | все найдены → `not_available`; `not_enough_brains`; `price_changed` |
+| `pay_check` | списывает цену удачной проверки. `ply` — с 1. Тот же ход из той же позиции в этой партии второй раз не оплачивается | `not_enough_brains`; `price_changed` |
+| `brilliant_move` | Огонёк (№18), см. «Победы над ИИ». Уже есть — `monster: null` | партия не сохранена в аккаунте → `not_found`; это не победа над ИИ → `not_available` |
+| `mark_seen` | отмечает монстров и окна наград просмотренными; чего нет, пропускает | — |
+
+Неизвестный номер, скин, ступень или тип действия → `invalid_params`.
+
+**Каталог и цены** (`packages/contract/src/progress.ts`)
+
+| Что | Мозги |
+|---|---|
+| Доски | `cyan` 0, `classic` 50, `magic` 100, `factory` 200, `stickers` — за 10 монстров |
+| Фигуры | `fluffy` 0, `workers` 100, `aliens` 200, `dragons` 300, `album` — за 20 монстров |
+| Фоны | `light` 0, `lab` 75, `space` 150, `castle` 350, `album` — за 15 монстров |
+| Случайный монстр | 100 |
+| Проверка хода в партии | 0, 1, 3, 5, 7, дальше 10 |
+| Подарок дня, 1–7 | +5, +5, +10, +10, +15, +20, +40 и секретный монстр |
+| Задачи `win` и `friend` | +5 и +5 |
+| Задача дня | `easy` +5, `medium` +10, `hard` +20 и секретный монстр |
+| 5 монстров в альбоме | +50 |
+
+Секретные монстры: 2, 3, 9, 11, 12, 13, 14, 15, 16, 17, 19, 20. Все уже найдены — награда приходит без монстра.
+
+**За что засчитываются партии**
+- Сервер смотрит на сохранённые законченные партии, отдельного запроса нет. Новых монстров клиент узнаёт по `progress_changed` и `seen: false`.
+- Онлайн, от 2 полуходов: победа закрывает задачу `win`, любая партия не на рейтинг — задачу `friend` и открывает Ушастика (№10).
+- Задача засчитывается дню, в который партия закончилась, и только если этот день ещё идёт.
+- Решение задачи дня и оценку проверенного хода сервер принимает со слов браузера: и задачи с ответами, и движок живут там. Подделка даёт не больше одной награды в день.
+
+**Победы над ИИ**
+
+> Q4, ждёт подтверждения Бориса. Правило живёт только в этом пункте, действии `brilliant_move` и константах `AI_LEVEL_MONSTERS`, `BRILLIANT_MONSTER`. Если ответ «нет», убираем их; остальной контракт не меняется.
+
+- Победа засчитывается, когда `PUT /games/{id}` принял партию: ходы допустимы, итог совпал с позицией (§3, «История и статистика»). Играл ли на самом деле ИИ, сервер не знает. На рейтинг и онлайн-счёт такие партии не влияют.
+- Победа над уровнем 1–5 открывает монстра 4–8. От 2 полуходов она закрывает и задачу `win`.
+- Огонёк (№18) выдаётся за «Блестящий» ход в сохранённой победе. Оценку сервер принимает из браузера (`brilliant_move`) и не пересчитывает.
+
+### Перенос прогресса гостя
+
+```ts
+interface GuestProgress {          // прогресс из браузера как есть, считает сервер
+  brains: {
+    balance: number;
+    startBalance: 50 | 100 | null; // с какой суммы начал гость; null — неизвестно
+    testGranted: number;           // сколько за всё время выдал тестовый магазин
+    testUnknown: boolean;          // тестовые мозги могли выдаваться и до учёта
+  };
+  monsters: AvatarId[];
+  albumRewards: AlbumStep[];       // полученные ступени
+  skins: { owned: SkinRef[]; equipped: EquippedSkins };
+  dailyBonus: { day: BonusDay; lastClaimDate: LocalDate | null };
+  quests: { date: LocalDate | null; done: QuestId[]; claimed: QuestId[] };
+  dailyPuzzle: DailyPuzzleState & { date: LocalDate | null };
+}
+type ImportStatus = 'ready' | 'empty' | 'used'; // есть что перенести, нечего, перенос уже был
+interface GuestImport {
+  status: ImportStatus;
+  monsters: AvatarId[];            // которых в аккаунте ещё нет
+  skins: SkinRef[];                // которых в аккаунте ещё нет
+  brains: number;                  // сколько мозгов гостя переносится
+  balanceAfter: number;            // баланс аккаунта после переноса
+  bonusDay: BonusDay;              // день серии подарка после переноса
+}
+interface GuestImportRequest { opId: UUID; guest: GuestProgress; expectedBrains: number }
+interface GuestImportResult { import: GuestImport; progress: PlayerProgress }
+```
+
+- **Порядок:** после входа, если `importAvailable` и в браузере есть прогресс, клиент просит предрасчёт (`preview`, ничего не меняет), показывает точные числа с предупреждением «один раз на аккаунт» и после согласия отправляет перенос. Прогресс гостя стирается из браузера только после ответа сервера.
+- **Один раз на аккаунт за всё время.** Повтор с тем же `opId` возвращает прежний итог и текущий прогресс, ничего не добавляя; этот `opId` сервер помнит, пока жив аккаунт. Другой `opId` → `already_imported`, предрасчёт отвечает `used` с нулями.
+- **Нечего переносить** → `empty`: ничего не меняется, попытка не тратится, окна нет. Это когда новых монстров и скинов нет, серия не длиннее, а баланс не вырастет.
+- **Сумма та, что видел игрок:** `expectedBrains` — `brains` из предрасчёта. Если она изменилась → `import_changed`, клиент показывает новый предрасчёт.
+- **Новый аккаунт** — в журнале мозгов нет ничего, кроме `start`. Остаток гостя заменяет старт, а не прибавляется к нему. Любой другой аккаунт — существующий, к его балансу перенос прибавляется.
+
+| Мозги гостя | В новый аккаунт | В существующий |
+|---|---|---|
+| Старт известен, `testUnknown: false` | `balance − testGranted`, от 0 до 1000 | `balance − testGranted − startBalance`, от 0 до 1000 |
+| `startBalance: null` или `testUnknown: true` | `balance − testGranted`, от 0 до 100 | 0 |
+
+- **Монстры и скины** объединяются. Проверяются только по каталогу: неизвестный номер или скин → `invalid_params`, не переносится ничего.
+- **Тестовые мозги:** при `testGranted > 0` скины с ценой не переносятся. Бесплатные, награды альбома и монстры переносятся. При `testGranted: 0` переносятся все, в том числе купленные до учёта (`testUnknown`).
+- **Награды альбома:** ступени гостя считаются полученными, второй раз их не выдают. Новые ступени, которых достиг общий альбом, игрок забирает как обычно, в сумму переноса они не входят.
+- **Подарок дня:** берётся больший день серии, а дата последнего подарка — более поздняя из двух, но не позже сегодняшней.
+- **Сегодняшние задачи:** если дата гостя — сегодня, выполненное и забранное объединяются. Задача дня аккаунта остаётся, если уже выбрана; решённая гостем считается решённой. Другие даты пропускаются.
+- **Надетые скины** гостя получает только новый аккаунт, если эти скины перенеслись.
+- **Партии с ИИ** в этот перенос не входят: они всегда уходят через `PUT /games/{id}` и открывают монстров по обычным правилам, даже когда перенос уже использован. Незаконченная партия остаётся на устройстве.
+- **После выхода и удаления аккаунта** прогресс в браузере начинается заново.
+- Примеры для сервера и веба — `fixtures/guest-import.json`, эталонный расчёт — `previewGuestImport` в `packages/contract`.
+
+### Настройки игры
+
+- `settings: null` — в аккаунте их ещё не сохраняли: клиент отправляет настройки устройства целиком. Дальше главный — сервер.
+- `PATCH` меняет только переданные поля, остальные берёт из сохранённых или по умолчанию. Неизвестное поле, в том числе `sound`, → `invalid_params`: звук свой на каждом устройстве.
+
+### Формат ошибки
 
 Формат ошибки (HTTP 4xx): `{ error: { code: string; message: string } }`. Сервер публикует OpenAPI на `/v3/api-docs`.
 
@@ -411,6 +624,8 @@ type PlayerEvent = (
   | { type: 'challenge_closed'; challengeId: UUID; playerId: UUID; reason: ChallengeCloseReason; gameId: UUID | null }
   | { type: 'search_changed' }
   | { type: 'match_found'; gameId: UUID }
+  | { type: 'progress_changed' }
+  | { type: 'settings_changed' }
 ) & { serverNow: ISODate };
 type ChallengeCloseReason = 'accepted' | 'declined' | 'cancelled' | 'expired';
 ```
@@ -420,7 +635,8 @@ type ChallengeCloseReason = 'accepted' | 'declined' | 'cancelled' | 'expired';
 - **`challenge_closed`** уходит обоим, `playerId` — второй игрок. `gameId` есть только у `accepted`. `cancelled` приходит и тогда, когда вызов сняли удаление из друзей, блокировка или другая начавшаяся партия.
 - **`search_changed`** — поиск соперника начат или снят, в том числе в другой вкладке. Клиент перечитывает `GET /me/search`.
 - **`match_found`** — соперник найден: клиент, который показывает поиск, переходит на `/play/{gameId}`.
-- **После каждого (пере)подключения:** подписка, потом `GET /me/friends`, а на экране поиска ещё и `GET /me/search`.
+- **`progress_changed`**, **`settings_changed`** — изменился прогресс или общие настройки, в том числе в другой вкладке. Клиент перечитывает `GET /me/progress` или `GET /me/settings`.
+- **После каждого (пере)подключения:** подписка, потом `GET /me/friends`, `GET /me/progress` и `GET /me/settings`, а на экране поиска ещё и `GET /me/search`.
 
 ### Присутствие и реконнект
 
