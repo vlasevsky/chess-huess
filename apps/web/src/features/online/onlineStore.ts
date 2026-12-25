@@ -165,6 +165,9 @@ let awayTimer: ReturnType<typeof setTimeout> | undefined;
 let stateVersion = 0;
 const bumpVersion = () => ++stateVersion;
 
+/** Растёт при каждом открытии и уходе с партии: ответ на прежний запрос уже не про этот экран (CHE-266). */
+let visit = 0;
+
 export const useOnlineStore = create<OnlineState>((set, get) => ({
   ...initial,
 
@@ -184,17 +187,22 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
 
   open: async (gameId, code) => {
     bumpVersion();
+    const mine = ++visit;
+    const stale = () => mine !== visit;
     clearTimeout(awayTimer);
     set({ ...initial, gameId, code, emotesHidden: emotesHiddenIn(gameId) });
     try {
       const me = await api.me();
+      if (stale()) return;
       set({ me });
       // Ник и аватар из localStorage — на сервер до входа в партию, чтобы соперник их увидел.
       await syncProfile();
       try {
         const { game, moves } = await api.getGame(gameId);
+        if (stale()) return;
         set({ game, moves, phase: phaseOf(game), synced: get().synced + 1 });
       } catch (e) {
+        if (stale()) return;
         if (errorCode(e) === 'not_found' && !code) {
           set({ phase: 'error', error: 'foreign_game' });
           return;
@@ -202,24 +210,31 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
         if (errorCode(e) !== 'not_found' || !code) throw e;
         // Не участник: показываем превью приглашения.
         const preview = await api.invite(gameId, code);
+        if (stale()) return;
         if (preview.status === 'aborted') set({ phase: 'error', error: 'aborted', preview });
         else if (preview.status !== 'waiting') set({ phase: 'error', error: 'already_full', preview });
         else set({ phase: 'invite', preview });
       }
     } catch (e) {
-      set({ phase: 'error', error: errorCode(e) });
+      if (!stale()) set({ phase: 'error', error: errorCode(e) });
     }
   },
 
   join: async () => {
-    const { gameId, code } = get();
-    if (!gameId || !code) return;
-    set({ busy: true });
+    const { gameId, code, busy } = get();
+    if (!gameId || !code || busy) return;
+    const mine = visit;
+    set({ busy: true, error: null });
     try {
       const game = await api.join(gameId, code);
+      if (mine !== visit) return;
       set({ game, moves: [], phase: phaseOf(game), busy: false });
     } catch (e) {
-      set({ phase: 'error', error: errorCode(e), busy: false });
+      if (mine !== visit) return;
+      const error = errorCode(e);
+      // Нет связи — приглашение в силе, экран остаётся. Если ответ пропал после входа, повтор вернёт ту же партию (контракт §3).
+      if (error === 'network') set({ error, busy: false });
+      else set({ phase: 'error', error, busy: false });
     }
   },
 
@@ -229,6 +244,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     set({ busy: true });
     try {
       const game = await api.abort(gameId);
+      if (get().gameId !== gameId) return;
       set({ game, phase: 'over', busy: false });
     } catch {
       set({ busy: false });
@@ -252,6 +268,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     });
     try {
       const res = await api.move(gameId, uci, local.ply);
+      // Ушли из партии раньше ответа: на другом экране она не «идёт».
+      if (get().gameId !== gameId) return;
       const cur = get().moves;
       set({
         game: res.game,
@@ -271,6 +289,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     set({ resignBusy: true });
     try {
       const game = await api.resign(gameId);
+      if (get().gameId !== gameId) return;
       set({ game, phase: phaseOf(game) });
     } catch {
       await get().resync();
@@ -284,6 +303,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
     if (!gameId) return;
     try {
       const game = await api.draw(gameId, action);
+      if (get().gameId !== gameId) return;
       set({ game, phase: phaseOf(game) });
     } catch {
       await get().resync();
@@ -466,6 +486,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
   },
   reset: () => {
     bumpVersion();
+    visit++;
     clearTimeout(awayTimer);
     set(initial);
   },

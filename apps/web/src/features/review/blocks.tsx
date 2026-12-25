@@ -6,6 +6,7 @@ import type { Color, MoveClass, OpeningInfo } from '@chess/contract';
 import { useEffect, useMemo, useRef } from 'react';
 import { classColor } from '@/components/game/moveClass';
 import { AlertIcon, RetryIcon } from '@/components/ui/icons';
+import { useWaitStage } from '@/components/ui/WaitNote';
 import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
 import { analysisAt, classTooltip, plyVerdict, punishmentOf, type PlyVerdict, type PunishmentInfo, type ReviewPly } from './model';
@@ -138,48 +139,68 @@ export function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
   );
 }
 
-/** График, прогресс движка или ошибка разбора. */
+/** График, прогресс движка или ошибка разбора. Вслух — только смена состояния, а не каждый полуход. */
 export function AnalysisBlock() {
   const status = useReviewStore((s) => s.status);
-  const done = useReviewStore((s) => s.done);
-  const total = useReviewStore((s) => s.total);
+  const starting = useReviewStore((s) => s.status === 'loading' && s.done === 0);
+  return (
+    <>
+      <p className="visually-hidden" role="status">
+        {status === 'done' ? 'Разбор готов' : status === 'loading' ? (starting ? 'Запускаем движок' : 'Разбираем партию') : ''}
+      </p>
+      {status === 'done' ? <Graph /> : status === 'error' ? <AnalysisFailed /> : <Progress starting={starting} />}
+    </>
+  );
+}
+
+function Graph() {
   const curve = useReviewStore((s) => s.curve);
   const ply = useReviewStore((s) => s.cursor.ply);
   const dots = useGraphDots();
-  if (status === 'done') {
-    return <EvalGraph curve={curve} dots={dots} cur={ply} onPick={(p) => useReviewStore.getState().setPly(p)} />;
-  }
-  if (status === 'error') {
-    return (
-      <div className="notice" role="alert">
-        <AlertIcon />
-        <div>
-          <b>Не удалось разобрать партию</b>
-          <p>
-            {done > 0 ? `Движок остановился на ${done}-м полуходе. ` : ''}Ходы можно листать и без оценок.
-          </p>
-          <div className="row">
-            <button type="button" className="btn" onClick={() => useReviewStore.getState().retry()}>
-              <RetryIcon />
-              Повторить разбор
-            </button>
-          </div>
+  return <EvalGraph curve={curve} dots={dots} cur={ply} onPick={(p) => useReviewStore.getState().setPly(p)} />;
+}
+
+function AnalysisFailed() {
+  const done = useReviewStore((s) => s.done);
+  return (
+    <div className="notice" role="alert">
+      <AlertIcon />
+      <div>
+        <b>Не удалось разобрать партию</b>
+        <p>
+          {done > 0 ? `Движок остановился на ${done}-м полуходе. ` : 'Движок не загрузился. '}Ходы можно листать и без оценок.
+        </p>
+        <div className="row">
+          <button type="button" className="btn" onClick={() => useReviewStore.getState().retry()}>
+            <RetryIcon />
+            Повторить разбор
+          </button>
         </div>
       </div>
-    );
-  }
+    </div>
+  );
+}
+
+/** Пока движок грузится, считать нечего: полоса бежит, а не показывает 0% (CHE-266). */
+function Progress({ starting }: { starting: boolean }) {
+  const done = useReviewStore((s) => s.done);
+  const total = useReviewStore((s) => s.total);
+  const slow = useWaitStage(starting) === 'slow';
   const pct = total ? Math.round((done / total) * 100) : 0;
   return (
-    <div className="rv-progress" role="status">
+    <div className="rv-progress" data-testid="review-progress">
       <div className="t">
-        <span>Разбираем партию…</span>
-        <b>
-          {done} из {total}
-        </b>
+        <span>{starting ? 'Запускаем движок…' : 'Разбираем партию…'}</span>
+        {!starting && (
+          <b>
+            {done} из {total}
+          </b>
+        )}
       </div>
-      <div className="bar" aria-hidden>
-        <i style={{ width: `${pct}%` }} />
+      <div className={`bar${starting ? ' starting' : ''}`} aria-hidden>
+        <i style={starting ? undefined : { width: `${pct}%` }} />
       </div>
+      {slow && <small>Связь медленная, движок ещё загружается. Ходы уже можно листать.</small>}
     </div>
   );
 }

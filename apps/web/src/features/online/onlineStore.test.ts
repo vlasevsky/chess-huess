@@ -130,6 +130,47 @@ describe('onlineStore', () => {
     expect(useOnlineStore.getState()).toMatchObject({ phase: 'error', error: 'already_full' });
   });
 
+  it('ушли, не дождавшись ответа: он ничего не открывает (CHE-266)', async () => {
+    let answer!: (v: { game: Game; moves: Move[] }) => void;
+    mocked.getGame.mockReturnValueOnce(new Promise((r) => (answer = r)));
+    const opening = useOnlineStore.getState().open('g1', null);
+    await vi.waitFor(() => expect(mocked.getGame).toHaveBeenCalled());
+    useOnlineStore.getState().reset();
+    answer({ game: game(), moves: [] });
+    await opening;
+    expect(useOnlineStore.getState()).toMatchObject({ phase: 'loading', game: null });
+
+    // То же с ходом: партия на прошлом экране не остаётся «идущей».
+    mocked.getGame.mockResolvedValue({ game: game(), moves: [] });
+    await useOnlineStore.getState().open('g1', null);
+    let moved!: (v: { game: Game; move: Move }) => void;
+    mocked.move.mockReturnValue(new Promise((r) => (moved = r)));
+    const moving = useOnlineStore.getState().move('e2e4');
+    useOnlineStore.getState().reset();
+    moved({ game: game(), move: mv(1, 'e2e4', 'e4') });
+    await moving;
+    expect(useOnlineStore.getState()).toMatchObject({ phase: 'loading', game: null, moves: [] });
+  });
+
+  it('нет связи при входе по приглашению: экран на месте, повтор входит в ту же партию (CHE-266)', async () => {
+    mocked.getGame.mockRejectedValue(new ApiRequestError(404, 'not_found', ''));
+    mocked.invite.mockResolvedValue({
+      gameId: 'g1',
+      status: 'waiting',
+      creator: { id: 'opp', username: 'guest_opp', displayName: 'Игрок #202', avatar: 1, rating: 1200, isGuest: true },
+      creatorColor: 'b',
+      timeControl: null,
+    });
+    await useOnlineStore.getState().open('g1', 'abc12345');
+    mocked.join.mockRejectedValueOnce(new Error('сеть')).mockResolvedValueOnce(game());
+    await useOnlineStore.getState().join();
+    expect(useOnlineStore.getState()).toMatchObject({ phase: 'invite', error: 'network', busy: false });
+    const [first, second] = [useOnlineStore.getState().join(), useOnlineStore.getState().join()];
+    await Promise.all([first, second]);
+    expect(mocked.join).toHaveBeenCalledTimes(2);
+    expect(useOnlineStore.getState()).toMatchObject({ phase: 'playing', error: null });
+  });
+
   it('ход оптимистичный, ответ сервера его подтверждает', async () => {
     mocked.getGame.mockResolvedValue({ game: game(), moves: [] });
     await useOnlineStore.getState().open('g1', null);

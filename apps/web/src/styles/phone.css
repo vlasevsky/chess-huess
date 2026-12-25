@@ -130,6 +130,9 @@
   }
   .phone-match .stage { flex: none; margin-top: calc(var(--spare) / 2); }
   .phone-match .panel-over-layer { display: contents; }
+  /* Партия грузится: под доской мало места, поэтому главное — строка «Расставляем фигуры…», а знак маленький (CHE-266). */
+  .phone-match .brand-loading { gap: 4px; text-align: center; }
+  .phone-match .brand-loading img { width: 48px; }
 
   .ph-line { height: var(--line); overflow: visible; background: rgba(255, 255, 255, 0.94); }
   /* Ходы выглядят строкой 32px, а нажимаются на 44px: запас заходит на плашку и панель. */
