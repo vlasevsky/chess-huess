@@ -95,11 +95,15 @@ class ProfileApiTest extends IntegrationTest {
             "{\"displayName\":null}",
             "{\"displayName\":42}",
             "{\"avatar\":0}",
-            "{\"avatar\":4}",
-            "{\"avatar\":\"2\"}",
-            "{\"avatar\":1.5}",
+            "{\"avatar\":21}",
+            "{\"avatar\":-1}",
+            "{\"avatar\":65537}",
+            "{\"avatar\":99999999999}",
+            "{\"avatar\":\"4\"}",
+            "{\"avatar\":4.5}",
             "{\"avatar\":null}",
             "{\"avatarUrl\":\"https://example.com/a.png\"}",
+            "{\"displayName\":\"Ок\",\"avatar\":21}",
             "{\"displayName\":\"Ок\",\"rating\":3000}",
             "[]",
             "not json"
@@ -136,12 +140,40 @@ class ProfileApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.profile.avatar").value(2));
     }
 
+    /** CHE-186: номер не подменяется ни при сохранении, ни при повторном входе. */
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 3, 4, 20})
+    void avatarSurvivesNewLogin(int avatar) throws Exception {
+        Player p = guest();
+        patchMe(p, "{\"avatar\":" + avatar + "}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatar").value(avatar));
+
+        String name = "u" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        String credentials = "\"email\":\"%s@example.com\",\"password\":\"secret123\"".formatted(name);
+        mvc.perform(post("/api/v1/auth/register").header("Authorization", "Bearer " + p.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{" + credentials + ",\"username\":\"" + name + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile.avatar").value(avatar));
+
+        JsonNode login = body(mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{" + credentials + "}")).andExpect(status().isOk()));
+        assertThat(login.path("profile").path("avatar").asInt()).isEqualTo(avatar);
+        mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + login.path("accessToken").asText()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatar").value(avatar));
+        mvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + login.path("refreshToken").asText() + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile.avatar").value(avatar));
+    }
+
     @Test
     void opponentSeesNameAndAvatarInInviteAndGame() throws Exception {
         Player creator = guest();
         Player friend = guest();
-        patchMe(creator, "{\"displayName\":\"Создатель\",\"avatar\":2}").andExpect(status().isOk());
-        patchMe(friend, "{\"displayName\":\"Гость\",\"avatar\":3}").andExpect(status().isOk());
+        patchMe(creator, "{\"displayName\":\"Создатель\",\"avatar\":4}").andExpect(status().isOk());
+        patchMe(friend, "{\"displayName\":\"Гость\",\"avatar\":20}").andExpect(status().isOk());
 
         JsonNode g = body(mvc.perform(post("/api/v1/games").header("Authorization", "Bearer " + creator.token())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"mode\":\"online\",\"color\":\"w\"}"))
@@ -154,22 +186,22 @@ class ProfileApiTest extends IntegrationTest {
                         .header("Authorization", "Bearer " + friend.token()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.creator.displayName").value("Создатель"))
-                .andExpect(jsonPath("$.creator.avatar").value(2));
+                .andExpect(jsonPath("$.creator.avatar").value(4));
 
         mvc.perform(post("/api/v1/games/" + id + "/join").header("Authorization", "Bearer " + friend.token())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"inviteCode\":\"" + code + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.white.displayName").value("Создатель"))
-                .andExpect(jsonPath("$.white.avatar").value(2))
+                .andExpect(jsonPath("$.white.avatar").value(4))
                 .andExpect(jsonPath("$.black.displayName").value("Гость"))
-                .andExpect(jsonPath("$.black.avatar").value(3));
+                .andExpect(jsonPath("$.black.avatar").value(20));
 
         // Плашки берут текущий профиль: смена ника видна в уже идущей партии.
         patchMe(friend, "{\"displayName\":\"Новый ник\"}").andExpect(status().isOk());
         mvc.perform(get("/api/v1/games/" + id).header("Authorization", "Bearer " + creator.token()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.game.black.displayName").value("Новый ник"))
-                .andExpect(jsonPath("$.game.black.avatar").value(3))
+                .andExpect(jsonPath("$.game.black.avatar").value(20))
                 .andExpect(jsonPath("$.game.black.username").value(friend.profile().path("username").asText()));
     }
 
@@ -183,6 +215,11 @@ class ProfileApiTest extends IntegrationTest {
         assertThat(schemas.path("PlayerInfoDto").path("properties").has("displayName")).isTrue();
         assertThat(schemas.path("PlayerInfoDto").path("properties").has("avatar")).isTrue();
         assertThat(schemas.path("UpdateProfileRequest").path("properties").has("displayName")).isTrue();
+        for (String dto : new String[] {"ProfileDto", "PlayerInfoDto", "UpdateProfileRequest"}) {
+            JsonNode avatar = schemas.path(dto).path("properties").path("avatar");
+            assertThat(avatar.path("minimum").asInt()).as(dto).isEqualTo(1);
+            assertThat(avatar.path("maximum").asInt()).as(dto).isEqualTo(20);
+        }
     }
 
     private ResultActions patchMe(Player p, String body) throws Exception {
