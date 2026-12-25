@@ -82,6 +82,7 @@ button { cursor: pointer; }
   box-shadow: var(--shadow-board), inset 0 1px 0 rgba(255, 245, 224, 0.45), inset 0 0 0 2px rgba(48, 34, 20, 0.35);
   user-select: none;
   -webkit-user-select: none;
+  forced-color-adjust: none; /* системная контрастная тема стёрла бы цвета клеток и все подсветки (CHE-284) */
 }
 /* Координаты внутри крайних клеток (CHE-115): тёмные на обеих клетках, контраст ≥ 4.5:1 (CHE-259). */
 .cb-c-rank, .cb-c-file {
@@ -135,11 +136,38 @@ button { cursor: pointer; }
 .cb-sq.last::before { background: var(--sq-last); }
 .cb-sq.selected::before {
   background: var(--sq-selected);
-  box-shadow: inset 0 0 0 3px rgba(255, 236, 170, 0.9), inset 0 0 18px rgba(255, 226, 140, 0.8);
+  box-shadow: inset 0 0 0 max(2px, calc(var(--side) * 0.0045)) var(--sq-selected-ring);
 }
 .cb-sq.hover::before { background: rgba(255, 240, 200, 0.22); box-shadow: inset 0 0 0 3px rgba(255, 236, 170, 0.55); }
-.cb-sq.check::before { background: radial-gradient(circle, var(--sq-check) 0%, rgba(226, 52, 36, 0.55) 38%, rgba(226, 52, 36, 0) 72%); }
-.cb-sq.check.mate::before { background: radial-gradient(circle, var(--sq-check) 0%, rgba(226, 52, 36, 0.75) 50%, rgba(226, 52, 36, 0.2) 80%); }
+/* Шах и мат (CHE-284): контур у края и значок в свободном верхнем углу, под фигурой. Белая линия внутри контура держит
+   контраст на любой доске. Свой слой: метка ПКМ и предход красят ::before и отметку не стирают. */
+.cb-sq.check { --alert: var(--sq-check); --ring: max(2px, calc(var(--side) * 0.005)); }
+.cb-sq.check.mate { --alert: var(--sq-mate); --ring: max(3px, calc(var(--side) * 0.008)); }
+.cb-sq.check.selected { --alert: var(--sq-check-selected); }
+.cb-alert {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--alert);
+  border: var(--ring) solid var(--sq-check-ring);
+  box-shadow: inset 0 0 0 max(1px, calc(var(--ring) * 0.6)) var(--sq-alert-line);
+}
+.cb-alert svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30%;
+  min-width: 14px;
+  aspect-ratio: 1;
+  fill: var(--sq-check-ring);
+  stroke: var(--sq-alert-line);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.cb-alert.right svg { left: auto; right: 0; } /* слева стоит цифра горизонтали */
+.cb-alert svg path { stroke-width: 3.6; }
+/* Буква на отмеченной клетке — на плашке её цвета: контур под букву не заходит (CHE-259). */
+.cb .cb-grid .cb-sq.check :is(.cb-c-rank, .cb-c-file) { padding: 1px 2px; border-radius: 3px; background: var(--alert); color: var(--color-coord-on-light); }
 /* CHE-89: светлая руна с тёмной обводкой 1.5 px (контраст ≥ 3:1 на светлых и тёмных клетках). */
 .cb-sq.target::after {
   width: 28%;
@@ -236,7 +264,7 @@ button { cursor: pointer; }
 @keyframes cb-vanish { to { opacity: 0; transform: var(--at) scale(0.8); } }
 /* Мат: после вспышки король гаснет и кренится — «корона гаснет» (CHE-39). Силуэт остаётся читаемым. */
 .cb-piece.fallen img {
-  transform: rotate(-9deg) translateY(3%);
+  transform: rotate(var(--fall-tilt, 9deg)) translateY(3%);
   filter: saturate(0.25) brightness(0.72) drop-shadow(0 calc(var(--side) * 0.0035) calc(var(--side) * 0.003) rgba(0, 0, 0, 0.45));
   transition:
     transform var(--t-vfx) var(--ease-out) calc(var(--fall-delay, 0ms) + 120ms),
@@ -2424,8 +2452,7 @@ button.emote::after { content: ''; position: absolute; inset: -7px -6px; }
 }
 .mp-state-mate .mp-body {
   animation: none;
-  transform: rotate(78deg) translate(10px, -8px);
-  opacity: 0.82;
+  transform: rotate(var(--fall-tilt, 9deg)); /* внутри своей клетки: соседнюю фигуру и край доски король не задевает (CHE-284) */
 }
 .mp-sweat {
   animation: mp-sweat-drop 900ms ease-in infinite;
@@ -3594,7 +3621,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 .album-sparkles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .album-modal .meta-close { z-index: 1; }
 .album-head { position: relative; width: min(500px, 100%, calc((100dvh - 250px) * 0.95)); margin: 0 auto; }
-.album-head img { display: block; width: 100%; height: auto; }
+.album-head img { display: block; width: 100%; height: auto; aspect-ratio: 1175 / 318; } /* место занято до загрузки: прокрутка к карточке не сбивается */
 .album-head svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .album-head text { font: 800 31px/1 var(--font-ui); fill: #4A2F12; }
 .album-goal { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 14px; width: min(640px, 100%); height: var(--mark); margin: 2px auto 36px; padding-right: 26px; }
@@ -3622,7 +3649,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 .album-grid { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 10px; margin: 0; padding: 0 0 4px; list-style: none; }
 .album-card { display: flex; flex-direction: column; align-items: center; color: #3A2410; }
 .album-pic { position: relative; width: var(--disc); }
-.album-pic img { display: block; width: 100%; height: auto; filter: drop-shadow(0 3px 4px rgba(80, 55, 20, 0.22)); }
+.album-pic img { display: block; width: 100%; height: auto; aspect-ratio: 1; filter: drop-shadow(0 3px 4px rgba(80, 55, 20, 0.22)); }
 .album-card.locked .album-pic img { filter: none; }
 .album-pic em { position: absolute; left: 50%; bottom: -3px; display: flex; align-items: center; gap: 4px; transform: translateX(-50%); padding: 3px 9px; border-radius: 999px; background: #7A6547; color: #ffffff; font: 800 12px/1.1 var(--font-ui); }
 .album-card b { margin-top: 5px; font: 800 15px/1.15 var(--font-ui); }
@@ -3633,6 +3660,18 @@ button.back { border: 0; background: none; cursor: pointer; }
 .album-card.worn .album-state { padding: 1px 8px; border-radius: 999px; background: #15803D; color: #ffffff; }
 .album-how { margin-top: 2px; font: 700 12px/1.2 var(--font-ui); color: #6B5433; text-align: center; text-wrap: balance; }
 .album-hint { position: relative; margin: 8px 0 0; font: 700 13px/1.3 var(--font-ui); color: #6B5433; }
+/* «Сыграть» у закрытого монстра (CHE-297): вторая по важности после карточки, поэтому не фиолетовая. */
+.btn.album-play { min-height: 32px; max-width: 100%; margin-top: 5px; padding: 4px 12px; border-radius: 999px; font-size: 14px; }
+@media (pointer: coarse) { .btn.album-play { min-height: 44px; } }
+@media (max-width: 480px) { .btn.album-play { width: 100%; padding-inline: 4px; } }
+/* Карточка, к которой вернулись. */
+.album-card.came { border-radius: 16px; outline: 0; background: rgba(233, 185, 73, 0.24); }
+/* Экран цели. */
+.goal-head { display: flex; align-items: center; gap: 14px; }
+.goal-head .album-pic { --disc: 84px; flex: none; }
+.goal-text { margin: 4px 0 0; font-size: 16px; line-height: 1.35; text-wrap: pretty; } /* не `.lede`: та на низких экранах скрыта */
+.goal-head .h2:focus { outline: 0; }
+.goal-rival { flex-direction: row; align-items: center; }
 @media (max-height: 820px) {
   .modal.album-modal { --disc: max(56px, calc((100dvh - 498px) / 4)); --mark: 46px; }
   .album-head { width: min(500px, 100%, calc((100dvh - 250px) * 0.77)); }
@@ -3699,8 +3738,8 @@ button.back { border: 0; background: none; cursor: pointer; }
 /* Светлый контур: чёрные фигуры не сливаются с тёмными клетками арта. */
 .cb-skinned .cb-piece[data-piece^='b'] .mp-svg { filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 1px rgba(255, 255, 255, 0.8)); }
 
-/* Мат: высокая фигура купленного набора ложится внутри своей клетки, а не на соседнюю. */
-.mp-art.mp-state-mate .mp-body { transform-origin: 50px 50px; transform: translateY(16px) rotate(78deg) scale(0.94); }
+/* Мат: высокая фигура купленного набора ложится внутри своей клетки, а не на соседнюю и не на контур мата. */
+.mp-art.mp-state-mate .mp-body { transform-origin: 50px 50px; transform: translateY(12px) rotate(78deg) scale(0.86); }
 
 /* ════════ Окно «Сдаться?» (CHE-267) ════════
    Лента и кнопки — разметка, пешка и монстры — отдельные картинки. Мало высоты: сначала уходят монстры, потом уменьшается пешка. */

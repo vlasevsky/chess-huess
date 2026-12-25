@@ -147,7 +147,7 @@ export function LeftHud({ playing = false, hasPlates = false }: { playing?: bool
       <DailyBonusModal />
       <DailyTasksModal />
       <InventoryModal />
-      <AlbumModal />
+      <AlbumModal playing={playing} />
       <AlbumRewardModal />
     </>
   );
