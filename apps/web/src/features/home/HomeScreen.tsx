@@ -25,6 +25,7 @@ import { rehydrate } from '@/features/shop/syncTabs';
 import { DEFAULT_HOME, useHome, type HomeMode } from './homeStore';
 import { dropOldSaves } from './oldSaves';
 import { ColorPicker, LevelPicker, TimePicker } from './pickers';
+import { useWideHome } from './useWideHome';
 import { clearSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot, subscribeSavedGames } from './savedGame';
 
 const MODES: { id: HomeMode; icon: React.ReactNode; title: string; desc: React.ReactNode }[] = [
@@ -46,6 +47,8 @@ export function HomeScreen() {
     dropOldSaves();
   }, []);
 
+  // Широкий экран: цели дня под кнопкой запуска, а не между доской и настройками (CHE-277).
+  const wide = useWideHome();
   const rated = useRatedEnabled();
   const config = useRated((s) => s.config);
   const search = useRated((s) => s.search);
@@ -135,6 +138,8 @@ export function HomeScreen() {
     );
   }
 
+  const quests = <DailyQuests onAction={startQuest} disabled={busy || searchBusy} under={wide} />;
+
   return (
     <AppShell
       boardRole="preview"
@@ -144,7 +149,7 @@ export function HomeScreen() {
       panel={
         <>
           <PanelBody>
-            <DailyQuests onAction={startQuest} disabled={busy || searchBusy} />
+            {!wide && quests}
             <div className="home-title">
               <h1 className="h2">Новая партия</h1>
               <p className="lede">Выберите, с кем играть.</p>
@@ -270,6 +275,7 @@ export function HomeScreen() {
                     : 'Создать ссылку'}
             </button>
           </PanelFoot>
+          {wide && quests}
           <div className="panel-notes">
             {session.status !== 'account' && !(mode === 'rated' && session.status === 'expired') && (
               <p className="foot-note">

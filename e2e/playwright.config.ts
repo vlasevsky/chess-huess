@@ -13,8 +13,9 @@ export default defineConfig({
     baseURL,
     viewport: { width: 1440, height: 900 },
     launchOptions: {
-      // WebGL в headless без видеокарты
-      args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+      // WebGL в headless без видеокарты. Без --use-angle=swiftshader: с ним через SwiftShader рисуется вся страница,
+      // а не только WebGL, и время кадра растёт с размером окна (таймаут album.spec.ts на 768×1024 и 1440×900, CHE-269).
+      args: ['--enable-unsafe-swiftshader'],
       executablePath: process.env.PW_CHROMIUM_PATH || undefined,
     },
   },
