@@ -59,7 +59,8 @@ export async function mockApi(page: Page, {
   rated = true,
   timeControl = TC,
   inviteStatus = 'waiting',
-}: { kind?: GameKind; account?: boolean; rated?: boolean; timeControl?: TimeControl; inviteStatus?: 'waiting' | 'active' | 'aborted' } = {}) {
+  closeReason = null,
+}: { kind?: GameKind; account?: boolean; rated?: boolean; timeControl?: TimeControl; inviteStatus?: 'waiting' | 'active' | 'aborted'; closeReason?: 'cancelled' | 'expired' | null } = {}) {
   const mine = { ...profile, isGuest: !account };
   const tokens = { accessToken: `x.${btoa(JSON.stringify({ exp: 4102444800 }))}.x`, refreshToken: 'refresh', profile: mine };
   if (account) await page.addInitScript((t) => localStorage.setItem('chess.auth', t), JSON.stringify(tokens));
@@ -84,7 +85,7 @@ export async function mockApi(page: Page, {
         game: game(kind, timeControl),
         moves: kind === 'waiting' ? [] : MOVES.map(([uci, san], i) => ({ gameId: GAME_ID, ply: i + 1, san, uci, fenAfter: START_FEN, clockMs: 500_000, createdAt: NOW })),
       },
-      [`GET /games/${GAME_ID}/invite`]: { gameId: GAME_ID, status: inviteStatus, creator: rival, creatorColor: 'b', timeControl },
+      [`GET /games/${GAME_ID}/invite`]: { gameId: GAME_ID, status: inviteStatus, creator: rival, creatorColor: 'b', timeControl, closeReason },
     };
     const json = answers[`${route.request().method()} ${path}`];
     if (json) return route.fulfill({ json });

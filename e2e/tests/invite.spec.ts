@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { NO_WEBGL } from './board2d';
-import { GAME_ID, mockApi, type TimeControl } from './mockApi';
+import { game, GAME_ID, mockApi, type TimeControl } from './mockApi';
 
 /**
  * Приглашение по ссылке (CHE-260). Первая часть — тексты и видимость на разных экранах, сервер подменяет mockApi.ts.
@@ -72,16 +72,109 @@ for (const size of PHONES) {
   });
 }
 
-test('просроченная ссылка: «Приглашение устарело», принять нельзя', async ({ page }) => {
-  await page.setViewportSize(PHONES[0]!);
-  await mockApi(page, { kind: 'invite', inviteStatus: 'aborted' });
-  await page.goto(URL_WITH_CODE);
-  await expect(page.locator('.notice[role=alert]')).toContainText('Приглашение устарело');
-  await expect(page.getByText('Приглашение устарело')).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole('button', { name: 'Принять вызов' })).toHaveCount(0);
-});
+const NEXT = ['Создать приглашение', 'На главную'];
+/** Почему ссылка не сработала (CHE-288): у каждой причины свой текст и безопасный следующий шаг. */
+const CLOSED = [
+  { name: 'expired', mock: { inviteStatus: 'aborted', closeReason: 'expired' }, title: 'Приглашение устарело', next: NEXT },
+  { name: 'cancelled', mock: { inviteStatus: 'aborted', closeReason: 'cancelled' }, title: 'Приглашение отменено', next: NEXT },
+  { name: 'unknown', mock: { inviteStatus: 'aborted' }, title: 'Приглашение больше не действует', next: NEXT },
+  { name: 'taken', mock: { inviteStatus: 'active' }, title: 'Место уже занято', next: NEXT },
+] as const;
 
-test.describe('две сессии с настоящим сервером', () => {
+async function shot(page: Page, name: string) {
+  if (!process.env.E2E_SHOTS) return;
+  await page.waitForTimeout(600); // карточки проявляются
+  const { width, height } = page.viewportSize()!;
+  await page.screenshot({ path: `screenshots/invite-${name}-${width}x${height}.png` });
+}
+
+/** Причина и оба действия видны без прокрутки; технических кодов на экране нет. */
+async function expectClosed(page: Page, title: string, next: readonly string[]) {
+  await expect(page.getByRole('heading', { name: title })).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.link-error[role=alert] p')).toBeInViewport({ ratio: 1 });
+  for (const name of next) await expect(page.getByRole('link', { name }).or(page.getByRole('button', { name }))).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Принять вызов' })).toHaveCount(0);
+  await expect(page.getByRole('complementary', { name: title })).not.toContainText(/not_found|already_full|aborted|network|\d{3}/);
+}
+
+for (const size of SIZES) {
+  const at = `${size.width}×${size.height}`;
+  for (const { name, mock, title, next } of CLOSED) {
+    test(`ссылка не сработала: «${title}», ${at}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await mockApi(page, { kind: 'invite', account: false, ...mock });
+      await page.goto(URL_WITH_CODE);
+      await expectClosed(page, title, next);
+      // Чужому не говорим, кто играет и как.
+      if (name === 'taken') await expect(page.getByText('Александра Велик')).toHaveCount(0);
+      await shot(page, name);
+      await page.reload();
+      await expectClosed(page, title, next);
+    });
+  }
+
+  test(`неверная ссылка и чужая партия без кода, ${at}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await mockApi(page, { kind: 'invite', account: false });
+    await page.route('**/invite?code=*', (r) => r.fulfill({ status: 404, json: { error: { code: 'not_found', message: 'Not found' } } }));
+    await page.goto(URL_WITH_CODE);
+    await expectClosed(page, 'Приглашение не найдено', NEXT);
+    await shot(page, 'not-found');
+    await page.goto(`/play/${GAME_ID}`);
+    await expectClosed(page, 'Это чужая партия', NEXT);
+    await shot(page, 'foreign');
+  });
+
+  test(`обрыв сети — отдельно от приглашения: повтор кнопкой и сам, когда связь вернулась, ${at}`, async ({ page, context }) => {
+    await page.setViewportSize(size);
+    await mockApi(page, { kind: 'invite', timeControl: FIVE });
+    let down = true;
+    await page.route(`**/games/${GAME_ID}`, (r) => (down ? r.abort() : r.fallback()));
+    await page.goto(URL_WITH_CODE);
+    await expectClosed(page, 'Нет связи с сервером', ['Попробовать ещё раз', 'На главную']);
+    await shot(page, 'network');
+    await page.getByRole('button', { name: 'Попробовать ещё раз' }).click();
+    await expect(page.getByRole('button', { name: 'Попробовать ещё раз' })).toBeEnabled();
+    await context.setOffline(true);
+    down = false;
+    await context.setOffline(false);
+    await expect(page.getByRole('button', { name: 'Принять вызов' })).toBeVisible();
+  });
+
+  test(`автор возвращается по своей закрытой ссылке, ${at}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    let updatedAt = '';
+    await mockApi(page, { kind: 'waiting' });
+    await page.route(`**/games/${GAME_ID}`, (r) =>
+      r.fulfill({ json: { game: { ...game('waiting'), status: 'aborted', createdAt: '2026-01-01T00:00:00Z', updatedAt }, moves: [] } }),
+    );
+    for (const [name, at, title] of [
+      ['own-expired', '2026-01-02T00:00:00Z', 'Приглашение устарело'],
+      ['own-cancelled', '2026-01-01T00:05:00Z', 'Приглашение отменено'],
+    ] as const) {
+      updatedAt = at;
+      await page.goto(URL_WITH_CODE);
+      await expect(page.getByText(title).last()).toBeInViewport({ ratio: 1 });
+      for (const link of NEXT) await expect(page.getByRole('link', { name: link }).last()).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText('не в сети')).toHaveCount(0);
+      await shot(page, name);
+    }
+  });
+
+  test(`автор: отмена без сети не проходит молча, ${at}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await mockApi(page, { kind: 'waiting', timeControl: FIVE });
+    await page.route(`**/games/${GAME_ID}/abort`, (r) => r.abort());
+    await page.goto(`/play/${GAME_ID}`);
+    await page.getByRole('button', { name: 'Отменить приглашение' }).click();
+    await expect(page.locator('.notice[role=alert]')).toContainText('Не удалось отменить приглашение');
+    await expect(page.getByRole('button', { name: 'Отменить приглашение' })).toBeEnabled();
+    await page.getByRole('button', { name: 'Отменить приглашение' }).scrollIntoViewIfNeeded();
+    await shot(page, 'cancel-failed');
+  });
+}
+
+test.describe('две и три сессии с настоящим сервером', () => {
   const API = process.env.E2E_API_URL;
   test.skip(!API, 'нужен сервер: задайте E2E_API_URL');
 
@@ -174,9 +267,97 @@ test.describe('две сессии с настоящим сервером', () =
       expect(html).toContain('<meta property="og:description" content="Без лимита · Вы играете чёрными · Принять вызов"');
       await a.getByRole('button', { name: 'Отменить приглашение' }).click();
       await expect(a.getByRole('button', { name: 'Отменить приглашение' })).toHaveCount(0);
+      // Автору — та же причина, что и другу.
+      await expect(a.getByRole('dialog', { name: 'Итог партии' })).toContainText('Приглашение отменено');
       await f.goto(link);
-      await expect(f.getByText('Приглашение устарело')).toBeVisible();
-      await expect(f.getByRole('button', { name: 'Принять вызов' })).toHaveCount(0);
+      await expectClosed(f, 'Приглашение отменено', NEXT);
+      await f.reload();
+      await expectClosed(f, 'Приглашение отменено', NEXT);
+    } finally {
+      await close();
+    }
+  });
+
+  test('третий по занятой ссылке не входит, игроки по ней возвращаются в свою партию', async ({ browser, request }) => {
+    test.setTimeout(120_000);
+    const { a, f, close } = await twoPages(browser);
+    const stranger = await browser.newContext();
+    const s = await stranger.newPage();
+    try {
+      const { link, id } = await invite(a, 'Без лимита');
+      // Свою ссылку автор открывает как своё приглашение, а не как вызов самому себе.
+      await a.goto(link);
+      await expect(a.getByText('Ждём, пока друг примет вызов')).toBeVisible();
+      // Третий открыл раньше, но не успел: место заняли, пока он читал.
+      await s.goto(link);
+      await expect(s.getByRole('button', { name: 'Принять вызов' })).toBeVisible();
+      await f.goto(link);
+      await f.getByRole('button', { name: 'Принять вызов' }).click();
+      await expect(f.getByText('Ход соперника', { exact: true })).toBeVisible();
+      await s.getByRole('button', { name: 'Принять вызов' }).click();
+      await expectClosed(s, 'Место уже занято', NEXT);
+      await s.reload();
+      await expectClosed(s, 'Место уже занято', NEXT);
+      const before = await onServer(a, request, id);
+      for (const [p, turn] of [[a, 'Ваш ход'], [f, 'Ход соперника']] as const) {
+        await p.goto(link);
+        await expect(p.getByText(turn, { exact: true })).toBeVisible();
+        expect(new URL(p.url()).pathname).toBe(`/play/${id}`);
+      }
+      expect(await onServer(a, request, id)).toMatchObject({ status: 'active', blackId: before.blackId, updatedAt: before.updatedAt });
+    } finally {
+      await stranger.close();
+      await close();
+    }
+  });
+
+  test('отмена и принятие одновременно: у обоих один и тот же исход', async ({ browser, request }) => {
+    test.setTimeout(120_000);
+    const { a, f, close } = await twoPages(browser);
+    try {
+      for (let i = 0; i < 3; i++) {
+        const { link, id } = await invite(a, 'Без лимита');
+        await f.goto(link);
+        const accept = f.getByRole('button', { name: 'Принять вызов' });
+        await expect(accept).toBeVisible();
+        const cancel = a.getByRole('button', { name: 'Отменить приглашение' });
+        await expect(cancel).toBeVisible();
+        // Событием, а не мышью: мышь ждёт, пока кнопка замрёт, и гонки не выходит. Друг успел раньше — кнопки уже нет.
+        await Promise.all([cancel.dispatchEvent('click', undefined, { timeout: 2000 }).catch(() => {}), accept.dispatchEvent('click')]);
+        const closed = f.getByRole('heading', { name: 'Приглашение отменено' });
+        await expect(closed.or(f.getByText('Ход соперника', { exact: true }))).toBeVisible();
+        for (const reload of [false, true]) {
+          if (reload) await Promise.all([a.reload(), f.reload()]);
+          if ((await onServer(a, request, id)).status === 'active') {
+            await expect(a.getByText('Ваш ход', { exact: true })).toBeVisible();
+            await expect(f.getByText('Ход соперника', { exact: true })).toBeVisible();
+          } else {
+            await expect(a.getByRole('dialog', { name: 'Итог партии' })).toContainText('Приглашение отменено');
+            await expectClosed(f, 'Приглашение отменено', NEXT);
+          }
+        }
+      }
+    } finally {
+      await close();
+    }
+  });
+
+  test('обрыв в момент принятия: вход один, после связи открывается та же партия', async ({ browser, request }) => {
+    const { a, f, close } = await twoPages(browser);
+    try {
+      const { link, id } = await invite(a, 'Без лимита');
+      await f.goto(link);
+      // Сервер вход принял, а ответ до друга не дошёл.
+      await f.route(`**/games/${id}/join`, async (r) => {
+        await r.fetch();
+        await r.abort();
+      }, { times: 1 });
+      await f.getByRole('button', { name: 'Принять вызов' }).click();
+      await expect(f.getByRole('alert').filter({ hasText: /Нет связи|Не удалось принять/ })).toBeVisible();
+      await expect(a.getByText('Ваш ход', { exact: true })).toBeVisible();
+      await f.reload();
+      await expect(f.getByText('Ход соперника', { exact: true })).toBeVisible();
+      expect((await onServer(f, request, id)).status).toBe('active');
     } finally {
       await close();
     }
