@@ -53,14 +53,14 @@ for (const size of SIZES) {
         await resign(page);
 
         if (phone) {
-          await page.getByRole('button', { name: 'Дальше' }).click();
+          await page.getByRole('button', { name: 'Итоги и разбор' }).click();
           await expect(page.locator('.ph-end .skel')).toHaveCount(0, { timeout: 60_000 });
           for (const c of ['w', 'b'] as const) {
             const none = g[c] === NONE;
             await expect(page.getByTestId(`end-accuracy-${c}`)).toHaveText(none ? '—' : PERCENT);
             await expect(page.getByTestId(`end-accuracy-why-${c}`)).toHaveText(none ? ['Все ходы книжные'] : []);
           }
-          await expectFits(page, '.ph-end-why');
+          await expectFits(page, '.end-why');
           await shot(page, `end-${g.name}`);
         }
 
