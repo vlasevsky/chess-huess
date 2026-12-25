@@ -201,7 +201,7 @@ for (const [width, height] of [[1280, 720], [1440, 900]] as const) {
       await mockApi(page);
       if (saved) await save(page, ['e2e4', 'e7e5']);
       await page.goto('/');
-      await expect(page.getByRole('radio', { name: 'Рейтинговая игра' })).toBeVisible();
+      await expect(page.getByRole('radio', { name: 'Рейтинговая игра' })).toBeEnabled(); // до ответа сервера карточка уже стоит, но неактивна (CHE-266)
       const layout = () =>
         page.evaluate(() => {
           const box = (css: string) => {

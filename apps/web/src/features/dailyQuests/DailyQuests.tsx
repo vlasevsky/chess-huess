@@ -9,7 +9,7 @@ import { playCoinSound } from '@/features/sound/sounds';
 import { QUESTS, useQuestsStore, type Quest, type QuestId } from './questsStore';
 
 /**
- * «Ежедневные задачи» на главной (CHE-213, docs/design/home.md). Лежит в правой панели:
+ * «Цели дня» на главной (CHE-213, CHE-263, docs/design/home.md). Лежит в правой панели:
  * на широком экране CSS выносит блок в поле между доской и панелью, на узком он — строка, которая раскрывается.
  */
 export function DailyQuests({ onAction, disabled }: { onAction: (id: QuestId) => void; disabled: boolean }) {
@@ -27,12 +27,14 @@ export function DailyQuests({ onAction, disabled }: { onAction: (id: QuestId) =>
     if (today) useQuestsStore.getState().rollover();
   }, [today]);
 
-  // До гидрации и до смены дня показываем нетронутые задачи.
+  // До гидрации и до смены дня показываем нетронутые цели.
   const live = today !== '' && date === today;
   const stateOf = (id: QuestId) => (!live || !done.includes(id) ? 'todo' : claimed.includes(id) ? 'claimed' : 'done');
-  const ready = QUESTS.filter((q) => stateOf(q.id) === 'done').length;
+  const sum = QUESTS.reduce((n, q) => (stateOf(q.id) === 'done' ? n + q.reward : n), 0);
   const finished = QUESTS.filter((q) => stateOf(q.id) !== 'todo').length;
-  const open = toggled ?? ready > 0;
+  const open = toggled ?? sum > 0;
+  // Обе цели выполнены: в свёрнутой строке «Забрать +10» важнее счётчика «2/2» (CHE-263).
+  const take = !open && sum > 0 && finished === QUESTS.length;
 
   const claim = (q: Quest) => {
     const n = useQuestsStore.getState().claim(q.id);
@@ -44,26 +46,33 @@ export function DailyQuests({ onAction, disabled }: { onAction: (id: QuestId) =>
   };
 
   return (
-    <section className={`quests${open ? ' open' : ''}`} aria-labelledby={titleId} data-testid="daily-quests">
+    <section className={`quests${open ? ' open' : ''}${take ? ' take' : ''}`} aria-labelledby={titleId} data-testid="daily-quests">
       <div className="quests-box">
         <header className="quests-head">
           <img src="/assets/theme/quests/icon.webp" alt="" width={44} height={42} draggable={false} />
           <div>
-            <h2 id={titleId}>Ежедневные задачи</h2>
+            <h2 id={titleId}>Цели дня</h2>
             <p>
-              Обновление через: <Countdown key={today} live={today !== ''} />
+              <span>Обновление через:</span> <Countdown key={today} live={today !== ''} />
             </p>
           </div>
-          <span className={`quests-count${ready > 0 ? ' ready' : ''}`}>
+          <span className={`quests-count${sum > 0 ? ' ready' : ''}`}>
             <span className="visually-hidden">Выполнено </span>
             {finished}/{QUESTS.length}
           </span>
+          {/* Сумма невзятых наград: только в строке, на широком экране карточки и так открыты. Скринридеру её называет кнопка. */}
+          {sum > 0 && (
+            <span className="quests-sum" aria-hidden data-testid="quests-sum">
+              <img src="/assets/theme/monsters/brain-icon.png" alt="" width={18} height={18} draggable={false} />
+              {take && 'Забрать\u00a0'}+{sum}
+            </span>
+          )}
           <button
             type="button"
             className="quests-toggle"
             aria-expanded={open}
             aria-controls={listId}
-            aria-label={ready > 0 ? 'Ежедневные задачи, есть награда' : 'Ежедневные задачи'}
+            aria-label={sum > 0 ? `Цели дня, можно забрать ${brainsText(sum)}` : 'Цели дня'}
             onClick={() => setToggled(!open)}
           >
             <ChevronIcon />
