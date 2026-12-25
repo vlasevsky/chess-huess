@@ -10,6 +10,7 @@ import { AlertIcon, BackIcon } from '@/components/ui/icons';
 import { useHome } from '@/features/home/homeStore';
 import { ColorPicker, TimePicker } from '@/features/home/pickers';
 import { presetById } from '@/features/local/clock';
+import { rehydrate } from '@/features/shop/syncTabs';
 import { createOnlineGame } from './createGame';
 
 /** /play — настройка онлайн-партии (цвет и время) → создать → лобби с ссылкой. Те же настройки, что на главной. */
@@ -22,7 +23,7 @@ export function CreateGame() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void useHome.persist.rehydrate();
+    rehydrate(useHome);
     const board = useBoardStore.getState();
     board.setOnSquare(null);
     board.loadMoves([]);

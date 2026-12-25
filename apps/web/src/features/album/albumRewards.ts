@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useInventoryStore, type SkinCategory } from '@/features/inventory/inventoryStore';
 import { useBrainStore } from '@/features/shop/brainStore';
-import { syncAcrossTabs } from '@/features/shop/syncTabs';
+import { rehydrate, syncAcrossTabs } from '@/features/shop/syncTabs';
 import { ALBUM, useAlbumStore } from './albumStore';
 
 export interface AlbumReward {
@@ -65,7 +65,7 @@ export const useAlbumRewards = create<AlbumRewardsState>()(
         const isDue = (r: AlbumReward) => r.count <= count && !get().claimed.includes(r.count);
         if (!ALBUM_REWARDS.some(isDue)) return;
         // Другая вкладка могла выдать награду раньше, чем сюда дошло её событие.
-        void useAlbumRewards.persist.rehydrate();
+        rehydrate(useAlbumRewards);
         const due = ALBUM_REWARDS.filter(isDue);
         if (due.length === 0) return;
         const counts = due.map((r) => r.count);
