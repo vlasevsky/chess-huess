@@ -14,7 +14,7 @@ import org.springframework.http.HttpStatus;
  */
 public record UpdateProfileRequest(
         @Schema(minLength = 1, maxLength = 16) String displayName,
-        @Schema(allowableValues = {"1", "2", "3"}) Integer avatar,
+        @Schema(minimum = "" + ProfileService.AVATAR_MIN, maximum = "" + ProfileService.AVATAR_MAX) Integer avatar,
         @Schema(pattern = ProfileService.USERNAME_PATTERN) String username) {
 
     private static final Set<String> FIELDS = Set.of("displayName", "avatar", "username");
@@ -41,7 +41,7 @@ public record UpdateProfileRequest(
         if (body.has("avatar")) {
             JsonNode n = body.get("avatar");
             if (!n.isIntegralNumber() || !n.canConvertToInt()) {
-                throw invalid("avatar must be one of 1, 2, 3");
+                throw invalid(ProfileService.AVATAR_ERROR);
             }
             avatar = n.intValue();
         }

@@ -71,6 +71,21 @@ class FriendsApiTest extends IntegrationTest {
         ok(act(a, b, "remove"));
     }
 
+    /** CHE-186: друг видит монстров 4 и 20 под их номерами — в списке друзей, в профиле и в вызове. */
+    @Test
+    void friendSeesAvatarsAboveThree() throws Exception {
+        Player a = account();
+        Player b = friendOf(a);
+        ok(send(a, MockMvcRequestBuilders.patch("/api/v1/me"), "{\"avatar\":4}"));
+        ok(send(b, MockMvcRequestBuilders.patch("/api/v1/me"), "{\"avatar\":20}"));
+        assertThat(state(a).path("friends").get(0).path("player").path("avatar").asInt()).isEqualTo(20);
+        assertThat(state(b).path("friends").get(0).path("player").path("avatar").asInt()).isEqualTo(4);
+        assertThat(ok(get(a, "/api/v1/players/" + b.id())).path("player").path("avatar").asInt()).isEqualTo(20);
+        JsonNode challenge = ok(challenge(a, b, "w", "null"));
+        assertThat(challenge.path("from").path("avatar").asInt()).isEqualTo(4);
+        assertThat(challenge.path("to").path("avatar").asInt()).isEqualTo(20);
+    }
+
     @Test
     void counterRequestMakesFriendsAtOnce() throws Exception {
         Player a = account();
