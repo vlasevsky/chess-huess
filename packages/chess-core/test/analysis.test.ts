@@ -449,17 +449,25 @@ describe('summarizeGame', () => {
     expect(Object.keys(TITLES)).toHaveLength(11);
   });
 
-  it('CHE-96: партия из 4 книжных ходов не даёт точность 99%; classCounts покрывает 11 классов', () => {
+  it('CHE-250: партия из 4 книжных ходов — точности нет, а не 0% и не 99%; classCounts покрывает 11 классов', () => {
     const pgn = '[Result "1/2-1/2"]\n\n1. e4 e5 2. Nf3 Nc6 1/2-1/2';
     const a = analysisFor(pgn, [cp(0), cp(0), cp(0), cp(0), cp(0)], [], {
       1: 'book', 2: 'book', 3: 'book', 4: 'book',
     });
     const s = summarizeGame(a, pgn);
-    expect(s.w.accuracy).toBe(0);
-    expect(s.b.accuracy).toBe(0);
+    expect(s.w.accuracy).toBeNull();
+    expect(s.b.accuracy).toBeNull();
     expect(s.w.classCounts.book).toBe(2);
     expect(s.b.classCounts.book).toBe(2);
     expect(Object.keys(s.w.classCounts)).toHaveLength(11);
+  });
+
+  it('CHE-250: измеренный ноль остаётся нулём; у соперника без оценённых ходов — null', () => {
+    const pgn = '[Result "0-1"]\n\n1. e4 e5 2. Nf3 Nc6 0-1';
+    const a = analysisFor(pgn, [cp(0), cp(0), cp(0), cp(0), cp(0)], [], { 1: 'book', 2: 'book', 3: 'blunder', 4: 'forced' });
+    const s = summarizeGame({ ...a, accuracy: { w: 0, b: 0 } }, pgn);
+    expect(s.w.accuracy).toBe(0);
+    expect(s.b.accuracy).toBeNull();
   });
 
   it('CHE-96: great → «Искра гения», 3+ miss → «Упустивший удачу», keyMoments включает great и miss', () => {

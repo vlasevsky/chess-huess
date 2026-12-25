@@ -10,6 +10,7 @@ import { useSettings } from '@/features/settings/settingsStore';
 import { analysisAt, CLASS_TOOLTIP, plyVerdict, punishmentOf, type PlyVerdict, type PunishmentInfo, type ReviewPly } from './model';
 import { EvalGraph, formatAccuracy, RateMark, ReviewAvatar, SIDE_NAME, useGraphDots, type ReviewPlayer } from './parts';
 import { useReviewStore } from './reviewStore';
+import { noAccuracyReason } from './accuracy';
 
 /** Полуход с оценкой и объяснением наказания (если это ошибка). */
 export function useVerdict(ply: number): { p: ReviewPly | null; v: PlyVerdict | null; punishment: PunishmentInfo | null } {
@@ -100,6 +101,7 @@ export function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
   const summary = useReviewStore((s) => s.summary);
   const col = (c: Color) => {
     const s = summary?.[c];
+    const reason = s && noAccuracyReason(s);
     return (
       <div className={`rv-pl ${c}`} data-testid={`review-${c}`}>
         <div className="who">
@@ -114,17 +116,18 @@ export function Duel({ players }: { players: Record<Color, ReviewPlayer> }) {
           </div>
         </div>
         <div className={`acc rv-acc-pill ${c}`} aria-label={`Точность · ${SIDE_NAME[c]}`}>
-          {s ? (
+          {s && s.accuracy !== null ? (
             <>
               {formatAccuracy(s.accuracy)}
               <small>%</small>
             </>
-          ) : status === 'error' ? (
+          ) : s || status === 'error' ? (
             <span className="none">—</span>
           ) : (
             <span className="skel" aria-label="считаем" />
           )}
         </div>
+        {reason && <div className="acc-lbl">{reason}</div>}
       </div>
     );
   };

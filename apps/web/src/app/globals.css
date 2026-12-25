@@ -1533,7 +1533,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   letter-spacing: -0.01em;
 }
 .rv-acc-pill small { font-size: 13px; opacity: 0.78; margin-left: 1px; }
-.rv-acc-pill .none { opacity: 0.55; }
+.rv-acc-pill .none { opacity: 0.85; }
 .rv-acc-pill.w {
   background: var(--color-text-primary);
   color: var(--color-bg-table);

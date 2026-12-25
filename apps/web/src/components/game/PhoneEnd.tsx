@@ -6,6 +6,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { FriendNotices } from '@/components/friends/FriendNotices';
 import { BackIcon, HomeIcon } from '@/components/ui/icons';
 import { checksCost, useMoveCheck } from '@/features/moveCheck/moveCheckStore';
+import { noAccuracyReason } from '@/features/review/accuracy';
 import { formatAccuracy, ReviewAvatar, SIDE_NAME, type ReviewPlayer } from '@/features/review/parts';
 import { useReviewStore } from '@/features/review/reviewStore';
 import { useResultView } from './resultView';
@@ -77,13 +78,19 @@ function EndScreen({ title, detail, meta, rating, summary, children }: Props) {
         <b>{p.name}</b>
         {canReview && (
           <span className="ph-end-acc" aria-label={`Точность · ${SIDE_NAME[c]}`} data-testid={`end-accuracy-${c}`}>
-            {s ? `${formatAccuracy(s.accuracy)}%` : <span className="skel" aria-label="считаем" />}
+            {s ? (s.accuracy === null ? '—' : `${formatAccuracy(s.accuracy)}%`) : <span className="skel" aria-label="считаем" />}
           </span>
         )}
       </div>
     );
   };
   const mine = summary?.me ?? 'w';
+  const theirs = mine === 'w' ? 'b' : 'w';
+  /** Причина «—» — отдельной строкой сетки: аватары и числа остаются на одном уровне. */
+  const why = (c: Color, side: 'mine' | 'theirs') => {
+    const reason = analysis && noAccuracyReason(analysis[c]);
+    return reason && <p className={`ph-end-why ${side}`} data-testid={`end-accuracy-why-${c}`}>{reason}</p>;
+  };
   return (
     <div ref={ref} className="ph-end" role="dialog" aria-label="Итог партии">
       <header className="ph-head">
@@ -103,7 +110,9 @@ function EndScreen({ title, detail, meta, rating, summary, children }: Props) {
           <div className="ph-end-players">
             {player(mine)}
             <span className="ph-end-vs">{canReview && 'Точность'}</span>
-            {player(mine === 'w' ? 'b' : 'w')}
+            {player(theirs)}
+            {why(mine, 'mine')}
+            {why(theirs, 'theirs')}
           </div>
         )}
         <div className="ph-end-text">
