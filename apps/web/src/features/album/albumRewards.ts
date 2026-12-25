@@ -5,7 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { useInventoryStore, type SkinCategory } from '@/features/inventory/inventoryStore';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { rehydrate, syncAcrossTabs } from '@/features/shop/syncTabs';
-import { ALBUM, useAlbumStore } from './albumStore';
+import { foundCount, useAlbumStore } from './albumStore';
 
 export interface AlbumReward {
   /** Сколько монстров нужно собрать. Он же номер ступени в сохранении. */
@@ -41,6 +41,17 @@ export const ALBUM_REWARDS: readonly AlbumReward[] = [
   },
 ];
 
+const plural = new Intl.PluralRules('ru');
+const MONSTERS: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'монстр', few: 'монстра' };
+
+/** Ближайшая награда при `count` найденных: сама ступень и сколько до неё, словами. `null` — все ступени пройдены. */
+export function nextReward(count: number): { reward: AlbumReward; left: string } | null {
+  const reward = ALBUM_REWARDS.find((r) => r.count > count);
+  if (!reward) return null;
+  const left = reward.count - count;
+  return { reward, left: `${left}\u00a0${MONSTERS[plural.select(left)] ?? 'монстров'}` };
+}
+
 export const ALBUM_REWARDS_KEY = 'chess.album.rewards';
 
 interface AlbumRewardsState {
@@ -60,8 +71,7 @@ export const useAlbumRewards = create<AlbumRewardsState>()(
       claimed: [],
       queue: [],
       claimDue: () => {
-        const owned = useAlbumStore.getState().owned;
-        const count = ALBUM.filter((m) => owned.includes(m.no)).length;
+        const count = foundCount(useAlbumStore.getState().owned);
         const isDue = (r: AlbumReward) => r.count <= count && !get().claimed.includes(r.count);
         if (!ALBUM_REWARDS.some(isDue)) return;
         // Другая вкладка могла выдать награду раньше, чем сюда дошло её событие.

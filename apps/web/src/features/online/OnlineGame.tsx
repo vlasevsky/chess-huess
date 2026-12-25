@@ -1024,6 +1024,7 @@ export function Plate({
         bubble={<EmoteBubble color={color} mine={you} />}
         testId={`plate-${pos}`}
         pos={pos}
+        mine={you}
       >
         {/* Закрытое приглашение: соперника не было, «не в сети» говорить не о ком. */}
         {!you && !info && <span className="muted">Никто не вошёл</span>}

@@ -6,7 +6,7 @@ import { LeftHud } from '@/components/layout/LeftHud';
 import { PlayerCard } from '@/components/profile/PlayerCard';
 import { BG_SKINS, BOARD_SKINS, PIECE_SKINS, useInventoryStore } from '@/features/inventory/inventoryStore';
 import { useBrainStore } from '@/features/shop/brainStore';
-import { ALBUM_REWARDS, ALBUM_REWARDS_KEY, useAlbumRewards } from './albumRewards';
+import { ALBUM_REWARDS, ALBUM_REWARDS_KEY, nextReward, useAlbumRewards } from './albumRewards';
 import { useAlbumStore } from './albumStore';
 
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
@@ -107,6 +107,43 @@ describe('Награды альбома (CHE-206)', () => {
     expect(marks.map((el) => el.querySelector('b')!.textContent)).toEqual(['50 мозгов', 'Доска', 'Фон', 'Фигуры']);
     expect(marks.map((el) => el.querySelector('em')!.textContent)).toEqual(['✓5', '10', '15', '20']);
     expect(marks.map((el) => el.querySelector('img')!.getAttribute('src'))).toEqual(ALBUM_REWARDS.map((r) => r.icon));
+  });
+
+  // Сколько найдено → что написано про ближайшую награду, какая отметка следующая, какие получены (CHE-296).
+  it.each([
+    [0, 'До награды 5 монстров: +50 Мозгов', 5, []],
+    [4, 'До награды 1 монстр: +50 Мозгов', 5, []],
+    [5, 'До награды 5 монстров: доска «Наклейки»', 10, [5]],
+    [9, 'До награды 1 монстр: доска «Наклейки»', 10, [5]],
+    [10, 'До награды 5 монстров: фон «Альбом»', 15, [5, 10]],
+    [14, 'До награды 1 монстр: фон «Альбом»', 15, [5, 10]],
+    [15, 'До награды 5 монстров: фигуры «Монстры альбома» и значок «Полный альбом»', 20, [5, 10, 15]],
+    [19, 'До награды 1 монстр: фигуры «Монстры альбома» и значок «Полный альбом»', 20, [5, 10, 15]],
+    [20, 'Все награды альбома получены', undefined, [5, 10, 15, 20]],
+  ])('%i открытых: ближайшая награда и полученные ступени, повторно ничего не начисляется', (count, text, next, got) => {
+    useAlbumStore.setState({ owned: upTo(count), open: true });
+    const { unmount } = render(<LeftHud />);
+    const check = () => {
+      expect(screen.getByTestId('album-next').textContent!.replace(/\u00a0/g, ' ')).toBe(text);
+      const marks = (state: string) => screen.getAllByTestId(/^album-reward-/).filter((el) => el.classList.contains(state));
+      expect(marks('next').map((el) => el.dataset.testid)).toEqual(next ? [`album-reward-${next}`] : []);
+      expect(marks('got').map((el) => el.dataset.testid)).toEqual(got.map((n) => `album-reward-${n}`));
+      for (const el of marks('got')) expect(el.getAttribute('aria-label')).toMatch(/, получено$/);
+      expect(useAlbumRewards.getState().claimed).toEqual(got);
+      expect(useBrainStore.getState().balance).toBe(count >= 5 ? 150 : 100);
+    };
+    check();
+    unmount();
+    // Повторный вход, повтор уже найденного монстра и чужой номер в сохранении.
+    act(() => useAlbumStore.setState({ owned: [...upTo(count), ...upTo(count), 99] }));
+    render(<LeftHud />);
+    act(() => useAlbumRewards.getState().claimDue());
+    check();
+  });
+
+  it('число монстров до награды склоняется, после последней награды следующей нет', () => {
+    expect([15, 16, 17, 18, 19].map((n) => nextReward(n)?.left)).toEqual(['5\u00a0монстров', '4\u00a0монстра', '3\u00a0монстра', '2\u00a0монстра', '1\u00a0монстр']);
+    expect(nextReward(20)).toBeNull();
   });
 
   it('значок «Полный альбом» в профиле только после 20 монстров', () => {
