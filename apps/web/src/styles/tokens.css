@@ -65,6 +65,14 @@
   --clock-mon-idle: #c9dbe8;
   --clock-mon-bell: #f8c63d;
 
+  /* ── Эмоции в партии (CHE-254) ── рамка облачка и подсветка плашки; жёлтого нет: он для мозгов и наград */
+  --emote-gl: #12a5bf;
+  --emote-gl-bg: #dff6fb;
+  --emote-wow: #7b45dc;
+  --emote-wow-bg: #efe6ff;
+  --emote-oops: #ec4a94;
+  --emote-oops-bg: #ffe5f1;
+
   /* ── Полка аватарок (CHE-181) ── бумага и рамки альбома */
   --pick-bg: #fff8e8;
   --pick-line: #e3d2b4;
