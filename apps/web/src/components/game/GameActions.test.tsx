@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { AgreeDrawButton, DrawOfferNotice, OfferDrawButton, ResignButton } from './GameActions';
+import { DrawOfferNotice, OfferDrawButton, ResignButton } from './GameActions';
 
 describe('ResignButton — вопрос «Сдаться?» (CHE-72, CHE-267)', () => {
   const dialog = () => screen.getByRole('alertdialog', { name: 'Сдаться?' });
@@ -54,11 +54,11 @@ describe('ResignButton — вопрос «Сдаться?» (CHE-72, CHE-267)', 
     expect(onResign).not.toHaveBeenCalled();
   });
 
-  it('уточнение под вопросом задаёт режим; без кнопки (партия кончилась) вопрос закрывается', () => {
-    const { rerender } = render(<ResignButton onResign={vi.fn()} detail="Сдаются чёрные" />);
+  it('без кнопки (партия кончилась) вопрос закрывается', () => {
+    const { rerender } = render(<ResignButton onResign={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Сдаться' }));
-    expect(dialog()).toHaveTextContent('Сдаются чёрные');
-    rerender(<ResignButton onResign={vi.fn()} detail="Сдаются чёрные" disabled />);
+    expect(dialog()).toHaveTextContent('Партия будет засчитана как поражение.');
+    rerender(<ResignButton onResign={vi.fn()} disabled />);
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 });
@@ -82,34 +82,5 @@ describe('ничья', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Отклонить' }));
     expect(onAccept).toHaveBeenCalledTimes(1);
     expect(onDecline).toHaveBeenCalledTimes(1);
-  });
-
-  it('вдвоём (CHE-122): клик по «Ничья» открывает модалку «Вопрос» без смены текста кнопки; «Да» соглашается, «Нет» отменяет', () => {
-    const onAgree = vi.fn();
-    render(<AgreeDrawButton turn="w" onAgree={onAgree} />);
-    const btn = screen.getByRole('button', { name: 'Ничья' });
-    fireEvent.click(btn);
-    expect(btn).toHaveTextContent('Ничья');
-    expect(onAgree).not.toHaveBeenCalled();
-    const dialog = screen.getByRole('alertdialog', { name: 'Белые предлагают ничью. Чёрные, согласны?' });
-    expect(dialog).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Нет' }));
-    expect(onAgree).not.toHaveBeenCalled();
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-
-    fireEvent.click(btn);
-    fireEvent.click(screen.getByRole('button', { name: 'Да' }));
-    expect(onAgree).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-  });
-
-  it('вдвоём (CHE-122): ход чёрных — спрашивает белых, Esc закрывает без автосброса', () => {
-    const onAgree = vi.fn();
-    render(<AgreeDrawButton turn="b" onAgree={onAgree} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ничья' }));
-    const dialog = screen.getByRole('alertdialog', { name: 'Чёрные предлагают ничью. Белые, согласны?' });
-    fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(onAgree).not.toHaveBeenCalled();
   });
 });

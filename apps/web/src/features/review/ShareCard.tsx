@@ -11,12 +11,12 @@ import { useReviewStore } from './reviewStore';
 
 const CROWN = '/assets/theme/share/crown.svg';
 
-/** «Вдвоём» ник бывает до 24 знаков: мельче, но в одну строку, иначе адрес внизу не поместится. */
+/** Эмодзи в нике шире букв и считаются за два: мельче, но в одну строку, иначе адрес внизу не поместится. */
 const longName = (name: string) => (name.length > 16 ? ' long' : '');
 
 export interface ShareCardProps {
   players: Record<Color, ReviewPlayer>;
-  /** От чьего лица карточка; null — на одном экране: победитель или, при ничьей, оба. */
+  /** От чьего лица карточка; null — зритель: победитель или, при ничьей, оба. */
   me: Color | null;
   /** «28 ходов · 5+0». */
   meta: string;

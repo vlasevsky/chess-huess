@@ -12,8 +12,6 @@ vi.mock('@/features/ai/engine', () => ({
 
 import { AiGame, MAX_THINK_MS } from '@/features/ai/AiGame';
 import { useAiStore } from '@/features/ai/aiStore';
-import { LocalGame } from '@/features/local/LocalGame';
-import { useLocalStore } from '@/features/local/localStore';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/settingsStore';
 import { badgeVisible, colorOfPly, lastPlyOf } from './MoveCheck';
@@ -30,8 +28,6 @@ beforeEach(() => {
   setCheckEngineFactory(() => fakeEngine());
   useAiStore.getState().toSetup();
   useAiStore.getState().setColorChoice('w');
-  useLocalStore.getState().toSetup();
-  useLocalStore.getState().setPreset('none');
   consoleSpy = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
 });
 afterEach(() => {
@@ -184,43 +180,6 @@ describe('цена проверки (CHE-182)', () => {
     expect(reviewButton()).toHaveTextContent('Проверить ход1');
     expect(document.querySelector('.rate-badge')).toBeNull();
     expect(screen.queryByTestId('move-badge-1')).toBeNull();
-  });
-});
-
-describe('«Проверка хода» на одном экране', () => {
-  it('до первого хода выключена; у каждой стороны своя бесплатная, проверяется последний ход', async () => {
-    render(<LocalGame />);
-    click('Начать партию');
-    expect(reviewButton()).toBeDisabled();
-    expect(screen.getByText('Станет доступна после первого хода.')).toBeInTheDocument();
-
-    square('e2');
-    square('e4');
-    click(/Проверить ход/);
-    await flush();
-    expect(document.querySelector('[data-mark-square="e4"]')).not.toBeNull();
-    expect(reviewButton()).toHaveTextContent('Проверено');
-
-    // Ход чёрных — у них своя бесплатная проверка.
-    square('e7');
-    square('e5');
-    expect(reviewButton()).toBeEnabled();
-    expect(reviewButton()).toHaveTextContent('Проверить ходБесплатно');
-    click(/Проверить ход/);
-    await flush();
-    expect(screen.getByText('Следующая проверка чёрных: 1 мозг.')).toBeInTheDocument();
-    expect(document.querySelectorAll('.rate-badge')).toHaveLength(2);
-    const id = useLocalStore.getState().gameId;
-    expect(localStorage.getItem(checkKey(id, 'w'))).not.toBeNull();
-    expect(localStorage.getItem(checkKey(id, 'b'))).not.toBeNull();
-
-    // Следующий ход белых убирает бейдж белых, новый ход снова можно проверить.
-    square('g1');
-    square('f3');
-    expect(document.querySelector('[data-mark-square="e4"]')).toBeNull();
-    expect(document.querySelector('[data-mark-square="e5"]')).not.toBeNull();
-    expect(reviewButton()).toBeEnabled();
-    expect(reviewButton()).toHaveTextContent('Проверить ход1');
   });
 });
 
