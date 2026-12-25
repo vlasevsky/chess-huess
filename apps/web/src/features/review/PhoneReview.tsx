@@ -122,7 +122,7 @@ export function PhoneMoves({ players, openingStep }: { players: Record<Color, Re
   }
   return (
     <>
-      {completed ? <ReviewCompleteCard /> : <MoveCard players={players} openingStep={openingStep} onStep={step} />}
+      {completed ? <ReviewCompleteCard phone /> : <MoveCard players={players} openingStep={openingStep} onStep={step} />}
       <PhoneMore />
       <div className="ph-foot ph-review-bar" role="group" aria-label="Навигация по ходам">
         <button type="button" className="btn ph-nav" aria-label="Предыдущий ход" disabled={!line && !completed && cursor.ply === 0} onClick={() => step(-1)}>

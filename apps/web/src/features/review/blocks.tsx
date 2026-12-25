@@ -318,7 +318,7 @@ export function openingStepText(step: OpeningStep | null): string | null {
 }
 
 /** Явное завершение линейного разбора на последнем шаге (CHE-292). */
-export function ReviewCompleteCard() {
+export function ReviewCompleteCard({ phone = false }: { phone?: boolean }) {
   const game = useReviewStore((s) => s.game);
   const analysis = useReviewStore((s) => s.analysis);
   const viewer = useReviewStore((s) => s.viewer);
@@ -328,7 +328,7 @@ export function ReviewCompleteCard() {
   const store = useReviewStore.getState();
 
   return (
-    <section className="rv-complete" aria-label="Разбор завершён" data-testid="review-complete">
+    <section className={phone ? 'rv-complete rv-complete-phone' : 'rv-complete'} aria-label="Разбор завершён" data-testid="review-complete">
       <h2 className="rv-complete-title">Разбор завершён</h2>
       <p className="rv-complete-meta" data-testid="review-complete-count">
         {errors.length > 0
