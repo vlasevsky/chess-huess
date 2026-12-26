@@ -1,9 +1,16 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import type { AccountSettings } from '@chess/contract';
 import type { PieceSetId } from '@/components/board/theme';
 import type { NotationStyle } from '@/features/game/notation';
 
-/** Настройки игры (UX/UI §6). В v1.0 живут только в localStorage. */
+let settingsPushListener: ((patch: Partial<AccountSettings>) => void) | null = null;
+/** Регистрируется из `progressSync.ts`, чтобы избежать циклического импорта (CHE-228). */
+export function setSettingsSyncHandler(fn: ((patch: Partial<AccountSettings>) => void) | null): void {
+  settingsPushListener = fn;
+}
+
+/** Настройки игры (UX/UI §6). У гостя живут в localStorage, у аккаунта синхронизируются с сервером (кроме звука). */
 export interface GameSettings {
   /** Подсвечивать доступные ходы выбранной фигуры. По умолчанию вкл. */
   showMoves: boolean;
@@ -62,18 +69,36 @@ export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
       ...DEFAULT_SETTINGS,
-      setShowMoves: (showMoves) => set({ showMoves }),
-      setAutoQueen: (autoQueen) => set({ autoQueen }),
-      setPremoves: (premoves) => set({ premoves }),
-      setNotation: (notation) => set({ notation }),
-      setShowCoords: (showCoords) => set({ showCoords }),
-      setPieceSet: (pieceSet) => set({ pieceSet }),
+      setShowMoves: (showMoves) => {
+        set({ showMoves });
+        settingsPushListener?.({ showMoves });
+      },
+      setAutoQueen: (autoQueen) => {
+        set({ autoQueen });
+        settingsPushListener?.({ autoQueen });
+      },
+      setPremoves: (premoves) => {
+        set({ premoves });
+        settingsPushListener?.({ premoves });
+      },
+      setNotation: (notation) => {
+        set({ notation });
+        settingsPushListener?.({ notation });
+      },
+      setShowCoords: (showCoords) => {
+        set({ showCoords });
+        settingsPushListener?.({ showCoords });
+      },
+      setPieceSet: (pieceSet) => {
+        set({ pieceSet });
+        settingsPushListener?.({ pieceSet });
+      },
       setSound: (sound) => set({ sound }),
       setReduceMotion: (reduceMotion) => {
         applyReducedMotionAttr(reduceMotion);
         set({ reduceMotion });
       },
-      setSettings: ({ showMoves, autoQueen, premoves, notation, showCoords, pieceSet, sound, reduceMotion }) =>
+      setSettings: ({ showMoves, autoQueen, premoves, notation, showCoords, pieceSet, sound, reduceMotion }) => {
         set((s) => {
           const nextReduce = reduceMotion ?? s.reduceMotion;
           applyReducedMotionAttr(nextReduce);
@@ -87,7 +112,16 @@ export const useSettings = create<SettingsState>()(
             sound: sound ?? s.sound,
             reduceMotion: nextReduce,
           };
-        }),
+        });
+        settingsPushListener?.({
+          showMoves,
+          autoQueen,
+          premoves,
+          ...(notation ? { notation } : {}),
+          ...(showCoords !== undefined ? { showCoords } : {}),
+          ...(pieceSet ? { pieceSet } : {}),
+        });
+      },
     }),
     {
       name: SETTINGS_KEY,

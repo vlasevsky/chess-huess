@@ -7,7 +7,10 @@ import { ModalRibbon } from '@/components/ui/ModalRibbon';
 import { bgArtUrl } from '@/components/board/BoardBackground';
 import { preloadImage } from '@/components/board/preloadAssets';
 import { boardArtUrl } from '@/components/board/theme';
+import type { SkinRef } from '@chess/contract';
 import { useAlbumStore } from '@/features/album/albumStore';
+import { GuestHintBanner } from '@/features/progress/GuestHintBanner';
+import { isServerProgressActive, runAccountAction, useProgressSync } from '@/features/progress/progressSync';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { playCoinSound } from '@/features/sound/sounds';
 import {
@@ -181,6 +184,11 @@ function InventoryDialog() {
 
   const handleClickItem = (e: MouseEvent, category: SkinCategory, item: SkinItem) => {
     if (isOwned(category, item.id) || (item.price === 0 && item.albumMonsters === undefined)) {
+      if (isServerProgressActive()) {
+        const skin = { category, id: item.id } as SkinRef;
+        void runAccountAction({ type: 'equip_skin', skin });
+        return;
+      }
       equip(category, item.id);
       return;
     }
@@ -198,6 +206,23 @@ function InventoryDialog() {
     const { category, item } = confirmBuy;
     if (brains < item.price) {
       setShopOpen(true); // поверх вопроса: пополнили — покупка на том же месте
+      return;
+    }
+    if (isServerProgressActive()) {
+      buyingRef.current = true;
+      const skin = { category, id: item.id } as SkinRef;
+      void runAccountAction({ type: 'buy_skin', skin, price: item.price }).then((res) => {
+        buyingRef.current = false;
+        if (!res) {
+          setNotice(useProgressSync.getState().actionError ?? 'Покупка не прошла, мозги не списаны.');
+          window.setTimeout(() => setNotice(null), 2600);
+          return;
+        }
+        setConfirmBuy(null);
+        playCoinSound();
+        setNotice(`Куплен и применён скин «${item.name}»!`);
+        window.setTimeout(() => setNotice(null), 2200);
+      });
       return;
     }
     buyingRef.current = true;
@@ -219,6 +244,8 @@ function InventoryDialog() {
     }
   };
 
+  const hasPurchasedSkin = ownedIds.board.length > 1 || ownedIds.pieces.length > 1 || ownedIds.background.length > 1;
+
   const canAffordConfirm = confirmBuy ? brains >= confirmBuy.item.price : false;
   const remainingAfterBuy = confirmBuy ? brains - confirmBuy.item.price : 0;
 
@@ -234,6 +261,7 @@ function InventoryDialog() {
             {notice}
           </div>
         )}
+        <GuestHintBanner kind="skin" show={hasPurchasedSkin} />
 
         <div className="inv-tabs" role="tablist" aria-label="Что выбрать" onKeyDown={onTabKey}>
           {TABS.map((t) => (

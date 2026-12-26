@@ -7,6 +7,7 @@ import { useSession } from '@/features/account/useSession';
 import { watchTransfer } from '@/features/history/transfer';
 import { useProfile } from '@/features/profile/profileStore';
 import { syncProfile } from '@/features/profile/sync';
+import { loadAccountProgress, watchAccountProgress } from '@/features/progress/progressSync';
 import { Avatar } from './Avatar';
 
 const noop = () => () => {};
@@ -25,13 +26,19 @@ export function GuestBadge() {
   const client = useIsClient();
   const { status, profile } = useSession();
   const expired = status === 'expired';
+  const guestUnsaved = client && status !== 'account' && !expired;
   const accountId = status === 'account' ? profile.id : null;
   useEffect(watchProfile, []);
   // Партии с ИИ из браузера уходят в аккаунт с любого экрана.
   useEffect(watchTransfer, []);
-  // Аккаунт: ник и аватар могли поменять на другом устройстве.
+  // Прогресс и настройки аккаунта синхронизируются между вкладками (CHE-228).
+  useEffect(watchAccountProgress, []);
+  // Аккаунт: ник, аватар и прогресс могли поменять на другом устройстве.
   useEffect(() => {
-    if (accountId) void syncProfile({ createGuest: false });
+    if (accountId) {
+      void syncProfile({ createGuest: false });
+      void loadAccountProgress();
+    }
   }, [accountId]);
   return (
     <button
@@ -39,10 +46,15 @@ export function GuestBadge() {
       className={`guest guest-icon${expired ? ' alert' : ''}`}
       aria-haspopup="dialog"
       aria-label={client ? `Профиль: ${name}${expired ? ', войдите снова' : ''}` : 'Профиль'}
-      title={client ? `${name} — профиль и настройки` : 'Профиль и настройки'}
+      title={guestUnsaved ? `${name} — прогресс не сохранён` : `${name} — профиль и настройки`}
       onClick={() => useAccountDialog.getState().openProfile()}
     >
       <Avatar id={client ? avatar : 1} size={34} />
+      {guestUnsaved && (
+        <span className="guest-warn-dot" aria-hidden title="Прогресс не сохранён" data-testid="guest-unsaved-badge">
+          !
+        </span>
+      )}
     </button>
   );
 }

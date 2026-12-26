@@ -6,6 +6,7 @@ import { StateArt } from '@/components/ui/StateArt';
 import { formatCountdown, secondsUntilMidnight } from '@/features/daily/dailyStore';
 import { useToday } from '@/features/daily/useToday';
 import { brainsText } from '@/features/shop/brainsText';
+import { isServerProgressActive, runAccountAction, useProgressSync } from '@/features/progress/progressSync';
 import { playCoinSound } from '@/features/sound/sounds';
 import { QUESTS, useQuestsStore, type Quest, type QuestId } from './questsStore';
 
@@ -22,6 +23,8 @@ export function DailyQuests({ onAction, disabled, under = false }: { onAction: (
   const carried = useQuestsStore((s) => s.carried);
   const [toggled, setToggled] = useState<boolean | null>(null);
   const [got, setGot] = useState('');
+  const [claimErr, setClaimErr] = useState<string | null>(null);
+  const busy = useProgressSync((s) => s.busy);
   const titleId = useId();
   const listId = useId();
 
@@ -40,6 +43,20 @@ export function DailyQuests({ onAction, disabled, under = false }: { onAction: (
   const take = !open && sum > 0 && finished === QUESTS.length;
 
   const claim = (q: Quest) => {
+    if (isServerProgressActive()) {
+      if (busy) return;
+      setClaimErr(null);
+      void runAccountAction({ type: 'claim_quest', quest: q.id }).then((res) => {
+        if (!res) {
+          setClaimErr(useProgressSync.getState().actionError ?? 'Не удалось забрать награду.');
+          return;
+        }
+        playCoinSound();
+        setGot(`Начислено ${brainsText(res.brains)}`);
+        setToggled(open);
+      });
+      return;
+    }
     const n = useQuestsStore.getState().claim(q.id);
     if (n === 0) return;
     playCoinSound();
@@ -84,6 +101,11 @@ export function DailyQuests({ onAction, disabled, under = false }: { onAction: (
         {live && carried > 0 && (
           <p className="quests-carried" role="status">
             Прошлая награда уже у вас: +{brainsText(carried)}
+          </p>
+        )}
+        {claimErr && (
+          <p className="err" role="alert" style={{ margin: '0 10px 8px' }}>
+            {claimErr}
           </p>
         )}
         {allDone && (

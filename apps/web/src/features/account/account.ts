@@ -6,6 +6,8 @@ import { useOnlineStore } from '@/features/online/onlineStore';
 import { DEFAULT_AVATAR, randomGuestName } from '@/features/profile/profile';
 import { PROFILE_KEY, useProfile } from '@/features/profile/profileStore';
 import { adoptServer, inProfileQueue, profileDiff } from '@/features/profile/sync';
+import { resetLocalProgress, savePendingGuestImport } from '@/features/progress/guestSnapshot';
+import { isAccountSession, loadAccountProgress, useProgressSync } from '@/features/progress/progressSync';
 import { rehydrate } from '@/features/shop/syncTabs';
 
 /**
@@ -37,23 +39,29 @@ async function pushLocal(profile: Profile) {
 }
 
 export async function register(req: RegisterRequest): Promise<void> {
+  if (!isAccountSession()) savePendingGuestImport();
   await inProfileQueue(async () => pushLocal((await authApi.register(req)).profile));
+  void loadAccountProgress({ force: true });
   reopenGame();
 }
 
 export async function login(req: LoginRequest): Promise<void> {
+  if (!isAccountSession()) savePendingGuestImport();
   await inProfileQueue(async () => adopt((await authApi.login(req)).profile));
+  void loadAccountProgress({ force: true });
   reopenGame();
 }
 
 /** `true` — аккаунт создан сейчас. */
 export async function signInWithGoogle(idToken: string): Promise<boolean> {
+  if (!isAccountSession()) savePendingGuestImport();
   const created = await inProfileQueue(async () => {
     const r = await authApi.google(idToken);
     if (r.created) await pushLocal(r.profile);
     else adopt(r.profile);
     return r.created;
   });
+  void loadAccountProgress({ force: true });
   reopenGame();
   return created;
 }
@@ -63,10 +71,12 @@ export async function saveAccount(req: UpdateProfileRequest): Promise<void> {
   if (Object.keys(req).length > 0) adoptServer(await api.updateMe(req));
 }
 
-/** Выход, а при истёкшей сессии — «продолжить гостем»: на устройстве начинает новый игрок. */
+/** Выход, а при истёкшей сессии — «продолжить гостем»: на устройстве начинает новый игрок (CHE-229). */
 export function logout(): void {
   useProfile.getState().setProfile({ displayName: randomGuestName(), avatar: DEFAULT_AVATAR });
   dropGuestHome();
+  resetLocalProgress();
+  useProgressSync.getState().reset();
   authApi.logout();
   reopenGame();
 }

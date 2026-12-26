@@ -1,0 +1,240 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { previewGuestImport, type PlayerProgress } from '@chess/contract';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { GuestBadge } from '@/components/profile/GuestBadge';
+import { useAlbumStore } from '@/features/album/albumStore';
+import { useDailyBonusStore } from '@/features/daily/dailyStore';
+import { useInventoryStore } from '@/features/inventory/inventoryStore';
+import { __resetAuth, api } from '@/features/online/api';
+import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/settingsStore';
+import { useBrainStore } from '@/features/shop/brainStore';
+import { GuestHintBanner } from './GuestHintBanner';
+import { useGuestHints } from './guestHints';
+import { GuestImportModal } from './GuestImportModal';
+import {
+  clearPendingGuestImport,
+  readPendingGuestImport,
+  resetLocalProgress,
+  savePendingGuestImport,
+  snapshotGuestProgress,
+} from './guestSnapshot';
+import {
+  applyServerProgress,
+  confirmGuestImport,
+  loadAccountProgress,
+  runAccountAction,
+  useProgressSync,
+} from './progressSync';
+
+const ACC_ID = '00000000-0000-4000-8000-0000000000a1';
+const NOW = '2026-12-26T12:00:00Z';
+
+function signInMock(id = ACC_ID) {
+  const profile = {
+    id,
+    username: 'tester',
+    displayName: 'Игрок',
+    avatar: 1 as const,
+    rating: 1200,
+    ratingProvisional: true,
+    isGuest: false,
+    avatarUrl: null,
+    createdAt: NOW,
+    email: 't@example.com',
+    hasPassword: true,
+    hasGoogle: false,
+  };
+  localStorage.setItem(
+    'chess.auth',
+    JSON.stringify({ accessToken: `x.${btoa(JSON.stringify({ exp: 4102444800 }))}.x`, refreshToken: 'r', profile }),
+  );
+  __resetAuth();
+}
+
+function sampleProgress(over: Partial<PlayerProgress> = {}): PlayerProgress {
+  return {
+    revision: 3,
+    brains: 240,
+    monsters: [
+      { no: 1, obtainedAt: NOW, seen: true },
+      { no: 4, obtainedAt: NOW, seen: false },
+    ],
+    albumRewards: [],
+    skins: {
+      owned: [
+        { category: 'board', id: 'cyan' },
+        { category: 'board', id: 'classic' },
+        { category: 'pieces', id: 'fluffy' },
+        { category: 'background', id: 'light' },
+      ],
+      equipped: { board: 'classic', pieces: 'fluffy', background: 'light' },
+    },
+    dailyBonus: { day: 3, claimedToday: true },
+    quests: { done: ['win'], claimed: ['win'], carried: 0 },
+    dailyPuzzle: { difficulty: 'medium', hintUsed: true, solved: false },
+    today: '2026-12-26',
+    nextDayAt: '2026-12-27T00:00:00Z',
+    timeZone: 'UTC',
+    importAvailable: true,
+    ...over,
+  };
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  __resetAuth();
+  resetLocalProgress();
+  useProgressSync.getState().reset();
+  vi.restoreAllMocks();
+});
+
+describe('Прогресс и настройки аккаунта с сервера (CHE-228)', () => {
+  it('подгружает мозги, монстров, скины и настройки с сервера, не трогая локальный звук', async () => {
+    signInMock();
+    useSettings.getState().setSound(false);
+    vi.spyOn(api, 'progress').mockResolvedValue(sampleProgress());
+    vi.spyOn(api, 'accountSettings').mockResolvedValue({
+      showMoves: false,
+      autoQueen: true,
+      premoves: false,
+      notation: 'ru',
+      showCoords: false,
+      pieceSet: 'master-hall',
+    });
+
+    await loadAccountProgress({ force: true });
+
+    expect(useBrainStore.getState().balance).toBe(240);
+    expect(useAlbumStore.getState().owned).toEqual([1, 4]);
+    expect(useInventoryStore.getState().board).toBe('classic');
+    expect(useInventoryStore.getState().ownedBoards).toContain('classic');
+    expect(useSettings.getState()).toMatchObject({
+      showMoves: false,
+      autoQueen: true,
+      premoves: false,
+      notation: 'ru',
+      showCoords: false,
+      sound: false, // локальный звук не перезаписан
+    });
+  });
+
+  it('отбрасывает устаревший revision и не обнуляет баланс при ошибке сети', async () => {
+    signInMock();
+    applyServerProgress(sampleProgress({ revision: 5, brains: 300 }), ACC_ID, false);
+    applyServerProgress(sampleProgress({ revision: 2, brains: 10 }), ACC_ID, false);
+    expect(useBrainStore.getState().balance).toBe(300);
+
+    vi.spyOn(api, 'progressAction').mockRejectedValue(new TypeError('Failed to fetch'));
+    const res = await runAccountAction({ type: 'buy_monster', price: 100 });
+    expect(res).toBeNull();
+    expect(useBrainStore.getState().balance).toBe(300);
+    expect(useProgressSync.getState().actionError).toContain('Мозги не списаны');
+  });
+});
+
+describe('Перенос прогресса гостя и чистый выход (CHE-229, CHE-230)', () => {
+  it('контрольные примеры переноса (50→65, 100→115, 100→80, новый 65, повтор=0)', () => {
+    const base = snapshotGuestProgress();
+    const acc = { fresh: false, used: false, brains: 200, monsters: [1 as const], skins: [], bonusDay: 1 as const };
+    expect(previewGuestImport({ ...base, brains: { balance: 65, startBalance: 50, testGranted: 0, testUnknown: false } }, acc).brains).toBe(15);
+    expect(previewGuestImport({ ...base, brains: { balance: 115, startBalance: 100, testGranted: 0, testUnknown: false } }, acc).brains).toBe(15);
+    expect(previewGuestImport({ ...base, brains: { balance: 80, startBalance: 100, testGranted: 0, testUnknown: false } }, acc).brains).toBe(0);
+    expect(
+      previewGuestImport(
+        { ...base, brains: { balance: 65, startBalance: 50, testGranted: 0, testUnknown: false } },
+        { ...acc, fresh: true, brains: 50 },
+      ).balanceAfter,
+    ).toBe(65);
+    expect(previewGuestImport(base, { ...acc, used: true })).toMatchObject({ status: 'used', brains: 0 });
+  });
+
+  it('показывает окно переноса; при обрыве сохраняет снимок и переносит при повторе; выход очищает браузер', async () => {
+    useBrainStore.setState({ balance: 65, startBalance: 50, testGranted: 0, testUnknown: false });
+    useAlbumStore.setState({ owned: [1, 4], unseen: true });
+    useDailyBonusStore.setState({ streakDay: 2, lastClaimDate: '2026-12-26' });
+    savePendingGuestImport();
+    expect(readPendingGuestImport()).not.toBeNull();
+
+    signInMock();
+    useProgressSync.setState({
+      importOpen: true,
+      importPreview: {
+        status: 'ready',
+        monsters: [4],
+        skins: [{ category: 'board', id: 'classic' }],
+        brains: 15,
+        balanceAfter: 65,
+        bonusDay: 2,
+      },
+    });
+
+    render(<GuestImportModal />);
+    expect(screen.getByTestId('guest-import-summary')).toHaveTextContent('Перенесём: 1 монстр, 1 скин, 15 мозгов');
+
+    // Обрыв связи: снимок НЕ стирается.
+    const spy = vi.spyOn(api, 'importGuestProgress').mockRejectedValueOnce(new TypeError('offline'));
+    await act(async () => {
+      await confirmGuestImport();
+    });
+    expect(readPendingGuestImport()).not.toBeNull();
+    expect(screen.getByTestId('guest-import-error')).toBeInTheDocument();
+
+    // Повтор: сервер отвечает 200 — снимок стирается, прогресс применяется.
+    spy.mockResolvedValueOnce({
+      import: { status: 'ready', monsters: [4], skins: [{ category: 'board', id: 'classic' }], brains: 15, balanceAfter: 65, bonusDay: 2 },
+      progress: sampleProgress({ revision: 4, brains: 65 }),
+    });
+    await act(async () => {
+      await confirmGuestImport();
+    });
+    expect(readPendingGuestImport()).toBeNull();
+    expect(useBrainStore.getState().balance).toBe(65);
+
+    // Выход: браузер полностью очищен, следующий игрок не видит чужих данных.
+    resetLocalProgress();
+    expect(useBrainStore.getState().balance).toBe(50);
+    expect(useAlbumStore.getState().owned).toEqual([1]);
+    expect(useInventoryStore.getState().board).toBe('cyan');
+    expect(useSettings.getState().notation).toBe(DEFAULT_SETTINGS.notation);
+    clearPendingGuestImport();
+  });
+});
+
+describe('Подсказки гостю и метка «!» на аватаре (CHE-226)', () => {
+  it('показывает одноразовые подсказки гостю и скрывает их после закрытия или входа', () => {
+    const { rerender } = render(
+      <>
+        <GuestBadge />
+        <GuestHintBanner kind="monster" />
+        <GuestHintBanner kind="bonusDay2" />
+        <GuestHintBanner kind="skin" />
+      </>,
+    );
+    expect(screen.getByTestId('guest-unsaved-badge')).toHaveTextContent('!');
+    expect(screen.getByTestId('guest-hint-monster')).toHaveTextContent('Сохраните альбом — войдите, чтобы не потерять монстров');
+    expect(screen.getByTestId('guest-hint-bonusDay2')).toHaveTextContent('Ваша серия хранится только в этом браузере');
+    expect(screen.getByTestId('guest-hint-skin')).toHaveTextContent('Создайте аккаунт, чтобы скин был на всех устройствах');
+
+    // Закрытие одной подсказки одним нажатием.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Закрыть подсказку' })[0]!);
+    expect(useGuestHints.getState().seen.monster).toBe(true);
+    expect(screen.queryByTestId('guest-hint-monster')).toBeNull();
+
+    // После входа в аккаунт все гостевые подсказки и метка «!» исчезают.
+    act(() => {
+      signInMock();
+    });
+    vi.spyOn(api, 'progress').mockResolvedValue(sampleProgress());
+    vi.spyOn(api, 'accountSettings').mockResolvedValue(null);
+    rerender(
+      <>
+        <GuestBadge />
+        <GuestHintBanner kind="bonusDay2" />
+        <GuestHintBanner kind="skin" />
+      </>,
+    );
+    expect(screen.queryByTestId('guest-unsaved-badge')).toBeNull();
+    expect(screen.queryByTestId('guest-hint-bonusDay2')).toBeNull();
+    expect(screen.queryByTestId('guest-hint-skin')).toBeNull();
+  });
+});

@@ -2064,6 +2064,72 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .panel-body:has(> .rv-tabs) .rv-keybar { padding: 8px 10px; gap: 6px; }
 .panel-body:has(> .rv-tabs) .rv-keybar .btn { min-height: 34px; font-size: 14px; }
 
+/* Кнопка профиля и метка «!» для гостя (CHE-226). */
+.guest-warn-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--danger);
+  border: 2px solid var(--surface);
+  color: #ffffff;
+  font: 800 11px/1 var(--font-ui);
+  pointer-events: none;
+}
+.brain-pill.err-sync { border-color: var(--danger); }
+
+/* Одноразовая подсказка гостю в окнах альбома, бонуса и инвентаря (CHE-226). */
+.guest-hint-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-s);
+  background: var(--surface-3);
+  border: 1.5px solid var(--border-card);
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--fg);
+  text-align: left;
+}
+.guest-hint-acts { display: flex; align-items: center; gap: 6px; flex: none; }
+.guest-hint-x {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+.guest-hint-x:focus-visible { outline: 2px solid var(--btn-primary-focus); }
+
+/* Окно предпросмотра переноса прогресса гостя (CHE-229). */
+.guest-import-modal { width: min(440px, 100%); }
+.guest-import-summary { margin: 0; font: 700 16px/1.3 var(--font-display); color: var(--fg); }
+.guest-import-list {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  border: 1px solid var(--border-card);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.guest-import-list > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+.guest-import-list dt { color: var(--fg-muted); }
+.guest-import-list dd { margin: 0; font-weight: 700; color: var(--fg); font-variant-numeric: var(--num); }
+
 /* Крестик закрытия карточки «Продолжить партию» на главной. */
 .resume-card { position: relative; padding-right: 46px; }
 .resume-x {

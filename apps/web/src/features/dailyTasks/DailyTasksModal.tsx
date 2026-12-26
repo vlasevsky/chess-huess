@@ -5,6 +5,7 @@ import { ArtHead, Modal } from '@/components/ui/Modal';
 import { ModalRibbon } from '@/components/ui/ModalRibbon';
 import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
 import { useToday } from '@/features/daily/useToday';
+import { isServerProgressActive, runAccountAction } from '@/features/progress/progressSync';
 import { TASK_DIFFICULTIES, type TaskDifficulty } from './puzzlesDb';
 import { useDailyTasksStore } from './dailyTasksStore';
 
@@ -28,6 +29,7 @@ export function DailyTasksModal() {
   const onStart = (diff: TaskDifficulty) => {
     const ok = chooseDifficulty(diff);
     if (!ok) return;
+    if (isServerProgressActive()) void runAccountAction({ type: 'choose_puzzle', difficulty: diff });
     setOpen(false);
   };
 

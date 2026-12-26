@@ -6,6 +6,7 @@ import { LockIcon } from '@/components/ui/LockIcon';
 import { ArtHead, Modal } from '@/components/ui/Modal';
 import { useProfile } from '@/features/profile/profileStore';
 import { ALBUM_REWARDS, nextReward, useAlbumRewards } from './albumRewards';
+import { GuestHintBanner } from '@/features/progress/GuestHintBanner';
 import { ALBUM, foundCount, hasSecretMonster, monsterImage, silhouetteImage, useAlbumStore, type AlbumMonster } from './albumStore';
 import { openGoal } from './goalNav';
 import { isAlbumPlay, monsterGoal } from './goals';
@@ -60,6 +61,7 @@ export function AlbumModal({ playing = false }: { playing?: boolean }) {
       </ArtHead>
 
       <div className="album-goal">
+        <GuestHintBanner kind="monster" show={owned.some((no) => no !== 1)} />
         <b>
           <span>ПРОГРЕСС: </span>
           {percent}%
