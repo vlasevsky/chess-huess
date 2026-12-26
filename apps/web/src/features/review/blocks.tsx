@@ -6,6 +6,7 @@ import type { Color, MoveClass, OpeningInfo } from '@chess/contract';
 import { useEffect, useMemo, useRef } from 'react';
 import { classColor } from '@/components/game/moveClass';
 import { AlertIcon, RetryIcon } from '@/components/ui/icons';
+import { StateArt } from '@/components/ui/StateArt';
 import { useWaitStage } from '@/components/ui/WaitNote';
 import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
@@ -343,15 +344,20 @@ export function ReviewCompleteCard({ phone = false }: { phone?: boolean }) {
   const store = useReviewStore.getState();
 
   return (
-    <section className={phone ? 'rv-complete rv-complete-phone' : 'rv-complete'} aria-label="Разбор завершён" data-testid="review-complete">
-      <h2 className="rv-complete-title">Разбор завершён</h2>
-      <p className="rv-complete-meta" data-testid="review-complete-count">
-        {errors.length > 0
-          ? `Просмотрено ошибок: ${visitedCount} из ${errors.length}`
-          : viewer
-            ? 'Ваших ошибок в партии нет'
-            : 'Ошибок в партии нет'}
-      </p>
+    <section className={phone ? 'rv-complete rv-complete-phone rv-finished' : 'rv-complete rv-finished'} aria-label="Разбор завершён" data-testid="review-complete">
+      <div className="rv-complete-head">
+        <StateArt name="review" />
+        <div>
+          <h2 className="rv-complete-title">Разбор завершён</h2>
+          <p className="rv-complete-meta" data-testid="review-complete-count">
+            {errors.length > 0
+              ? `Просмотрено ошибок: ${visitedCount} из ${errors.length}`
+              : viewer
+                ? 'Ваших ошибок в партии нет'
+                : 'Ошибок в партии нет'}
+          </p>
+        </div>
+      </div>
       <div className="rv-complete-acts">
         {errors.length > 0 && (
           <button type="button" className="btn primary" data-testid="review-to-errors" onClick={() => store.toFirstError()}>
