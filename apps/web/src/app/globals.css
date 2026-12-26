@@ -82,6 +82,7 @@ button { cursor: pointer; }
   box-shadow: var(--shadow-board), inset 0 1px 0 rgba(255, 245, 224, 0.45), inset 0 0 0 2px rgba(48, 34, 20, 0.35);
   user-select: none;
   -webkit-user-select: none;
+  forced-color-adjust: none; /* системная контрастная тема стёрла бы цвета клеток и все подсветки (CHE-284) */
 }
 /* Координаты внутри крайних клеток (CHE-115): тёмные на обеих клетках, контраст ≥ 4.5:1 (CHE-259). */
 .cb-c-rank, .cb-c-file {
@@ -135,11 +136,38 @@ button { cursor: pointer; }
 .cb-sq.last::before { background: var(--sq-last); }
 .cb-sq.selected::before {
   background: var(--sq-selected);
-  box-shadow: inset 0 0 0 3px rgba(255, 236, 170, 0.9), inset 0 0 18px rgba(255, 226, 140, 0.8);
+  box-shadow: inset 0 0 0 max(2px, calc(var(--side) * 0.0045)) var(--sq-selected-ring);
 }
 .cb-sq.hover::before { background: rgba(255, 240, 200, 0.22); box-shadow: inset 0 0 0 3px rgba(255, 236, 170, 0.55); }
-.cb-sq.check::before { background: radial-gradient(circle, var(--sq-check) 0%, rgba(226, 52, 36, 0.55) 38%, rgba(226, 52, 36, 0) 72%); }
-.cb-sq.check.mate::before { background: radial-gradient(circle, var(--sq-check) 0%, rgba(226, 52, 36, 0.75) 50%, rgba(226, 52, 36, 0.2) 80%); }
+/* Шах и мат (CHE-284): контур у края и значок в свободном верхнем углу, под фигурой. Белая линия внутри контура держит
+   контраст на любой доске. Свой слой: метка ПКМ и предход красят ::before и отметку не стирают. */
+.cb-sq.check { --alert: var(--sq-check); --ring: max(2px, calc(var(--side) * 0.005)); }
+.cb-sq.check.mate { --alert: var(--sq-mate); --ring: max(3px, calc(var(--side) * 0.008)); }
+.cb-sq.check.selected { --alert: var(--sq-check-selected); }
+.cb-alert {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--alert);
+  border: var(--ring) solid var(--sq-check-ring);
+  box-shadow: inset 0 0 0 max(1px, calc(var(--ring) * 0.6)) var(--sq-alert-line);
+}
+.cb-alert svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30%;
+  min-width: 14px;
+  aspect-ratio: 1;
+  fill: var(--sq-check-ring);
+  stroke: var(--sq-alert-line);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.cb-alert.right svg { left: auto; right: 0; } /* слева стоит цифра горизонтали */
+.cb-alert svg path { stroke-width: 3.6; }
+/* Буква на отмеченной клетке — на плашке её цвета: контур под букву не заходит (CHE-259). */
+.cb .cb-grid .cb-sq.check :is(.cb-c-rank, .cb-c-file) { padding: 1px 2px; border-radius: 3px; background: var(--alert); color: var(--color-coord-on-light); }
 /* CHE-89: светлая руна с тёмной обводкой 1.5 px (контраст ≥ 3:1 на светлых и тёмных клетках). */
 .cb-sq.target::after {
   width: 28%;
@@ -236,7 +264,7 @@ button { cursor: pointer; }
 @keyframes cb-vanish { to { opacity: 0; transform: var(--at) scale(0.8); } }
 /* Мат: после вспышки король гаснет и кренится — «корона гаснет» (CHE-39). Силуэт остаётся читаемым. */
 .cb-piece.fallen img {
-  transform: rotate(-9deg) translateY(3%);
+  transform: rotate(var(--fall-tilt, 9deg)) translateY(3%);
   filter: saturate(0.25) brightness(0.72) drop-shadow(0 calc(var(--side) * 0.0035) calc(var(--side) * 0.003) rgba(0, 0, 0, 0.45));
   transition:
     transform var(--t-vfx) var(--ease-out) calc(var(--fall-delay, 0ms) + 120ms),
@@ -647,6 +675,8 @@ button { cursor: pointer; }
 .group > .label { margin-bottom: 0; }
 fieldset.group > legend.label { margin-bottom: 8px; }
 .hint-text { margin: 0; font-size: 14px; color: var(--fg-muted); }
+/* Контроль времени словами (CHE-281): самая длинная фраза — в одну строку в панели от 344px. */
+.time-note { font-size: 13px; line-height: 1.4; text-wrap: balance; }
 .back {
   align-self: flex-start;
   display: inline-flex;
@@ -2071,8 +2101,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   .panel-body:has(> .resume-card) { --full: 750px; --body-top: 14px; --body-side: 16px; --body-end: 16px; --body-gap: 12px; --medal: 40px; --mode-pad: 7px; }
   .panel-body:has(> .resume-card):has(.mode:nth-child(3)) { --rated: 62px; }
 }
-/* Цели дня — строкой в самой панели (условие обратное полю между доской и панелью, см. .quests). */
-@media (max-width: 1279px), (max-aspect-ratio: 1599/1000) { .panel-body:has(> .resume-card) { --quests: 80px; } }
+/* Цели дня — строкой в начале панели. На широком экране у панели своя раскладка: styles/home.css (CHE-277). */
+@media (max-width: 1279px) { .panel-body:has(> .resume-card) { --quests: 80px; } }
 @media (pointer: coarse) { .panel-body:has(> .resume-card) { --touch: 8px; } }
 
 /* Стрелки и подсветка клеток ПКМ на доске (как на Chess.com). */
@@ -2425,8 +2455,7 @@ button.emote::after { content: ''; position: absolute; inset: -7px -6px; }
 }
 .mp-state-mate .mp-body {
   animation: none;
-  transform: rotate(78deg) translate(10px, -8px);
-  opacity: 0.82;
+  transform: rotate(var(--fall-tilt, 9deg)); /* внутри своей клетки: соседнюю фигуру и край доски король не задевает (CHE-284) */
 }
 .mp-sweat {
   animation: mp-sweat-drop 900ms ease-in infinite;
@@ -3154,6 +3183,10 @@ button.back { border: 0; background: none; cursor: pointer; }
   pointer-events: none;
   filter: drop-shadow(0 4px 8px rgba(20, 32, 54, 0.16));
 }
+/* Слова на лентах рисует код (CHE-276): размеры — в единицах картинки, вместе с ней и уменьшаются. */
+.ribbon-title { font: 800 41px/1 var(--font-display); letter-spacing: 0.01em; stroke: #235062; stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; }
+.ribbon-sub { font: 700 15px/1 var(--font-display); fill: #1F3A4D; }
+.daily-ribbon-title { font: 800 104px/1 var(--font-display); letter-spacing: 0.01em; stroke: #8A4F16; stroke-width: 13px; stroke-linejoin: round; paint-order: stroke; }
 .meta-ribbon {
   position: absolute;
   top: -24px;
@@ -3591,7 +3624,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 .album-sparkles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .album-modal .meta-close { z-index: 1; }
 .album-head { position: relative; width: min(500px, 100%, calc((100dvh - 250px) * 0.95)); margin: 0 auto; }
-.album-head img { display: block; width: 100%; height: auto; }
+.album-head img { display: block; width: 100%; height: auto; aspect-ratio: 1175 / 318; } /* место занято до загрузки: прокрутка к карточке не сбивается */
 .album-head svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .album-head text { font: 800 31px/1 var(--font-ui); fill: #4A2F12; }
 .album-goal { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 14px; width: min(640px, 100%); height: var(--mark); margin: 2px auto 36px; padding-right: 26px; }
@@ -3619,7 +3652,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 .album-grid { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 10px; margin: 0; padding: 0 0 4px; list-style: none; }
 .album-card { display: flex; flex-direction: column; align-items: center; color: #3A2410; }
 .album-pic { position: relative; width: var(--disc); }
-.album-pic img { display: block; width: 100%; height: auto; filter: drop-shadow(0 3px 4px rgba(80, 55, 20, 0.22)); }
+.album-pic img { display: block; width: 100%; height: auto; aspect-ratio: 1; filter: drop-shadow(0 3px 4px rgba(80, 55, 20, 0.22)); }
 .album-card.locked .album-pic img { filter: none; }
 .album-pic em { position: absolute; left: 50%; bottom: -3px; display: flex; align-items: center; gap: 4px; transform: translateX(-50%); padding: 3px 9px; border-radius: 999px; background: #7A6547; color: #ffffff; font: 800 12px/1.1 var(--font-ui); }
 .album-card b { margin-top: 5px; font: 800 15px/1.15 var(--font-ui); }
@@ -3630,6 +3663,18 @@ button.back { border: 0; background: none; cursor: pointer; }
 .album-card.worn .album-state { padding: 1px 8px; border-radius: 999px; background: #15803D; color: #ffffff; }
 .album-how { margin-top: 2px; font: 700 12px/1.2 var(--font-ui); color: #6B5433; text-align: center; text-wrap: balance; }
 .album-hint { position: relative; margin: 8px 0 0; font: 700 13px/1.3 var(--font-ui); color: #6B5433; }
+/* «Сыграть» у закрытого монстра (CHE-297): вторая по важности после карточки, поэтому не фиолетовая. */
+.btn.album-play { min-height: 32px; max-width: 100%; margin-top: 5px; padding: 4px 12px; border-radius: 999px; font-size: 14px; }
+@media (pointer: coarse) { .btn.album-play { min-height: 44px; } }
+@media (max-width: 480px) { .btn.album-play { width: 100%; padding-inline: 4px; } }
+/* Карточка, к которой вернулись. */
+.album-card.came { border-radius: 16px; outline: 0; background: rgba(233, 185, 73, 0.24); }
+/* Экран цели. */
+.goal-head { display: flex; align-items: center; gap: 14px; }
+.goal-head .album-pic { --disc: 84px; flex: none; }
+.goal-text { margin: 4px 0 0; font-size: 16px; line-height: 1.35; text-wrap: pretty; } /* не `.lede`: та на низких экранах скрыта */
+.goal-head .h2:focus { outline: 0; }
+.goal-rival { flex-direction: row; align-items: center; }
 @media (max-height: 820px) {
   .modal.album-modal { --disc: max(56px, calc((100dvh - 498px) / 4)); --mark: 46px; }
   .album-head { width: min(500px, 100%, calc((100dvh - 250px) * 0.77)); }
@@ -3696,8 +3741,8 @@ button.back { border: 0; background: none; cursor: pointer; }
 /* Светлый контур: чёрные фигуры не сливаются с тёмными клетками арта. */
 .cb-skinned .cb-piece[data-piece^='b'] .mp-svg { filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 1px rgba(255, 255, 255, 0.8)); }
 
-/* Мат: высокая фигура купленного набора ложится внутри своей клетки, а не на соседнюю. */
-.mp-art.mp-state-mate .mp-body { transform-origin: 50px 50px; transform: translateY(16px) rotate(78deg) scale(0.94); }
+/* Мат: высокая фигура купленного набора ложится внутри своей клетки, а не на соседнюю и не на контур мата. */
+.mp-art.mp-state-mate .mp-body { transform-origin: 50px 50px; transform: translateY(12px) rotate(78deg) scale(0.86); }
 
 /* ════════ Окно «Сдаться?» (CHE-267) ════════
    Лента и кнопки — разметка, пешка и монстры — отдельные картинки. Мало высоты: сначала уходят монстры, потом уменьшается пешка. */
@@ -3785,7 +3830,8 @@ button.back { border: 0; background: none; cursor: pointer; }
 }
 
 /* ════════ Цели дня на главной (CHE-213) ════════
-   Узкий экран: строка в начале правой панели, раскрывается. Широкий: блок в поле между доской и панелью. */
+   Строка, которая раскрывается: на планшете в начале панели, на телефоне стоя после настроек,
+   на широком экране под кнопкой запуска (styles/home.css, CHE-277). */
 .quests { container: quests / inline-size; }
 .quests-box { border: 2px solid var(--clock-line); border-radius: var(--radius-m); background: var(--surface); }
 .quests-head { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 8px; }
@@ -3795,22 +3841,17 @@ button.back { border: 0; background: none; cursor: pointer; }
 .quests-head p { margin: 2px 0 0; font-size: 12.5px; line-height: 1.25; color: var(--fg-muted); }
 .quests-time { font-variant-numeric: var(--num); white-space: nowrap; }
 .quests-count { flex: none; padding: 4px 9px; border-radius: 999px; background: var(--surface-sunk); font: 700 14px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--fg-muted); }
-.quests-count.ready { background: var(--quest-ok-lo); color: var(--surface); }
 .quests-toggle { flex: none; display: grid; place-items: center; width: 20px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-s); background: none; color: var(--fg-muted); }
-/* Невзятые награды одной суммой (CHE-263): только в строке, условие как у --quests выше. */
-.quests-sum { display: none; }
-@media (max-width: 1279px), (max-aspect-ratio: 1599/1000) {
-  .quests-sum { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border-radius: 999px; background: var(--quest-ok-lo); font: 700 14px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--surface); white-space: nowrap; }
-  .quests-count.ready { background: var(--surface-sunk); color: var(--fg-muted); }
-  .quests.take .quests-count { display: none; }
-  .quests-head h2 { white-space: nowrap; }
-  /* Рядом с суммой тесно: вместо «Обновление через:» — «Ещё», высота строки не меняется. */
-  @container quests (max-width: 400px) {
-    .quests-head:has(.quests-sum) p::before { content: 'Ещё '; content: 'Ещё ' / ''; }
-    .quests-head:has(.quests-sum) p > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  }
-  @container quests (max-width: 310px) { .quests.take .quests-head > img { display: none; } }
+/* Невзятые награды одной суммой (CHE-263). */
+.quests-sum { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border-radius: 999px; background: var(--quest-ok-lo); font: 700 14px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--surface); white-space: nowrap; }
+.quests.take .quests-count { display: none; }
+.quests-head h2 { white-space: nowrap; }
+/* Рядом с суммой тесно: вместо «Обновление через:» — «Ещё», высота строки не меняется. */
+@container quests (max-width: 400px) {
+  .quests-head:has(.quests-sum) p::before { content: 'Ещё '; content: 'Ещё ' / ''; }
+  .quests-head:has(.quests-sum) p > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+@container quests (max-width: 310px) { .quests.take .quests-head > img { display: none; } }
 /* Нажимается вся строка. */
 .quests-toggle::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .quests-toggle svg { transition: transform var(--t-fast) var(--ease-out); }
@@ -3871,29 +3912,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   .quest.done .quest-btn:hover:not(:disabled) { filter: brightness(1.07); border-color: var(--edge); background: linear-gradient(180deg, var(--hi) 0%, var(--lo) 55%); }
 }
 
-/* Поле между доской и панелью ≥ 130px. Ширина поля считается от окна: доска стоит по центру сцены (.stage, .board-col). */
-@media (min-width: 1280px) and (min-aspect-ratio: 8/5) {
-  .quests {
-    --side: calc(100dvh - 2 * var(--pad) - 2 * (var(--plate-h) + var(--plate-gap)));
-    --field: calc((100vw - 3 * var(--pad) - var(--panel-w) - var(--side)) / 2 + var(--pad));
-    position: absolute;
-    /* Верх блока вровень с верхом панели: минус её рамка (браузер округляет 2.5px, поэтому считаем из высоты). */
-    top: calc((100% - 100dvh + 2 * var(--pad)) / 2);
-    right: calc(100% + (var(--field) - var(--quests-w)) / 2);
-    --quests-w: min(var(--field) - 20px, 344px);
-    width: var(--quests-w);
-  }
-  .quests-box { max-height: calc(100dvh - 2 * var(--pad)); overflow-y: auto; scrollbar-width: none; border-width: 2.5px; border-radius: var(--radius-l); box-shadow: var(--shadow-panel); }
-  .quests-list { display: grid; }
-  .quests-toggle { display: none; }
-  .quests-head { gap: 10px; padding: 12px 14px; }
-  .quests-head > img { width: 40px; }
-  .quests-head h2 { font-size: 18px; }
-  .quests-head p { font-size: 13px; }
-  /* Монстрик, выглядывающий из-за панели, уходит ниже блока. */
-  .app:has(.quests) .peek-panel { top: auto; bottom: 44px; }
-}
-/* Узкое поле (1280–1680px): карточки в столбик. */
+/* Самая узкая панель (маленький телефон боком): карточки в столбик. */
 @container quests (max-width: 259px) {
   .quests-head { padding: 9px 6px 8px; justify-content: center; text-align: center; }
   .quests-head > img, .quests-count, .quest-text p { display: none; }
@@ -3910,12 +3929,6 @@ button.back { border: 0; background: none; cursor: pointer; }
   .quests-head h2, .quest h3 { font-size: 13px; }
   .quest-btn { gap: 3px; padding-inline: 0; font-size: 12.5px; }
 }
-/* Низкое окно ноутбука: столбик целиком, без прокрутки. */
-@media (min-width: 1280px) and (max-height: 700px) {
-  .quest-art { height: 44px; }
-  .quests-list { gap: 12px; }
-}
-
 /* ════════ Свободная доска на главной (CHE-256) ════════
    Стоит на месте моей плашки, которой на главной нет: доска, панель и главная кнопка не сдвигаются. */
 .free-bar {

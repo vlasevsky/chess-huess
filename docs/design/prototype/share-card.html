@@ -50,9 +50,9 @@ html, body { margin: 0; width: 1080px; height: 1350px; overflow: hidden; }
   const ava = (m, size) => `<img class="avatar" src="${PUB}avatars/monsters/${m}.webp" width="${size}" height="${size}" alt="">`;
   const stat = ([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
   const V = {
-    win: { title: 'Победа!', opp: 'над Мастер-Пельмень', adv: '+8 — перевес в материале', stats: [['Точность', '83%'], ['Ходов', 23], ['Рейтинг', '+14']], meta: 'у соперника вышло время · 5+0' },
-    draw: { title: 'Ничья', opp: 'с Мастер-Пельмень', stats: [['Точность', '83%'], ['Ходов', 23], ['Рейтинг', '−2']], meta: 'по согласию · 5+0' },
-    duo: { title: 'Ничья', opp: 'Игрок 1 и Игрок 2', stats: [['Ходов', 23]], meta: 'по согласию · без лимита' },
+    win: { title: 'Победа!', opp: 'над Мастер-Пельмень', adv: '+8 — перевес в материале', stats: [['Точность', '83%'], ['Хода', 23], ['Рейтинг', '+14']], meta: 'у соперника вышло время · 5+0' },
+    draw: { title: 'Ничья', opp: 'с Мастер-Пельмень', stats: [['Точность', '83%'], ['Хода', 23], ['Рейтинг', '−2']], meta: 'по согласию · 5+0' },
+    duo: { title: 'Ничья', opp: 'Игрок 1 и Игрок 2', stats: [['Хода', 23]], meta: 'по согласию · без лимита' },
   };
   const kind = V[state] ? state : 'win';
   const v = V[kind];

@@ -28,7 +28,7 @@ export function fromGame(g: Game, playerId: string): HistoryEntry {
     return { name: AI_LEVEL_NAMES[aiLevel], avatar: { aiLevel } };
   };
   const opening = detectOpeningLabel(movesFromPgn(g.pgn, g.initialFen, OPENING_PLIES), g.initialFen);
-  const control = g.mode === 'vs_ai' && !g.timeControl ? 'без часов' : timeControlText(g.timeControl);
+  const control = timeControlText(g.timeControl);
   return {
     id: g.id,
     mode: g.mode === 'vs_ai' ? 'ai' : 'online',

@@ -30,6 +30,8 @@ import {
 } from '@/components/game/Match';
 import { useResultShown, useResultView } from '@/components/game/resultView';
 import { BackIcon, DrawIcon, UndoIcon } from '@/components/ui/icons';
+import { useHome } from '@/features/home/homeStore';
+import { rehydrate } from '@/features/shop/syncTabs';
 import { ColorPicker, LevelPicker, TimePicker } from '@/features/home/pickers';
 import { presetById, type PresetId, remaining } from '@/features/game/clock';
 import { choosePromotion } from '@/features/game/promotion';
@@ -82,10 +84,11 @@ function prefersReducedMotion(): boolean {
 export function AiGame() {
   const phase = useAiStore((s) => s.phase);
   const me = useAiStore((s) => s.me);
-  const colorChoice = useAiStore((s) => s.colorChoice);
+  const colorChoice = useHome((s) => s.aiColor);
   const loaded = useAiStore((s) => s.loaded);
 
   useEffect(() => {
+    rehydrate(useHome);
     useAiStore.getState().restore();
     // Время текущего хода не теряется при уходе со страницы. На телефоне вкладку закрывают уже скрытой.
     const leave = () => useAiStore.getState().saveOnLeave();
@@ -278,11 +281,16 @@ async function promote(from: string, to: string, color: Color, ply: number) {
   if (piece && s.phase === 'playing' && s.moves.length === ply) s.move(from + to + piece);
 }
 
+/** Уровень и цвет общие с главной, время — своё: на главной его нет (CHE-281). */
 function SetupPanel() {
-  const level = useAiStore((s) => s.level);
-  const colorChoice = useAiStore((s) => s.colorChoice);
-  const preset = useAiStore((s) => s.preset);
-  const store = useAiStore.getState();
+  const { level, aiColor, aiPreset, set } = useHome();
+  const start = () => {
+    const ai = useAiStore.getState();
+    ai.setLevel(level);
+    ai.setColorChoice(aiColor);
+    ai.setPreset(aiPreset);
+    ai.start();
+  };
   return (
     <div className="panel-form" role="form" aria-label="Против ИИ">
       <PanelBody>
@@ -292,14 +300,14 @@ function SetupPanel() {
         </Link>
         <div>
           <h1 className="h2">Против ИИ</h1>
-          <p className="lede">Компьютер играет прямо в браузере, без сети. Выберите сложность, цвет и контроль времени.</p>
+          <p className="lede">ИИ играет прямо в браузере, без сети. Выберите сложность, цвет и контроль времени.</p>
         </div>
-        <LevelPicker level={level} onChange={(l) => store.setLevel(l)} />
-        <ColorPicker value={colorChoice} onChange={(c) => store.setColorChoice(c)} />
-        <TimePicker value={preset} onChange={(p) => store.setPreset(p)} />
+        <LevelPicker level={level} onChange={(l) => set({ level: l })} />
+        <ColorPicker value={aiColor} onChange={(c) => set({ aiColor: c })} />
+        <TimePicker value={aiPreset} onChange={(p) => set({ aiPreset: p })} />
       </PanelBody>
       <PanelFoot>
-        <button type="button" className="btn primary block" onClick={() => store.start()}>
+        <button type="button" className="btn primary block" onClick={start}>
           Начать партию
         </button>
       </PanelFoot>
@@ -564,7 +572,7 @@ function AiPanel() {
   );
 }
 
-const controlLabelOf = (preset: PresetId): string => (preset === 'none' ? undefined : presetById(preset)?.label) ?? 'без часов';
+const controlLabelOf = (preset: PresetId): string => (preset === 'none' ? undefined : presetById(preset)?.label) ?? 'без лимита';
 
 function AiResult() {
   const result = useAiStore((s) => s.result);
