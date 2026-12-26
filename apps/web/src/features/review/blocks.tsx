@@ -155,9 +155,24 @@ export function AnalysisBlock() {
 
 function Graph() {
   const curve = useReviewStore((s) => s.curve);
+  const game = useReviewStore((s) => s.game);
+  const analysis = useReviewStore((s) => s.analysis);
   const ply = useReviewStore((s) => s.cursor.ply);
+  const notation = useSettings((s) => s.notation);
   const dots = useGraphDots();
-  return <EvalGraph curve={curve} dots={dots} cur={ply} onPick={(p) => useReviewStore.getState().setPly(p)} />;
+  const p = ply > 0 ? game?.plies[ply - 1] : null;
+  const moveLabel = p ? `${p.no} ${formatSan(p.san, notation)}` : 'Начальная позиция';
+  const currentEval = ply === 0 ? (analysisAt(analysis, 1)?.evalBefore ?? { type: 'cp' as const, value: 0 }) : (analysisAt(analysis, ply)?.evalAfter ?? null);
+  return (
+    <EvalGraph
+      curve={curve}
+      dots={dots}
+      cur={ply}
+      currentMoveLabel={moveLabel}
+      currentEval={currentEval}
+      onPick={(nextPly) => useReviewStore.getState().setPly(nextPly)}
+    />
+  );
 }
 
 function AnalysisFailed() {
