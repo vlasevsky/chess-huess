@@ -26,6 +26,9 @@ export interface HistoryEntry {
   ucis: UCI[];
   /** Партия с сервера: ходы ещё в тексте PGN. В браузер не записывается. */
   pgn?: string;
+  /** Партия с ИИ: время каждого хода из `ucis`, мс, и число отмен. Нет — неизвестно (записи до CHE-225). */
+  moveTimesMs?: number[];
+  takebacks?: number;
   initialFen: FEN;
   meta: string;
   opening?: string;
@@ -138,11 +141,11 @@ export function detectOpeningLabel(ucis: readonly UCI[], initialFen: FEN): strin
 export const OPENING_PLIES = 20;
 
 /**
- * Записывает законченную партию (дедупликация по id). Онлайн-партии аккаунта здесь не нужны:
- * они уже на сервере.
+ * Записывает законченную партию (дедупликация по id): с ИИ — от одного полухода, онлайн у гостя — от трёх.
+ * Онлайн-партии аккаунта здесь не нужны: они уже на сервере.
  */
 export function recordHistoryGame(entry: Omit<HistoryEntry, 'playedAt' | 'opening' | 'owner'>): void {
-  if (entry.ucis.length < 3) return;
+  if (entry.ucis.length < (entry.mode === 'ai' ? 1 : 3)) return;
   const session = getSession();
   const owner = session.status === 'account' ? session.profile.id : undefined;
   if (owner && entry.mode === 'online') return;

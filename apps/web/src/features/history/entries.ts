@@ -50,7 +50,7 @@ export function fromGame(g: Game, playerId: string): HistoryEntry {
 export const withMoves = (e: HistoryEntry): HistoryEntry =>
   e.pgn === undefined || e.ucis.length > 0 ? e : { ...e, ucis: movesFromPgn(e.pgn, e.initialFen) };
 
-/** Разбирать нечего, пока обе стороны не сделали ход (как `canReview` в разборе). */
+/** Разбор есть со второго хода партии (как `canReview` в разборе). */
 export const reviewable = (e: HistoryEntry): boolean => (e.pgn === undefined ? e.ucis.length : countPlies(e.pgn)) >= 3;
 
 const EMPTY_LINE: ScoreLine = { wins: 0, draws: 0, losses: 0 };

@@ -90,7 +90,17 @@ export function AiGame() {
   useEffect(() => {
     rehydrate(useHome);
     useAiStore.getState().restore();
-    return () => disposeAiEngine();
+    // Время текущего хода не теряется при уходе со страницы. На телефоне вкладку закрывают уже скрытой.
+    const leave = () => useAiStore.getState().saveOnLeave();
+    const hide = () => document.visibilityState === 'hidden' && leave();
+    window.addEventListener('pagehide', leave);
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      leave();
+      window.removeEventListener('pagehide', leave);
+      document.removeEventListener('visibilitychange', hide);
+      disposeAiEngine();
+    };
   }, []);
 
   useAiReview();
@@ -659,6 +669,8 @@ function useAiReview() {
   const me = useAiStore((s) => s.me);
   const level = useAiStore((s) => s.level);
   const preset = useAiStore((s) => s.preset);
+  const moveTimesMs = useAiStore((s) => s.moveTimesMs);
+  const takebacks = useAiStore((s) => s.takebacks);
   const myName = useProfile((s) => s.displayName);
   const myAvatar = useProfile((s) => s.avatar);
   useReviewGame(phase === 'over', moves.map((m) => m.uci), result, endReason);
@@ -671,7 +683,7 @@ function useAiReview() {
   }, [phase, brilliant]);
 
   useEffect(() => {
-    if (phase !== 'over' || !gameId || moves.length < 3 || result === '*') return;
+    if (phase !== 'over' || !gameId || moves.length < 1 || result === '*') return;
     const mine = { name: myName, avatar: myAvatar };
     const ai = { name: AI_LEVEL_NAMES[level], avatar: { aiLevel: level } as const };
     const controlLabel = controlLabelOf(preset);
@@ -687,6 +699,8 @@ function useAiReview() {
       initialFen: START_FEN,
       meta: movesMeta(moves.length, controlLabel),
       timeControl: presetById(preset)?.timeControl ?? null,
+      ...(moveTimesMs ? { moveTimesMs } : {}),
+      takebacks,
     });
-  }, [phase, gameId, moves, result, endReason, me, level, preset, myName, myAvatar]);
+  }, [phase, gameId, moves, result, endReason, me, level, preset, moveTimesMs, takebacks, myName, myAvatar]);
 }

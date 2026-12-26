@@ -92,6 +92,22 @@ describe('история и счёт аккаунта', () => {
     expect(screen.getByTestId('review-progress')).toHaveTextContent('Запускаем движок…');
   });
 
+  it('короткая партия: строка неактивна и объясняет почему, счёт её учитывает', async () => {
+    seed(entry(5, { ucis: ['e2e4', 'e7e5'] }));
+    server.intercept = (method) => (method === 'PUT' ? fail(503, 'network') : null);
+    server.list = () => ({ items: [{ ...ai(4), pgn: '1. e4' }, ai(3)], nextCursor: null });
+    render(<ProfileScreen />);
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    const [local, short, full] = rows();
+    for (const row of [local, short]) {
+      expect(row).toBeDisabled();
+      expect(row).toHaveTextContent('Партия короткая: точность и разбор есть со второго хода.');
+    }
+    expect(full).toBeEnabled();
+    expect(full).not.toHaveTextContent('Партия короткая');
+    expect(cells('Против ИИ')).toEqual(['7', '0', '4']);
+  });
+
   it('фильтры уходят на сервер; пустой ответ объясняет, что делать', async () => {
     const asked: string[] = [];
     server.list = (q) => {

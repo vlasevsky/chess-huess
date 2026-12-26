@@ -2153,6 +2153,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .hist-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .hist-main b { font-size: 15px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hist-main small { font-size: 13px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-main small.hist-why { white-space: normal; }
 .hist-go { font-size: 20px; color: var(--fg-faint); }
 
 .guest-icon { padding: 2px; border-radius: 999px; }
