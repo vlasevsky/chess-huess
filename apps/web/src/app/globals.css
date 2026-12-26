@@ -3784,8 +3784,8 @@ button.back { border: 0; background: none; cursor: pointer; }
 .daily-modal .album-new { width: min(100%, 340px); margin: 0 auto 10px; padding: 4px 12px; }
 @media (hover: hover) { .album-new:hover { background: #FFEFC0; } }
 .album-new b { display: block; font-size: 17px; }
-/* Окно «Награда альбома» (CHE-206). */
-.reward-modal { width: min(400px, calc(100vw - 32px)); padding: 44px 24px 22px; align-items: center; }
+/* Окно «Награда альбома» (CHE-206): ширина от подложки (не 100vw), чтобы обычная полоса прокрутки не сдвигала ленту (CHE-272). */
+.reward-modal { width: min(400px, 100%); padding: 44px 24px 22px; align-items: center; }
 .reward-modal .meta-ribbon { margin: 0; }
 .reward-modal > .modal-scroll { display: flex; flex-direction: column; align-items: center; }
 .reward-modal > .modal-scroll > * { flex: none; }
