@@ -201,20 +201,26 @@ test.describe('серверная синхронизация на двух ус�
     await signUp.getByLabel('Имя для друзей').fill(id);
     await signUp.getByRole('button', { name: 'Создать аккаунт' }).click();
 
-    // Закрываем профиль и подтверждаем перенос гостевого прогресса.
-    const profileA = pageA.getByRole('dialog', { name: 'Профиль и настройки' });
-    if (await profileA.isVisible().catch(() => false)) {
-      await profileA.getByRole('button', { name: 'Закрыть' }).click();
-    }
+    // Подтверждаем перенос гостевого прогресса, затем закрываем окно профиля (открывается при регистрации).
     const importModal = pageA.getByTestId('guest-import-modal');
     await expect(importModal).toBeVisible({ timeout: 10_000 });
     await pageA.getByTestId('guest-import-confirm').click();
     await expect(importModal).toHaveCount(0);
     await expect(pageA.getByTestId('brain-counter')).toContainText('65');
 
+    const profileA = pageA.getByRole('dialog', { name: 'Профиль и настройки' });
+    if (await profileA.isVisible().catch(() => false)) {
+      await profileA.getByRole('button', { name: 'Закрыть' }).click();
+      await expect(profileA).toHaveCount(0);
+    }
+
     // Забираем подарок дня 1 на устройстве A (+5 мозгов -> 70).
-    await pageA.getByTestId('hud-daily-btn').click();
-    await pageA.getByTestId('daily-bonus-modal').getByRole('button', { name: 'Забрать награду' }).click();
+    const dailyModal = pageA.getByTestId('daily-bonus-modal');
+    if (!(await dailyModal.isVisible().catch(() => false))) {
+      await pageA.getByTestId('hud-daily-btn').click();
+    }
+    await expect(dailyModal).toBeVisible();
+    await dailyModal.getByRole('button', { name: 'Забрать награду' }).click();
     await expect(pageA.getByTestId('brain-counter')).toContainText('70');
 
     // Устройство B: входим в тот же аккаунт и видим те же 70 мозгов.
