@@ -1794,11 +1794,16 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .share-acts { display: flex; gap: 10px; padding: 6px 18px 20px; }
 .share-acts .btn { flex: 1 1 auto; min-width: 0; min-height: var(--btn-primary-h); }
 .share-acts .btn.primary { flex-grow: 2; }
+.share-acts .btn.share-link-btn { flex: 0 0 auto; width: var(--btn-primary-h); padding: 0; }
+.share-link-msg { box-sizing: border-box; margin: 0; align-self: center; max-width: 480px; padding: 0 16px 8px; font-size: 14px; line-height: 1.35; color: var(--fg-muted); text-align: center; text-wrap: balance; }
+.share-link-msg.err { color: var(--color-danger-text); }
+.share-link-bar { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 18px 16px; font-size: 14px; color: var(--fg-muted); flex-wrap: wrap; }
 @media (max-width: 480px) {
   .share-acts { gap: 8px; padding: 4px 12px 16px; }
   .share-acts .btn { padding: 8px; }
+  .share-acts .btn.share-link-btn { padding: 0; }
 }
-@media (max-width: 340px) { .share-acts .btn svg { display: none; } }
+@media (max-width: 340px) { .share-acts .btn:not(.share-link-btn) svg { display: none; } }
 
 /*
  * Карточка итогов 1080×1350 (CHE-233): белый лист без рамок, цвета правой панели. Размеры вдвое больше

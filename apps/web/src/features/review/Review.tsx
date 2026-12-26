@@ -193,6 +193,7 @@ export function ReviewPanel({
   players,
   me,
   own = true,
+  shareGameId = null,
   meta,
   ratingChange = null,
   actions,
@@ -202,6 +203,8 @@ export function ReviewPanel({
   me: Color | null;
   /** `false` — чужая партия: `me` только сторона, с которой на неё смотрят. */
   own?: boolean;
+  /** `id` партии на сервере, если владелец может открыть публичную ссылку на разбор (CHE-248). */
+  shareGameId?: string | null;
   /** «28 ходов · 5+0». */
   meta: string;
   /** Рейтинг до и после — только у партии на рейтинг. */
@@ -243,6 +246,7 @@ export function ReviewPanel({
       me={me}
       meta={meta}
       ratingChange={ratingChange}
+      shareGameId={own ? shareGameId : null}
       text={game && shareText(game, own ? me : null, overOpponent(players[me === 'w' ? 'b' : 'w']))}
       onClose={() => useReviewStore.getState().setShareOpen(false)}
     />

@@ -8,11 +8,12 @@ import { useMaterial } from '@/components/game/Material';
 import { AppShell } from '@/components/layout/AppShell';
 import { BackIcon } from '@/components/ui/icons';
 import { useTabTitle } from '@/features/about/useTabTitle';
+import { useSession } from '@/features/account/useSession';
 import { useReviewFen, useReviewScene, useReviewScreen } from '@/features/review/hooks';
 import { buildReviewGame } from '@/features/review/model';
 import { ReviewBoardLayer, ReviewPanel } from '@/features/review/Review';
 import { useReviewStore } from '@/features/review/reviewStore';
-import type { HistoryEntry } from './historyStore';
+import { ownServerId, type HistoryEntry } from './historyStore';
 
 function useHistoryReviewPlates(entry: HistoryEntry, own: boolean) {
   const fen = useReviewFen(entry.initialFen);
@@ -67,6 +68,14 @@ export function HistoryReview({ entry, own = true, onBack }: { entry: HistoryEnt
   }, [entry]);
 
   const plates = useHistoryReviewPlates(entry, own);
+  const { status: sessionStatus } = useSession();
+  const serverShareId =
+    own &&
+    !entry.foreignTo &&
+    !entry.rejected &&
+    (entry.mode === 'online' || sessionStatus === 'account')
+      ? ownServerId(entry)
+      : null;
 
   const phone = useReviewScreen(onBack);
 
@@ -90,6 +99,7 @@ export function HistoryReview({ entry, own = true, onBack }: { entry: HistoryEnt
           }}
           me={entry.me}
           own={own}
+          shareGameId={serverShareId}
           meta={entry.meta}
           ratingChange={entry.ratingChange}
           actions={

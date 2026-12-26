@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useTabTitle } from '@/features/about/useTabTitle';
+import { useSession } from '@/features/account/useSession';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { useReviewFen, useReviewGame, useReviewOpen, useReviewScene, useReviewScreen } from '@/features/review/hooks';
 import { ReviewBoardLayer, ReviewButton, ReviewNote, ReviewPanel, useCanReview } from '@/features/review/Review';
@@ -670,12 +671,15 @@ function useAiPlayers(): Record<Color, ReviewPlayer> {
 /** Панель разбора партии против ИИ: белые слева, чёрные справа. */
 function AiReviewPanel() {
   const me = useAiStore((s) => s.me);
+  const gameId = useAiStore((s) => s.gameId);
   const plies = useAiStore((s) => s.moves.length);
   const preset = useAiStore((s) => s.preset);
+  const { status: sessionStatus } = useSession();
   return (
     <ReviewPanel
       players={useAiPlayers()}
       me={me}
+      shareGameId={sessionStatus === 'account' ? gameId : null}
       meta={movesMeta(plies, controlLabelOf(preset))}
       actions={<AiAgainButtons />}
     />
