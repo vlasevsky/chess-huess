@@ -21,24 +21,25 @@ export function useCreateLink() {
     };
   }, []);
 
-  const create = async (color: Color | 'random', timeControl: TimeControl | null) => {
-    if (flying.current) return;
+  const create = async (color: Color | 'random', timeControl: TimeControl | null): Promise<boolean> => {
+    if (flying.current) return false;
     flying.current = true;
     setBusy(true);
     setError(null);
     const r = await createOnlineGame(color, timeControl);
     if (!here.current) {
       if (r.ok) void api.abort(r.id).catch(() => {});
-      return;
+      return false;
     }
     if (r.ok) {
       // Кнопка остаётся занятой до самого перехода: второй ссылки не будет.
       router.push(`/play/${r.id}`);
-      return;
+      return true;
     }
     flying.current = false;
     setError(r.error);
     setBusy(false);
+    return false;
   };
 
   return { busy, error, create, clearError: () => setError(null) };

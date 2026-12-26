@@ -112,9 +112,9 @@ export function HomeScreen() {
   const start = async (mode: HomeMode) => {
     if (mode === 'rated') {
       if (account) {
-        dismissHomeHint();
         trackHomeEvent('game_start', { mode: 'rated' });
         await useRated.getState().start(ratedPreset.timeControl!);
+        if (useRated.getState().search) dismissHomeHint();
       } else {
         trackHomeEvent('rated_auth_open');
         useAccountDialog.getState().openAuth(session.status === 'expired' ? 'login' : 'register');
@@ -126,9 +126,9 @@ export function HomeScreen() {
       }
       startAiNow();
     } else {
-      dismissHomeHint();
       trackHomeEvent('game_start', { mode: 'friend' });
-      await create(home.friendColor, presetById(home.friendPreset)?.timeControl ?? null);
+      const created = await create(home.friendColor, presetById(home.friendPreset)?.timeControl ?? null);
+      if (created) dismissHomeHint();
     }
   };
 
@@ -212,7 +212,7 @@ export function HomeScreen() {
               </div>
             )}
             {showFirstVisitHint && (
-              <div className="first-visit-hint" role="status" data-testid="first-visit-mode-hint">
+              <div className="first-visit-hint" role="note" data-testid="first-visit-mode-hint">
                 <span>{modeActionHint(mode, Boolean(account))}</span>
                 <button
                   type="button"
