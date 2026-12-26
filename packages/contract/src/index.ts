@@ -214,6 +214,38 @@ export interface Game {
   takebacks?: number | null;
 }
 
+/** Состояние публичной ссылки на разбор партии (CHE-248). */
+export interface ReviewShare {
+  /** Короткий публичный токен для `/review/{token}`; `null` — доступ закрыт. */
+  token: string | null;
+  /** Когда включили доступ; `null`, когда закрыт. */
+  enabledAt: ISODate | null;
+}
+
+/** Минимум публичных данных об игроке на странице разбора по ссылке (CHE-248). */
+export interface SharedReviewPlayer {
+  displayName: string;
+  avatar: AvatarId;
+  /** Только для рейтинговой партии, иначе `null`. */
+  rating: number | null;
+}
+
+/** Публичная партия для страницы `/review/{token}` без авторизации (CHE-248). */
+export interface SharedGameReview {
+  mode: 'online' | 'vs_ai';
+  initialFen: FEN;
+  result: GameResult;
+  endReason: EndReason | null;
+  timeControl: TimeControl | null;
+  aiLevel: AiLevel | null;
+  rated: boolean;
+  ratingChange: { w: RatingChange; b: RatingChange } | null;
+  finishedAt: ISODate | null;
+  white: SharedReviewPlayer | null;
+  black: SharedReviewPlayer | null;
+  moves: UCI[];
+}
+
 export interface Move {
   gameId: UUID;
   /** Номер полухода: 1, 2, 3… */
@@ -754,6 +786,11 @@ export interface ApiEndpoints {
     errors: 'invalid_params' | 'forbidden' | 'rated_disabled';
   };
   'DELETE /me/search': { req: void; res: SearchState; errors: 'forbidden' };
+  /** Публичная ссылка на разбор партии (CHE-248): ничего не публикуется по умолчанию. */
+  'GET /games/{id}/share': { req: void; res: ReviewShare; errors: 'not_found' };
+  'POST /games/{id}/share': { req: void; res: ReviewShare; errors: 'not_found' | 'game_not_finished' };
+  'DELETE /games/{id}/share': { req: void; res: ReviewShare; errors: 'not_found' };
+  'GET /review/{token}': { req: void; res: SharedGameReview; errors: 'not_found' };
   /** Оба зарезервированы на v1.0.5+: в v1.0 сервер их не реализует (разбор считается у каждого клиента). */
   'PUT /games/{id}/analysis': { req: Analysis; res: Analysis; errors: 'not_found' };
   'GET /games/{id}/analysis': { req: void; res: Analysis; errors: 'not_found' };

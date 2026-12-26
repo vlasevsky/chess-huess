@@ -574,12 +574,16 @@
   .level-center { gap: 8px; }
   .level-center .avatar, .panel-body:has(> .modes) .level-center .avatar { width: 52px !important; height: 52px !important; }
   .level-desc { font-size: 13px; }
+  .level-meta { gap: 2px 6px; }
+  .level-dots { gap: 4px; }
+  .level-dot { width: 7px; height: 7px; }
   .modal-head .h2 { font-size: 18px; white-space: nowrap; }
   .shop-head-title { gap: 8px; }
   .shop-head-title > img { width: 36px; height: 36px; }
 }
 @media (max-width: 350px) {
-  .panel-body:has(> .modes) .level-card { height: 102px; } /* самое длинное описание — в три строки */
+  .level-card { height: 120px; }
+  .panel-body:has(> .modes) .level-card { height: 116px; } /* самое длинное описание + строка «Уровень X из 5» */
   .panel:has(.modes) .panel-notes { gap: 0 10px; }
   .daily-card.grand .daily-card-head { letter-spacing: -0.04em; }
   .panel-notes :is(a, .link-btn) { font-size: 13px; white-space: nowrap; }

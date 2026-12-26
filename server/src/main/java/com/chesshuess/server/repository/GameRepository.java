@@ -30,6 +30,10 @@ public interface GameRepository extends JpaRepository<Game, UUID>, JpaSpecificat
 
     boolean existsByInviteCode(String inviteCode);
 
+    Optional<Game> findByReviewShareToken(String reviewShareToken);
+
+    boolean existsByReviewShareToken(String reviewShareToken);
+
     /** Партии, чей срок (флаг, 30 с на первый ход, 24 ч в waiting) уже наступил; идущие без лимита срока не имеют. */
     @Query("""
             select g.id from Game g
