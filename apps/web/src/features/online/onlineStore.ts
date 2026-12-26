@@ -242,6 +242,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => ({
       const game = await api.join(gameId, code);
       if (mine !== visit) return;
       set({ game, moves: [], phase: phaseOf(game), busy: false });
+      // Партия могла начаться раньше: ответ потерялся или вызов приняли в соседней вкладке.
+      if (game.status !== 'waiting' && game.currentFen !== game.initialFen) void get().resync();
     } catch (e) {
       if (mine !== visit) return;
       const error = errorCode(e);

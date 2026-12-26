@@ -1,12 +1,12 @@
 'use client';
 
-import { createContext, useContext, useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon } from './icons';
 import { keyboardOpen } from './keyboard';
 import { pushModal } from './modalStack';
 
-const ModalContext = createContext<{ titleId: string; onClose: () => void } | null>(null);
+const ModalContext = createContext<{ titleId: string; onClose: (event: MouseEvent) => void } | null>(null);
 
 function useModalContext() {
   const context = useContext(ModalContext);
@@ -23,6 +23,7 @@ export function Modal({
   className,
   scrimClassName,
   onClose,
+  ignoreCloseClick,
   role = 'dialog',
   testId,
   describedBy,
@@ -31,6 +32,8 @@ export function Modal({
   className: string;
   scrimClassName?: string;
   onClose: () => void;
+  /** Повторный клик попал на подложку или крестик. Esc остаётся отдельным действием. */
+  ignoreCloseClick?: (event: MouseEvent) => boolean;
   role?: 'dialog' | 'alertdialog';
   testId?: string;
   describedBy?: string;
@@ -44,7 +47,12 @@ export function Modal({
     close.current = onClose;
   });
   useEffect(() => pushModal(root.current!, () => close.current()), []);
-  const context = useMemo(() => ({ titleId, onClose }), [titleId, onClose]);
+  const context = useMemo(() => ({
+    titleId,
+    onClose: (event: MouseEvent) => {
+      if (!ignoreCloseClick?.(event)) onClose();
+    },
+  }), [titleId, onClose, ignoreCloseClick]);
 
   return createPortal(
     <div
@@ -56,7 +64,7 @@ export function Modal({
       }}
       onClick={(e) => {
         // Второй щелчок двойного по кнопке, открывшей окно, попадает на подложку: он ничего не закрывает.
-        if (e.target === e.currentTarget && pressedOutside.current && e.detail < 2) onClose();
+        if (e.target === e.currentTarget && pressedOutside.current && e.detail < 2) context.onClose(e);
       }}
     >
       <div

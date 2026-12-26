@@ -361,6 +361,9 @@ function InvitePanel() {
         <Facts color={mine} control={timeControlText(preview.timeControl)} />
         <p className="hint-text time-note">{timeControlNote(preview.timeControl)}</p>
         <p className="start-note">{START_NOTE}</p>
+      </PanelBody>
+      <PanelFoot>
+        {/* У кнопки, а не в тексте: на телефоне текст уходит под неё (CHE-265). */}
         {failed && (
           <div className="notice" role="alert">
             <AlertIcon />
@@ -370,8 +373,6 @@ function InvitePanel() {
             </div>
           </div>
         )}
-      </PanelBody>
-      <PanelFoot>
         <WaitNote text={busy ? 'Принимаем вызов…' : null} />
         <button
           type="button"

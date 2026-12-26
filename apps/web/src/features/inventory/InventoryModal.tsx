@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { usePressGuard } from '@/components/ui/pressGuard';
 import { ArtHead, Modal } from '@/components/ui/Modal';
 import { ModalRibbon } from '@/components/ui/ModalRibbon';
 import { bgArtUrl } from '@/components/board/BoardBackground';
@@ -51,7 +52,7 @@ export function SkinCard({
   active: boolean;
   owned: boolean;
   previewing?: boolean;
-  onPick: () => void;
+  onPick: (e: MouseEvent) => void;
   onPreview?: () => void;
 }) {
   const locked = !owned && item.albumMonsters !== undefined;
@@ -134,6 +135,7 @@ function InventoryDialog() {
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmBuy, setConfirmBuy] = useState<{ category: SkinCategory; item: SkinItem } | null>(null);
   const [tab, setTab] = useState<SkinCategory>('board');
+  const repeated = usePressGuard();
   const buyingRef = useRef(false);
   const tabsId = useId();
 
@@ -177,7 +179,7 @@ function InventoryDialog() {
     }
   };
 
-  const handleClickItem = (category: SkinCategory, item: SkinItem) => {
+  const handleClickItem = (e: MouseEvent, category: SkinCategory, item: SkinItem) => {
     if (isOwned(category, item.id) || (item.price === 0 && item.albumMonsters === undefined)) {
       equip(category, item.id);
       return;
@@ -186,12 +188,13 @@ function InventoryDialog() {
       useAlbumStore.getState().setOpen(true);
       return;
     }
+    if (repeated(e)) return;
     buyingRef.current = false;
     setConfirmBuy({ category, item });
   };
 
-  const handleConfirmPurchase = () => {
-    if (!confirmBuy || buyingRef.current) return;
+  const handleConfirmPurchase = (e: MouseEvent) => {
+    if (repeated(e) || !confirmBuy || buyingRef.current) return;
     const { category, item } = confirmBuy;
     if (brains < item.price) {
       setShopOpen(true); // поверх вопроса: пополнили — покупка на том же месте
@@ -202,16 +205,16 @@ function InventoryDialog() {
     setConfirmBuy(null);
     buyingRef.current = false;
     if (res === 'need_brains') {
-      setNotice(`Не хватает мозгов (нужно ${item.price}, у вас ${brains}). Открываем магазин…`);
+      setNotice(`Не хватает мозгов (нужно ${item.price}, у вас ${useBrainStore.getState().balance}). Открываем магазин…`);
       window.setTimeout(() => {
         setNotice(null);
         setShopOpen(true);
       }, 950);
       return;
     }
-    if (res === 'ok') {
-      playCoinSound();
-      setNotice(`Куплен и применён скин «${item.name}»!`);
+    if (res === 'ok' || res === 'owned') {
+      if (res === 'ok') playCoinSound();
+      setNotice(res === 'ok' ? `Куплен и применён скин «${item.name}»!` : `Скин «${item.name}» уже куплен, мозги не списаны.`);
       window.setTimeout(() => setNotice(null), 2200);
     }
   };
@@ -276,7 +279,7 @@ function InventoryDialog() {
               active={selected[tab] === item.id}
               owned={isOwned(tab, item.id)}
               previewing={preview[tab] === item.id}
-              onPick={() => handleClickItem(tab, item)}
+              onPick={(e) => handleClickItem(e, tab, item)}
               onPreview={() => handleTogglePreview(tab, item)}
             />
           ))}
@@ -290,7 +293,7 @@ function InventoryDialog() {
       </Modal>
       {/* Второе окно, а не замена первого: вкладка, прокрутка и примерка остаются на месте (CHE-275). */}
       {confirmBuy && (
-        <Modal className="modal meta-modal buy-confirm-modal" testId="inventory-buy-confirm" onClose={() => setConfirmBuy(null)}>
+        <Modal className="modal meta-modal buy-confirm-modal" testId="inventory-buy-confirm" ignoreCloseClick={repeated} onClose={() => setConfirmBuy(null)}>
           <ArtHead title="Вы уверены?">
             <img className="meta-header-img" src="/assets/theme/monsters/header-confirm.png" alt="" draggable={false} />
           </ArtHead>
@@ -319,7 +322,7 @@ function InventoryDialog() {
             <button type="button" className="btn buy-yes-btn" onClick={handleConfirmPurchase}>
               {canAffordConfirm ? '✓ Да' : 'Пополнить мозги'}
             </button>
-            <button type="button" className="btn buy-no-btn" data-autofocus onClick={() => setConfirmBuy(null)}>
+            <button type="button" className="btn buy-no-btn" data-autofocus onClick={(e) => !repeated(e) && setConfirmBuy(null)}>
               ✕ Нет
             </button>
           </div>

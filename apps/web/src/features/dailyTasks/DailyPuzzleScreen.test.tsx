@@ -16,7 +16,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 11, 22, 23, 59, 0));
   localStorage.clear();
   useBrainStore.setState({ balance: 100, shopOpen: false });
-  useAlbumStore.setState({ owned: [], unseen: false, open: false });
+  useAlbumStore.setState({ owned: [1], unseen: false, open: false });
   useDailyTasksStore.setState({
     date: null,
     chosenDifficulty: null,
@@ -91,14 +91,14 @@ describe('/tasks', () => {
     act(() => void useDailyTasksStore.getState().markSolved());
     act(() => void useDailyTasksStore.getState().markSolved());
     const { owned } = useAlbumStore.getState();
-    expect(owned).toHaveLength(1);
-    expect(SECRET_MONSTERS.map((m) => m.no)).toContain(owned[0]);
+    expect(owned).toHaveLength(2);
+    expect(SECRET_MONSTERS.map((m) => m.no)).toContain(owned[1]);
     expect(screen.getByTestId('album-new')).toBeTruthy();
     expect(useBrainStore.getState().balance).toBe(120);
   });
 
   it('собраны все секретные монстры: сложная задача даёт только мозги и монстра не обещает', () => {
-    const all = SECRET_MONSTERS.map((m) => m.no);
+    const all = [1, ...SECRET_MONSTERS.map((m) => m.no)];
     useAlbumStore.setState({ owned: all });
     // Награды альбома за эти монстры получены раньше: здесь считаем только мозги за задачу.
     useAlbumRewards.setState({ claimed: ALBUM_REWARDS.map((r) => r.count) });
@@ -116,7 +116,7 @@ describe('/tasks', () => {
       useDailyTasksStore.setState({ date: DAY, chosenDifficulty, solved: false });
       useDailyTasksStore.getState().markSolved();
     }
-    expect(useAlbumStore.getState().owned).toEqual([]);
+    expect(useAlbumStore.getState().owned).toEqual([1]);
   });
 
   it('задача на выигрыш: ничего не говорит о мате, после решения объявляет перевес', () => {

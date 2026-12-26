@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LeftHud } from '@/components/layout/LeftHud';
 import { PlayerCard } from '@/components/profile/PlayerCard';
 import { BG_SKINS, BOARD_SKINS, PIECE_SKINS, useInventoryStore } from '@/features/inventory/inventoryStore';
@@ -88,6 +88,36 @@ describe('Награды альбома (CHE-206)', () => {
     expect(useInventoryStore.getState()).toMatchObject({ background: 'light', ownedBackgrounds: ['light', 'album'] });
     expect(document.activeElement).toBe(back);
     back.remove();
+  });
+
+  it('двойное нажатие закрывает одну награду, следующая остаётся на экране (CHE-265)', () => {
+    useAlbumStore.setState({ owned: upTo(16) });
+    render(<LeftHud />);
+    press('Забрать');
+    press('Забрать');
+    // Окно стало другого размера, и второе касание попало на подложку.
+    const button = screen.getByRole('button', { name: 'Забрать' });
+    fireEvent.click(button, { clientX: 200, clientY: 600 });
+    const backdrop = button.closest('.scrim')!;
+    fireEvent.pointerDown(backdrop, { clientX: 205, clientY: 600 });
+    fireEvent.click(backdrop, { clientX: 205, clientY: 600 });
+    expect(dialog()!.textContent).toContain('Доска «Наклейки»');
+    expect(useAlbumRewards.getState().queue).toEqual([10, 15]);
+    expect(useBrainStore.getState().balance).toBe(150);
+  });
+
+  it('частые нажатия закрывают награды по одной, а не блокируют окно (CHE-265)', () => {
+    let now = 1_000_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    useAlbumStore.setState({ owned: upTo(16) });
+    render(<LeftHud />);
+    const left = [0, 300, 300, 300, 300].map((gap) => {
+      now += gap;
+      press('Забрать');
+      return useAlbumRewards.getState().queue.length;
+    });
+    clock.mockRestore();
+    expect(left).toEqual([2, 2, 1, 1, 0]);
   });
 
   it('отметки на полосе: полученная с галочкой, у каждой подсказка', () => {

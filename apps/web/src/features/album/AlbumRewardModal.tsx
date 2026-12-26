@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { DOUBLE_PRESS_MS } from '@/components/ui/pressGuard';
 import { Modal, ModalClose, ModalTitle } from '@/components/ui/Modal';
 import { useInventoryStore } from '@/features/inventory/inventoryStore';
 import { playCoinSound } from '@/features/sound/sounds';
@@ -27,8 +28,21 @@ function RewardDialog({ reward }: { reward: AlbumReward }) {
   }, [reward]);
 
   const { skin } = reward;
+  // Считаем от последнего закрытия, чтобы частые нажатия не блокировали всю очередь.
+  const closedAt = useRef<number | null>(null);
+  const repeated = () => {
+    const now = Date.now();
+    if (closedAt.current !== null && now - closedAt.current < DOUBLE_PRESS_MS) return true;
+    closedAt.current = now;
+    return false;
+  };
+  const take = (equip = false) => {
+    if (repeated()) return;
+    if (equip && skin) useInventoryStore.getState().equip(skin.category, skin.id);
+    next();
+  };
   return (
-    <Modal className="modal meta-modal reward-modal" testId="album-reward" onClose={next}>
+    <Modal className="modal meta-modal reward-modal" testId="album-reward" onClose={next} ignoreCloseClick={repeated}>
       <ModalTitle className="meta-ribbon">
         <span>НАГРАДА АЛЬБОМА</span>
       </ModalTitle>
@@ -47,15 +61,12 @@ function RewardDialog({ reward }: { reward: AlbumReward }) {
           <button
             type="button"
             className="btn primary"
-            onClick={() => {
-              useInventoryStore.getState().equip(skin.category, skin.id);
-              next();
-            }}
+            onClick={() => take(true)}
           >
             Надеть сейчас
           </button>
         )}
-        <button type="button" className={skin ? 'btn' : 'btn primary'} data-autofocus ref={takeRef} onClick={next}>
+        <button type="button" className={skin ? 'btn' : 'btn primary'} data-autofocus ref={takeRef} onClick={() => take()}>
           Забрать
         </button>
       </div>

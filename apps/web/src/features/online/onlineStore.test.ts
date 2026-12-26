@@ -305,6 +305,45 @@ describe('onlineStore: реванш (CHE-76)', () => {
   });
 });
 
+describe('«Принять вызов»: повтор и обрыв (CHE-265)', () => {
+  const invited = () =>
+    useOnlineStore.setState({ ...useOnlineStore.getInitialState(), phase: 'invite', gameId: 'g1', code: 'abc12345', me });
+  beforeEach(() => {
+    vi.mocked(api.join).mockReset();
+    vi.mocked(api.getGame).mockReset();
+    invited();
+  });
+
+  it('двойное нажатие — один запрос', async () => {
+    vi.mocked(api.join).mockResolvedValue(game());
+    await Promise.all([useOnlineStore.getState().join(), useOnlineStore.getState().join()]);
+    expect(api.join).toHaveBeenCalledTimes(1);
+    expect(useOnlineStore.getState()).toMatchObject({ phase: 'playing', busy: false });
+  });
+
+  it('обрыв: приглашение на месте, повтор открывает ту же партию вместе со сделанным ходом', async () => {
+    vi.mocked(api.join).mockRejectedValueOnce(new DOMException('timed out', 'TimeoutError'));
+    await useOnlineStore.getState().join();
+    expect(useOnlineStore.getState()).toMatchObject({ phase: 'invite', error: 'network', busy: false });
+    const g = game({ whiteId: 'opp', blackId: 'me', currentFen: 'after e4' });
+    vi.mocked(api.join).mockResolvedValue(g);
+    vi.mocked(api.getGame).mockResolvedValue({ game: g, moves: [mv(1, 'e2e4', 'e4')] });
+    await useOnlineStore.getState().join();
+    await vi.waitFor(() => expect(useOnlineStore.getState().moves).toHaveLength(1));
+    expect(useOnlineStore.getState()).toMatchObject({ phase: 'playing', error: null });
+  });
+
+  it('ответ пришёл, когда игрок уже ушёл: партию на другом экране не открывает', async () => {
+    let answer!: (g: Game) => void;
+    vi.mocked(api.join).mockImplementation(() => new Promise((r) => (answer = r)));
+    const pending = useOnlineStore.getState().join();
+    useOnlineStore.getState().reset();
+    answer(game());
+    await pending;
+    expect(useOnlineStore.getState()).toMatchObject({ phase: 'loading', game: null });
+  });
+});
+
 describe('ссылка-приглашение: причина и повтор (CHE-288)', () => {
   const notFound = () => new ApiRequestError(404, 'not_found', '');
   const preview = (status: Game['status'], closeReason?: 'cancelled' | 'expired' | null) => ({

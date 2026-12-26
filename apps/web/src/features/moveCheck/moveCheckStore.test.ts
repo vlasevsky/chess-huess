@@ -169,6 +169,17 @@ describe('useMoveCheck', () => {
     expect(slot().checks).toHaveLength(1);
   });
 
+  it('тот же ход проверили в другой вкладке, пока считали, — второй раз не списываем (CHE-265)', async () => {
+    await checkMany(1);
+    const p = checkMany(1, 2);
+    const all = [...slot().checks, { ply: 2, cls: 'good' as const, move: E4_KEY }];
+    localStorage.setItem(checkKey('g1', 'w'), JSON.stringify({ v: 1, ply: 2, cls: 'good', all }));
+    await p;
+    expect(balance()).toBe(100);
+    expect(slot()).toMatchObject({ checking: false, result: { ply: 2, cls: 'good' } });
+    expect(readChecks('g1', 'w')).toHaveLength(2);
+  });
+
   it('отмена хода: счёт не сбрасывается, прежний ход не платный, другой ход на том же месте не проверен', async () => {
     const D4 = { fenBefore: START_FEN, uci: 'd2d4', ply: 0 };
     useMoveCheck.getState().setLine([E4_KEY]);

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { usePressGuard } from '@/components/ui/pressGuard';
 import { ArtHead, Modal } from '@/components/ui/Modal';
 import { DailyRibbon } from '@/components/ui/ModalRibbon';
 import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
@@ -28,6 +29,7 @@ export function DailyBonusModal() {
 
   const [countdown, setCountdown] = useState(() => formatCountdown(secondsUntilMidnight()));
   const hintId = useId();
+  const repeated = usePressGuard();
   const gridRef = useRef<HTMLDivElement>(null);
 
   const claimedToday = lastClaimDate === localDateKey();
@@ -119,7 +121,7 @@ export function DailyBonusModal() {
           className="daily-cta"
           data-autofocus
           // Главный приз случайный: после кнопки окно остаётся и показывает, какой монстр открылся.
-          onClick={() => claimAndClose(claimedToday || activeDay !== 7)}
+          onClick={(e) => !repeated(e) && claimAndClose(claimedToday || activeDay !== 7)}
         >
           {claimedToday ? 'Закрыть' : 'Забрать награду'}
         </button>

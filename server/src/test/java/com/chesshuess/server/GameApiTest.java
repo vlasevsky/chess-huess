@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Collections;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -118,6 +120,32 @@ class GameApiTest extends IntegrationTest {
         assertThat(full.path("moves").get(3).path("uci").asText()).isEqualTo("d8h4");
         assertThat(full.path("game").path("currentFen").asText())
                 .isEqualTo(full.path("moves").get(3).path("fenAfter").asText());
+    }
+
+    /** CHE-265: двойное нажатие «Принять вызов», две вкладки, повтор после обрыва и повторный вход. */
+    @Test
+    void repeatedJoinKeepsOneGame() throws Exception {
+        Player creator = guest();
+        Player friend = guest();
+        JsonNode g = body(post(creator, "/api/v1/games", "{\"mode\":\"online\",\"color\":\"w\"}").andExpect(status().isOk()));
+        String id = g.path("id").asText();
+        String path = "/api/v1/games/" + id + "/join";
+        String join = "{\"inviteCode\":\"" + g.path("inviteCode").asText() + "\"}";
+        try (ExecutorService pool = Executors.newFixedThreadPool(4)) {
+            Callable<JsonNode> press = () -> body(post(friend, path, join).andExpect(status().isOk()));
+            for (Future<JsonNode> f : pool.invokeAll(Collections.nCopies(4, press))) {
+                assertThat(f.get().path("id").asText()).isEqualTo(id);
+                assertThat(f.get().path("status").asText()).isEqualTo("active");
+                assertThat(f.get().path("blackId").asText()).isEqualTo(friend.id());
+            }
+        }
+
+        // Ответ потерялся, белые уже сходили: повтор отдаёт ту же партию и ход не сбрасывает.
+        JsonNode moved = body(post(creator, "/api/v1/games/" + id + "/moves", move("e2e4", 1)).andExpect(status().isOk()));
+        assertThat(body(post(friend, path, join).andExpect(status().isOk())).path("currentFen"))
+                .isEqualTo(moved.path("game").path("currentFen"));
+        assertThat(body(post(creator, path, join).andExpect(status().isOk())).path("whiteId").asText()).isEqualTo(creator.id());
+        post(guest(), path, join).andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("already_full"));
     }
 
     /** CHE-288: занятая ссылка чужому не открывает партию и не говорит, идёт она или чем кончилась. */

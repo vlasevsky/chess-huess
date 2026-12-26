@@ -6,7 +6,7 @@ import { unlockSecretMonster } from '@/features/album/albumStore';
 import { localDateKey } from '@/features/daily/dailyStore';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { TASK_DIFFICULTIES, type TaskDifficulty } from './puzzlesDb';
-import { syncAcrossTabs } from '@/features/shop/syncTabs';
+import { rehydrate, syncAcrossTabs } from '@/features/shop/syncTabs';
 
 export const DAILY_TASKS_KEY = 'chess.dailyTasks';
 
@@ -54,6 +54,7 @@ export const useDailyTasksStore = create<DailyTasksState>()(
 
       chooseDifficulty: (diff, now = new Date()) => {
         const today = localDateKey(now);
+        rehydrate(useDailyTasksStore);
         const s = get();
         if (s.date === today && s.chosenDifficulty && s.chosenDifficulty !== diff) {
           return false;
@@ -68,6 +69,7 @@ export const useDailyTasksStore = create<DailyTasksState>()(
 
       consumeHint: (now = new Date()) => {
         const today = localDateKey(now);
+        rehydrate(useDailyTasksStore);
         const s = get();
         if (s.date !== today || s.hintUsed || s.solved) return false;
         set({ hintUsed: true });
@@ -76,6 +78,7 @@ export const useDailyTasksStore = create<DailyTasksState>()(
 
       markSolved: (now = new Date()) => {
         const today = localDateKey(now);
+        rehydrate(useDailyTasksStore);
         const s = get();
         if (s.date !== today || !s.chosenDifficulty || s.solved) return 0;
         const meta = TASK_DIFFICULTIES.find((d) => d.id === s.chosenDifficulty);

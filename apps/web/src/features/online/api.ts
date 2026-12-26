@@ -157,11 +157,13 @@ async function raw<T>(method: string, path: string, body?: unknown, token?: stri
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
+  // Одноразовый refresh-токен и вход не обрываем: сервер мог уже сменить токены, и сессия пропала бы.
+  const patient = path.startsWith('/auth/') && path !== '/auth/guest';
   const res = await fetch(API_URL + path, {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout?.(REQUEST_TIMEOUT_MS), // Safari до 16 такого не умеет: там ждём, сколько ждёт сам браузер
+    signal: patient ? undefined : AbortSignal.timeout?.(REQUEST_TIMEOUT_MS), // Safari до 16 такого не умеет: там ждём, сколько ждёт сам браузер
   });
   // Сдвиг часов от сервера — по каждому ответу, и успешному, и с ошибкой (контракт §3).
   noteServerNow(res.headers?.get(SERVER_NOW_HEADER));

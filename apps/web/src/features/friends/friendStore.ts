@@ -64,6 +64,13 @@ let settled = new Set<UUID>();
 /** Принятые вызовы, о которых уже сообщили: про один и тот же говорят и событие, и `checkMissed`. */
 let opened = new Set<UUID>();
 
+/** Вызовы, которые игрок принял, а ответа ещё нет или он потерялся: партия могла начаться. */
+let accepting = new Set<UUID>();
+/** Условия моего вызова, ответ на который потерялся: сервер мог его создать. */
+let lostChallenge: string | null = null;
+const termsOf = (to: UUID, color: Challenge['color'], tc: Challenge['timeControl']) =>
+  [to, color, tc?.initialSec, tc?.incrementSec].join();
+
 const blank = {
   playerId: null,
   status: 'idle' as const,
@@ -87,15 +94,33 @@ export const useFriends = create<FriendsStore>((set, get) => {
     else addNotice({ id: c.id, name: c.to.displayName, kind: 'accepted', gameId });
   };
 
+  /** Партия из вызова, который принял я. Про неё говорят и ответ, и событие, и список: открываем один раз. */
+  const enter = (id: UUID, gameId: UUID) => {
+    accepting.delete(id);
+    if (opened.has(id)) return;
+    opened.add(id);
+    set({ openGame: gameId });
+  };
+
+  /** Идущая партия из вызова: она носит его `id` (контракт §3). `null` — её нет. */
+  const startedGame = async (id: UUID): Promise<UUID | null> => {
+    try {
+      const { game } = await api.getGame(id);
+      return game.status === 'active' ? game.id : null;
+    } catch {
+      return null;
+    }
+  };
+
   /** Вызов пропал, а события не было (обрыв связи): партия, если её начали, носит `id` вызова. */
   const checkMissed = async (c: Challenge, playerId: UUID) => {
-    settled.add(c.id);
-    try {
-      const { game } = await api.getGame(c.id);
-      if (get().playerId === playerId && game.status === 'active') myChallengeAccepted(c, game.id);
-    } catch {
-      // Партии нет: вызов отклонили, отозвали или он истёк.
-    }
+    const mine = c.from.id === playerId;
+    if (mine) settled.add(c.id);
+    // Партии нет: вызов отклонили, отозвали или он истёк.
+    const gameId = await startedGame(c.id);
+    if (!gameId || get().playerId !== playerId) return;
+    if (mine) myChallengeAccepted(c, gameId);
+    else enter(c.id, gameId);
   };
 
   const apply = (data: FriendsState) => {
@@ -103,7 +128,8 @@ export const useFriends = create<FriendsStore>((set, get) => {
     const alive = new Set(data.challenges.map((c) => c.id));
     set({ data, status: 'ready' });
     for (const c of before.challenges) {
-      if (playerId && c.from.id === playerId && !alive.has(c.id) && !settled.has(c.id)) void checkMissed(c, playerId);
+      if (!playerId || alive.has(c.id)) continue;
+      if (c.from.id === playerId ? !settled.has(c.id) : accepting.has(c.id)) void checkMissed(c, playerId);
     }
   };
 
@@ -159,8 +185,19 @@ export const useFriends = create<FriendsStore>((set, get) => {
     },
 
     challenge: async (req) => {
+      const terms = termsOf(req.playerId, req.color, req.timeControl);
       try {
-        const c = await api.challenge(req);
+        const c = await api.challenge(req).catch(async (e: unknown) => {
+          if (errorCode(e) === 'network') lostChallenge = terms;
+          if (errorCode(e) !== 'challenge_exists' || lostChallenge !== terms) throw e;
+          // Прошлый ответ потерялся, а вызов создан: это он и есть.
+          const { playerId } = get();
+          const { challenges } = await api.friends();
+          const same = challenges.find((x) => x.from.id === playerId && termsOf(x.to.id, x.color, x.timeControl) === terms);
+          if (!same) throw e;
+          return same;
+        });
+        lostChallenge = null;
         writeSent([...sent.slice(-9), c.id]);
         version++;
         set((s) => ({
@@ -174,13 +211,28 @@ export const useFriends = create<FriendsStore>((set, get) => {
     },
 
     accept: async (id) => {
+      const me = get().playerId;
       settled.add(id);
+      accepting.add(id);
       try {
         const { gameId } = await api.answerChallenge(id, 'accept');
+        if (get().playerId !== me) return;
         drop(id);
-        if (gameId) set({ openGame: gameId });
+        if (gameId) enter(id, gameId);
+        accepting.delete(id);
       } catch (e) {
-        if (errorCode(e) !== 'network') void get().refresh();
+        // Ответ потерялся: вызов остаётся в `accepting`, о партии скажет событие, список или повтор.
+        if (errorCode(e) === 'network') throw e;
+        accepting.delete(id);
+        // Вызова уже нет, потому что его приняли: прошлым нажатием или в соседней вкладке.
+        const gameId = errorCode(e) === 'not_found' ? await startedGame(id) : null;
+        if (get().playerId !== me) return;
+        if (gameId) {
+          drop(id);
+          enter(id, gameId);
+          return;
+        }
+        void get().refresh();
         throw e;
       }
     },
@@ -224,6 +276,7 @@ export const useFriends = create<FriendsStore>((set, get) => {
           const known = settled.has(e.challengeId);
           settled.add(e.challengeId);
           drop(e.challengeId);
+          if (accepting.has(e.challengeId) && e.reason === 'accepted' && e.gameId) enter(e.challengeId, e.gameId);
           if (!c || c.from.id !== playerId) return;
           // Приняли в тот же миг, когда я отзывал: партия важнее.
           if (e.reason === 'accepted' && e.gameId) myChallengeAccepted(c, e.gameId);
@@ -265,6 +318,8 @@ export function startFriends(playerId: UUID, also?: ChannelHandlers): () => void
   sent = readSent();
   settled = new Set();
   opened = new Set();
+  accepting = new Set();
+  lostChallenge = null;
   useFriends.setState({ ...blank, playerId, status: 'loading' });
   let socket: { close: () => void } | null = null;
   let timer: number | undefined;
