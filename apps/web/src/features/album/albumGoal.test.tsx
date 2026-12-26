@@ -6,6 +6,7 @@ import { AI_GAME_KEY, useAiStore } from '@/features/ai/aiStore';
 import { useQuestsStore } from '@/features/dailyQuests/questsStore';
 import { HOME_KEY, useHome, DEFAULT_HOME } from '@/features/home/homeStore';
 import { clearSavedGames } from '@/features/home/savedGame';
+import { INVENTORY_KEY, useInventoryStore } from '@/features/inventory/inventoryStore';
 import { useOnlineStore } from '@/features/online/onlineStore';
 import { useRated } from '@/features/rated/ratedStore';
 import { AlbumGoalScreen } from './AlbumGoalScreen';
@@ -66,6 +67,19 @@ describe('«Сыграть» в альбоме (CHE-297)', () => {
     expect(screen.getByTestId('album-6').textContent).toBe('#06БроПобедите Хитреца');
     expect(generateStaticParams()).toEqual([]);
     await expect(AlbumGoalPage({ params: Promise.resolve({ no: '6' }) })).rejects.toThrow();
+  });
+
+  it('«Сыграть» закрывает и окно под альбомом, а без него сохранений не трогает (CHE-275)', () => {
+    openAlbum();
+    localStorage.removeItem(INVENTORY_KEY);
+    act(() => openGoal(6, router.push));
+    expect(localStorage.getItem(INVENTORY_KEY)).toBeNull();
+    act(() => {
+      useInventoryStore.getState().setOpen(true);
+      useAlbumStore.getState().setOpen(true);
+    });
+    act(() => openGoal(5, router.push));
+    expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
   });
 
   it('кнопка есть только у закрытых монстров с игровым условием', () => {

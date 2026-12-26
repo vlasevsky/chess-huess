@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -39,7 +39,7 @@ const setup = (brains: number, monsters: number[] = [1], claimed: number[] = [])
 beforeEach(() => {
   localStorage.clear();
   __resetAuth();
-  useAccountDialog.getState().close();
+  useAccountDialog.getState().closeAll();
   signIn();
 });
 afterEach(() => {
@@ -81,8 +81,9 @@ describe('случайный монстр (CHE-212, CHE-261)', () => {
     const text = screen.getByTestId('shop-confirm').textContent;
     expect(text).toContain('Новый секретный монстр без повторов');
     expect(text).toContain('Стоимость100Баланс сейчас100Баланс после0');
-    expect(document.activeElement).toBe(screen.getByRole('dialog'));
+    expect(document.activeElement?.textContent).toBe('Отмена');
     click('Отмена');
+    expect(document.activeElement).toBe(cardButton());
     expect([balance(), owned()]).toEqual([100, [1]]);
     fireEvent.click(cardButton());
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
@@ -99,11 +100,11 @@ describe('случайный монстр (CHE-212, CHE-261)', () => {
     expect(owned()).toContain(missing);
     expect(useAlbumStore.getState().unseen).toBe(true);
     expect(screen.getByTestId('album-new').textContent).toContain(monsterByNo(missing)!.name);
-    // Это был последний секретный: кнопка погасла, фокус остался в окне.
+    // Это был последний секретный: кнопка погасла, фокус перешёл на крестик магазина.
     expect(cardButton().disabled).toBe(true);
-    expect(document.activeElement).toBe(screen.getByRole('dialog'));
+    expect(document.activeElement).toBe(within(screen.getByRole('dialog')).getByRole('button', { name: 'Закрыть' }));
     fireEvent.click(screen.getByTestId('album-new'));
-    expect(useBrainStore.getState().shopOpen).toBe(false);
+    expect(useBrainStore.getState().shopOpen).toBe(true);
     expect(screen.getByTestId('album-modal')).toBeTruthy();
   });
 
@@ -150,7 +151,10 @@ describe('случайный монстр (CHE-212, CHE-261)', () => {
     act(() => signIn(true));
     expect(buyMonster()).toBeNull();
     expect([balance(), owned()]).toEqual([100, [1]]);
-    act(() => signIn());
+    act(() => {
+      signIn();
+      useAccountDialog.getState().close();
+    });
     expect(buyButton().disabled).toBe(false);
   });
 

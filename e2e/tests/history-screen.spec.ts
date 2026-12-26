@@ -144,7 +144,7 @@ for (const size of SIZES) {
       // Стирать больше нечего: окно говорит, где история, и предлагает только закрыть его.
       await askClear(page);
       await expect(dialog(page)).toContainText('История хранится в аккаунте');
-      await expect(dialog(page).getByRole('button')).toHaveCount(1);
+      await expect(dialog(page).locator('.confirm-acts').getByRole('button')).toHaveCount(1);
       await shot(page, 'clear-account-server');
       await button(page, 'Понятно').click();
       expect(writes).toEqual([]);

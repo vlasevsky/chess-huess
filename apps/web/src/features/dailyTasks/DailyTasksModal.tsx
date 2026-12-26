@@ -1,9 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef } from 'react';
-import { createPortal } from 'react-dom';
-import { trapFocus } from '@/components/ui/focusTrap';
+import { ArtHead, Modal } from '@/components/ui/Modal';
 import { ModalRibbon } from '@/components/ui/ModalRibbon';
 import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
 import { useToday } from '@/features/daily/useToday';
@@ -23,16 +21,6 @@ export function DailyTasksModal() {
 
   const monsterLeft = useAlbumStore((s) => hasSecretMonster(s.owned));
 
-  const titleId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const back = document.activeElement as HTMLElement | null;
-    dialogRef.current?.focus();
-    return () => back?.focus?.();
-  }, [open]);
-
   if (!open) return null;
 
   const { chosenDifficulty, solved } = getTodayState();
@@ -43,37 +31,16 @@ export function DailyTasksModal() {
     setOpen(false);
   };
 
-  return createPortal(
-    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && setOpen(false)}>
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="modal meta-modal tasks-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        data-testid="daily-tasks-modal"
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            setOpen(false);
-          }
-          if (e.key === 'Tab') trapFocus(e, dialogRef.current);
-        }}
-      >
+  return (
+    <Modal className="modal meta-modal tasks-modal" testId="daily-tasks-modal" onClose={() => setOpen(false)}>
+      <ArtHead title="Задача дня">
         <ModalRibbon title="Задача дня" sub="Выберите сложность и начните!" />
-        <h2 className="visually-hidden" id={titleId}>
-          Задача дня
-        </h2>
-        <button type="button" className="meta-close" aria-label="Закрыть" onClick={() => setOpen(false)}>
-          ✕
-        </button>
+      </ArtHead>
 
+      <div className="modal-scroll">
         {(solved || chosenDifficulty) && (
           <p className="meta-sub">
-            {solved
-              ? 'ЗАДАЧА ДНЯ УЖЕ РЕШЕНА! НОВАЯ ПОЯВИТСЯ В 00:00.'
-              : 'ВЫ ВЫБРАЛИ ЗАДАЧУ НА СЕГОДНЯ — ПРОДОЛЖАЙТЕ И ЗАБИРАЙТЕ МОЗГИ!'}
+            {solved ? 'ЗАДАЧА ДНЯ УЖЕ РЕШЕНА! НОВАЯ ПОЯВИТСЯ В 00:00.' : 'ВЫ ВЫБРАЛИ ЗАДАЧУ НА СЕГОДНЯ — ПРОДОЛЖАЙТЕ И ЗАБИРАЙТЕ МОЗГИ!'}
           </p>
         )}
 
@@ -123,7 +90,6 @@ export function DailyTasksModal() {
           })}
         </div>
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }

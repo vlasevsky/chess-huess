@@ -49,7 +49,15 @@ describe('ResignButton — вопрос «Сдаться?» (CHE-72, CHE-267)', 
     fireEvent.click(inDialog('Закрыть'));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     fireEvent.click(trigger);
-    fireEvent.pointerDown(dialog().parentElement!);
+    // Нажали внутри, отпустили снаружи — не закрывает; второй щелчок двойного — тоже.
+    const scrim = dialog().parentElement!;
+    fireEvent.pointerDown(dialog());
+    fireEvent.click(scrim);
+    fireEvent.pointerDown(scrim);
+    fireEvent.click(scrim, { detail: 2 });
+    expect(dialog()).toBeInTheDocument();
+    fireEvent.pointerDown(scrim);
+    fireEvent.click(scrim, { detail: 1 });
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(onResign).not.toHaveBeenCalled();
   });

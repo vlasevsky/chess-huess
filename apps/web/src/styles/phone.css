@@ -484,6 +484,8 @@
   .tasks-grid { gap: 10px; }
   .buy-confirm-card > img { width: 84px; height: 84px; }
   .buy-confirm-modal .meta-header-img { width: 80%; }
+  .buy-confirm-acts { gap: 10px; }
+  .buy-confirm-acts .btn { padding-inline: 14px; }
 }
 
 /* ════════ Маленькие экраны (CHE-268) ════════
@@ -504,7 +506,8 @@
   .daily-modal > :not(.daily-grid) { flex: none; }
   /* Отступы — запас под «СЕГОДНЯ!», галочку и тень: прокрутка обрезает всё, что выступает. */
   .daily-modal .daily-grid { flex: 0 1 auto; min-height: 0; margin: -6px -10px 0; padding: 6px 10px 14px; overflow: hidden auto; overscroll-behavior: contain; scroll-padding: 6px 0 14px; scrollbar-width: none; }
-  .daily-modal .meta-foot { margin: 4px 0 calc(-1 * var(--over-b)); }
+  .daily-modal .meta-foot { gap: 6px; margin: 4px 0 calc(-1 * var(--over-b)); }
+  .daily-auto-hint { margin-top: -4px; font-size: 13px; white-space: nowrap; }
   .daily-modal .meta-timer { white-space: nowrap; }
   .daily-modal:has(.daily-toast) .daily-slogan { display: none; } /* плашка «Начислено» стоит на его месте */
 }
@@ -523,6 +526,10 @@
   .daily-card.grand { aspect-ratio: 2.6; }
   .daily-grand-art { height: 112%; }
 
+  .modal.buy-confirm-modal { padding-top: 40px; }
+  .buy-confirm-card { margin-bottom: 14px; padding-block: 10px; }
+  .buy-confirm-card > img { width: 64px; height: 64px; }
+  @media (max-height: 500px) { .buy-confirm-card > img { display: none; } } /* цена и остаток важнее картинки */
   .modal-head { padding-block: 8px; }
   .shop-modal .modal-head { padding-block: 8px; }
   .shop-modal .modal-body { padding-top: 16px; }
