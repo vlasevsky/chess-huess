@@ -1,5 +1,6 @@
 import { createGame, type ChessGame } from '@chess/chess-core';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { applyClick } from '@/features/game/moveHint';
 import { clickSquare } from '@/features/online/moveInput';
 import { markDropped, wasDropped } from './drop';
 import { cancelDrag, movePointer, pressSquare, releasePointer, useDragStore } from './dragStore';
@@ -10,10 +11,10 @@ import { useBoardStore } from './boardStore';
 function wire(color: 'w' | 'b', game: ChessGame = createGame()) {
   const sent: string[] = [];
   const promos: string[] = [];
-  useBoardStore.getState().setOnSquare((square) => {
+  useBoardStore.getState().setOnSquare((square, drop) => {
     const scene = useBoardStore.getState();
-    const r = clickSquare(game, color, scene.input, square);
-    scene.setInput(r.input);
+    const r = clickSquare(game, color, scene.input, square, drop);
+    applyClick(r);
     if (r.kind === 'move') sent.push(r.uci);
     if (r.kind === 'promote') promos.push(r.from + r.to);
   });
@@ -75,7 +76,14 @@ describe('drag-and-drop фигуры', () => {
     expect(sent).toEqual([]);
     expect(useBoardStore.getState().input.selected).toBe('e2');
     expect(useDragStore.getState().dragging).toBeNull();
+    expect(useBoardStore.getState().hint?.text).toBe('Этой фигурой сюда нельзя');
+    useBoardStore.getState().setHint(null);
+    drag('e2', 'd2'); // на свою фигуру: выбор не перескакивает
+    expect(useBoardStore.getState().input.selected).toBe('e2');
+    expect(useBoardStore.getState().hint?.text).toBe('Этой фигурой сюда нельзя');
+    useBoardStore.getState().setHint(null);
     drag('e2', null); // мимо доски
+    expect(useBoardStore.getState().hint).toBeNull();
     expect(sent).toEqual([]);
   });
 

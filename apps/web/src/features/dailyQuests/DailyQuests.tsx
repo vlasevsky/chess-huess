@@ -9,10 +9,11 @@ import { playCoinSound } from '@/features/sound/sounds';
 import { QUESTS, useQuestsStore, type Quest, type QuestId } from './questsStore';
 
 /**
- * «Цели дня» на главной (CHE-213, CHE-263, docs/design/home.md). Лежит в правой панели:
- * на широком экране CSS выносит блок в поле между доской и панелью, на узком он — строка, которая раскрывается.
+ * «Цели дня» на главной (CHE-213, CHE-263, docs/design/home.md). Строка, которая раскрывается.
+ * `under` — стоит под кнопкой запуска (широкий экран, CHE-277): сама не открывается, чтобы не сдвигать запуск,
+ * о награде говорит сумма в строке.
  */
-export function DailyQuests({ onAction, disabled }: { onAction: (id: QuestId) => void; disabled: boolean }) {
+export function DailyQuests({ onAction, disabled, under = false }: { onAction: (id: QuestId) => void; disabled: boolean; under?: boolean }) {
   const today = useToday();
   const date = useQuestsStore((s) => s.date);
   const done = useQuestsStore((s) => s.done);
@@ -32,7 +33,7 @@ export function DailyQuests({ onAction, disabled }: { onAction: (id: QuestId) =>
   const stateOf = (id: QuestId) => (!live || !done.includes(id) ? 'todo' : claimed.includes(id) ? 'claimed' : 'done');
   const sum = QUESTS.reduce((n, q) => (stateOf(q.id) === 'done' ? n + q.reward : n), 0);
   const finished = QUESTS.filter((q) => stateOf(q.id) !== 'todo').length;
-  const open = toggled ?? sum > 0;
+  const open = toggled ?? (sum > 0 && !under);
   // Обе цели выполнены: в свёрнутой строке «Забрать +10» важнее счётчика «2/2» (CHE-263).
   const take = !open && sum > 0 && finished === QUESTS.length;
 
@@ -41,12 +42,12 @@ export function DailyQuests({ onAction, disabled }: { onAction: (id: QuestId) =>
     if (n === 0) return;
     playCoinSound();
     setGot(`Начислено ${brainsText(n)}`);
-    // Узкий экран: последнюю награду забрали — блок не схлопывается под пальцем.
+    // Последнюю награду забрали — блок не схлопывается под пальцем.
     setToggled(open);
   };
 
   return (
-    <section className={`quests${open ? ' open' : ''}${take ? ' take' : ''}`} aria-labelledby={titleId} data-testid="daily-quests">
+    <section className={`quests${under ? ' under' : ''}${open ? ' open' : ''}${take ? ' take' : ''}`} aria-labelledby={titleId} data-testid="daily-quests">
       <div className="quests-box">
         <header className="quests-head">
           <img src="/assets/theme/quests/icon.webp" alt="" width={44} height={42} draggable={false} />
@@ -56,11 +57,11 @@ export function DailyQuests({ onAction, disabled }: { onAction: (id: QuestId) =>
               <span>Обновление через:</span> <Countdown key={today} live={today !== ''} />
             </p>
           </div>
-          <span className={`quests-count${sum > 0 ? ' ready' : ''}`}>
+          <span className="quests-count">
             <span className="visually-hidden">Выполнено </span>
             {finished}/{QUESTS.length}
           </span>
-          {/* Сумма невзятых наград: только в строке, на широком экране карточки и так открыты. Скринридеру её называет кнопка. */}
+          {/* Сумма невзятых наград. Скринридеру её называет кнопка. */}
           {sum > 0 && (
             <span className="quests-sum" aria-hidden data-testid="quests-sum">
               <img src="/assets/theme/monsters/brain-icon.png" alt="" width={18} height={18} draggable={false} />

@@ -2,7 +2,7 @@
 
 import { openingTimeline, type OpeningStep } from '@chess/chess-core';
 import type { Color, Game } from '@chess/contract';
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { squareToView } from '@/components/board/game/coords';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
@@ -223,7 +223,6 @@ export function ReviewPanel({
   const shareOpen = useReviewStore((s) => s.shareOpen);
   const tab = useReviewStore((s) => s.tab);
   const headline = useHeadline(me);
-  const shareRef = useRef<HTMLButtonElement>(null);
   const phone = usePhone();
   // После поражения делиться нечем (CHE-233).
   const canShare = game !== null && cardSubject(game.result, me) !== null;
@@ -244,10 +243,7 @@ export function ReviewPanel({
       meta={meta}
       ratingChange={ratingChange}
       text={game && shareText(game, own ? me : null, overOpponent(players[me === 'w' ? 'b' : 'w']))}
-      onClose={() => {
-        useReviewStore.getState().setShareOpen(false);
-        shareRef.current?.focus();
-      }}
+      onClose={() => useReviewStore.getState().setShareOpen(false)}
     />
   );
 
@@ -262,7 +258,7 @@ export function ReviewPanel({
             opening={openingText}
             players={players}
             me={me}
-            shareRef={canShare ? shareRef : null}
+            canShare={canShare}
             actions={actions}
           />
         ) : (
@@ -359,7 +355,6 @@ export function ReviewPanel({
               </button>
               {canShare && !variation && (
                 <button
-                  ref={shareRef}
                   type="button"
                   className="btn rv-share"
                   disabled={status !== 'done'}

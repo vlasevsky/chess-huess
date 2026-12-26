@@ -72,6 +72,10 @@ app:
       max-deviation: 120
       anchor-keep: 0.85
       anchor-max: 80
+  # Награды аккаунта. Оба правила ждут решения Бориса (contract §3 «Победы над ИИ», CHE-224): false выключает.
+  progress:
+    ai-wins: ${PROGRESS_AI_WINS:true}
+    puzzles-from-browser: ${PROGRESS_PUZZLES_FROM_BROWSER:true}
   # Stockfish для ИИ-игроков: путь к программе. Пусто — тестовый движок, силы якоря он не даёт.
   ai-engine:
     path: ${AI_ENGINE_PATH:}

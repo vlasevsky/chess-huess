@@ -48,3 +48,17 @@ export const CHECK_PULSE_MS = 420;
 /** Мат: вспышка на короле, затем король гаснет и кренится. */
 export const MATE_FLASH_MS = 450;
 export const MATE_FADE_MS = 400;
+
+/** Системная настройка ОС prefers-reduced-motion: reduce. */
+export function prefersSystemReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+/** Итоговый режим уменьшенного движения: системная настройка ИЛИ переключатель в настройках игры (CHE-286). */
+export function isReducedMotion(settingReduceMotion = false): boolean {
+  return settingReduceMotion || prefersSystemReducedMotion();
+}

@@ -142,15 +142,6 @@ const PIECE_NOMINATIVE: Record<string, string> = {
 
 const PIECE_VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
-function moveWord(n: number): string {
-  const mod100 = n % 100;
-  const mod10 = n % 10;
-  if (mod100 >= 11 && mod100 <= 14) return 'ходов';
-  if (mod10 === 1) return 'ход';
-  if (mod10 >= 2 && mod10 <= 4) return 'хода';
-  return 'ходов';
-}
-
 /** Баланс материала на доске FEN со стороны `side` (в пешках). */
 function materialFor(fen: FEN, side: Color): number {
   const board = fen.split(' ')[0] ?? '';
@@ -259,7 +250,7 @@ export function punishmentOf(
   } else if (oppMate && a.evalAfter.type === 'mate') {
     kind = 'mate';
     const n = Math.abs(a.evalAfter.value);
-    reason = `Ведёт к мату в ${n} ${moveWord(n)} (${replyText})`;
+    reason = `Ведёт к мату в ${movesText(n)} (${replyText})`;
   } else if (promo && PIECE_ACCUSATIVE[promo]) {
     kind = 'capture';
     const promoName = PIECE_ACCUSATIVE[promo]!;
@@ -316,7 +307,7 @@ export function betterNoteOf(p: ReviewPly, a: MoveAnalysis | undefined): string 
   if (hadMate && !stillMate && a.evalBefore.type === 'mate') {
     if (first?.san.endsWith('#') || Math.abs(a.evalBefore.value) === 1) return 'Был мат в 1 ход';
     const n = Math.abs(a.evalBefore.value);
-    return `Был форсированный мат в ${n} ${moveWord(n)}`;
+    return `Был форсированный мат в ${movesText(n)}`;
   }
   if (!first) return null;
   const promo = promotedPiece(first.san);
@@ -446,6 +437,9 @@ export function cardFileName(date: Date): string {
 
 const plural = new Intl.PluralRules('ru');
 const MOVES: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'ход', few: 'хода' };
+/** Слово под число ходов: 1 ход, 2 хода, 5 ходов, 21 ход. */
+export const movesWord = (n: number): string => MOVES[plural.select(n)] ?? 'ходов';
+const movesText = (n: number): string => `${n} ${movesWord(n)}`;
 
 /**
  * Текст к карточке в системном «Поделиться» (CHE-241). После поражения и в чужой партии
@@ -456,5 +450,5 @@ export function shareText(game: Pick<ReviewGame, 'result' | 'plies'>, me: Color 
   if (game.result === '1/2-1/2') return `Ничья. Сыграем ещё? ${SITE_DOMAIN}`;
   if (winnerOf(game.result) !== me) return null;
   const moves = Math.ceil(game.plies.length / 2);
-  return `Победа над ${opponent} за ${moves} ${MOVES[plural.select(moves)] ?? 'ходов'} на ${SITE_NAME} 🍓♟ Сыграем? ${SITE_DOMAIN}`;
+  return `Победа над ${opponent} за ${movesText(moves)} на ${SITE_NAME} 🍓♟ Сыграем? ${SITE_DOMAIN}`;
 }

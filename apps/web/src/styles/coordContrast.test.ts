@@ -52,9 +52,15 @@ describe('контраст координат на доске', () => {
     });
   });
 
+  // Клетка короля под шахом и матом (CHE-284) непрозрачна и одинакова на всех досках.
+  it.each(['--sq-check', '--sq-mate', '--sq-check-selected'])('буква и контур читаются на клетке короля %s', (name) => {
+    expect(contrast(colorToken('--color-coord-on-light'), colorToken(name))).toBeGreaterThanOrEqual(AA);
+    expect(contrast(colorToken('--sq-check-ring'), colorToken('--sq-alert-line'))).toBeGreaterThanOrEqual(3);
+  });
+
   it('цвет букв берётся только из токенов и цвета скина', () => {
     const colors = [...globals.matchAll(/([^{}]*\.cb-c-(?:rank|file)[^{}]*)\{([^{}]*)\}/g)].flatMap((m) => [...m[2]!.matchAll(/(?:^|[;\s])color:\s*([^;]+);/g)].map((c) => c[1]!.trim()));
-    expect(colors).toEqual(['var(--color-coord-on-light)', 'var(--color-coord-on-dark)', 'var(--skin-coord-dark)']);
+    expect(colors).toEqual(['var(--color-coord-on-light)', 'var(--color-coord-on-dark)', 'var(--color-coord-on-light)', 'var(--skin-coord-dark)']);
   });
 
   // У купленных досок буква стоит на плашке цвета клетки, подсветка ложится под плашку.

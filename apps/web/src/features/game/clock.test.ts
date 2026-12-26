@@ -11,6 +11,7 @@ import {
   remaining,
   startClock,
   stopClock,
+  timeControlNote,
   type Clock,
 } from './clock';
 
@@ -23,6 +24,17 @@ describe('пресеты', () => {
     expect(presetById('none')?.timeControl).toBeNull();
     expect(startClock(null)).toBeNull();
   });
+});
+
+describe('контроль словами (CHE-281)', () => {
+  const note = (id: string) => timeControlNote(presetById(id)!.timeControl).replace(/\u00a0/g, ' ');
+  it.each([
+    ['1+1', '1 минута каждому, за ход добавляется 1 секунда'],
+    ['3+2', '3 минуты каждому, за ход добавляется 2 секунды'],
+    ['5+0', '5 минут каждому, без прибавки за ход'],
+    ['10+0', '10 минут каждому, без прибавки за ход'],
+    ['none', 'Время не ограничено ни на партию, ни на ход'],
+  ])('%s', (id, text) => expect(note(id)).toBe(text));
 });
 
 describe('часы', () => {

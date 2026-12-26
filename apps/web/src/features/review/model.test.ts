@@ -1,4 +1,5 @@
 
+import type { MoveAnalysis } from '@chess/contract';
 import { describe, expect, it } from 'vitest';
 import {
   betterNoteOf,
@@ -107,6 +108,20 @@ describe('подписи итога', () => {
   it('имя файла и дата карточки', () => {
     const d = new Date(2026, 11, 8);
     expect(cardFileName(d)).toBe('chessberry-2026-12-08.png');
+  });
+});
+
+describe('мат в N ходов (CHE-276)', () => {
+  const p = buildReviewGame('k', ['f2f3', 'e7e5'], '*', null).plies[0]!;
+  it.each([
+    [1, '1 ход'],
+    [2, '2 хода'],
+    [5, '5 ходов'],
+    [11, '11 ходов'],
+    [21, '21 ход'],
+  ])('число ходов склоняется: %i', (n, text) => {
+    const a = { classification: 'blunder', evalAfter: { type: 'mate', value: -n } } as MoveAnalysis;
+    expect(punishmentOf(p, a, { bestLine: ['e7e5'] } as unknown as MoveAnalysis)?.reason).toBe(`Ведёт к мату в ${text} (e5)`);
   });
 });
 

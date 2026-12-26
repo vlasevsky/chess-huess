@@ -71,7 +71,7 @@
     return `<div class="group"><span class="label" id="lbl-${key}">Время на партию</span>
       <div class="chips time" role="radiogroup" aria-labelledby="lbl-${key}">${TIMES.map(([t]) =>
         `<button type="button" class="chip" ${radio(S[key] === t)} data-k="${key}" data-v="${t}">${t}</button>`).join('')}</div>
-      <p class="hint-text">Минуты на партию + секунды за каждый ход.</p></div>`;
+      <p class="hint-text">5 минут каждому, без прибавки за ход</p></div>`;
   }
 
   function render() {
