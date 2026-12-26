@@ -2075,6 +2075,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .resume-card { position: relative; padding-right: 46px; }
 .resume-primary-foot { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
 .resume-primary-foot .btn { min-width: 0; padding-inline: 10px; }
+.first-match-hint-inline { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; font-size: 13px; }
 .first-visit-hint, .first-match-hint {
   display: flex;
   align-items: center;

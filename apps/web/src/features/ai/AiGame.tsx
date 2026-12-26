@@ -528,7 +528,18 @@ function AiPanel() {
         status={check ? `${status}. Шах! Защитите короля.` : status}
         sans={moves.map((m) => m.san)}
         check={moveCheck}
-        note={drawDeclined ? 'ИИ отклонил ничью' : null}
+        note={
+          drawDeclined ? (
+            'ИИ отклонил ничью'
+          ) : showFirstMatchHint ? (
+            <span className="first-match-hint-inline" data-testid="first-match-hint">
+              <span>Нажмите на любую свою фигуру, чтобы увидеть ходы.</span>
+              <button type="button" className="first-visit-skip" onClick={dismissMatchHint}>
+                Пропустить
+              </button>
+            </span>
+          ) : null
+        }
         prompt={
           engineError ? (
             <div className="offer" role="alert">
@@ -538,13 +549,6 @@ function AiPanel() {
                   Повторить
                 </button>
               </div>
-            </div>
-          ) : showFirstMatchHint ? (
-            <div className="first-match-hint" role="status" data-testid="first-match-hint">
-              <span>Нажмите на любую свою фигуру, чтобы увидеть ходы.</span>
-              <button type="button" className="btn" onClick={dismissMatchHint}>
-                Пропустить
-              </button>
             </div>
           ) : undefined
         }
