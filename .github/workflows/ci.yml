@@ -26,11 +26,42 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  e2e-album-goal:
+    # «Сыграть» в альбоме (CHE-297) выключено по умолчанию и включается при сборке: своя сборка и один файл. Сервер не нужен.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+      NEXT_TELEMETRY_DISABLED: 1
+      NEXT_PUBLIC_API_URL: http://localhost:8080/api/v1
+      NEXT_PUBLIC_ALBUM_PLAY: "1"
+      E2E_ALBUM_PLAY: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @chess/e2e exec playwright install --with-deps chromium
+      - run: pnpm turbo run build --filter=@chess/web
+      - run: pnpm --filter @chess/e2e e2e album-goal
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-album-goal-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 7
+
   e2e:
     # Сценарии Playwright: Chromium headless, WebGL через SwiftShader (см. e2e/playwright.config.ts).
     # Онлайн-сценарии идут против настоящего сервера: Postgres-сервис + jar из server/ (CHE-35).
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # 430 сценариев на двух воркерах идут 13–25 минут, смотря какой попался раннер.
+    timeout-minutes: 40
     services:
       postgres:
         image: postgres:16-alpine

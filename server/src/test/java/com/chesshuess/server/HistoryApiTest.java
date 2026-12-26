@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -25,6 +26,8 @@ class HistoryApiTest extends IntegrationTest {
     private static final List<String> FOOLS_MATE = List.of("f2f3", "e7e5", "g2g4", "d8h4");
     private static final List<String> OPENING = List.of("e2e4", "e7e5", "g1f3");
 
+    private static final String AT = "2026-12-01T10:00:00Z";
+
     private record Player(String token, String id) {
     }
 
@@ -33,6 +36,9 @@ class HistoryApiTest extends IntegrationTest {
 
     @Autowired
     ObjectMapper json;
+
+    @Autowired
+    JdbcTemplate db;
 
     @Test
     void savesFinishedAiGameOnce() throws Exception {
@@ -87,6 +93,62 @@ class HistoryApiTest extends IntegrationTest {
         assertThat(list(me, "").path("items")).isEmpty();
 
         put(me, uuid(), game("w", OPENING, "1-0", "timeout", at, fiveMin)).andExpect(status().isOk());
+    }
+
+    @Test
+    void savesMoveTimesAndTakebacks() throws Exception {
+        Player me = account();
+        String id = uuid();
+        put(me, id, withStats("[0,1234,86400000]", "2")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.takebacks").value(2));
+        JsonNode full = body(get(me, "/api/v1/games/" + id).andExpect(status().isOk()));
+        assertThat(full.path("game").path("takebacks").asInt(-1)).isEqualTo(2);
+        assertThat(full.path("moves").findValuesAsText("timeMs")).containsExactly("0", "1234", "86400000");
+        assertThat(full.path("moves").findValuesAsText("clockMs")).containsOnly("null");
+        assertThat(list(me, "").path("items").get(0).path("takebacks").asInt(-1)).isEqualTo(2);
+        assertThat(db.queryForList("select time_ms from moves where game_id = ?::uuid order by ply", Integer.class, id))
+                .containsExactly(0, 1234, 86_400_000);
+        assertThat(db.queryForObject("select takebacks from games where id = ?::uuid", Integer.class, id)).isEqualTo(2);
+
+        // Повтор без новых полей (вкладка со старым вебом) сохранённого не стирает.
+        put(me, id, game("w", OPENING, "0-1", "resign", AT, "null")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.takebacks").value(2));
+        assertThat(db.queryForObject("select count(time_ms) from moves where game_id = ?::uuid", Integer.class, id))
+                .isEqualTo(3);
+    }
+
+    @Test
+    void oldFormatIsSavedWithUnknownTimes() throws Exception {
+        Player me = account();
+        for (String body : List.of(game("w", OPENING, "0-1", "resign", AT, "null"), withStats("null", "null"))) {
+            String id = uuid();
+            put(me, id, body).andExpect(status().isOk()).andExpect(jsonPath("$.takebacks").isEmpty());
+            JsonNode moves = body(get(me, "/api/v1/games/" + id).andExpect(status().isOk())).path("moves");
+            assertThat(moves).hasSize(3).allMatch(m -> m.has("timeMs") && m.path("timeMs").isNull());
+        }
+    }
+
+    @Test
+    void rejectsBrokenMoveTimesAndTakebacks() throws Exception {
+        Player me = account();
+        for (String times : List.of("[1,2]", "[1,2,3,4]", "[]", "[1,-1,3]", "[1,86400001,3]", "[1,2.5,3]",
+                "[1,null,3]", "[1,\"2\",3]", "[1,99999999999,3]", "5")) {
+            expect(me, withStats(times, "0"), 400, "invalid_params");
+        }
+        for (String takebacks : List.of("-1", "1001", "1.5", "\"1\"")) {
+            expect(me, withStats("[1,2,3]", takebacks), 400, "invalid_params");
+        }
+        assertThat(list(me, "").path("items")).isEmpty();
+        put(me, uuid(), withStats("[1,2,3]", "1000")).andExpect(status().isOk());
+    }
+
+    @Test
+    void savesGameOfOnePly() throws Exception {
+        Player me = account();
+        String id = uuid();
+        put(me, id, game("b", List.of("e2e4"), "1-0", "resign", AT, "null")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.pgn").value("1. e4"));
+        assertThat(ids(list(me, "?mode=vs_ai&result=loss"))).containsExactly(id);
     }
 
     @Test
@@ -214,6 +276,12 @@ class HistoryApiTest extends IntegrationTest {
         return """
                 {"aiLevel":3,"color":"%s","timeControl":%s,"moves":%s,"result":"%s","endReason":"%s","finishedAt":"%s"}"""
                 .formatted(color, tc, json.writeValueAsString(moves), result, reason, at);
+    }
+
+    /** Партия {@link #OPENING} со временем ходов и отменами (contract §3 «Время ходов и отмены»). */
+    private String withStats(String times, String takebacks) throws Exception {
+        String body = game("w", OPENING, "0-1", "resign", AT, "null");
+        return body.substring(0, body.length() - 1) + ",\"moveTimesMs\":" + times + ",\"takebacks\":" + takebacks + "}";
     }
 
     private void expect(Player p, String body, int http, String code) throws Exception {

@@ -30,17 +30,18 @@ import { useProfile } from '@/features/profile/profileStore';
 import { useMaterial } from '@/components/game/Material';
 import type { Material } from '@chess/chess-core';
 import { DrawOfferNotice, OfferDrawButton, ResignButton } from '@/components/game/GameActions';
-import { flipBoard, PhoneBarButton, PhoneCheckButton, PhoneMatch, PhoneMore, PhoneReaction, SheetItem } from '@/components/game/PhoneMatch';
+import { flipBoard, PhoneBarButton, PhoneCheckButton, PhoneMatch, PhoneMore, PhoneReaction, SheetClocks, SheetItem } from '@/components/game/PhoneMatch';
 import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ShowResultButton, useCheckedSide } from '@/components/game/Match';
 import { useResultShown, useResultView } from '@/components/game/resultView';
 import { AlertIcon, BackIcon, CheckIcon, CopyIcon, DrawIcon, FlipIcon, HomeIcon, HourglassIcon, ShareIcon, UndoIcon } from '@/components/ui/icons';
 import { useWaitStage, WaitNote } from '@/components/ui/WaitNote';
 import { choosePromotion } from '@/features/game/promotion';
+import { applyClick } from '@/features/game/moveHint';
 import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
 import { NewRatedGame } from '@/features/rated/NewRatedGame';
 import { RatingResult } from '@/features/rated/RatingChange';
 import { useSettings } from '@/features/settings/settingsStore';
-import { LOW_TIME_MS } from '@/features/game/clock';
+import { LOW_TIME_MS, timeControlNote } from '@/features/game/clock';
 import { EmoteBubble } from './Emote';
 import { onlineRemaining, serverNow, timeControlText } from './clock';
 import { firstMoveBanner, firstMoveDeadline, type FirstMoveBanner } from './firstMove';
@@ -190,20 +191,20 @@ function useSceneSync() {
   }, [premoves, phase, socket]);
 }
 
-function onSquare(square: string) {
+function onSquare(square: string, drop?: boolean) {
   const { game, moves, me, move, sending, socket } = useOnlineStore.getState();
   if (!game) return;
   const color = myColor(game, me);
   const rules = rulesFor(game, moves);
   // Очередь соперника (в том числе пока свой ход ещё летит на сервер) — предход.
-  if (color && rules.turn() !== color) {
-    if (premovesEnabled() && socket !== 'reconnecting' && !rules.status().over) premoveClick(rules.fen(), color, square);
+  const waiting = color !== null && rules.turn() !== color;
+  if (waiting && premovesEnabled() && socket !== 'reconnecting' && !rules.status().over) {
+    premoveClick(rules.fen(), color, square, drop);
     return;
   }
-  if (sending) return;
-  const scene = useBoardStore.getState();
-  const r = clickSquare(rules, color, scene.input, square);
-  scene.setInput(r.input);
+  if (sending && !waiting) return;
+  const r = clickSquare(rules, color, useBoardStore.getState().input, square, drop);
+  applyClick(r);
   if (r.kind === 'move') void move(r.uci);
   if (r.kind === 'promote' && color) void promote(r.from, r.to, color);
 }
@@ -358,6 +359,7 @@ function InvitePanel() {
           <b>{preview.creator.displayName || 'Соперник'}</b>
         </div>
         <Facts color={mine} control={timeControlText(preview.timeControl)} />
+        <p className="hint-text time-note">{timeControlNote(preview.timeControl)}</p>
         <p className="start-note">{START_NOTE}</p>
         {failed && (
           <div className="notice" role="alert">
@@ -590,6 +592,7 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
   const firstMove = !connection && deadline !== null ? firstMoveBanner(turn, color, deadline, now) : null;
   const running = !over && game.clockRunningSince !== null;
   const myMs = clockOf(me);
+  const oppMs = clockOf(opp);
   // «Проверка хода» (CHE-44): только у участника, соперник ничего не видит, сервер не участвует.
   useMoveCheckGame(color ? game.id : null, moves, game.initialFen, color);
   const reviewScreen = useReviewScreen();
@@ -628,7 +631,7 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
           )
         )
       }
-      top={<Plate info={player(opp)} rated={game.rated} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={reviewOpen ? null : clockOf(opp)} running={running && turn === opp} material={material} />}
+      top={<Plate info={player(opp)} rated={game.rated} color={opp} presence={presence?.[opp] ?? 'offline'} active={!over && turn === opp} pos="top" ms={reviewOpen ? null : oppMs} running={running && turn === opp} material={material} />}
       bottom={
         <>
           <Plate info={player(me)} rated={game.rated} color={me} presence={presence?.[me] ?? 'offline'} active={!over && turn === me} pos="bottom" you ms={reviewOpen ? null : myMs} running={running && turn === me} material={material} />
@@ -642,7 +645,12 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
         reviewOpen ? (
           <OnlineReviewPanel color={color} />
         ) : (
-          <GamePanel color={color} onReact={onReact} lowTime={!over && myMs !== null && myMs < LOW_TIME_MS && turn === me} />
+          <GamePanel
+            color={color}
+            onReact={onReact}
+            lowTime={!over && myMs !== null && myMs < LOW_TIME_MS && turn === me}
+            clocks={myMs !== null && oppMs !== null && <SheetClocks theirs={oppMs} mine={myMs} turn={turn === me ? 'mine' : 'theirs'} running={running} />}
+          />
         )
       }
     />
@@ -713,7 +721,7 @@ function useReactionSend(onReact: (code: ReactionId) => void) {
 function ReactionBar({ onReact }: { onReact: (code: ReactionId) => void }) {
   const { cooling, send } = useReactionSend(onReact);
   return (
-    <div className="react-bar react-bar-bottom" role="group" aria-label="Эмоции" data-testid="reaction-bar">
+    <div className="react-bar react-bar-bottom" role="group" aria-label="Реакции" data-testid="reaction-bar">
       {REACTION_IDS.map((id) => (
         <button key={id} type="button" className="react-chip" disabled={cooling} onClick={() => send(id)}>
           {REACTION_LABELS[id]}
@@ -723,7 +731,18 @@ function ReactionBar({ onReact }: { onReact: (code: ReactionId) => void }) {
   );
 }
 
-function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: boolean; onReact: (code: ReactionId) => void }) {
+function GamePanel({
+  color,
+  lowTime,
+  clocks,
+  onReact,
+}: {
+  color: Color | null;
+  lowTime: boolean;
+  /** Часы для меню «Ещё» на телефоне. */
+  clocks: ReactNode;
+  onReact: (code: ReactionId) => void;
+}) {
   const game = useOnlineStore((s) => s.game)!;
   const moves = useOnlineStore((s) => s.moves);
   const phase = useOnlineStore((s) => s.phase);
@@ -816,7 +835,7 @@ function GamePanel({ color, lowTime, onReact }: { color: Color | null; lowTime: 
               onClick={() => void store.draw('offer')}
             />
             <PhoneReaction cooling={reaction.cooling} onSend={reaction.send} />
-            <PhoneMore onResign={() => void store.resign()}>
+            <PhoneMore onResign={() => void store.resign()} clocks={clocks}>
               {(close) =>
                 !game.rated && (
                   <SheetItem

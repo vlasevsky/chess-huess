@@ -14,6 +14,12 @@ export interface LegalMove {
   promotion?: Promotion;
 }
 
+/** Фигура на клетке: цвет и вид ('p', 'n', 'b', 'r', 'q', 'k'). */
+export interface PieceInfo {
+  color: Color;
+  kind: 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
+}
+
 export interface GameStatusInfo {
   over: boolean;
   result: GameResult;
@@ -26,6 +32,12 @@ export interface ChessGame {
   pgn(): string;
   turn(): Color;
   legalMoves(square?: string): LegalMove[];
+  pieceAt(square: string): PieceInfo | null;
+  /**
+   * Фигура стороны, чья очередь, так ходит, но её король остался бы под шахом (CHE-282).
+   * Без `to` — есть ли у фигуры хоть один такой ход. Рокировку не рассматривает.
+   */
+  exposesKing(from: string, to?: string): boolean;
   /**
    * Делает ход в UCI ('e2e4', 'e7e8q'). Возвращает `Move` из контракта или `null`,
    * если ход нелегальный. `gameId` пустой, `clockMs` — null: их заполняет вызывающий.
@@ -86,6 +98,23 @@ export const countPlies = (movetext: string): number => sansOf(movetext).length;
 
 const sansOf = (movetext: string): string[] => movetext.split(/\s+/).filter((t) => t && !/^\d+\.+$/.test(t));
 
+/** Куда фигура дошла бы, если не смотреть на шах своему королю. */
+function reachable(chess: Chess, from: string, king: boolean): string[] {
+  const own = chess.turn();
+  if (king) {
+    const file = from.charCodeAt(0);
+    const rank = Number(from[1]);
+    return [-1, 0, 1].flatMap((df) =>
+      [-1, 0, 1].map((dr) => `${String.fromCharCode(file + df)}${rank + dr}`).filter((sq) => /^[a-h][1-8]$/.test(sq) && chess.get(sq as Square)?.color !== own),
+    );
+  }
+  // На месте короля — конь: клетка занята, а chess.js без короля шахи не проверяет.
+  const [board, ...rest] = chess.fen({ forceEnpassantSquare: true }).split(' ') as [string, ...string[]];
+  const placed = own === 'w' ? board.replace('K', 'N') : board.replace('k', 'n');
+  const probe = new Chess([placed, ...rest].join(' '), { skipValidation: true });
+  return probe.moves({ square: from as Square, verbose: true }).map((m) => m.to);
+}
+
 export function createGame(fen?: FEN): ChessGame {
   const chess = new Chess(fen ?? START_FEN);
 
@@ -99,6 +128,18 @@ export function createGame(fen?: FEN): ChessGame {
         ? chess.moves({ square: square as Square, verbose: true })
         : chess.moves({ verbose: true });
       return moves.map(toLegal);
+    },
+
+    pieceAt(square: string) {
+      const p = chess.get(square as Square);
+      return p ? { color: p.color, kind: p.type } : null;
+    },
+
+    exposesKing(from: string, to?: string) {
+      const piece = chess.get(from as Square);
+      if (!piece || piece.color !== chess.turn()) return false;
+      const legal = new Set<string>(chess.moves({ square: from as Square, verbose: true }).map((m) => m.to));
+      return reachable(chess, from, piece.type === 'k').some((sq) => !legal.has(sq) && (to === undefined || sq === to));
     },
 
     move(uci: UCI) {

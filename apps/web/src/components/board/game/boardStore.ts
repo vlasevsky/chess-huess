@@ -5,6 +5,7 @@ import { applyUci, initialPieces, type BoardPiece, type PieceColor } from './boa
 import { emitBoardMove } from './boardEvents';
 import { clearDropped, isDropPending, markDropped, wasDropped } from './drop';
 import { arrivalMs } from './motion';
+import { useSettings } from '@/features/settings/settingsStore';
 import { playChessSound } from '@/features/sound/sounds';
 
 /** Ход для доски: UCI + SAN (по SAN видно шах и мат). */
@@ -41,6 +42,8 @@ export interface PromotionRequest {
   color: PieceColor;
 }
 
+export type SquareHandler = (square: string, drop?: boolean) => void;
+
 interface BoardState {
   generation: number;
   ply: number;
@@ -71,8 +74,13 @@ interface BoardState {
    */
   orientation: PieceColor;
   input: BoardInput;
-  /** Клик по клетке доски (ставит экран игры; в демо — null). */
-  onSquare: ((square: string) => void) | null;
+  /**
+   * Почему хода не будет (CHE-282). Показывает экран, доска только хранит: подсказку убирают следующее
+   * действие, ход, Esc и `HINT_MS`. `id` новый у каждой, чтобы повтор был заметен.
+   */
+  hint: { id: number; text: string } | null;
+  /** Клик по клетке доски (ставит экран игры; в демо — null). `drop` — на неё бросили фигуру, и ход недопустим. */
+  onSquare: SquareHandler | null;
   /** Открытое меню превращения над клеткой `to` (одно на доску). */
   promotion: PromotionRequest | null;
   /**
@@ -95,7 +103,10 @@ interface BoardState {
   loadFen: (fen: string, moves?: readonly BoardMove[]) => void;
   setInput: (input: BoardInput) => void;
   setHeld: (held: BoardState['held']) => void;
-  setOnSquare: (handler: ((square: string) => void) | null) => void;
+  setHint: (text: string | null) => void;
+  /** Снять выбор и подсказку (Esc). */
+  clearInput: () => void;
+  setOnSquare: (handler: SquareHandler | null) => void;
   setPremove: (premove: BoardState['premove']) => void;
   setMarks: (marks: readonly BoardMark[]) => void;
   /** Снять предход и выбор под него (ПКМ, Esc). false — снимать было нечего. */
@@ -133,6 +144,7 @@ const fresh = (generation: number) => ({
   mated: false,
   live: false,
   input: NO_INPUT,
+  hint: null,
   promotion: null,
   premove: null,
 });
@@ -177,6 +189,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       ...flagged,
       live: true,
       input: NO_INPUT,
+      hint: null,
       promotion: null,
     });
     emitBoardMove({
@@ -259,7 +272,9 @@ export const useBoardStore = create<BoardState>((set, get) => ({
 
   setInput: (input) => set({ input }),
   setHeld: (held) => set({ held }),
-  setOnSquare: (onSquare) => set({ onSquare }),
+  setHint: (text) => set((s) => ({ hint: text ? { id: (s.hint?.id ?? 0) + 1, text } : null })),
+  clearInput: () => set({ input: NO_INPUT, hint: null }),
+  setOnSquare: (onSquare) => set(onSquare ? { onSquare } : { onSquare, hint: null }),
   setPremove: (premove) => set({ premove }),
   setMarks: (marks) => set({ marks }),
   cancelPremove: () => {
@@ -289,3 +304,8 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     settlePromotion(piece);
   },
 }));
+
+// «Уменьшить анимации» переключили посреди партии: эффекты прошлого хода не проигрываются заново (CHE-283).
+useSettings.subscribe((s, prev) => {
+  if (s.reduceMotion !== prev.reduceMotion) useBoardStore.setState({ live: false, captured: null });
+});

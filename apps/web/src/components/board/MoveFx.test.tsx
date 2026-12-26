@@ -52,10 +52,13 @@ describe('VFX хода (CHE-39)', () => {
     play('d1h5', 'Qh5+');
     expect(container.querySelector('.cb-check-pulse')).not.toBeNull();
     expect(container.querySelector('[data-square="e8"]')).toHaveClass('check');
+    expect(container.querySelector('[data-square="e8"] .cb-alert circle')).not.toBeNull();
 
     act(() => useBoardStore.getState().loadMoves([['f2f3', 'f3'], ['e7e5', 'e5'], ['g2g4', 'g4']]));
     play('d8h4', 'Qh4#');
-    expect(container.querySelector('[data-fx="mate"]')).not.toBeNull();
+    // Вспышка — под фигурами: атакованного короля она не закрывает (CHE-284).
+    expect(container.querySelector('.cb-fx.under [data-fx="mate"]')).not.toBeNull();
+    expect(container.querySelector('[data-square="e1"] .cb-alert rect')).not.toBeNull();
     expect(container.querySelector('.cb-check-pulse')).toBeNull();
     const king = container.querySelector<HTMLElement>('[data-piece="wk"]');
     expect(king).toHaveClass('fallen');
@@ -64,6 +67,17 @@ describe('VFX хода (CHE-39)', () => {
     act(() => useBoardStore.getState().loadMoves([['f2f3', 'f3'], ['e7e5', 'e5'], ['g2g4', 'g4'], ['d8h4', 'Qh4#']]));
     expect(container.querySelector('[data-fx="mate"]')).toBeNull();
     expect(container.querySelector('[data-piece="wk"]')).toHaveClass('fallen');
+  });
+
+  it('взятие с шахом: искры под фигурами, без шаха — над ними (CHE-284)', () => {
+    useBoardStore.getState().loadMoves([['e2e4', 'e4'], ['e7e5', 'e5'], ['d1h5', 'Qh5'], ['b8c6', 'Nc6']]);
+    const { container } = render(<ChessBoard />);
+    play('h5f7', 'Qxf7+');
+    expect(container.querySelector('.cb-fx.under [data-fx="capture"]')).not.toBeNull();
+    expect(container.querySelector('.cb-fx.over [data-fx="capture"]')).toBeNull();
+    play('e8f7', 'Kxf7');
+    expect(container.querySelector('.cb-fx.over [data-fx="capture"]')).not.toBeNull();
+    expect(container.querySelector('.cb-alert')).toBeNull();
   });
 
   it('сквош фигуры и дрожь клетки — WAAPI, следующий ход их отменяет (блиц не ждёт)', () => {

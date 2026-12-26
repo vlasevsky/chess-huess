@@ -90,8 +90,13 @@ export function releasePointer(pointer: { pointerId: number }, square: string | 
   const wasDragging = useDragStore.getState().dragging !== null;
   const scene = useBoardStore.getState();
   if (wasDragging) {
-    // Легальная клетка — тот же путь, что второй клик. Нелегальная — фигура возвращается, выбор остаётся.
-    if (square && square !== p.square && scene.input.selected === p.square && scene.input.targets.includes(square)) {
+    // Легальная клетка — тот же путь, что второй клик. Нелегальная — фигура возвращается, выбор остаётся,
+    // экран объясняет почему (CHE-282). Мимо доски и на своё место — без объяснений.
+    if (!square || square === p.square || scene.input.selected !== p.square) {
+      // хода нет
+    } else if (!scene.input.targets.includes(square)) {
+      scene.onSquare?.(square, true);
+    } else {
       markDropped(p.square, square);
       // Фигура остаётся там, где её отпустили, пока ход не сыгран (или открыт выбор превращения).
       const point = useDragStore.getState().point;
