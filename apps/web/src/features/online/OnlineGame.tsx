@@ -1004,6 +1004,7 @@ function OnlineReviewPanel({ color }: { color: Color | null }) {
     <ReviewPanel
       players={{ w: { ...players.w, status: oppStatus('w') }, b: { ...players.b, status: oppStatus('b') } }}
       me={color}
+      shareGameId={color ? game.id : null}
       meta={movesMeta(plies, timeControlText(game.timeControl))}
       ratingChange={game.ratingChange}
       actions={<OnlineRematchRow />}
