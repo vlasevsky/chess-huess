@@ -70,7 +70,7 @@ async function open(page: Page, screen: Screen) {
   for (const [key, value] of Object.entries(screen.storage ?? {}))
     await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [key, JSON.stringify(value)] as const);
   await page.goto(screen.url);
-  await page.locator('.panel, .ph-head').first().waitFor();
+  await page.locator('.panel:visible, .ph-head:visible').first().waitFor();
   await screen.open?.(page);
 }
 
