@@ -58,12 +58,13 @@ export function ConfirmDialog({
   onNo,
 }: {
   title: string;
-  detail?: string;
+  detail?: ReactNode;
   icon?: ReactNode;
   yesLabel?: string;
   noLabel?: string;
   danger?: boolean;
-  onYes: () => void;
+  /** Нет — это не вопрос, а объяснение: остаётся одна кнопка. */
+  onYes?: () => void;
   onNo: () => void;
 }) {
   const { titleId, detailId, noRef, scrim, dialog } = useQuestion(onNo);
@@ -79,14 +80,16 @@ export function ConfirmDialog({
           {title}
         </h2>
         {detail && (
-          <p className="confirm-detail" id={detailId}>
+          <div className="confirm-detail" id={detailId}>
             {detail}
-          </p>
+          </div>
         )}
         <div className="confirm-acts">
-          <button type="button" className={danger ? 'btn danger armed' : 'btn primary'} onClick={onYes}>
-            {yesLabel}
-          </button>
+          {onYes && (
+            <button type="button" className={danger ? 'btn danger armed' : 'btn primary'} onClick={onYes}>
+              {yesLabel}
+            </button>
+          )}
           <button ref={noRef} type="button" className="btn" onClick={onNo}>
             {noLabel}
           </button>

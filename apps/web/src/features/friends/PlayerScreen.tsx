@@ -131,7 +131,7 @@ function Profile({
             <div className="group">
               <h2 className="label">Партии</h2>
               <Filters value={filter} onChange={onFilter} />
-              <GameList history={history} filter={filter} onOpen={onOpen} emptyHint="Законченные партии появятся здесь." />
+              <GameList history={history} filter={filter} onReset={() => onFilter(NO_FILTER)} onOpen={onOpen} emptyHint="Законченные партии появятся здесь." />
             </div>
           </>
         ) : (
