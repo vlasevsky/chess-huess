@@ -9,6 +9,7 @@ import { useSession } from '@/features/account/useSession';
 import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { playCoinSound } from '@/features/sound/sounds';
+import { isServerProgressActive, loadAccountProgress, runAccountAction, useProgressSync } from '@/features/progress/progressSync';
 import { BRAIN_PACKS, isTestShop, START_BRAINS, useBrainStore, type BrainPack } from './brainStore';
 import { brainsText } from './brainsText';
 import { buyMonster, MONSTER_PRICE } from './buyMonster';
@@ -18,21 +19,33 @@ export function BrainCounter() {
   const balance = useBrainStore((s) => s.balance);
   const open = useBrainStore((s) => s.shopOpen);
   const setShopOpen = useBrainStore((s) => s.setShopOpen);
+  const { status } = useSession();
+  const syncStatus = useProgressSync((s) => s.status);
   const client = useIsClient();
+  const accountLoading = client && status === 'account' && syncStatus === 'loading';
+  const accountError = client && status === 'account' && syncStatus === 'error';
+  const shown = !client ? START_BRAINS : accountLoading ? '…' : balance;
 
   return (
     <>
       <button
         type="button"
-        className="brain-pill"
+        className={`brain-pill${accountError ? ' err-sync' : ''}`}
         aria-haspopup="dialog"
-        aria-label={`Мозги: ${client ? balance : START_BRAINS}. Открыть магазин`}
-        title="Магазин мозгов"
+        aria-busy={accountLoading || undefined}
+        aria-label={
+          accountLoading
+            ? 'Загружаем баланс мозгов… Открыть магазин'
+            : accountError
+              ? `Мозги: ${balance} (нет связи с сервером). Открыть магазин`
+              : `Мозги: ${client ? balance : START_BRAINS}. Открыть магазин`
+        }
+        title={accountError ? 'Не удалось загрузить баланс — откройте магазин для повтора' : 'Магазин мозгов'}
         data-testid="brain-counter"
         onClick={() => setShopOpen(true)}
       >
         <img src="/assets/theme/monsters/brain-icon.png" alt="" width={28} height={28} draggable={false} />
-        <span className="brain-val">{client ? balance : START_BRAINS}</span>
+        <span className="brain-val">{shown}</span>
         <span className="brain-plus" aria-hidden>
           +
         </span>
@@ -57,7 +70,10 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
   const [confirming, setConfirming] = useState(false);
   /** Последнее пополнение или покупка: сколько мозгов начислено или номер монстра. */
   const [bought, setBought] = useState<{ brains: number } | { monster: number } | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const syncStatus = useProgressSync((s) => s.status);
+  const syncError = useProgressSync((s) => s.error);
+  const actionBusy = useProgressSync((s) => s.busy);
   const repeated = usePressGuard();
   const titleId = useId();
 
@@ -74,11 +90,23 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
     setBought({ brains: pack.amount });
   };
 
-  const buy = (e: MouseEvent) => {
+  const buy = async (e: MouseEvent) => {
     // Второе нажатие двойного щелчка по «Случайному монстру» попало сюда: это ещё не согласие.
-    if (repeated(e)) return;
+    if (repeated(e) || actionBusy) return;
+    if (account && isServerProgressActive()) {
+      const res = await runAccountAction({ type: 'buy_monster', price: MONSTER_PRICE });
+      if (!res || !res.monster) {
+        setFailed(useProgressSync.getState().actionError ?? 'Покупка не прошла, мозги не списаны.');
+        return;
+      }
+      setFailed(null);
+      setConfirming(false);
+      playCoinSound();
+      setBought({ monster: res.monster });
+      return;
+    }
     const monster = buyMonster();
-    setFailed(!monster);
+    setFailed(monster ? null : 'Покупка не прошла, мозги не списаны.');
     if (!monster) return;
     setConfirming(false);
     playCoinSound();
@@ -87,7 +115,7 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
 
   const ask = (e: MouseEvent) => {
     if (repeated(e)) return;
-    setFailed(false);
+    setFailed(null);
     setConfirming(true);
   };
 
@@ -120,6 +148,19 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
           </div>
         </ModalHead>
         <div className="modal-body">
+          {account && syncStatus === 'error' && (
+            <div className="notice" role="alert" data-testid="progress-sync-error">
+              <div>
+                <b>Не удалось загрузить баланс</b>
+                <p>{syncError ?? 'Проверьте интернет и попробуйте ещё раз.'}</p>
+                <div className="row">
+                  <button type="button" className="btn" onClick={() => void loadAccountProgress({ force: true })}>
+                    Повторить
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
           <section className="shop-section" aria-labelledby={`${titleId}-get`}>
             <h3 id={`${titleId}-get`}>Пополнить</h3>
             {isTestShop() ? (
@@ -196,14 +237,14 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
                   ? 'Спишутся только мозги, не деньги.'
                   : 'Случайного монстра можно купить только с аккаунтом. Войдите, и вы вернётесь к покупке.'}
             </p>
-            {failed && <p className="err" role="alert">Покупка не прошла, мозги не списаны.</p>}
+            {failed && <p className="err" role="alert">{failed}</p>}
             <div className="shop-confirm-acts">
-              <button type="button" className="btn" data-autofocus onClick={(e) => !repeated(e) && setConfirming(false)}>
+              <button type="button" className="btn" data-autofocus disabled={actionBusy} onClick={(e) => !repeated(e) && setConfirming(false)}>
                 Отмена
               </button>
               {account ? (
-                <button type="button" className="btn buy shop-buy" disabled={!monsterLeft || missing > 0} onClick={buy}>
-                  Купить за {MONSTER_PRICE} <img src={BRAIN_ICON} alt="мозгов" width={26} height={26} draggable={false} />
+                <button type="button" className="btn buy shop-buy" disabled={!monsterLeft || missing > 0 || actionBusy} aria-busy={actionBusy} onClick={(e) => void buy(e)}>
+                  {actionBusy ? 'Покупаем…' : <>Купить за {MONSTER_PRICE} <img src={BRAIN_ICON} alt="мозгов" width={26} height={26} draggable={false} /></>}
                 </button>
               ) : (
                 <button type="button" className="btn primary" onClick={() => useAccountDialog.getState().openAuth('login')}>

@@ -14,6 +14,7 @@ import { useToday } from '@/features/daily/useToday';
 import { refusalText } from '@/features/game/moveHint';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
 import { playChessSound, playCoinSound } from '@/features/sound/sounds';
+import { isServerProgressActive, runAccountAction } from '@/features/progress/progressSync';
 import { useDailyTasksStore } from './dailyTasksStore';
 import { getDailyPuzzle, goalText, isMatePuzzle, TASK_DIFFICULTIES, type DailyPuzzle, type TaskDifficulty } from './puzzlesDb';
 
@@ -138,7 +139,14 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
         if (isMateNow || isFinalStep) {
           setStep(puzzle.solution.length);
           playChessSound(isMateNow ? 'mate' : 'capture');
-          if (markSolved() > 0) playCoinSound();
+          if (isServerProgressActive()) {
+            void runAccountAction({ type: 'solve_puzzle' }).then((res) => {
+              if (res && res.brains > 0) playCoinSound();
+              if (res?.monster) useDailyTasksStore.setState({ lastMonster: res.monster });
+            });
+          } else if (markSolved() > 0) {
+            playCoinSound();
+          }
           setFeedback({ kind: 'ok', text: isMateNow ? 'Мат!' : 'Решающий перевес!' });
         } else {
           setStep(step + 1);
@@ -186,6 +194,7 @@ function PuzzleGame({ today, difficulty }: { today: string; difficulty: TaskDiff
     const nextUci = puzzle.solution[step];
     if (!nextUci) return;
     if (!consumeHint()) return;
+    if (isServerProgressActive()) void runAccountAction({ type: 'use_puzzle_hint' });
     const fromSq = nextUci.slice(0, 2);
     setHintSquare(fromSq);
     const g = createGame(currentFen);

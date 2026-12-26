@@ -6,6 +6,8 @@ import { ArtHead, Modal } from '@/components/ui/Modal';
 import { DailyRibbon } from '@/components/ui/ModalRibbon';
 import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
+import { GuestHintBanner } from '@/features/progress/GuestHintBanner';
+import { isServerProgressActive, runAccountAction, useProgressSync } from '@/features/progress/progressSync';
 import { playCoinSound } from '@/features/sound/sounds';
 import {
   DAILY_REWARDS,
@@ -28,6 +30,8 @@ export function DailyBonusModal() {
   const claimToday = useDailyBonusStore((s) => s.claimToday);
 
   const [countdown, setCountdown] = useState(() => formatCountdown(secondsUntilMidnight()));
+  const [actionErr, setActionErr] = useState<string | null>(null);
+  const busy = useProgressSync((s) => s.busy);
   const hintId = useId();
   const repeated = usePressGuard();
   const gridRef = useRef<HTMLDivElement>(null);
@@ -48,6 +52,24 @@ export function DailyBonusModal() {
 
   const claimAndClose = (closeAfter: boolean) => {
     if (!claimedToday) {
+      if (isServerProgressActive()) {
+        if (busy) return;
+        setActionErr(null);
+        void runAccountAction({ type: 'claim_bonus' }).then((res) => {
+          if (!res) {
+            setActionErr(useProgressSync.getState().actionError ?? 'Не удалось получить подарок дня.');
+            return;
+          }
+          playCoinSound();
+          useDailyBonusStore.setState({
+            lastRewardText: `Получено +${res.brains} мозгов`,
+            toastText: `Получено +${res.brains} мозгов`,
+            lastMonster: res.monster,
+          });
+          if (closeAfter) setOpen(false);
+        });
+        return;
+      }
       const msg = claimToday();
       if (msg) playCoinSound();
     }
@@ -79,6 +101,12 @@ export function DailyBonusModal() {
         </div>
       )}
       {lastMonster && claimedToday && <NewMonsterNote no={lastMonster} />}
+      {actionErr && (
+        <p className="err" role="alert">
+          {actionErr}
+        </p>
+      )}
+      <GuestHintBanner kind="bonusDay2" show={activeDay >= 2 || streakDay >= 2} />
 
       <div className="daily-grid" ref={gridRef}>
         {DAILY_REWARDS.map((r) => {

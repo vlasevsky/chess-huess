@@ -3,9 +3,10 @@
 import { ProfileModal } from '@/components/profile/ProfileModal';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
+import { GuestImportModal } from '@/features/progress/GuestImportModal';
 import { AuthModal } from './AuthModal';
 
-/** Окна профиля и входа: одна пара на экран (AppShell). Вход из профиля ложится поверх него. */
+/** Окна профиля, входа и переноса прогресса гостя: одна группа на экран (AppShell). */
 export function AccountDialogs() {
   const { view, mode, welcome, overProfile, close, closeAll, openProfile } = useAccountDialog();
   const session = useSession();
@@ -18,6 +19,7 @@ export function AccountDialogs() {
       {view === 'auth' && (
         <AuthModal initialMode={mode} onClose={close} onDone={(created) => (created ? openProfile({ welcome: true }) : closeAll())} />
       )}
+      <GuestImportModal />
     </>
   );
 }
