@@ -18,6 +18,7 @@ vi.mock('./engine', () => ({
 
 import { AiGame, aiThinkDelayMs, MAX_THINK_MS, MIN_THINK_MS, shouldAiAcceptDraw } from './AiGame';
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/settingsStore';
+import { readHistory } from '@/features/history/historyStore';
 import { useAiStore } from './aiStore';
 
 beforeEach(() => {
@@ -72,6 +73,22 @@ describe('AiGame', () => {
     expect(bestMove).toHaveBeenCalledWith(expect.stringContaining(' b '), 4, expect.any(AbortSignal));
     expect(useAiStore.getState().moves.map((m) => m.san)).toEqual(['e4', 'e5']);
     expect(screen.getByText('Ваш ход')).toBeInTheDocument();
+  });
+
+  it('сдача после первого хода: партия в истории со временем и числом отмен (CHE-225)', async () => {
+    bestMove.mockResolvedValue('e7e5');
+    render(<AiGame />);
+    click('Начать партию');
+    const move = async (to: string, ms: number) => {
+      await act(async () => vi.advanceTimersByTimeAsync(ms));
+      square('e2');
+      square(to);
+    };
+    await move('e3', 1_000);
+    click('Отменить');
+    await move('e4', 2_000);
+    act(() => useAiStore.getState().resign());
+    expect(readHistory()).toMatchObject([{ mode: 'ai', ucis: ['e2e4'], moveTimesMs: [2_000], takebacks: 1, endReason: 'resign' }]);
   });
 
   it('предходы выкл.: во время хода ИИ клики не ставят ни ход, ни предход', () => {

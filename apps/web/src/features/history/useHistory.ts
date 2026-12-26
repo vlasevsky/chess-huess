@@ -2,10 +2,11 @@ import type { Game, ListGamesQuery, Page, PlayerStats, UUID } from '@chess/contr
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useSession } from '@/features/account/useSession';
 import { api } from '@/features/online/api';
-import { addToStats, EMPTY_STATS, fromGame, matches, mergeEntries, type HistoryFilter } from './entries';
+import { addToStats, EMPTY_STATS, fromGame, latestOf, matches, mergeEntries, NO_FILTER, type HistoryFilter } from './entries';
 import {
   getHistorySnapshot,
   getServerHistorySnapshot,
+  isClearable,
   readHistory,
   subscribeHistory,
   updateHistory,
@@ -24,6 +25,10 @@ export interface History {
   /** Чьи партии: гостя (из браузера) или аккаунта (с сервера). */
   source: 'browser' | 'account';
   entries: HistoryEntry[];
+  /** Последняя партия, какой бы фильтр ни стоял. null — партий нет, undefined — ещё неизвестно. */
+  last: HistoryEntry | null | undefined;
+  /** Партии, которые сотрёт «Очистить историю». */
+  clearable: HistoryEntry[];
   /** null — счёт ещё не загружен. */
   stats: PlayerStats | null;
   status: 'loading' | 'ready' | 'error';
@@ -67,6 +72,8 @@ export function useHistory(filter: HistoryFilter): History {
       return {
         source: 'browser',
         entries: mine.filter((e) => matches(e, filter)),
+        last: latestOf(mine),
+        clearable: mine,
         stats: addToStats(EMPTY_STATS, mine),
         status: 'ready',
         hasMore: false,
@@ -84,6 +91,8 @@ export function useHistory(filter: HistoryFilter): History {
     return {
       source: 'account',
       entries: mergeEntries(server.items, mine.filter((e) => matches(e, filter)), server.hasMore),
+      last: server.newest === undefined ? undefined : latestOf([...(server.newest ? [server.newest] : []), ...mine]),
+      clearable: mine.filter((e) => isClearable(e, account)),
       // Отклонённые партии в счёт не идут: сервер их не признал.
       stats: server.stats && addToStats(server.stats, mine.filter((e) => !e.rejected)),
       status: server.status,
@@ -115,6 +124,9 @@ function useServerHistory(account: UUID | null, filter: HistoryFilter, source: S
   const key = `${account}|${filter.mode}|${filter.result}`;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [stats, setStats] = useState<{ account: UUID; value: PlayerStats; sent: ReadonlySet<string> } | null>(null);
+  const [newest, setNewest] = useState<{ account: UUID; entry: HistoryEntry | null } | null>(null);
+  /** Для кого последняя партия уже известна. */
+  const newestFor = useRef<UUID | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [more, setMore] = useState<'idle' | 'loading' | 'error'>('idle');
   const [attempt, setAttempt] = useState(0);
@@ -125,11 +137,22 @@ function useServerHistory(account: UUID | null, filter: HistoryFilter, source: S
     latest.current = key;
     if (!account || transferring) return;
     let stale = false;
-    const sent = new Set(source.own ? readHistory().filter((e) => e.sent && e.owner === account).map((e) => e.id) : []);
-    Promise.all([source.list(queryOf(filter)), source.stats()]).then(
-      ([page, value]) => {
+    const copies = source.own ? readHistory().filter((e) => e.sent && e.owner === account) : [];
+    const sent = new Set(copies.map((e) => e.id));
+    const filtered = filter.mode !== NO_FILTER.mode || filter.result !== NO_FILTER.result;
+    // Фильтр выбрали раньше, чем пришёл весь список: последнюю партию спрашиваем отдельно.
+    const askNewest = source.own && filtered && newestFor.current !== account;
+    Promise.all([source.list(queryOf(filter)), source.stats(), askNewest ? source.list({ limit: 1 }) : null]).then(
+      ([page, value, first]) => {
         if (stale) return;
-        setLoaded({ key, items: page.items.map((g) => fromGame(g, account)), cursor: page.nextCursor });
+        const items = page.items.map((g) => fromGame(g, account));
+        setLoaded({ key, items, cursor: page.nextCursor });
+        const seen = [...items.slice(0, 1), ...(first?.items ?? []).map((g) => fromGame(g, account)), ...(filtered ? copies : [])];
+        setNewest((was) => ({
+          account,
+          entry: latestOf(filtered && was?.account === account && was.entry ? [was.entry, ...seen] : seen),
+        }));
+        newestFor.current = account;
         setStats({ account, value, sent });
         setFailed(null);
         setMore('idle');
@@ -179,6 +202,7 @@ function useServerHistory(account: UUID | null, filter: HistoryFilter, source: S
   return useMemo(
     () => ({
       items: current?.items ?? [],
+      newest: newest && newest.account === account ? newest.entry : undefined,
       stats: stats && stats.account === account ? stats.value : null,
       sent: stats && stats.account === account ? stats.sent : NONE,
       status: current ? ('ready' as const) : failed === key ? ('error' as const) : ('loading' as const),
@@ -187,6 +211,6 @@ function useServerHistory(account: UUID | null, filter: HistoryFilter, source: S
       loadMore,
       retry,
     }),
-    [account, current, cursor, failed, key, loadMore, more, retry, stats],
+    [account, current, cursor, failed, key, loadMore, more, newest, retry, stats],
   );
 }

@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef } from 'react';
 import { useBoardStore, type BoardMove } from '@/components/board/game/boardStore';
 import { FlipIcon, NextIcon, PrevIcon, RetryIcon, UndoIcon } from '@/components/ui/icons';
 import { formatSan } from '@/features/game/notation';
 import { EMPTY_INPUT } from '@/features/online/moveInput';
 import { useSettings } from '@/features/settings/settingsStore';
-import { freeBoardStatus, onFreeSquare, useFreeBoard } from './freeBoardStore';
+import { freeBoardStatus, freeOpenings, onFreeSquare, useFreeBoard } from './freeBoardStore';
 
 /**
  * Подключает свободную доску к экрану: стартовая позиция при входе, ввод и уборка при уходе. Возвращает сторону внизу, если её закрепил игрок.
@@ -28,7 +28,7 @@ export function useFreeBoardScene(interactive: boolean) {
   return useFreeBoard((s) => s.orientation);
 }
 
-/** Панель под доской: до первого хода подсказка, потом очередь хода, история и кнопки. */
+/** Панель под доской: до первого хода подсказка, потом очередь хода, история, кнопки и строка дебюта. */
 export function FreeBoardBar() {
   const moves = useFreeBoard((s) => s.moves);
   const ply = useFreeBoard((s) => s.ply);
@@ -67,16 +67,42 @@ export function FreeBoardBar() {
             {cleared ? <UndoIcon size={18} /> : <RetryIcon />}
             <span>{cleared ? 'Вернуть позицию' : 'Собрать фигуры'}</span>
           </button>
+          <FreeOpeningLine moves={moves} ply={ply} />
         </>
       )}
     </div>
   );
 }
 
-/** История одной строкой: текущий ход выделен и всегда виден, отменённое продолжение бледнее. */
+/**
+ * Название дебюта текущей позиции (CHE-264). Строка есть всегда: кнопки над ней не прыгают, когда название появляется.
+ * Первое обращение к базе строит книгу (~0,1 с), поэтому название рисуется после хода, а не вместе с ним.
+ */
+function FreeOpeningLine({ moves, ply }: { moves: readonly BoardMove[]; ply: number }) {
+  const line = useDeferredValue(moves);
+  const at = useDeferredValue(ply);
+  const openings = useMemo(() => freeOpenings(line), [line]);
+  const opening = at > 0 ? openings[at - 1] : undefined;
+  const text = !opening
+    ? 'Начальная позиция'
+    : !opening.name
+      ? 'Дебюта нет в базе'
+      : opening.known
+        ? opening.name
+        : `Последний известный дебют: ${opening.name}`;
+
+  return (
+    <p className={`free-opening${opening?.known ? ' known' : ''}`} aria-live="polite" title={text} data-testid="free-opening">
+      {text}
+    </p>
+  );
+}
+
+/** История одной строкой: любой ход можно выбрать и продолжить иначе. Текущий выделен и всегда виден, отменённое продолжение бледнее. */
 function FreeMoves({ moves, ply }: { moves: readonly BoardMove[]; ply: number }) {
   const ref = useRef<HTMLOListElement>(null);
   const notation = useSettings((s) => s.notation);
+  const goTo = useFreeBoard((s) => s.goTo);
 
   useEffect(() => {
     const el = ref.current;
@@ -86,19 +112,33 @@ function FreeMoves({ moves, ply }: { moves: readonly BoardMove[]; ply: number })
       el.scrollLeft = 0;
       return;
     }
-    // Текущий ход у правого края с запасом на следующий: видно, как к нему пришли.
-    el.scrollLeft += cur.getBoundingClientRect().right - el.getBoundingClientRect().right + 40;
+    // Текущий ход виден вместе с соседними. Если он и так на виду, строка стоит: ход не уезжает из-под пальца.
+    const box = el.getBoundingClientRect();
+    const { left, right } = cur.getBoundingClientRect();
+    if (right + 40 > box.right) el.scrollLeft += right + 40 - box.right;
+    else if (left - 40 < box.left) el.scrollLeft += left - 40 - box.left;
   }, [moves, ply]);
 
   return (
     <ol className="free-moves" ref={ref} aria-label="История ходов">
-      {moves.map(([, san], i) => (
-        <li key={i} className={i >= ply ? 'ahead' : undefined} aria-current={i === ply - 1 ? 'step' : undefined}>
-          {i % 2 === 0 && <span className="n">{i / 2 + 1}.</span>}
-          {formatSan(san, notation)}
-        </li>
-      ))}
-      {moves.length === 0 && <li className="ahead">Ходов пока нет</li>}
+      {moves.map(([, san], i) => {
+        const text = formatSan(san, notation);
+        return (
+          <li key={i}>
+            {i % 2 === 0 && <span className="n">{i / 2 + 1}.</span>}
+            <button
+              type="button"
+              className={i >= ply ? 'ahead' : undefined}
+              aria-current={i === ply - 1 ? 'step' : undefined}
+              aria-label={`Ход ${Math.floor(i / 2) + 1} ${i % 2 === 0 ? 'белых' : 'чёрных'}: ${text}`}
+              onClick={() => goTo(i + 1)}
+            >
+              {text}
+            </button>
+          </li>
+        );
+      })}
+      {moves.length === 0 && <li className="none">Ходов пока нет</li>}
     </ol>
   );
 }

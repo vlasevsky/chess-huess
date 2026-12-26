@@ -132,6 +132,14 @@ const SCREENS: Record<string, Screen> = {
   'друзья': { url: '/friends' },
   'игрок': { url: `/player/${FRIEND_ID}` },
   'профиль': { url: '/profile' },
+  'профиль: очистка истории': {
+    url: '/profile',
+    open: async (p) => {
+      await p.getByRole('button', { name: 'Ещё действия с историей' }).click();
+      await p.getByRole('menuitem', { name: 'Очистить историю' }).click();
+    },
+    visible: ['.confirm-modal .btn'],
+  },
   'аккаунт': { url: '/profile/account' },
   'задача дня': { url: '/tasks' },
   'задача дня: доска': {

@@ -9,7 +9,7 @@ import type { BoardPiece, PieceColor, PieceKind } from './game/boardState';
 import { useBoardStore } from './game/boardStore';
 import { boardSquares, isLightSquare, squareToView, viewToSquare } from './game/coords';
 import { cancelDrag, movePointer, pressSquare, releasePointer, useDragStore } from './game/dragStore';
-import { arrivalMs, CAPTURE_FADE_MS, captureDelayMs } from './game/motion';
+import { arrivalMs, CAPTURE_FADE_MS, captureDelayMs, isReducedMotion } from './game/motion';
 import { MoveFx, useMoveFx } from './MoveFx';
 import { MonsterPiece, type PieceAnimState } from './MonsterPiece';
 import { BoardPeekingMonsters } from './PeekingMonsters';
@@ -261,7 +261,8 @@ function Squares({
     <div className="cb-grid" role="group" aria-label="Шахматная доска" ref={gridRef} onPointerDown={onPointerDown}>
       {boardSquares(orientation).map((sq, i) => {
         const piece = bySquare.get(sq);
-        const label = piece ? `${sq}, ${pieceAriaName(piece.color, piece.kind)}` : sq;
+        const alert = piece?.kind === 'k' && piece.color === checked ? (mated ? 'mate' : 'check') : null;
+        const label = piece ? `${sq}, ${pieceAriaName(piece.color, piece.kind)}${alert ? (alert === 'mate' ? ', мат' : ', шах') : ''}` : sq;
         const isTarget = showMoves && input.targets.includes(sq);
         const cls = [
           'cb-sq',
@@ -275,7 +276,7 @@ function Squares({
           isTarget ? (piece ? 'target capture' : 'target') : '',
           dragging && hover === sq && hover !== dragging && input.targets.includes(sq) ? 'hover' : '',
           touch && dragging && hover === sq ? 'finger' : '',
-          piece?.kind === 'k' && piece.color === checked ? (mated ? 'check mate' : 'check') : '',
+          alert === 'mate' ? 'check mate' : (alert ?? ''),
         ]
           .filter(Boolean)
           .join(' ');
@@ -298,6 +299,7 @@ function Squares({
               if (e.detail === 0) onSquare?.(sq);
             }}
           >
+            {alert && <KingAlert mate={alert === 'mate'} right={col === 0} />}
             {!layer.frame && showCoords && col === 0 && (
               <span className="cb-c-rank" aria-hidden>
                 {sq[1]}
@@ -312,6 +314,21 @@ function Squares({
         );
       })}
     </div>
+  );
+}
+
+/**
+ * Отметка шаха и мата на клетке короля (CHE-284): контур по краю и значок в свободном углу, под слоем фигур.
+ * Шах — «!» в круге, мат — крестик в квадрате: различимы без цвета и без движения.
+ */
+function KingAlert({ mate, right }: { mate: boolean; right: boolean }) {
+  return (
+    <span className={`cb-alert${right ? ' right' : ''}`} aria-hidden>
+      <svg viewBox="0 0 24 24">
+        {mate ? <rect x="1.5" y="1.5" width="21" height="21" rx="4" /> : <circle cx="12" cy="12" r="10.5" />}
+        <path d={mate ? 'M7.5 7.5l9 9m0-9l-9 9' : 'M12 6v7m0 4.4v.1'} />
+      </svg>
+    </span>
   );
 }
 
@@ -449,6 +466,8 @@ function Pieces({ set }: { set: PieceSet }) {
   const live = useBoardStore((s) => s.live);
   const held = useBoardStore((s) => s.held);
   const promotionOpen = useBoardStore((s) => s.promotion !== null);
+  const reduceMotion = useSettings((s) => s.reduceMotion);
+  const reduced = isReducedMotion(reduceMotion);
   const animated = set.animated ?? false;
 
   const threatened = useMemo(() => (animated ? computeThreatenedSquares(pieces) : new Set<string>()), [animated, pieces]);
@@ -467,7 +486,7 @@ function Pieces({ set }: { set: PieceSet }) {
     return () => window.clearTimeout(id);
   }, [held, promotionOpen]);
 
-  const duration = lastMove ? arrivalMs(lastMove[0], lastMove[1], dropped) : 0;
+  const duration = lastMove && !reduced ? arrivalMs(lastMove[0], lastMove[1], dropped) : 0;
 
   return (
     <div className="cb-pieces" aria-hidden>
@@ -482,7 +501,7 @@ function Pieces({ set }: { set: PieceSet }) {
           triumph={triumphSquare === p.square}
         />
       ))}
-      {captured && lastMove && (
+      {captured && lastMove && !reduced && (
         <Vanishing
           key={`${captured.id}-${ply}`}
           piece={captured}
@@ -519,14 +538,14 @@ const Piece = memo(function Piece({
   const drag = useDragStore((s) => (s.dragging === piece.square ? s.point : null));
   const touch = useDragStore((s) => s.touch && s.dragging === piece.square);
   const inCheck = useBoardStore((s) => !s.mated && piece.kind === 'k' && s.checked === piece.color);
-  // Мат: король тускнеет, кренится и показывает глаза X_X.
+  // Мат: король тускнеет, кренится прочь от значка мата и показывает глаза X_X.
   const fallen = useBoardStore((s) => s.mated && piece.kind === 'k' && s.checked === piece.color);
   const { col, row } = squareToView(piece.square, orientation);
   const free = drag ?? held;
   const style = (
     free
       ? { transform: translate(free.x - 0.5, free.y - 0.5), transitionDuration: '0ms' }
-      : { transform: translate(col, row), transitionDuration: `${duration}ms`, ...(fallen && { '--fall-delay': `${duration}ms` }) }
+      : { transform: translate(col, row), transitionDuration: `${duration}ms`, ...(fallen && { '--fall-delay': `${duration}ms`, '--fall-tilt': col === 0 ? '-9deg' : '9deg' }) }
   ) as CSSProperties;
   const cls = ['cb-piece', selected ? 'lifted' : '', mover ? 'mover' : '', drag ? 'dragging' : '', touch ? 'touch' : '', fallen ? 'fallen' : '']
     .filter(Boolean)

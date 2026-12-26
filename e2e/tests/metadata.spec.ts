@@ -22,7 +22,7 @@ const PAGES: [path: string, title: string, ogTitle?: string][] = [
   [`/player/${FRIEND_ID}`, 'Профиль игрока · ChessBerry', 'Добавьте меня в друзья на ChessBerry'],
   ['/profile', 'Профиль · ChessBerry'],
   ['/profile/account', 'Аккаунт и приватность · ChessBerry'],
-  ['/tasks', 'Ежедневная задача · ChessBerry'],
+  ['/tasks', 'Задача дня · ChessBerry'],
   ['/about', 'О проекте · ChessBerry'],
   ['/privacy', 'Политика конфиденциальности · ChessBerry'],
   ['/terms', 'Условия использования · ChessBerry'],

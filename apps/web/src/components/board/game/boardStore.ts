@@ -5,6 +5,7 @@ import { applyUci, initialPieces, type BoardPiece, type PieceColor } from './boa
 import { emitBoardMove } from './boardEvents';
 import { clearDropped, isDropPending, markDropped, wasDropped } from './drop';
 import { arrivalMs } from './motion';
+import { useSettings } from '@/features/settings/settingsStore';
 import { playChessSound } from '@/features/sound/sounds';
 
 /** Ход для доски: UCI + SAN (по SAN видно шах и мат). */
@@ -303,3 +304,8 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     settlePromotion(piece);
   },
 }));
+
+// «Уменьшить анимации» переключили посреди партии: эффекты прошлого хода не проигрываются заново (CHE-283).
+useSettings.subscribe((s, prev) => {
+  if (s.reduceMotion !== prev.reduceMotion) useBoardStore.setState({ live: false, captured: null });
+});

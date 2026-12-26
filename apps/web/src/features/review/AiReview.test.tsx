@@ -12,6 +12,7 @@ vi.mock('@/features/ai/engine', () => ({
 }));
 
 import { AiGame, MAX_THINK_MS } from '@/features/ai/AiGame';
+import { DEFAULT_HOME, useHome } from '@/features/home/homeStore';
 import { useAiStore } from '@/features/ai/aiStore';
 import { useAlbumStore } from '@/features/album/albumStore';
 import { setReviewAnalyzer, useReviewStore } from './reviewStore';
@@ -28,8 +29,7 @@ beforeEach(() => {
   analyze.mockClear();
   setReviewAnalyzer(analyze);
   useAiStore.getState().toSetup();
-  useAiStore.getState().setLevel(3);
-  useAiStore.getState().setColorChoice('w');
+  useHome.setState({ ...DEFAULT_HOME, level: 3 });
 });
 afterEach(() => {
   setReviewAnalyzer(null);

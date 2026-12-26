@@ -22,7 +22,7 @@ let autoOpenedDailyForDate: string | null = null;
  * - Счётчик Мозгов (всегда виден, открывает магазин);
  * - Когда не идёт партия (`!playing`, в том числе на итоге и разборе): вертикально под ним 3 кнопки — Подарок дня, Задача дня, Инвентарь;
  *   Альбом монстров — табличкой в левом нижнем углу, на узком экране четвёртой иконкой в том же ряду.
- * - При первом входе за день автоматически открывает Ежедневный бонус (в реальном браузере, не мешая автотестам), но не на телефоне;
+ * - При первом входе за день автоматически открывает «Подарок дня» (в реальном браузере, не мешая автотестам), но не на телефоне;
  *   `hasPlates` (плашки игроков: итог, разбор, приглашение) — сам не открывается, на узком экране кнопки скрыты.
  */
 export function LeftHud({ playing = false, hasPlates = false }: { playing?: boolean; hasPlates?: boolean }) {
@@ -118,7 +118,7 @@ export function LeftHud({ playing = false, hasPlates = false }: { playing?: bool
             <button
               type="button"
               className="hud-icon-btn"
-              title="Инвентарь и скины"
+              title="Инвентарь"
               aria-label="Инвентарь"
               data-testid="hud-inventory-btn"
               onClick={() => setInventoryOpen(true)}
@@ -147,7 +147,7 @@ export function LeftHud({ playing = false, hasPlates = false }: { playing?: bool
       <DailyBonusModal />
       <DailyTasksModal />
       <InventoryModal />
-      <AlbumModal />
+      <AlbumModal playing={playing} />
       <AlbumRewardModal />
     </>
   );

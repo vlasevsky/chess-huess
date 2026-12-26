@@ -54,9 +54,10 @@ describe('каталоги веба совпадают с контрактом',
     expect(Object.fromEntries(ALBUM_REWARDS.map((r) => [r.count, r.brains ? { brains: r.brains } : { skin: r.skin }]))).toEqual(ALBUM_STEP_REWARDS);
   });
 
-  it('настройки: те же, кроме звука', () => {
-    const { sound, ...shared } = DEFAULT_SETTINGS;
+  it('настройки: те же, кроме звука и «Уменьшить анимации» — они свои на каждом устройстве', () => {
+    const { sound, reduceMotion, ...shared } = DEFAULT_SETTINGS;
     expect(sound).toBe(true);
+    expect(reduceMotion).toBe(false);
     expect(shared).toEqual(DEFAULT_ACCOUNT_SETTINGS);
     expect(Object.keys(PIECE_SETS)).toEqual([...PIECE_SET_IDS]);
   });

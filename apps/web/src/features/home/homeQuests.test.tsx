@@ -1,6 +1,7 @@
 import type { Profile } from '@chess/contract';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/components/board/GameBoard', () => ({ GameBoard: () => <div /> }));
 const router = vi.hoisted(() => ({ push: vi.fn() }));
@@ -12,11 +13,14 @@ vi.mock('@/features/online/api', async (original) => ({ ...(await original<objec
 const createOnlineGame = vi.hoisted(() => vi.fn());
 vi.mock('@/features/online/createGame', () => ({ createOnlineGame }));
 
+import { localDateKey } from '@/features/daily/dailyStore';
+import { useQuestsStore } from '@/features/dailyQuests/questsStore';
 import { useAiStore } from '@/features/ai/aiStore';
 import { startRated, useRated } from '@/features/rated/ratedStore';
 import { DEFAULT_HOME, useHome } from './homeStore';
 import { clearSavedGames } from './savedGame';
 import { HomeScreen } from './HomeScreen';
+import { WIDE_HOME_QUERY } from './useWideHome';
 
 const press = async (id: string, name: string) => {
   render(<HomeScreen />);
@@ -69,4 +73,32 @@ describe('кнопки целей дня (CHE-213)', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Пригласить' })));
     expect(router.push).toHaveBeenCalledWith('/play/g7');
   });
+});
+
+describe('место целей дня (CHE-277)', () => {
+  const show = (wide: boolean) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: wide && query === WIDE_HOME_QUERY, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    const today = localDateKey();
+    act(() => useQuestsStore.setState({ date: today, done: ['win'], claimed: [], carried: 0 }));
+    render(<HomeScreen />);
+    return { quests: screen.getByTestId('daily-quests'), start: screen.getByRole('button', { name: 'Начать партию' }), toggle: screen.getByRole('button', { name: /^Цели дня/ }) };
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('широкий экран: после кнопки запуска, с наградой не раскрыты', () => {
+    const { quests, start, toggle } = show(true);
+    expect(start.compareDocumentPosition(quests) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAccessibleName(/^Цели дня, можно забрать 5\s/);
+  });
+
+  it('узкий экран: в панели с настройками, с наградой раскрыты', () => {
+    const { quests, toggle } = show(false);
+    expect(quests.parentElement).toHaveClass('panel-body');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+it('условие широкой главной в styles/home.css то же, что в коде', () => {
+  expect(readFileSync('src/styles/home.css', 'utf8')).toContain(`@media ${WIDE_HOME_QUERY} {`);
 });

@@ -34,6 +34,14 @@ public class PlayerEvents {
         publish(playerId, new PlayerEventDto.SearchChanged());
     }
 
+    public void progressChanged(UUID playerId) {
+        publish(playerId, new PlayerEventDto.ProgressChanged());
+    }
+
+    public void settingsChanged(UUID playerId) {
+        publish(playerId, new PlayerEventDto.SettingsChanged());
+    }
+
     /** Вызов закрыт: оба узнают причину и перечитывают список. */
     public void challengeClosed(Challenge c, String reason, UUID gameId) {
         for (UUID id : List.of(c.fromId(), c.toId())) {

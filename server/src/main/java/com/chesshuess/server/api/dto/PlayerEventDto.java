@@ -35,6 +35,20 @@ public sealed interface PlayerEventDto {
         }
     }
 
+    /** Прогресс изменился: клиент перечитывает {@code GET /me/progress}. */
+    record ProgressChanged(String type) implements PlayerEventDto {
+        public ProgressChanged() {
+            this("progress_changed");
+        }
+    }
+
+    /** Общие настройки изменились: клиент перечитывает {@code GET /me/settings}. */
+    record SettingsChanged(String type) implements PlayerEventDto {
+        public SettingsChanged() {
+            this("settings_changed");
+        }
+    }
+
     record MatchFound(String type, UUID gameId) implements PlayerEventDto {
         public MatchFound(UUID gameId) {
             this("match_found", gameId);

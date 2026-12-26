@@ -113,7 +113,7 @@ for (const size of SIZES) {
       const share = page.getByTestId('share-card');
       await expect(share).toContainText('Победа!');
       await expect(share).toContainText(`Точность${accuracy.w}`);
-      await expect(share).toContainText('Ходов4');
+      await expect(share).toContainText('Хода4');
     });
 
     test('пат: ничья, причина и реванш', async ({ page }) => {

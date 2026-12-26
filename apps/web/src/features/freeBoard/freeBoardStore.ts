@@ -1,4 +1,4 @@
-import { createGame, type ChessGame } from '@chess/chess-core';
+import { createGame, lookupOpening, type ChessGame } from '@chess/chess-core';
 import type { EndReason } from '@chess/contract';
 import { create } from 'zustand';
 import type { PieceColor } from '@/components/board/game/boardState';
@@ -34,6 +34,8 @@ interface FreeBoardState extends Line {
   move: (uci: string) => boolean;
   back: () => void;
   forward: () => void;
+  /** Выбор хода в истории: позиция после `ply` полуходов. Продолжение ждёт, пока не сделан другой ход. */
+  goTo: (ply: number) => void;
   clear: () => void;
   restore: () => void;
   flip: () => void;
@@ -93,6 +95,13 @@ export const useFreeBoard = create<FreeBoardState>((set, get) => ({
     set({ ply: ply + 1 });
     useBoardStore.getState().playMove(next);
   },
+  goTo: (ply) => {
+    const s = get();
+    if (ply === s.ply || ply < 0 || ply > s.moves.length) return;
+    if (ply === s.ply + 1) return s.forward();
+    set({ ply });
+    show(get());
+  },
   clear: () => {
     const { moves, ply } = get();
     if (moves.length === 0) return;
@@ -142,4 +151,26 @@ export function freeBoardStatus(line: Line): string {
   if (reason === 'stalemate') return 'Пат. Ничья';
   if (over) return (reason && DRAW[reason]) ?? 'Ничья';
   return `${inCheck ? 'Шах! ' : ''}Ход ${rules.turn() === 'w' ? 'белых' : 'чёрных'}`;
+}
+
+export interface FreeOpening {
+  /** Последнее узнанное название. null — ни одной позиции линии в базе нет. */
+  name: string | null;
+  /** Позиция на доске есть в базе. false — название осталось от более раннего хода. */
+  known: boolean;
+}
+
+/**
+ * Дебют после каждого полухода линии (индекс 0 — после первого) по базе CHE-95. Без движка: только сравнение позиций
+ * с книгой, поэтому перестановка ходов приводит к тому же названию.
+ */
+export function freeOpenings(moves: readonly BoardMove[]): FreeOpening[] {
+  const rules = createGame();
+  let name: string | null = null;
+  return moves.map(([uci]) => {
+    rules.move(uci);
+    const hit = lookupOpening(rules.fen());
+    name = hit?.name ?? name;
+    return { name, known: hit !== null };
+  });
 }

@@ -23,17 +23,20 @@ public class AccountService {
     private final GameRepository games;
     private final GameService gameService;
     private final SearchService searches;
+    private final ProgressService progress;
     private final TokenService tokens;
     private final PlayerEvents events;
     private final Clock clock;
 
     public AccountService(UserRepository users, FriendRepository friends, GameRepository games,
-                          GameService gameService, SearchService searches, TokenService tokens, PlayerEvents events, Clock clock) {
+                          GameService gameService, SearchService searches, ProgressService progress,
+                          TokenService tokens, PlayerEvents events, Clock clock) {
         this.users = users;
         this.friends = friends;
         this.games = games;
         this.gameService = gameService;
         this.searches = searches;
+        this.progress = progress;
         this.tokens = tokens;
         this.events = events;
         this.clock = clock;
@@ -71,6 +74,7 @@ public class AccountService {
         gameService.leaveAll(userId);
         me.resetRating(); // только теперь: соперникам засчитан настоящий рейтинг
         games.deleteVsAi(userId);
+        progress.forget(userId);
 
         challenges.forEach(c -> events.challengeClosed(c, "cancelled", null));
         linked.forEach(events::friendsChanged);
