@@ -138,6 +138,13 @@ public class Game {
     @Column(updatable = false)
     private Integer takebacks;
 
+    /** Публичная ссылка на разбор (CHE-248): null по умолчанию, задаётся явно участником. */
+    @Column(name = "review_share_token")
+    private String reviewShareToken;
+
+    @Column(name = "review_share_enabled_at")
+    private Instant reviewShareEnabledAt;
+
     protected Game() {
     }
 
@@ -478,6 +485,20 @@ public class Game {
         this.blackRatingAfter = blackAfter;
     }
 
+    /** Включает публичный доступ к разбору законченной партии (CHE-248). */
+    public void enableReviewShare(String token, Instant now) {
+        this.reviewShareToken = token;
+        this.reviewShareEnabledAt = now;
+        this.updatedAt = now;
+    }
+
+    /** Отзывает публичную ссылку на разбор (CHE-248). */
+    public void revokeReviewShare(Instant now) {
+        this.reviewShareToken = null;
+        this.reviewShareEnabledAt = null;
+        this.updatedAt = now;
+    }
+
     public boolean isParticipant(UUID userId) {
         return userId != null
                 && (userId.equals(createdBy) || userId.equals(whiteId) || userId.equals(blackId));
@@ -516,4 +537,6 @@ public class Game {
     public Integer getWhiteRatingAfter() { return whiteRatingAfter; }
     public Integer getBlackRatingBefore() { return blackRatingBefore; }
     public Integer getBlackRatingAfter() { return blackRatingAfter; }
+    public String getReviewShareToken() { return reviewShareToken; }
+    public Instant getReviewShareEnabledAt() { return reviewShareEnabledAt; }
 }

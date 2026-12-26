@@ -56,6 +56,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/v1/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/config").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/review/*").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/actuator/health/**", "/error").permitAll()
                 // WebSocket-рукопожатие открыто: токен проверяется в STOMP CONNECT (StompAuthInterceptor).

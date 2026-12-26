@@ -24,8 +24,10 @@ import {
   type PublicProfile,
   type RegisterRequest,
   type RematchAction,
+  type ReviewShare,
   type SaveGameRequest,
   type SearchState,
+  type SharedGameReview,
   type TakebackAction,
   type TimeControl,
   type UUID,
@@ -353,6 +355,12 @@ export const api = {
   draw: (id: string, action: DrawAction) => request<Game>('POST', `/games/${id}/draw`, { action }),
   takeback: (id: string, action: TakebackAction) => request<GameWithMoves>('POST', `/games/${id}/takeback`, { action }),
   rematch: (id: string, action: RematchAction) => request<Game>('POST', `/games/${id}/rematch`, { action }),
+  /** Публичная ссылка на разбор партии (CHE-248): статус, включение и отзыв для участника. */
+  getReviewShare: (id: string) => request<ReviewShare>('GET', `/games/${id}/share`),
+  enableReviewShare: (id: string) => request<ReviewShare>('POST', `/games/${id}/share`),
+  revokeReviewShare: (id: string) => request<ReviewShare>('DELETE', `/games/${id}/share`),
+  /** Публичный разбор по токену без авторизации (гостя не создаёт, CHE-248). */
+  getSharedReview: (token: string) => raw<SharedGameReview>('GET', `/review/${encodeURIComponent(token)}`),
 };
 
 /** Только для тестов. */
