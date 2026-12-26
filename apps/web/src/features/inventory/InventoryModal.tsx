@@ -319,7 +319,7 @@ function InventoryDialog() {
             <button type="button" className="btn buy" onClick={handleConfirmPurchase}>
               {canAffordConfirm ? '✓ Да' : 'Пополнить мозги'}
             </button>
-            <button type="button" className="btn" data-autofocus onClick={() => setConfirmBuy(null)}>
+            <button type="button" className="btn buy-no-btn" data-autofocus onClick={() => setConfirmBuy(null)}>
               ✕ Нет
             </button>
           </div>
