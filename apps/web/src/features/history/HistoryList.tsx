@@ -1,7 +1,8 @@
 'use client';
 
 import type { PlayerStats, ScoreLine } from '@chess/contract';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from 'react';
+import { AiAvatar, Avatar } from '@/components/profile/Avatar';
 import { AlertIcon } from '@/components/ui/icons';
 import { SHORT_GAME } from '@/features/review/accuracy';
 import { outcomeOf, reviewable, type HistoryFilter } from './entries';
@@ -87,15 +88,26 @@ export function GameList({
   history,
   filter,
   onOpen,
+  onReset,
+  emptyAction,
   emptyHint = 'Сыграйте с ИИ или с другом: законченная партия сама появится здесь.',
 }: {
   history: PagedHistory;
   filter: HistoryFilter;
   onOpen: (e: HistoryEntry) => void;
+  /** Снять фильтры. */
+  onReset: () => void;
+  /** Что сделать, пока партий нет. */
+  emptyAction?: ReactNode;
   emptyHint?: string;
 }) {
   const { entries, status, hasMore, more, loadMore, retry } = history;
   const filtered = filter.mode !== 'all' || filter.result !== 'all';
+  const reset = (e: MouseEvent<HTMLButtonElement>) => {
+    // Кнопка сейчас исчезнет: с клавиатуры продолжаем с фильтров.
+    e.currentTarget.closest('.group')?.querySelector<HTMLElement>('input[type=radio]')?.focus({ preventScroll: true });
+    onReset();
+  };
   return (
     <>
       {status === 'error' && (
@@ -127,9 +139,16 @@ export function GameList({
           <b>{filtered ? 'Таких партий нет' : 'Сыгранных партий пока нет'}</b>
           <p>
             {filtered
-              ? 'Выберите другой режим или итог.'
+              ? 'Снимите фильтры или выберите другой режим и итог.'
               : emptyHint}
           </p>
+          {filtered ? (
+            <button type="button" className="btn" onClick={reset}>
+              Сбросить фильтры
+            </button>
+          ) : (
+            emptyAction
+          )}
         </div>
       )}
       {hasMore && <More state={more} onMore={loadMore} />}
@@ -167,30 +186,77 @@ function More({ state, onMore }: { state: History['more']; onMore: () => void })
 
 const OUTCOMES = { win: 'Победа', loss: 'Поражение', draw: 'Ничья' } as const;
 
-const dateOf = (iso: string) => {
+/** `full` — со временем и у партий прошлых дней. */
+const dateOf = (iso: string, full = false) => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   const now = new Date();
-  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  const time = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return full ? `сегодня, ${time}` : time;
   const thisYear = d.getFullYear() === now.getFullYear();
-  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', ...(thisYear ? {} : { year: 'numeric' }) });
+  const day = d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', ...(thisYear ? {} : { year: 'numeric' }) });
+  return full ? `${day}, ${time}` : day;
 };
+/** Дата старой записи может не прочитаться: тогда без неё, а не с пустым местом. */
+const metaLine = (...parts: string[]) => parts.filter(Boolean).join(' · ');
+
+/** Метка строки, из которой открыли разбор: по возвращении фокус встаёт на неё. */
+const rowId = (e: HistoryEntry) => `game-${e.id}`;
+
+/** Последняя партия — над счётом и фильтрами (CHE-293): соперник, итог, дата и разбор или причина, почему его нет. */
+export function LastGame({ entry: e, onOpen }: { entry: HistoryEntry | undefined; onOpen: (e: HistoryEntry) => void }) {
+  const opp = e && (e.me === 'w' ? e.black : e.white);
+  return (
+    <section className="group" aria-labelledby="last-game-title">
+      <h2 className="label" id="last-game-title">
+        Последняя партия
+      </h2>
+      {!e || !opp ? (
+        <div className="hist-last hist-skel" role="status" aria-label="Загружаем последнюю партию">
+          <span className="skel hist-last-face" aria-hidden />
+          <span className="hist-main" aria-hidden>
+            <span className="skel" />
+            <span className="skel" />
+          </span>
+        </div>
+      ) : (
+        <div className="hist-last" data-testid="last-game">
+          {typeof opp.avatar === 'object' ? <AiAvatar level={opp.avatar.aiLevel} size={48} /> : <Avatar id={opp.avatar} size={48} />}
+          <div className="hist-main">
+            <b>
+              {e.mode === 'ai' ? 'ИИ · ' : ''}
+              {opp.name}
+            </b>
+            <small>{e.meta}</small>
+            <small>{dateOf(e.playedAt, true)}</small>
+          </div>
+          <span className={`hist-res ${outcomeOf(e)}`}>{OUTCOMES[outcomeOf(e)]}</span>
+          {reviewable(e) ? (
+            <button type="button" className="btn" id="last-game-review" onClick={() => onOpen(e)}>
+              Разобрать партию
+            </button>
+          ) : (
+            <p className="hist-last-why">{SHORT_GAME}</p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
 
 function GameRow({ entry: e, onOpen }: { entry: HistoryEntry; onOpen: (e: HistoryEntry) => void }) {
   const outcome = outcomeOf(e);
   const opp = e.me === 'w' ? e.black : e.white;
   const canOpen = reviewable(e);
   return (
-    <button type="button" className="hist-item" disabled={!canOpen} onClick={() => onOpen(e)}>
+    <button type="button" id={rowId(e)} className="hist-item" disabled={!canOpen} onClick={() => onOpen(e)}>
       <span className={`hist-res ${outcome}`}>{OUTCOMES[outcome]}</span>
       <span className="hist-main">
         <b>
           {e.mode === 'ai' ? 'ИИ · ' : ''}
           {opp.name}
         </b>
-        <small>
-          {e.meta} · {dateOf(e.playedAt)}
-        </small>
+        <small>{metaLine(e.meta, dateOf(e.playedAt))}</small>
         {e.opening && <small>{e.opening}</small>}
         {!canOpen && <small className="hist-why">{SHORT_GAME}</small>}
         {e.rejected && <small>Только в этом браузере: сервер не принял партию</small>}

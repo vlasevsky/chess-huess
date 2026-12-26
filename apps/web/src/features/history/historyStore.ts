@@ -164,9 +164,13 @@ export function recordHistoryGame(entry: Omit<HistoryEntry, 'playedAt' | 'openin
   });
 }
 
-/** Стирает историю гостя. Партии аккаунтов, ждущие отправки, остаются. */
-export function clearHistory(): void {
-  updateHistory((list) => list.filter((e) => e.owner !== undefined));
+/** Что сотрёт очистка: у гостя — его партии, у аккаунта — только те, что сервер не принял. */
+export const isClearable = (e: HistoryEntry, account: UUID | null): boolean =>
+  account ? e.owner === account && !!e.rejected : e.owner === undefined;
+
+/** Очищает историю в браузере. Партии аккаунтов, ждущие отправки, остаются; на сервере ничего не меняется. */
+export function clearHistory(account: UUID | null = null): void {
+  updateHistory((list) => list.filter((e) => !isClearable(e, account)));
 }
 
 /** Аккаунт удалён: его партии, ждавшие отправки, больше никому не нужны. */

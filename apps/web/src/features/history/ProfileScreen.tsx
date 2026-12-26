@@ -1,6 +1,5 @@
 'use client';
 
-import type { PlayerStats } from '@chess/contract';
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
@@ -13,9 +12,10 @@ import { AlertIcon } from '@/components/ui/icons';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
 import { NO_FILTER, withMoves, type HistoryFilter } from './entries';
-import { Filters, GameList, ListSkeleton, StatsTable } from './HistoryList';
+import { Filters, GameList, LastGame, ListSkeleton, StatsTable } from './HistoryList';
+import { gamesText, HistoryMenu } from './HistoryMenu';
 import { HistoryReview } from './HistoryReview';
-import { clearHistory, type HistoryEntry } from './historyStore';
+import type { HistoryEntry } from './historyStore';
 import { useHistory, type History } from './useHistory';
 
 /** Страница игрока: кто он, счёт онлайн и против ИИ, история партий. Клик по партии открывает разбор. */
@@ -25,10 +25,9 @@ export function ProfileScreen() {
   const history = useHistory(filter);
   const session = useSession();
   const client = useIsClient();
-  /** Где был список, когда открыли разбор: «назад» возвращает туда же. */
-  const scrollTop = useRef(0);
+  /** Где были прокрутка и фокус, когда открыли разбор: «назад» возвращает туда же. */
+  const place = useRef<{ tops: number[]; focus: string | undefined } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const scroller = () => listRef.current?.closest('.panel-body');
 
   useEffect(() => {
     if (selected) return;
@@ -38,16 +37,31 @@ export function ProfileScreen() {
   }, [selected]);
 
   useLayoutEffect(() => {
-    const el = listRef.current?.closest('.panel-body');
-    if (!selected && el) el.scrollTop = scrollTop.current;
+    if (selected) {
+      document.documentElement.scrollTop = 0;
+      return;
+    }
+    const was = place.current;
+    if (!was) return;
+    scrollers(listRef.current).forEach((el, i) => (el.scrollTop = was.tops[i] ?? 0));
+    if (was.focus) document.getElementById(was.focus)?.focus({ preventScroll: true });
   }, [selected]);
 
-  if (selected) return <HistoryReview entry={selected} onBack={() => setSelected(null)} />;
+  // Разбор — отдельная запись в истории браузера: «Назад» телефона и браузера ведёт к списку, а не прочь со страницы.
+  useEffect(() => {
+    const onPop = () => setSelected(null);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  if (selected) return <HistoryReview entry={selected} onBack={() => window.history.back()} />;
 
   const open = (e: HistoryEntry) => {
-    scrollTop.current = scroller()?.scrollTop ?? 0;
+    place.current = { tops: scrollers(listRef.current).map((el) => el.scrollTop), focus: document.activeElement?.id };
+    window.history.pushState(null, '');
     setSelected(withMoves(e));
   };
+  const last = client ? history.last : undefined;
   const guest = client && session.status !== 'account';
 
   return (
@@ -60,21 +74,34 @@ export function ProfileScreen() {
           <PanelBody>
             <ProfileTabs current="games" />
             <PlayerCard />
+            {(last || !client || (last === undefined && history.status === 'loading')) && <LastGame entry={last ?? undefined} onOpen={open} />}
             <StatsTable stats={client ? history.stats : null} failed={history.status === 'error'} />
             {guest && <GuestHint expired={session.status === 'expired'} />}
             <div className="group" ref={listRef}>
-              <h2 className="label">Партии</h2>
+              <div className="hist-head">
+                <h2 className="label">Партии</h2>
+                {client && <HistoryMenu history={history} account={session.status === 'account' ? session.profile.id : null} />}
+              </div>
               <Filters value={filter} onChange={setFilter} />
               <TransferNotice history={history} />
-              {client ? <GameList history={history} filter={filter} onOpen={open} /> : <ListSkeleton />}
+              {client ? (
+                <GameList
+                  history={history}
+                  filter={filter}
+                  onOpen={open}
+                  onReset={() => setFilter(NO_FILTER)}
+                  emptyAction={
+                    <Link className="btn" href="/ai">
+                      Сыграть с ИИ
+                    </Link>
+                  }
+                />
+              ) : (
+                <ListSkeleton />
+              )}
             </div>
           </PanelBody>
           <PanelFoot>
-            {guest && history.stats && total(history.stats) > 0 && (
-              <button type="button" className="btn ghost block" onClick={() => clearHistory()}>
-                Очистить историю
-              </button>
-            )}
             <Link className="btn primary block" href="/">
               Играть
             </Link>
@@ -85,7 +112,12 @@ export function ProfileScreen() {
   );
 }
 
-const total = (s: PlayerStats) => [s.online, s.vsAi].reduce((n, l) => n + l.wins + l.draws + l.losses, 0);
+/** Что может прокручиваться: на компьютере — тело панели, на телефоне боком — панель, стоя — страница. */
+function scrollers(el: HTMLElement | null): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  for (let e = el; e; e = e.parentElement) out.push(e);
+  return out;
+}
 
 function GuestHint({ expired }: { expired: boolean }) {
   return (
@@ -109,10 +141,6 @@ function GuestHint({ expired }: { expired: boolean }) {
   );
 }
 
-const plural = new Intl.PluralRules('ru');
-const GAMES: Record<string, string> = { one: 'партия', few: 'партии' };
-const games = (n: number) => `${n}\u00a0${GAMES[plural.select(n)] ?? 'партий'}`;
-
 function TransferNotice({ history: { pending, transfer } }: { history: History }) {
   if (pending === 0 || transfer === 'idle') return null;
   return (
@@ -123,7 +151,7 @@ function TransferNotice({ history: { pending, transfer } }: { history: History }
         </>
       ) : (
         <>
-          <AlertIcon size={18} /> Ждёт отправки в аккаунт: {games(pending)}. Отправим сами, когда сервер ответит.
+          <AlertIcon size={18} /> Ждёт отправки в аккаунт: {gamesText(pending)}. Отправим сами, когда сервер ответит.
         </>
       )}
     </p>

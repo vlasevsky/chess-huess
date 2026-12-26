@@ -15,6 +15,11 @@ export function outcomeOf(e: Pick<HistoryEntry, 'result' | 'me'>): PlayerOutcome
   return (e.result === '1-0') === (e.me === 'w') ? 'win' : 'loss';
 }
 
+const playedMs = (e: HistoryEntry) => Date.parse(e.playedAt) || 0;
+/** Самая поздняя партия; у испорченной даты места впереди нет. */
+export const latestOf = (list: readonly HistoryEntry[]): HistoryEntry | null =>
+  list.reduce<HistoryEntry | null>((a, b) => (a && playedMs(a) >= playedMs(b) ? a : b), null);
+
 export const matches = (e: HistoryEntry, f: HistoryFilter): boolean =>
   (f.mode === 'all' || f.mode === (e.mode === 'ai' ? 'vs_ai' : 'online')) &&
   (f.result === 'all' || f.result === outcomeOf(e));
