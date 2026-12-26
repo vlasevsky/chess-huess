@@ -42,7 +42,7 @@ describe('ProfileScreen', () => {
       endReason: g.endReason,
       ucis: g.plies.map((p) => p.uci),
       initialFen: g.initialFen,
-      meta: '4 хода · без часов',
+      meta: '4 хода · без лимита',
     });
 
     render(<ProfileScreen />);
@@ -78,7 +78,7 @@ describe('история и счёт аккаунта', () => {
       q.get('cursor') === 'next' ? { items: [ai(3)], nextCursor: null } : { items: [ai(9), ai(8)], nextCursor: 'next' };
     render(<ProfileScreen />);
     await waitFor(() => expect(rows()).toHaveLength(2));
-    expect(rows()[0]).toHaveTextContent('ПобедаИИ · Профессор2 хода · без часов');
+    expect(rows()[0]).toHaveTextContent('ПобедаИИ · Профессор2 хода · без лимита');
     expect(cells('Онлайн')).toEqual(['4', '1', '2']);
     expect(cells('Против ИИ')).toEqual(['7', '0', '3']);
     expect(screen.queryByText('Создать аккаунт')).toBeNull();
@@ -90,6 +90,22 @@ describe('история и счёт аккаунта', () => {
 
     fireEvent.click(rows()[2]!);
     expect(screen.getByTestId('review-progress')).toHaveTextContent('Запускаем движок…');
+  });
+
+  it('короткая партия: строка неактивна и объясняет почему, счёт её учитывает', async () => {
+    seed(entry(5, { ucis: ['e2e4', 'e7e5'] }));
+    server.intercept = (method) => (method === 'PUT' ? fail(503, 'network') : null);
+    server.list = () => ({ items: [{ ...ai(4), pgn: '1. e4' }, ai(3)], nextCursor: null });
+    render(<ProfileScreen />);
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    const [local, short, full] = rows();
+    for (const row of [local, short]) {
+      expect(row).toBeDisabled();
+      expect(row).toHaveTextContent('Партия короткая: точность и разбор есть со второго хода.');
+    }
+    expect(full).toBeEnabled();
+    expect(full).not.toHaveTextContent('Партия короткая');
+    expect(cells('Против ИИ')).toEqual(['7', '0', '4']);
   });
 
   it('фильтры уходят на сервер; пустой ответ объясняет, что делать', async () => {

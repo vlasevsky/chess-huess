@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { ModalRibbon } from '@/components/ui/ModalRibbon';
 import { bgArtUrl } from '@/components/board/BoardBackground';
 import { preloadImage } from '@/components/board/preloadAssets';
 import { boardArtUrl } from '@/components/board/theme';
@@ -257,12 +258,7 @@ function InventoryDialog() {
             if (e.key === 'Tab') trapFocus(e, dialogRef.current);
           }}
         >
-          <img
-            className="meta-header-img"
-            src="/assets/theme/monsters/header-inventory.png"
-            alt="Инвентарь"
-            draggable={false}
-          />
+          <ModalRibbon title="Инвентарь" sub="Выберите доску, фигуры и фон!" />
           <h2 className="visually-hidden" id={titleId}>
             Инвентарь
           </h2>

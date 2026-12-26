@@ -5,14 +5,14 @@ import { ALBUM, foundCount, monsterByNo, useAlbumStore } from '@/features/album/
 import { isSharedAvatar } from '@/features/profile/profile';
 import { Avatar } from './Avatar';
 
-/** Выбор аватарки из монстров, открытых в альбоме (CHE-181): слева выбранный крупно, справа полка из 20 мест. */
+/** Выбор аватара из монстров, открытых в альбоме (CHE-181): слева выбранный крупно, справа полка из 20 мест. */
 export function MonsterPicker({ value, onChange }: { value: number; onChange: (no: number) => void }) {
   const owned = useAlbumStore((s) => s.owned);
   const current = monsterByNo(value);
   const count = foundCount(owned);
   return (
     <fieldset className="group">
-      <legend className="label">Аватарка</legend>
+      <legend className="label">Аватар</legend>
       <div className="mpick">
         <div className="mpick-now">
           <span key={value} className="mpick-face" aria-hidden>

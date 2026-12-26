@@ -28,7 +28,7 @@ export function fromGame(g: Game, playerId: string): HistoryEntry {
     return { name: AI_LEVEL_NAMES[aiLevel], avatar: { aiLevel } };
   };
   const opening = detectOpeningLabel(movesFromPgn(g.pgn, g.initialFen, OPENING_PLIES), g.initialFen);
-  const control = g.mode === 'vs_ai' && !g.timeControl ? 'без часов' : timeControlText(g.timeControl);
+  const control = timeControlText(g.timeControl);
   return {
     id: g.id,
     mode: g.mode === 'vs_ai' ? 'ai' : 'online',
@@ -50,7 +50,7 @@ export function fromGame(g: Game, playerId: string): HistoryEntry {
 export const withMoves = (e: HistoryEntry): HistoryEntry =>
   e.pgn === undefined || e.ucis.length > 0 ? e : { ...e, ucis: movesFromPgn(e.pgn, e.initialFen) };
 
-/** Разбирать нечего, пока обе стороны не сделали ход (как `canReview` в разборе). */
+/** Разбор есть со второго хода партии (как `canReview` в разборе). */
 export const reviewable = (e: HistoryEntry): boolean => (e.pgn === undefined ? e.ucis.length : countPlies(e.pgn)) >= 3;
 
 const EMPTY_LINE: ScoreLine = { wins: 0, draws: 0, losses: 0 };

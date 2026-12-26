@@ -1,21 +1,26 @@
 'use client';
 
 import { useEffect, useId, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { trapFocus } from '@/components/ui/focusTrap';
 import { LockIcon } from '@/components/ui/LockIcon';
 import { useProfile } from '@/features/profile/profileStore';
 import { ALBUM_REWARDS, nextReward, useAlbumRewards } from './albumRewards';
 import { ALBUM, foundCount, hasSecretMonster, monsterImage, silhouetteImage, useAlbumStore, type AlbumMonster } from './albumStore';
+import { openGoal } from './goalNav';
+import { isAlbumPlay, monsterGoal } from './goals';
 
 /**
  * Модалка «Альбом коллекции монстров» (CHE-171): ближайшая награда и 20 карточек (CHE-296).
  * Состояние карточки написано словами: «Открыт», «Ваш аватар», условие открытия или «Секретный».
+ * `playing` — на экране идёт партия (альбом открыли из магазина): уйти из неё кнопкой «Сыграть» нельзя (CHE-297).
  */
-export function AlbumModal() {
+export function AlbumModal({ playing = false }: { playing?: boolean }) {
   const open = useAlbumStore((s) => s.open);
   const owned = useAlbumStore((s) => s.owned);
   const setOpen = useAlbumStore((s) => s.setOpen);
+  const card = useAlbumStore((s) => s.card);
   const claimed = useAlbumRewards((s) => s.claimed);
   const avatar = useProfile((s) => s.avatar);
   const titleId = useId();
@@ -24,9 +29,13 @@ export function AlbumModal() {
   useEffect(() => {
     if (!open) return;
     const back = document.activeElement as HTMLElement | null;
-    dialogRef.current?.focus();
+    const target = card && dialogRef.current?.querySelector<HTMLElement>(`[data-testid="album-${card}"]`);
+    if (target) {
+      (target.querySelector('button') ?? target).focus({ preventScroll: true });
+      target.scrollIntoView?.({ block: 'center' });
+    } else dialogRef.current?.focus();
     return () => back?.focus?.();
-  }, [open]);
+  }, [open, card]);
 
   if (!open) return null;
 
@@ -128,11 +137,11 @@ export function AlbumModal() {
 
         <ul className="album-grid">
           {ALBUM.map((m) => (
-            <Card key={m.no} monster={m} has={owned.includes(m.no)} worn={m.no === avatar} />
+            <Card key={m.no} monster={m} has={owned.includes(m.no)} worn={m.no === avatar} play={isAlbumPlay() && !playing} back={m.no === card} />
           ))}
         </ul>
         {hasSecretMonster(owned) && (
-          <p className="album-hint">Секретные монстры прячутся в ежедневном бонусе, сложных задачах и магазине мозгов</p>
+          <p className="album-hint">Секретные монстры прячутся в подарке дня, сложных задачах и магазине мозгов</p>
         )}
       </div>
     </div>,
@@ -141,9 +150,13 @@ export function AlbumModal() {
 }
 
 /** Карточка: рисунок, имя и одна строка состояния. У секретного ни имя, ни редкость не попадают в разметку. */
-function Card({ monster: m, has, worn }: { monster: AlbumMonster; has: boolean; worn: boolean }) {
+function Card({ monster: m, has, worn, play, back }: { monster: AlbumMonster; has: boolean; worn: boolean; play: boolean; back: boolean }) {
   return (
-    <li className={`album-card${has ? '' : ' locked'}${has && worn ? ' worn' : ''}`} data-testid={`album-${m.no}`}>
+    <li
+      className={`album-card${has ? '' : ' locked'}${has && worn ? ' worn' : ''}${back ? ' came' : ''}`}
+      data-testid={`album-${m.no}`}
+      tabIndex={back ? -1 : undefined}
+    >
       <span className="album-pic">
         <img src={cardImage(m, has)} alt={has ? '' : 'Ещё не найден'} draggable={false} />
         {!has && (
@@ -163,7 +176,18 @@ function Card({ monster: m, has, worn }: { monster: AlbumMonster; has: boolean; 
       ) : (
         <span className="album-how">{m.how ?? 'Секретный'}</span>
       )}
+      {play && !has && monsterGoal(m.no) && <PlayButton monster={m} />}
     </li>
+  );
+}
+
+/** Ведёт на экран цели с готовыми настройками; партию игрок начинает там сам (CHE-297). */
+function PlayButton({ monster: m }: { monster: AlbumMonster }) {
+  const router = useRouter();
+  return (
+    <button type="button" className="btn album-play" aria-label={`Сыграть: ${m.name}. ${m.how}`} onClick={() => openGoal(m.no, router.push)}>
+      Сыграть
+    </button>
   );
 }
 

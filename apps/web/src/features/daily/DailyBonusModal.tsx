@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { DailyRibbon } from '@/components/ui/ModalRibbon';
 import { trapFocus } from '@/components/ui/focusTrap';
 import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
@@ -14,7 +15,7 @@ import {
   useDailyBonusStore,
 } from './dailyStore';
 
-/** Модалка «Ежедневный бонус» (7 дней): при закрытии или клике «Забрать награду!» автоматически начисляет награду за сегодня. */
+/** Модалка «Подарок дня» (7 дней): при закрытии или клике «Забрать награду!» автоматически начисляет награду за сегодня. */
 export function DailyBonusModal() {
   const open = useDailyBonusStore((s) => s.open);
   const streakDay = useDailyBonusStore((s) => s.streakDay);
@@ -79,18 +80,18 @@ export function DailyBonusModal() {
           <Confetti />
           <img className="daily-mon green" src="/assets/theme/daily/monster-green.webp" alt="" draggable={false} />
           <img className="daily-mon blue" src="/assets/theme/daily/monster-blue.webp" alt="" draggable={false} />
-          <img className="daily-ribbon" src="/assets/theme/daily/ribbon.webp" alt="" draggable={false} />
+          <DailyRibbon />
           <svg className="daily-slogan" viewBox="0 0 420 34">
             <path id="daily-arc" d="M4,30 Q210,4 416,30" fill="none" />
             <text textAnchor="middle">
               <textPath href="#daily-arc" startOffset="50%">
-                ЗАХОДИ КАЖДЫЙ ДЕНЬ И ПОЛУЧАЙ НАГРАДЫ!
+                ЗАХОДИТЕ КАЖДЫЙ ДЕНЬ ЗА НАГРАДАМИ!
               </textPath>
             </text>
           </svg>
         </div>
         <h2 className="visually-hidden" id={titleId}>
-          Ежедневный бонус
+          Подарок дня
         </h2>
         <button
           type="button"

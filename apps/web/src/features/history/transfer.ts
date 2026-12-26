@@ -2,6 +2,7 @@ import { TIME_CONTROL_PRESETS, timeControlLabel, type SaveGameRequest, type Time
 import { create } from 'zustand';
 import { api, ApiRequestError, errorCode, getSession, subscribeSession } from '@/features/online/api';
 import { ownServerId, readHistory, subscribeHistory, updateHistory, type HistoryEntry } from './historyStore';
+import { isMoveTimes, takebacksOf } from './moveTimes';
 
 /**
  * Партии с ИИ из браузера уезжают в аккаунт (контракт §3 «История и статистика»): после входа — вся
@@ -41,6 +42,8 @@ function timeControlOf(e: HistoryEntry): TimeControl | null {
 export function toSaveRequest(e: HistoryEntry): SaveGameRequest | null {
   const ai = (e.me === 'w' ? e.black : e.white).avatar;
   if (typeof ai !== 'object' || !e.endReason) return null;
+  // Испорченное время не должно стоить игроку партии: уходит без него.
+  const takebacks = takebacksOf(e.takebacks);
   return {
     aiLevel: ai.aiLevel,
     color: e.me,
@@ -49,6 +52,8 @@ export function toSaveRequest(e: HistoryEntry): SaveGameRequest | null {
     result: e.result,
     endReason: e.endReason,
     finishedAt: e.playedAt,
+    ...(isMoveTimes(e.moveTimesMs, e.ucis.length) ? { moveTimesMs: e.moveTimesMs } : {}),
+    ...(takebacks === undefined ? {} : { takebacks }),
   };
 }
 

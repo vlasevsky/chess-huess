@@ -134,6 +134,10 @@ public class Game {
     @Column(name = "black_rating_after")
     private Integer blackRatingAfter;
 
+    /** vs_ai: сколько раз игрок отменял ход; null — неизвестно (онлайн и партии до V19). */
+    @Column(updatable = false)
+    private Integer takebacks;
+
     protected Game() {
     }
 
@@ -207,7 +211,8 @@ public class Game {
      * {@code id} придумал клиент, ходы и итог уже проверены сервисом.
      */
     public static Game savedVsAi(UUID id, UUID userId, String color, short aiLevel, String currentFen, String pgn,
-                                 String result, String endReason, Instant finishedAt, Instant now) {
+                                 String result, String endReason, Integer takebacks, Instant finishedAt,
+                                 Instant now) {
         boolean white = "w".equals(color);
         Game g = create(userId, "vs_ai", white ? userId : null, white ? null : userId, aiLevel, finishedAt);
         g.id = id;
@@ -216,6 +221,7 @@ public class Game {
         g.pgn = pgn;
         g.result = result;
         g.endReason = endReason;
+        g.takebacks = takebacks;
         g.finishedAt = finishedAt;
         g.updatedAt = now;
         return g;
@@ -504,6 +510,7 @@ public class Game {
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public Instant getFinishedAt() { return finishedAt; }
+    public Integer getTakebacks() { return takebacks; }
     public boolean isRated() { return rated; }
     public Integer getWhiteRatingBefore() { return whiteRatingBefore; }
     public Integer getWhiteRatingAfter() { return whiteRatingAfter; }

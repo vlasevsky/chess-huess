@@ -27,7 +27,7 @@ export const FULL_ALBUM = 20;
 
 /** Награды за сбор альбома (CHE-206). Число монстров у скинов совпадает с `albumMonsters` в каталоге Инвентаря. */
 export const ALBUM_REWARDS: readonly AlbumReward[] = [
-  { count: 5, title: '+50 Мозгов', tip: '+50 Мозгов', label: '50 мозгов', icon: '/assets/theme/album/reward-brains.webp', image: '/assets/theme/monsters/brain-medium.png', brains: 50 },
+  { count: 5, title: '+50 мозгов', tip: '+50 мозгов', label: '50 мозгов', icon: '/assets/theme/album/reward-brains.webp', image: '/assets/theme/monsters/brain-medium.png', brains: 50 },
   { count: 10, title: 'Доска «Наклейки»', tip: 'доска «Наклейки»', label: 'Доска', icon: '/assets/theme/album/reward-board.webp', image: '/assets/skins/board-stickers.png', skin: { category: 'board', id: 'stickers' } },
   { count: 15, title: 'Фон «Альбом»', tip: 'фон «Альбом»', label: 'Фон', icon: '/assets/theme/album/reward-background.webp', image: '/assets/skins/bg-album.png', skin: { category: 'background', id: 'album' } },
   {
