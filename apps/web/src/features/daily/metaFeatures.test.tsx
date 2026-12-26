@@ -108,12 +108,12 @@ describe('Мета-фичи: Дейли-бонус, Задачи дня, Инв�
     expect(screen.queryByTestId('daily-bonus-modal')).toBeNull();
   });
 
-  it('День 7: плашка нового монстра закрывает бонус и ведёт в альбом', () => {
+  it('День 7: плашка нового монстра открывает альбом поверх подарка', () => {
     useDailyBonusStore.setState({ streakDay: 7, open: true });
     render(<DailyBonusModal />);
     act(() => screen.getByRole('button', { name: 'Забрать награду' }).click());
     act(() => screen.getByTestId('album-new').click());
-    expect(useDailyBonusStore.getState().open).toBe(false);
+    expect(useDailyBonusStore.getState().open).toBe(true);
     expect(useAlbumStore.getState().open).toBe(true);
   });
 
@@ -144,6 +144,8 @@ describe('Мета-фичи: Дейли-бонус, Задачи дня, Инв�
     expect(screen.queryByText('Подарок начислится и при закрытии')).toBeNull();
     const backdrop = screen.getByTestId('daily-bonus-modal').parentElement!;
     fireEvent.pointerDown(backdrop);
+    fireEvent.click(backdrop);
+    expect(screen.queryByTestId('daily-bonus-modal')).toBeNull();
     expect(useBrainStore.getState().balance).toBe(105);
   });
 

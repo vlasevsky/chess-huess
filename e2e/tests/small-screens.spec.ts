@@ -153,9 +153,9 @@ for (const size of SIZES) {
       expect(buy!.x + buy!.width).toBeLessThanOrEqual(card!.x + card!.width - 6);
       // Подтверждение покупки: крестик и обе кнопки на месте, крестик возвращает в магазин.
       await page.locator('.shop-buy').tap();
-      await expectReachable(page, height, inset, ['.shop-modal .x']);
-      await expectLastAbove(page, '.shop-modal .modal-body', '.shop-confirm-acts');
-      await page.locator('.shop-modal .x').tap();
+      await expectReachable(page, height, inset, ['.shop-modal.confirming .x']);
+      await expectLastAbove(page, '.shop-modal.confirming .modal-body', '.shop-confirm-acts');
+      await page.locator('.shop-modal.confirming .x').tap();
       await page.locator('.shop-modal .x').tap();
 
       await page.locator('.guest').tap();

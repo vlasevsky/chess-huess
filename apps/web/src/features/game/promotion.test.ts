@@ -55,6 +55,7 @@ describe('настройки', () => {
       showCoords: true,
       pieceSet: 'master-hall',
       sound: true,
+      reduceMotion: false,
     });
   });
 });
