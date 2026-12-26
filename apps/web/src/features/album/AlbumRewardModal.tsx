@@ -1,8 +1,7 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
-import { createPortal } from 'react-dom';
-import { trapFocus } from '@/components/ui/focusTrap';
+import { useEffect, useRef } from 'react';
+import { Modal, ModalClose, ModalTitle } from '@/components/ui/Modal';
 import { useInventoryStore } from '@/features/inventory/inventoryStore';
 import { playCoinSound } from '@/features/sound/sounds';
 import { ALBUM_REWARDS, FULL_ALBUM, useAlbumRewards, type AlbumReward } from './albumRewards';
@@ -20,44 +19,21 @@ export function AlbumRewardModal() {
 
 function RewardDialog({ reward }: { reward: AlbumReward }) {
   const next = useAlbumRewards((s) => s.next);
-  const titleId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  // Фокус возвращается, когда закрыто последнее окно очереди.
+  // Окно на всю очередь одно: фокус вернётся, когда закрыта последняя награда.
+  const takeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const back = document.activeElement as HTMLElement | null;
-    return () => back?.focus?.();
-  }, []);
-  useEffect(() => {
-    dialogRef.current?.focus();
+    takeRef.current?.focus({ preventScroll: true });
     playCoinSound();
   }, [reward]);
 
   const { skin } = reward;
-  return createPortal(
-    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && next()}>
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="modal meta-modal reward-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        data-testid="album-reward"
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            next();
-          }
-          if (e.key === 'Tab') trapFocus(e, dialogRef.current);
-        }}
-      >
-        <h2 className="meta-ribbon" id={titleId}>
-          <span>НАГРАДА АЛЬБОМА</span>
-        </h2>
-        <button type="button" className="meta-close" aria-label="Закрыть" onClick={next}>
-          ✕
-        </button>
+  return (
+    <Modal className="modal meta-modal reward-modal" testId="album-reward" onClose={next}>
+      <ModalTitle className="meta-ribbon">
+        <span>НАГРАДА АЛЬБОМА</span>
+      </ModalTitle>
+      <ModalClose art />
+      <div className="modal-scroll">
         <p className="reward-why">Собрано монстров: {reward.count}</p>
         <img key={reward.count} className={`reward-art${skin ? ' skin' : ''}`} src={reward.image} alt="" draggable={false} />
         <b className="reward-title">{reward.title}</b>
@@ -65,25 +41,24 @@ function RewardDialog({ reward }: { reward: AlbumReward }) {
           {skin ? 'Уже в инвентаре' : 'Уже на счету'}
           {reward.count === FULL_ALBUM && '. В профиле появился значок «Полный альбом»'}
         </p>
-        <div className="reward-acts">
-          {skin && (
-            <button
-              type="button"
-              className="btn primary"
-              onClick={() => {
-                useInventoryStore.getState().equip(skin.category, skin.id);
-                next();
-              }}
-            >
-              Надеть сейчас
-            </button>
-          )}
-          <button type="button" className={skin ? 'btn' : 'btn primary'} onClick={next}>
-            Забрать
-          </button>
-        </div>
       </div>
-    </div>,
-    document.body,
+      <div className="reward-acts">
+        {skin && (
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => {
+              useInventoryStore.getState().equip(skin.category, skin.id);
+              next();
+            }}
+          >
+            Надеть сейчас
+          </button>
+        )}
+        <button type="button" className={skin ? 'btn' : 'btn primary'} data-autofocus ref={takeRef} onClick={next}>
+          Забрать
+        </button>
+      </div>
+    </Modal>
   );
 }

@@ -296,6 +296,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 .modal:not(.inv-modal) { max-height: calc(100dvh - 32px - var(--safe-t) - var(--safe-b)); }
 .meta-modal:not(.inv-modal, .album-modal) { max-height: none; }
+.modal.meta-modal:has(> .modal-scroll) { max-height: calc(100dvh - var(--meta-pad, 32px) - var(--safe-t) - var(--safe-b) - var(--meta-over, 44px)); }
 
 /* Экранная клавиатура (CHE-271): размеры видимой области пишет components/ui/keyboard.ts, пока игрок в поле ввода.
    Окно встаёт в неё и прокручивается целиком: поле, ошибка и последняя кнопка доступны на любой высоте. */
@@ -356,9 +357,9 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .daily-grand-art { height: 108%; }
   .daily-cta { min-height: 46px; padding-inline: 20px; font-size: 16px; white-space: nowrap; }
   .daily-card.grand .daily-card-head { padding-top: 2px; font-size: 12px; }
-  .inv-btn { padding-inline: 4px; font-size: 12px; white-space: nowrap; }
-  .inv-btn.album { white-space: normal; }
-  .tasks-modal { margin-top: 34px; padding: 26px 10px 10px; }
+  .inv-btn { padding-inline: 6px; font-size: 12px; white-space: normal; }
+  .meta-modal { --meta-pad: 16px; }
+  .tasks-modal { --meta-over: 34px; padding: 26px 10px 10px; }
   .tasks-modal .meta-header-img { width: min(80%, 300px); }
   .tasks-grid { gap: 12px; }
   .task-card { grid-template-columns: 58px minmax(0, 1fr) auto; row-gap: 2px; padding: 7px 10px 9px; }
@@ -396,7 +397,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .shop-sum > div { min-height: 28px; }
   .shop-buy { min-height: 42px; font-size: 18px; }
 
-  .meta-modal { margin-top: 34px; padding: 34px 14px 10px; }
+  .meta-modal { --meta-over: 34px; --meta-pad: 16px; padding: 34px 14px 10px; }
   .meta-header-img { width: min(60%, 340px); }
   .meta-close { top: -10px; right: -10px; }
   .meta-sub { margin-bottom: 8px; }
@@ -410,7 +411,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .task-reward img { width: 28px; height: 28px; }
   .task-reward b { font-size: 13px; }
 
-  .modal.daily-modal { width: min(660px, 100%); margin-top: 34px; padding: 34px 20px 0; }
+  .modal.daily-modal { width: min(660px, 100%); max-height: calc(100dvh - 84px - var(--safe-t) - var(--safe-b)); margin-block: 34px; padding: 34px 20px 0; }
+  /* Как на телефоне стоя: крестик и кнопка закреплены, прокручивается сетка дней. */
+  .daily-modal > :not(.daily-grid) { flex: none; }
+  .daily-modal .daily-grid { flex: 0 1 auto; min-height: 0; margin: -6px -10px 0; padding: 6px 10px 14px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
   .daily-top { inset-block-start: -40px; height: 84px; }
   .daily-ribbon { width: 50%; }
   .daily-slogan { display: none; }
@@ -428,7 +432,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .daily-card-body img { height: clamp(32px, 9.5vh, 46px); }
   .daily-card-val { font-size: 12.5px; }
   .daily-cta { min-width: 0; min-height: 44px; font-size: 17px; }
-  .daily-modal .meta-foot { margin: 12px 0 -34px; }
+  .daily-modal .meta-foot { gap: 4px; margin: 4px 0 -34px; }
+  .daily-auto-hint { margin-top: -6px; }
   .daily-modal .meta-timer { position: absolute; bottom: -28px; right: 0; padding: 3px 8px; font-size: 11px; }
 
   .modal.inv-modal { --thumb: clamp(54px, 18vh, 84px); max-height: calc(100dvh - 50px); }

@@ -1,14 +1,32 @@
 /*
- * Дизайн-токены светлой мультяшно-фабричной темы ChessBerry.
+ * Дизайн-токены светлой мультяшно-фабричной темы ChessBerry (CHE-273).
  * Светлый ледяной фон, белые карточки с тёмной комикс-обводкой, бирюзовая доска и фиолетовая главная кнопка.
+ *
+ * Исключения из общей шкалы (намеренно не приводятся к общим отступам/цветам UI):
+ * - компактная сетка 8×8 доски и координаты клеток (масштабируются от `--board` и `--frame-inset`);
+ * - растровый арт скинов досок/фонов, иллюстрации монстров, бейджи 11 классов ходов и аватарки.
  */
 :root {
-  /* ── Шрифты ── Rubik — заголовки, Nunito — интерфейс (оба с кириллицей). */
+  /* ── Шрифты и шкала типографики (CHE-273) ── Rubik — заголовки, Nunito — интерфейс (оба с кириллицей). */
   --font-display: 'Rubik', system-ui, sans-serif;
   --font-ui: 'Nunito', system-ui, sans-serif;
   --num: lining-nums tabular-nums;
+  --text-h1: 24px;
+  --text-h2: 20px;
+  --text-h3: 17px;
+  --text-body: 15px;
+  --text-sm: 14px;
+  --text-xs: 13px;
 
-  /* ── Поверхности (светлая тема) ── */
+  /* ── Шаг отступов (кратен 4 px, CHE-273) ── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* ── Поверхности и границы (светлая тема) ── */
   --bg: #eef6fb;
   --vignette: radial-gradient(ellipse 80% 75% at 50% 50%, rgba(255, 255, 255, 0) 0%, rgba(196, 224, 240, 0.25) 100%);
   --surface: #ffffff;
@@ -16,12 +34,26 @@
   --surface-3: #e8f5fb;
   --surface-sunk: #edf4f9;
   --scrim: rgba(24, 34, 52, 0.45);
+  --border-card: #d2e0ec;
+  --border-ui: #7d91a6;
+  --border-strong: #232b3d;
 
-  /* ── Текст ── */
+  /* ── Текст (все токены ≥ 4.5:1 на светлых карточках, проверяется designTokens.test.ts) ── */
   --fg: #1f2638;
   --fg-muted: #506078;
-  --fg-faint: #677790;
+  --fg-faint: #5b6b84;
   --fg-on-gold: #1f2638;
+
+  /* ── Фокус, ошибки и награды (CHE-273) ── */
+  --focus-ring: #232b3d;
+  --focus-accent: #26b5ce;
+  --error-text: #c22727;
+  --error-bg: #ffeaea;
+  --error-border: #d65c5c;
+  --reward-bg: #fff9e0;
+  --reward-bg-lo: #fff3c4;
+  --reward-border: #dfa032;
+  --reward-text: #7c4d00;
 
   /* ── Акценты (бирюза для выбора; жёлтый — только мозги, награды и покупки) ── */
   --gold: #26b5ce;
@@ -202,6 +234,7 @@
   --radius-s: 10px;
   --radius-m: 14px;
   --radius-l: 20px;
+  --radius-pill: 999px;
   --shadow-panel: 0 14px 36px rgba(31, 38, 56, 0.12), 0 2px 6px rgba(31, 38, 56, 0.06);
   --shadow-btn: 0 3px 0 rgba(35, 43, 61, 0.16);
   --shadow-board: 0 18px 42px rgba(31, 38, 56, 0.16);

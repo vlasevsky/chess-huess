@@ -187,7 +187,7 @@ export function useReviewKeys() {
       if (!where || e.defaultPrevented) return;
       if (useReviewStore.getState().shareOpen || document.querySelector('[aria-modal="true"]')) return;
       const t = e.target;
-      if (t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"], .cb-grid')) return;
       e.preventDefault();
       useReviewStore.getState().go(where);
     };
