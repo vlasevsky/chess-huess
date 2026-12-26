@@ -5,7 +5,7 @@ import { forwardRef } from 'react';
 import { BRAND_MARK, SITE_DOMAIN, SITE_NAME } from '@/features/about/brand';
 import { ratingDelta } from '@/features/rated/RatingChange';
 import { advantageText, cardSubject, controlOf, fullMoves, needsCrown } from './card';
-import { reviewHeadline } from './model';
+import { movesWord, reviewHeadline } from './model';
 import { formatAccuracy, ReviewAvatar, titleOf, type ReviewPlayer } from './parts';
 import { useReviewStore } from './reviewStore';
 
@@ -41,9 +41,11 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(function Sha
   const own = both ? null : accuracy[subject];
   const crown = !draw && !both && needsCrown(players[subject].avatar);
 
+  const moves = fullMoves(game.plies.length);
+  const word = movesWord(moves);
   const stats: [label: string, value: string][] = [
     ...(own === null ? [] : [['Точность', `${formatAccuracy(own)}%`] as [string, string]]),
-    ['Ходов', String(fullMoves(game.plies.length))],
+    [word[0]!.toUpperCase() + word.slice(1), String(moves)],
     ...(rating ? [['Рейтинг', ratingDelta(rating)] as [string, string]] : []),
   ];
 

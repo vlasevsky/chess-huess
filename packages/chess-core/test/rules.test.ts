@@ -123,3 +123,27 @@ describe('movesFromPgn: партия из `Game.pgn` сервера', () => {
     expect(movesFromPgn('1... e5', 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1')).toEqual(['e7e5']);
   });
 });
+
+describe('exposesKing: ход, после которого король под шахом (CHE-282)', () => {
+  it('связка, взятие на проходе и поля короля; позиция не меняется', () => {
+    const pinned = createGame('4r2k/8/8/8/8/8/P3B3/4K3 w - - 0 1');
+    const fen = pinned.fen();
+    expect(pinned.exposesKing('e2')).toBe(true);
+    expect(pinned.exposesKing('e2', 'd3')).toBe(true);
+    expect(pinned.exposesKing('e2', 'e4')).toBe(false); // слон так не ходит
+    expect(pinned.exposesKing('a2')).toBe(false);
+    expect(pinned.exposesKing('e8')).toBe(false); // чужая фигура
+    expect(pinned.exposesKing('e5')).toBe(false); // пусто
+    expect(pinned.fen()).toBe(fen);
+    expect(createGame('7k/8/8/K2pP2r/8/8/8/8 w - d6 0 2').exposesKing('e5', 'd6')).toBe(true);
+    const king = createGame('3r3k/8/8/8/8/8/8/4K3 w - - 0 1');
+    expect(king.exposesKing('e1', 'd1')).toBe(true);
+    expect(king.exposesKing('e1', 'f1')).toBe(false); // ход легален
+    expect(king.exposesKing('e1', 'e3')).toBe(false);
+  });
+
+  it('pieceAt: цвет и вид, пустая клетка — null', () => {
+    expect(createGame().pieceAt('d8')).toEqual({ color: 'b', kind: 'q' });
+    expect(createGame().pieceAt('d4')).toBeNull();
+  });
+});

@@ -100,7 +100,7 @@ for (const [winner, moves] of [['белых', ['e2e4', 'e7e5', 'g1f3']], ['чё�
     await page.getByRole('button', { name: 'Поделиться карточкой' }).click();
     const card = page.getByTestId('share-card');
     await expect(card).toContainText('Победа!');
-    await expect(card).toContainText('Ходов2');
+    await expect(card).toContainText('Хода2');
     await expect(card).not.toContainText('Точность');
     await expect(card).not.toContainText('%');
     await expect(page.getByTestId('share-png')).toBeVisible({ timeout: 15_000 });

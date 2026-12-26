@@ -3,6 +3,7 @@
 import type { Promotion } from '@chess/chess-core';
 import type { Color } from '@chess/contract';
 import { useEffect, useRef } from 'react';
+import { trapFocus } from '@/components/ui/focusTrap';
 
 export const PROMOTION_PIECES: readonly Promotion[] = ['q', 'r', 'b', 'n'];
 
@@ -36,6 +37,7 @@ export function PromotionPicker({
     first.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCancel();
+      if (e.key === 'Tab') trapFocus(e, menu.current);
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         const buttons = [...(menu.current?.querySelectorAll('button') ?? [])];
         const i = buttons.indexOf(document.activeElement as HTMLButtonElement);

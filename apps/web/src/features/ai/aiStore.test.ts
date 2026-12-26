@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AI_GAME_KEY, DEFAULT_LEVEL, isAiTurn, useAiStore } from './aiStore';
 import { aiResultText } from './texts';
 
@@ -126,5 +126,68 @@ describe('aiStore', () => {
       detail: 'У вас вышло время',
     });
     store().setPreset('none');
+  });
+
+  describe('CHE-225: время ходов', () => {
+    const reload = () => {
+      useAiStore.setState({ phase: 'setup', moves: [], moveTimesMs: null, turnSince: 0 });
+      expect(store().restore()).toBe(true);
+    };
+    afterEach(() => vi.useRealTimers());
+
+    it('каждый ход — от предыдущего; отменённые ходы и их время забываются', () => {
+      store().start(undefined, 1_000);
+      store().move('e2e4', 3_500);
+      store().move('e7e5', 4_000);
+      store().move('g1f3', 9_000);
+      expect(store().moveTimesMs).toEqual([2_500, 500, 5_000]);
+      expect(store().takeback(10_000)).toBe(true); // думает ИИ — уходит один полуход
+      expect(store()).toMatchObject({ moveTimesMs: [2_500, 500], takebacks: 1 });
+      store().move('f1c4', 10_700);
+      expect(store().moveTimesMs).toEqual([2_500, 500, 700]);
+    });
+
+    it('часы устройства перевели: время остаётся в пределах контракта', () => {
+      store().start(undefined, 100_000);
+      store().move('e2e4', 40_000);
+      store().move('e7e5', 40_000 + 3 * 86_400_000);
+      expect(store().moveTimesMs).toEqual([0, 86_400_000]);
+    });
+
+    it('перезагрузка: время сохраняется, закрытая вкладка не считается', () => {
+      vi.useFakeTimers({ now: 1_000 });
+      store().start();
+      vi.setSystemTime(3_000);
+      play('e2e4', 'e7e5');
+      vi.setSystemTime(7_000);
+      store().saveOnLeave();
+      vi.setSystemTime(9_000_000);
+      reload();
+      vi.setSystemTime(9_001_000);
+      play('g1f3');
+      expect(store().moveTimesMs).toEqual([2_000, 0, 5_000]);
+    });
+
+    it('уход со страницы не затирает партию, которую продолжили или закончили в другой вкладке', () => {
+      store().start();
+      play('e2e4');
+      const ahead = JSON.stringify({ ...JSON.parse(localStorage.getItem(AI_GAME_KEY)!), moves: ['e2e4', 'e7e5'] });
+      localStorage.setItem(AI_GAME_KEY, ahead);
+      store().saveOnLeave();
+      expect(localStorage.getItem(AI_GAME_KEY)).toBe(ahead);
+      localStorage.removeItem(AI_GAME_KEY);
+      store().saveOnLeave();
+      expect(localStorage.getItem(AI_GAME_KEY)).toBeNull();
+    });
+
+    it('сохранение прежней версии или с битым временем: партия идёт, время неизвестно', () => {
+      const old = { v: 1, level: 2, colorChoice: 'w', me: 'w', moves: ['e2e4', 'e7e5'] };
+      for (const extra of [{}, { times: [1] }, { times: [1, -5] }, { times: 'x' }]) {
+        localStorage.setItem(AI_GAME_KEY, JSON.stringify({ ...old, ...extra }));
+        expect(store().restore()).toBe(true);
+        play('g1f3');
+        expect(store()).toMatchObject({ moveTimesMs: null, phase: 'playing' });
+      }
+    });
   });
 });

@@ -1,5 +1,6 @@
 package com.chesshuess.server.api.dto;
 
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -23,7 +24,10 @@ public final class GameRequests {
             @Pattern(regexp = "w|b|random") String color) {
     }
 
-    /** Законченная партия с ИИ целиком (contract §3 «История и статистика»). */
+    /**
+     * Законченная партия с ИИ целиком (contract §3 «История и статистика»).
+     * {@code moveTimesMs} и {@code takebacks} прежний веб не присылает: null — неизвестно.
+     */
     public record Save(
             @NotNull @Min(1) @Max(5) Integer aiLevel,
             @NotNull @Pattern(regexp = "w|b") String color,
@@ -31,7 +35,10 @@ public final class GameRequests {
             @NotNull @Size(min = 1, max = 1000) List<String> moves,
             @NotNull @Pattern(regexp = "1-0|0-1|1/2-1/2") String result,
             @NotNull String endReason,
-            @NotNull Instant finishedAt) {
+            @NotNull Instant finishedAt,
+            @JsonDeserialize(contentUsing = WholeNumber.class)
+            List<@NotNull @Min(0) @Max(86_400_000) Integer> moveTimesMs,
+            @JsonDeserialize(using = WholeNumber.class) @Min(0) @Max(1000) Integer takebacks) {
     }
 
     public record Join(@NotBlank String inviteCode) {

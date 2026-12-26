@@ -41,14 +41,16 @@ public class HistoryService {
     private final GameRepository games;
     private final UserRepository users;
     private final GameService gameService;
+    private final ProgressService progress;
     private final EntityManager em;
     private final Clock clock;
 
-    public HistoryService(GameRepository games, UserRepository users, GameService gameService, EntityManager em,
-                          Clock clock) {
+    public HistoryService(GameRepository games, UserRepository users, GameService gameService,
+                          ProgressService progress, EntityManager em, Clock clock) {
         this.games = games;
         this.users = users;
         this.gameService = gameService;
+        this.progress = progress;
         this.em = em;
         this.clock = clock;
     }
@@ -70,6 +72,10 @@ public class HistoryService {
         if (req.timeControl() != null && !GameService.PRESETS.contains(req.timeControl())) {
             throw invalid("timeControl must be one of 1+1, 3+2, 5+0, 10+0 or null");
         }
+        List<Integer> times = req.moveTimesMs();
+        if (times != null && times.size() != req.moves().size()) {
+            throw invalid("moveTimesMs must have one value per move");
+        }
         ChessRules.Played played = ChessRules.play(Game.START_FEN, req.moves())
                 .orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "illegal_move", "Illegal move"));
         String lastFen = played.fens().getLast();
@@ -81,16 +87,19 @@ public class HistoryService {
         Instant finishedAt = req.finishedAt().isAfter(now) || req.finishedAt().isBefore(EARLIEST)
                 ? now : req.finishedAt().truncatedTo(ChronoUnit.MILLIS);
         Game g = Game.savedVsAi(gameId, userId, req.color(), req.aiLevel().shortValue(), lastFen,
-                ChessRules.movetext(Game.START_FEN, played.sans()), req.result(), req.endReason(), finishedAt, now);
+                ChessRules.movetext(Game.START_FEN, played.sans()), req.result(), req.endReason(), req.takebacks(),
+                finishedAt, now);
         if (req.timeControl() != null) {
             g.setTimeControl(req.timeControl().initialSec(), req.timeControl().incrementSec());
         }
         em.persist(g);
         em.flush(); // строка партии раньше строк ходов: у moves внешний ключ, а связи в JPA нет
         for (int i = 0; i < req.moves().size(); i++) {
-            em.persist(new GameMove(gameId, i + 1, played.sans().get(i), req.moves().get(i), played.fens().get(i),
-                    null, finishedAt));
+            em.persist(GameMove.savedVsAi(gameId, i + 1, played.sans().get(i), req.moves().get(i), played.fens().get(i),
+                    times == null ? null : times.get(i), finishedAt));
         }
+        em.flush(); // награды считаются по строкам в базе
+        progress.gameFinished(g);
         return gameService.dto(g);
     }
 

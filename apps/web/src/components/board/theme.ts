@@ -126,8 +126,8 @@ export const useBoardTheme = create<ThemeState>((set) => ({
 /** Тема с учётом скинов Инвентаря: базовый скин слоя («Базовая», «Пушистики») оставляет слой темы. */
 export function useSkinnedTheme(): BoardTheme {
   const theme = useBoardTheme((s) => s.theme);
-  const board = useInventoryStore((s) => s.board);
-  const pieces = useInventoryStore((s) => s.pieces);
+  const board = useInventoryStore((s) => s.preview.board ?? s.board);
+  const pieces = useInventoryStore((s) => s.preview.pieces ?? s.pieces);
   return useMemo(
     () => ({ ...theme, board: SKIN_BOARDS[board] ?? theme.board, pieces: SKIN_PIECES[pieces] ?? theme.pieces }),
     [theme, board, pieces],

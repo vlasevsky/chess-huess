@@ -35,6 +35,10 @@ public class GameMove {
     @Column(name = "clock_ms")
     private Long clockMs;
 
+    /** vs_ai: сколько сторона думала; null — неизвестно (онлайн и партии до V19). */
+    @Column(name = "time_ms")
+    private Integer timeMs;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -51,12 +55,21 @@ public class GameMove {
         this.createdAt = createdAt;
     }
 
+    /** Ход партии с ИИ: часы шли на устройстве, известно только время на ход. */
+    public static GameMove savedVsAi(UUID gameId, int ply, String san, String uci, String fenAfter, Integer timeMs,
+                                     Instant createdAt) {
+        GameMove m = new GameMove(gameId, ply, san, uci, fenAfter, null, createdAt);
+        m.timeMs = timeMs;
+        return m;
+    }
+
     public UUID getGameId() { return gameId; }
     public int getPly() { return ply; }
     public String getSan() { return san; }
     public String getUci() { return uci; }
     public String getFenAfter() { return fenAfter; }
     public Long getClockMs() { return clockMs; }
+    public Integer getTimeMs() { return timeMs; }
     public Instant getCreatedAt() { return createdAt; }
 
     public static class Key implements Serializable {
