@@ -2,10 +2,14 @@
 
 import type {
   AccountSettings,
+  AlbumStep,
+  AvatarId,
   BackgroundSkinId,
   BoardSkinId,
   GuestImport,
+  LocalDate,
   PieceSkinId,
+  PlayerEvent,
   PlayerProgress,
   ProgressAction,
   ProgressActionResult,
@@ -13,7 +17,7 @@ import type {
 } from '@chess/contract';
 import { FIRST_MONSTER } from '@chess/contract';
 import { create } from 'zustand';
-import { useAlbumRewards } from '@/features/album/albumRewards';
+import { useAlbumRewards, setAlbumRewardSyncHandlers } from '@/features/album/albumRewards';
 import { useAlbumStore } from '@/features/album/albumStore';
 import { useDailyBonusStore } from '@/features/daily/dailyStore';
 import { useQuestsStore } from '@/features/dailyQuests/questsStore';
@@ -30,6 +34,8 @@ interface ProgressSyncState {
   status: ProgressSyncStatus;
   accountId: string | null;
   revision: number;
+  serverToday: LocalDate | null;
+  unseenMonsters: AvatarId[];
   error: string | null;
   busy: boolean;
   actionError: string | null;
@@ -45,6 +51,8 @@ const INITIAL: Omit<ProgressSyncState, 'clearActionError' | 'reset'> = {
   status: 'idle',
   accountId: null,
   revision: -1,
+  serverToday: null,
+  unseenMonsters: [],
   error: null,
   busy: false,
   actionError: null,
@@ -94,7 +102,7 @@ export function isServerProgressActive(): boolean {
 
 export function progressErrorMessage(e: unknown): string {
   const code = errorCode(e);
-  if (code === 'insufficient_brains') return 'Не хватает мозгов. Мозги не списаны.';
+  if (code === 'not_enough_brains' || code === 'insufficient_brains') return 'Не хватает мозгов. Мозги не списаны.';
   if (code === 'price_changed') return 'Цена обновилась. Обновите экран и попробуйте ещё раз.';
   if (code === 'import_changed') return 'Расчёт переноса изменился. Проверьте обновлённые цифры.';
   if (code === 'already_claimed') return 'Награда уже получена.';
@@ -115,7 +123,8 @@ export function applyServerProgress(p: PlayerProgress, accId: string, broadcast 
   });
 
   const ownedMonsters = [...new Set([FIRST_MONSTER, ...p.monsters.map((m) => m.no)])];
-  const unseen = p.monsters.some((m) => !m.seen);
+  const unseenMonsters = p.monsters.filter((m) => !m.seen).map((m) => m.no);
+  const unseen = unseenMonsters.length > 0;
   useAlbumStore.setState({ owned: ownedMonsters, unseen });
 
   const claimedSteps = p.albumRewards.map((r) => r.step);
@@ -160,6 +169,8 @@ export function applyServerProgress(p: PlayerProgress, accId: string, broadcast 
     status: 'ready',
     accountId: accId,
     revision: p.revision,
+    serverToday: p.today,
+    unseenMonsters,
     error: null,
   });
 
@@ -348,6 +359,93 @@ export async function confirmGuestImport(): Promise<boolean> {
 export function declineGuestImport(): void {
   clearPendingGuestImport();
   useProgressSync.setState({ importOpen: false, importPreview: null, importBusy: false, importError: null });
+}
+
+const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const claimingAlbumSteps = new Set<AlbumStep>();
+const pendingBrilliantGames = new Set<UUID>();
+
+/** Запрашивает на сервере заслуженные награды альбома (5/10/15/20), не дублируя запросы (CHE-228). */
+export async function claimServerAlbumRewards(steps: readonly AlbumStep[]): Promise<void> {
+  if (!isServerProgressActive()) return;
+  for (const step of steps) {
+    if (claimingAlbumSteps.has(step)) continue;
+    if (useAlbumRewards.getState().claimed.includes(step)) continue;
+    claimingAlbumSteps.add(step);
+    try {
+      await runAccountAction({ type: 'claim_album_reward', step });
+    } finally {
+      claimingAlbumSteps.delete(step);
+    }
+  }
+}
+
+/** Помечает на сервере непросмотренных монстров альбома как просмотренных (CHE-228). */
+export async function markAlbumMonstersSeen(): Promise<void> {
+  if (!isServerProgressActive()) return;
+  const unseen = useProgressSync.getState().unseenMonsters;
+  if (unseen.length === 0) return;
+  useProgressSync.setState({ unseenMonsters: [] });
+  await runAccountAction({ type: 'mark_seen', monsters: unseen, albumRewards: [] });
+}
+
+/** Помечает на сервере закрытое окно награды альбома как показанное (CHE-228). */
+export async function markAlbumRewardSeen(step: AlbumStep): Promise<void> {
+  if (!isServerProgressActive()) return;
+  await runAccountAction({ type: 'mark_seen', monsters: [], albumRewards: [step] });
+}
+
+setAlbumRewardSyncHandlers({
+  isActive: isServerProgressActive,
+  claimSteps: (steps) => {
+    void claimServerAlbumRewards(steps);
+  },
+  markSeen: (step) => {
+    void markAlbumRewardSeen(step);
+  },
+});
+
+/** Сообщает серверу о «Блестящем» ходе в победе над ИИ; если партия ещё не загружена — повторит после сохранения (CHE-228). */
+export async function reportBrilliantMove(gameId: string): Promise<void> {
+  if (!isServerProgressActive() || !UUID_RE.test(gameId)) return;
+  const session = getSession();
+  if (session.status !== 'account') return;
+  try {
+    const res = await api.progressAction({ opId: makeOpId(), action: { type: 'brilliant_move', gameId } });
+    pendingBrilliantGames.delete(gameId);
+    if (getSession().status === 'account' && getSession().profile?.id === session.profile.id) {
+      applyServerProgress(res.progress, session.profile.id);
+    }
+  } catch (e) {
+    if (errorCode(e) === 'not_found') {
+      pendingBrilliantGames.add(gameId);
+    }
+  }
+}
+
+/** После сохранения партии с ИИ на сервере обновляет прогресс и доотправляет отложенный «Блестящий» ход (CHE-228). */
+export function onAiGameSavedOnServer(gameId: UUID): void {
+  if (!isServerProgressActive()) return;
+  if (pendingBrilliantGames.has(gameId)) {
+    void reportBrilliantMove(gameId);
+  } else {
+    void loadAccountProgress({ force: true });
+  }
+}
+
+/** События личного STOMP-канала `/topic/players/{id}`: живое обновление прогресса и настроек (CHE-228). */
+export function handleProgressEvent(e: PlayerEvent): void {
+  if (!isAccountSession()) return;
+  if (e.type === 'progress_changed') {
+    void loadAccountProgress({ force: true });
+  } else if (e.type === 'settings_changed') {
+    void api
+      .accountSettings()
+      .then((s) => {
+        if (s && isAccountSession()) applyServerSettings(s);
+      })
+      .catch(() => {});
+  }
 }
 
 /** Синхронизация прогресса и настроек между вкладками одного аккаунта (CHE-228). */

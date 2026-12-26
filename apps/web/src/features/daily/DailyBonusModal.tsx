@@ -33,11 +33,13 @@ export function DailyBonusModal() {
   const [countdown, setCountdown] = useState(() => formatCountdown(secondsUntilMidnight()));
   const [actionErr, setActionErr] = useState<string | null>(null);
   const busy = useProgressSync((s) => s.busy);
+  const serverToday = useProgressSync((s) => s.serverToday);
   const hintId = useId();
   const repeated = usePressGuard();
   const gridRef = useRef<HTMLDivElement>(null);
 
-  const claimedToday = lastClaimDate === localDateKey();
+  const effectiveToday = isServerProgressActive() && serverToday ? serverToday : localDateKey();
+  const claimedToday = lastClaimDate === effectiveToday;
   // Показываемый активный день: если сегодня уже забрали, показываем только что забранный день (streakDay - 1).
   const activeDay = claimedToday ? (streakDay === 1 ? 7 : streakDay - 1) : streakDay;
 

@@ -2,6 +2,7 @@ import type { LoginRequest, Profile, RegisterRequest, UpdateProfileRequest } fro
 import { dropHistoryOf } from '@/features/history/historyStore';
 import { dropGuestHome, dropHomeOf } from '@/features/home/homeStore';
 import { api, authApi } from '@/features/online/api';
+import { useMoveCheck } from '@/features/moveCheck/moveCheckStore';
 import { useOnlineStore } from '@/features/online/onlineStore';
 import { DEFAULT_AVATAR, randomGuestName } from '@/features/profile/profile';
 import { PROFILE_KEY, useProfile } from '@/features/profile/profileStore';
@@ -76,6 +77,7 @@ export function logout(): void {
   useProfile.getState().setProfile({ displayName: randomGuestName(), avatar: DEFAULT_AVATAR });
   dropGuestHome();
   resetLocalProgress();
+  useMoveCheck.getState().bind(null);
   useProgressSync.getState().reset();
   authApi.logout();
   reopenGame();

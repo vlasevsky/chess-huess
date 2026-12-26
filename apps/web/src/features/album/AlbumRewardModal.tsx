@@ -1,9 +1,11 @@
 'use client';
 
+import type { SkinRef } from '@chess/contract';
 import { useEffect, useRef } from 'react';
 import { DOUBLE_PRESS_MS } from '@/components/ui/pressGuard';
 import { Modal, ModalClose, ModalTitle } from '@/components/ui/Modal';
 import { useInventoryStore } from '@/features/inventory/inventoryStore';
+import { isServerProgressActive, runAccountAction } from '@/features/progress/progressSync';
 import { playCoinSound } from '@/features/sound/sounds';
 import { ALBUM_REWARDS, FULL_ALBUM, useAlbumRewards, type AlbumReward } from './albumRewards';
 import { useAlbumStore } from './albumStore';
@@ -38,7 +40,10 @@ function RewardDialog({ reward }: { reward: AlbumReward }) {
   };
   const take = (equip = false) => {
     if (repeated()) return;
-    if (equip && skin) useInventoryStore.getState().equip(skin.category, skin.id);
+    if (equip && skin) {
+      if (isServerProgressActive()) void runAccountAction({ type: 'equip_skin', skin: skin as SkinRef });
+      else useInventoryStore.getState().equip(skin.category, skin.id);
+    }
     next();
   };
   return (

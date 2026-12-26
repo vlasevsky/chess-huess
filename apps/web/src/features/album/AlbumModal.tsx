@@ -7,6 +7,7 @@ import { ArtHead, Modal } from '@/components/ui/Modal';
 import { useProfile } from '@/features/profile/profileStore';
 import { ALBUM_REWARDS, nextReward, useAlbumRewards } from './albumRewards';
 import { GuestHintBanner } from '@/features/progress/GuestHintBanner';
+import { markAlbumMonstersSeen } from '@/features/progress/progressSync';
 import { ALBUM, foundCount, hasSecretMonster, monsterImage, silhouetteImage, useAlbumStore, type AlbumMonster } from './albumStore';
 import { openGoal } from './goalNav';
 import { isAlbumPlay, monsterGoal } from './goals';
@@ -32,6 +33,11 @@ export function AlbumModal({ playing = false }: { playing?: boolean }) {
     (target.querySelector('button') ?? target).focus({ preventScroll: true });
     target.scrollIntoView?.({ block: 'center' });
   }, [open, card]);
+
+  // Открыли альбом — помечаем новых монстров просмотренными на сервере (CHE-228).
+  useEffect(() => {
+    if (open) void markAlbumMonstersSeen();
+  }, [open, owned]);
 
   if (!open) return null;
 

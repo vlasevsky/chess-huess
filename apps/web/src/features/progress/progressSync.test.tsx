@@ -1,11 +1,15 @@
+import { START_FEN } from '@chess/chess-core';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { previewGuestImport, type PlayerProgress } from '@chess/contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GuestBadge } from '@/components/profile/GuestBadge';
+import { useAlbumRewards } from '@/features/album/albumRewards';
 import { useAlbumStore } from '@/features/album/albumStore';
 import { useDailyBonusStore } from '@/features/daily/dailyStore';
 import { useInventoryStore } from '@/features/inventory/inventoryStore';
-import { __resetAuth, api } from '@/features/online/api';
+import { fakeEngine } from '@/features/moveCheck/fakeEngine';
+import { setCheckEngineFactory, useMoveCheck } from '@/features/moveCheck/moveCheckStore';
+import { __resetAuth, api, ApiRequestError } from '@/features/online/api';
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/settingsStore';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { GuestHintBanner } from './GuestHintBanner';
@@ -21,7 +25,11 @@ import {
 import {
   applyServerProgress,
   confirmGuestImport,
+  handleProgressEvent,
   loadAccountProgress,
+  markAlbumMonstersSeen,
+  onAiGameSavedOnServer,
+  reportBrilliantMove,
   runAccountAction,
   useProgressSync,
 } from './progressSync';
@@ -84,6 +92,8 @@ beforeEach(() => {
   localStorage.clear();
   __resetAuth();
   resetLocalProgress();
+  useMoveCheck.getState().bind(null);
+  setCheckEngineFactory(null);
   useProgressSync.getState().reset();
   vi.restoreAllMocks();
 });
@@ -129,6 +139,138 @@ describe('Прогресс и настройки аккаунта с серве�
     expect(res).toBeNull();
     expect(useBrainStore.getState().balance).toBe(300);
     expect(useProgressSync.getState().actionError).toContain('Мозги не списаны');
+  });
+
+  it('проверка хода (pay_check) у аккаунта идёт через сервер и при ошибке не списывает мозги', async () => {
+    const GAME_ID = '00000000-0000-4000-8000-0000000000b1';
+    signInMock();
+    applyServerProgress(sampleProgress({ revision: 6, brains: 50 }), ACC_ID, false);
+    vi.spyOn(api, 'moveChecks').mockResolvedValue([
+      {
+        gameId: GAME_ID,
+        ply: 1,
+        fenBefore: START_FEN,
+        uci: 'e2e4',
+        classification: 'good',
+        price: 0,
+        createdAt: NOW,
+      },
+    ]);
+    setCheckEngineFactory(() => fakeEngine());
+    useMoveCheck.getState().bind(GAME_ID, 'w', START_FEN);
+    await vi.waitFor(() => expect(useMoveCheck.getState().slots.w.checks).toHaveLength(1));
+
+    // Ошибка оплаты (`not_enough_brains`): баланс не тронут, оценка не показана, текст ошибки сохранён.
+    const actSpy = vi
+      .spyOn(api, 'progressAction')
+      .mockRejectedValueOnce(new ApiRequestError(409, 'not_enough_brains', 'Not enough brains'));
+    await useMoveCheck.getState().check('w', { fenBefore: START_FEN, uci: 'd2d4', ply: 2 });
+    expect(useBrainStore.getState().balance).toBe(50);
+    expect(useMoveCheck.getState().slots.w.failedPly).toBe(2);
+    expect(useMoveCheck.getState().slotError.w).toContain('Не хватает мозгов');
+    expect(useMoveCheck.getState().slots.w.checks).toHaveLength(1);
+
+    // Повтор успешен: сервер списал 1 мозг (50 -> 49) и оценка показана.
+    actSpy.mockResolvedValueOnce({
+      brains: -1,
+      monster: null,
+      progress: sampleProgress({ revision: 7, brains: 49 }),
+    });
+    await useMoveCheck.getState().check('w', { fenBefore: START_FEN, uci: 'd2d4', ply: 2 });
+    expect(actSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: expect.objectContaining({ type: 'pay_check', gameId: GAME_ID, ply: 3, uci: 'd2d4', price: 1 }),
+      }),
+    );
+    expect(useBrainStore.getState().balance).toBe(49);
+    expect(useMoveCheck.getState().slots.w.checks).toHaveLength(2);
+    expect(useMoveCheck.getState().slotError.w).toBeNull();
+  });
+
+  it('награды альбома, mark_seen, brilliant_move и STOMP-события прогресса/настроек работают через сервер', async () => {
+    const GAME_ID = '00000000-0000-4000-8000-0000000000c2';
+    signInMock();
+    applyServerProgress(
+      sampleProgress({
+        revision: 8,
+        brains: 100,
+        monsters: [1, 2, 3, 4, 5].map((no) => ({ no: no as 1 | 2 | 3 | 4 | 5, obtainedAt: NOW, seen: no === 1 })),
+      }),
+      ACC_ID,
+      false,
+    );
+
+    const actSpy = vi.spyOn(api, 'progressAction').mockResolvedValue({
+      brains: 50,
+      monster: null,
+      progress: sampleProgress({
+        revision: 9,
+        brains: 150,
+        albumRewards: [{ step: 5, claimedAt: NOW, seen: false }],
+      }),
+    });
+
+    // claimDue для аккаунта отправляет claim_album_reward на сервер.
+    useAlbumRewards.getState().claimDue();
+    await vi.waitFor(() =>
+      expect(actSpy).toHaveBeenCalledWith(expect.objectContaining({ action: { type: 'claim_album_reward', step: 5 } })),
+    );
+    expect(useBrainStore.getState().balance).toBe(150);
+
+    // Закрытие окна награды и открытие альбома отправляют mark_seen.
+    useAlbumRewards.getState().next();
+    await vi.waitFor(() =>
+      expect(actSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ action: { type: 'mark_seen', monsters: [], albumRewards: [5] } }),
+      ),
+    );
+    applyServerProgress(
+      sampleProgress({
+        revision: 10,
+        monsters: [
+          { no: 1, obtainedAt: NOW, seen: true },
+          { no: 4, obtainedAt: NOW, seen: false },
+        ],
+      }),
+      ACC_ID,
+      false,
+    );
+    await markAlbumMonstersSeen();
+    expect(actSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ action: { type: 'mark_seen', monsters: [4], albumRewards: [] } }),
+    );
+
+    // Если партия с ИИ ещё не уехала на сервер (404), brilliant_move отложится и доотправится после saveGame.
+    actSpy.mockRejectedValueOnce(new ApiRequestError(404, 'not_found', 'Not found'));
+    await reportBrilliantMove(GAME_ID);
+    actSpy.mockResolvedValueOnce({
+      brains: 0,
+      monster: 18,
+      progress: sampleProgress({ revision: 11, brains: 150 }),
+    });
+    onAiGameSavedOnServer(GAME_ID);
+    await vi.waitFor(() =>
+      expect(actSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ action: { type: 'brilliant_move', gameId: GAME_ID } }),
+      ),
+    );
+
+    // STOMP-события личного канала обновляют прогресс и настройки в реальном времени.
+    const progSpy = vi.spyOn(api, 'progress').mockResolvedValue(sampleProgress({ revision: 12, brains: 320 }));
+    const setSpy = vi.spyOn(api, 'accountSettings').mockResolvedValue({
+      showMoves: true,
+      autoQueen: true,
+      premoves: true,
+      notation: 'figurine',
+      showCoords: true,
+      pieceSet: 'master-hall',
+    });
+    handleProgressEvent({ type: 'progress_changed', serverNow: NOW });
+    handleProgressEvent({ type: 'settings_changed', serverNow: NOW });
+    await vi.waitFor(() => expect(useBrainStore.getState().balance).toBe(320));
+    expect(progSpy).toHaveBeenCalled();
+    expect(setSpy).toHaveBeenCalled();
+    expect(useSettings.getState().notation).toBe('figurine');
   });
 });
 
