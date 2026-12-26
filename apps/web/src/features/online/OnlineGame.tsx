@@ -263,7 +263,7 @@ function ErrorPanel() {
     <>
       <PanelBody>
         {error === 'network' ? (
-          <div className="empty-card with-art" role="alert">
+          <div className="empty-card with-art link-error" role="alert">
             <StateArt name="offline" />
             <h1 className="h2">{title}</h1>
             <p>{text}</p>
