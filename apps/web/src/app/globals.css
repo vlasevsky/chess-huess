@@ -3972,7 +3972,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   align-content: center;
   align-items: center;
   align-self: flex-start;
-  gap: 0 6px;
+  gap: 0 4px;
   min-width: 0;
   height: 64px;
   padding: 1px 8px 2px 14px;
@@ -4003,7 +4003,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   .free-moves button { min-width: 40px; }
 }
 .free-bar .btn { flex: none; min-height: 40px; }
-.free-bar .btn.icon { min-width: 40px; }
+.free-bar .btn.icon { min-width: var(--tap); }
 /* Ширина одна на обе подписи: соседние кнопки не прыгают из-под курсора. */
 .free-reset { min-width: 166px; padding-inline: 10px; font-size: 15px; }
 

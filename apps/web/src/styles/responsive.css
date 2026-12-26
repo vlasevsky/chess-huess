@@ -266,11 +266,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .app:has(> .has-plates) { --mark: 32px; } /* рядом ещё счётчик мозгов и четыре кнопки */
   .brain-plus { display: none; }
   .brain-pill { padding: 2px 10px 2px 6px; }
-  .has-plates .brain-pill { gap: 3px; padding: 2px 5px 2px 4px; }
-  .has-plates .brain-pill img { width: 20px; height: 20px; }
+  .has-plates .brain-pill { gap: 2px; padding: 2px 4px; font-size: 13px; }
+  .has-plates .brain-pill img { width: 16px; height: 16px; }
   .app:has(> .has-plates) .panel-head { padding-inline: 4px; } /* счётчик не закрывает «Друзья» (CHE-274) */
   .left-hud { gap: 4px; }
-  .left-hud.has-plates { margin-left: calc(var(--mark) + 6px); }
+  .left-hud.has-plates { margin-left: calc(var(--mark) + 4px); }
   .actions { gap: 4px; }
   .actions:has(> :nth-child(4)) { grid-template-columns: repeat(3, minmax(max-content, 1fr)) var(--tap); gap: 4px; }
   .actions:has(> :nth-child(4)) .btn { padding-inline: 3px; font-size: 13px; }

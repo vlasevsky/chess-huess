@@ -482,7 +482,7 @@
   .task-card { padding-block: 6px; }
   .task-desc { display: none; }
   .tasks-grid { gap: 10px; }
-  .buy-confirm-card > img { width: 84px; height: 84px; }
+  .buy-confirm-card > img { width: 44px; height: 44px; } /* «Не хватает: …» занимает две строки */
   .buy-confirm-modal .meta-header-img { width: 80%; }
 }
 

@@ -48,7 +48,8 @@ const SCREENS: Record<string, Screen> = {
       await p.getByRole('button', { name: 'Сдаться' }).click();
     },
   },
-  'партия онлайн': { url: `/play/${GAME_ID}`, kind: 'active' },
+  // Самый длинный баланс: на маленьком телефоне боком счётчик стоит вплотную к «Друзьям».
+  'партия онлайн': { url: `/play/${GAME_ID}`, kind: 'active', storage: { 'chess.brains.v1': { state: { balance: 12345 }, version: 0 } } },
   'итог': { url: `/play/${GAME_ID}`, kind: 'finished', open: result },
   'разбор': { url: `/play/${GAME_ID}`, kind: 'finished', open: review },
   'магазин': { url: '/', open: click('brain-counter') },
@@ -107,8 +108,8 @@ const checkIcons = (page: Page) =>
       const [w, h] = [reach(-1, 0) + reach(1, 0), reach(0, -1) + reach(0, 1)];
       if (w < 43 || h < 43) wrong.push(`${name || el.className}: ${w}×${h}`); // 1px — шаг измерения
     }
-    const [panel, actions] = ['.panel', '.head-actions'].map((css) => document.querySelector(css)?.getBoundingClientRect());
-    if (panel && actions?.width && actions.right > panel.right - 4) wrong.push('иконки шапки вылезли за панель');
+    const [head, actions] = ['.panel-head', '.head-actions'].map((css) => document.querySelector(css)?.getBoundingClientRect());
+    if (head && actions?.width && actions.right > head.right - 3) wrong.push('иконки шапки вылезли за панель');
     return { checked, wrong };
   });
 
