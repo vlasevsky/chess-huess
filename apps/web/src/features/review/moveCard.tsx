@@ -10,7 +10,7 @@ import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
 import { openingStepText, useVerdict } from './blocks';
 import { atEnd, nextOwnError, stepsAt, type ReviewContext, type ReviewStep } from './cursor';
-import { analysisAt, betterLineOf, verdictNote, type PlyVerdict } from './model';
+import { analysisAt, betterLineOf, betterNoteOf, verdictNote, type PlyVerdict } from './model';
 import type { ReviewPlayer } from './parts';
 import { RETRY_MAX_ATTEMPTS, RETRY_TEXT, useReviewRetry } from './retry';
 import { useReviewStore } from './reviewStore';
@@ -127,6 +127,7 @@ function useCard(players: Record<Color, ReviewPlayer>, openingStep: OpeningStep 
   if (single || !v) {
     const opening = openingStepText(openingStep);
     const book = v?.classification === 'book' && !v.arrow && opening !== null;
+    const betterNote = v ? betterNoteOf(p, analysisAt(analysis, ply)) : null;
     return {
       ...view,
       verdict: v,
@@ -138,13 +139,13 @@ function useCard(players: Record<Color, ReviewPlayer>, openingStep: OpeningStep 
           {v && <Word cls={v.classification} />}
         </>
       ),
-      why: punishment?.reason ?? null,
+      why: punishment?.reason ?? betterNote,
       better: v?.arrow && v.bestSan ? san(v.bestSan) : null,
       note: !v
         ? status === 'error'
           ? 'Оценки нет: разбор не удался.'
           : 'Оценка появится, когда движок дойдёт до хода.'
-        : v.arrow || punishment || book
+        : v.arrow || punishment || betterNote || book
           ? null
           : verdictNote(v),
       opening,
@@ -200,7 +201,9 @@ function useCard(players: Record<Color, ReviewPlayer>, openingStep: OpeningStep 
       };
     case 'punish':
       return { ...view, verdict: v, over, phrase: true, title: <span className="rv-title-why">{punishment?.reason}</span> };
-    case 'better':
-      return { ...view, over, phrase: true, title: best, action: showLine(betterLineOf(p, analysisAt(analysis, ply)), true) };
+    case 'better': {
+      const a = analysisAt(analysis, ply);
+      return { ...view, over, phrase: true, title: best, note: betterNoteOf(p, a), action: showLine(betterLineOf(p, a), true) };
+    }
   }
 }

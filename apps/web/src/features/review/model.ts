@@ -132,6 +132,55 @@ const PIECE_ACCUSATIVE: Record<string, string> = {
   p: 'пешку',
 };
 
+const PIECE_NOMINATIVE: Record<string, string> = {
+  q: 'ферзь',
+  r: 'ладья',
+  b: 'слон',
+  n: 'конь',
+  p: 'пешка',
+};
+
+const PIECE_VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+/** Баланс материала на доске FEN со стороны `side` (в пешках). */
+function materialFor(fen: FEN, side: Color): number {
+  const board = fen.split(' ')[0] ?? '';
+  let sum = 0;
+  for (const ch of board) {
+    const lower = ch.toLowerCase();
+    const val = PIECE_VALUE[lower];
+    if (!val) continue;
+    const isWhite = ch !== lower;
+    sum += (side === 'w' ? isWhite : !isWhite) ? val : -val;
+  }
+  return sum;
+}
+
+/** Извлекает превращённую фигуру из SAN (`e8=Q+` → `'q'`). */
+function promotedPiece(san: SAN): string | null {
+  const m = san.match(/=([QRBN])/);
+  return m ? m[1]!.toLowerCase() : null;
+}
+
+/**
+ * Проигрывает линию движка от `fen`, возвращая изменение материала стороны `side`
+ * (положительное — потеря материала этой стороной) и жертву 3-го полухода линии (если это взятие).
+ */
+function lineMaterialImpact(fen: FEN, line: readonly { uci: UCI; san: SAN }[], side: Color): { loss: number; secondHitPiece: string | null } {
+  const g = createGame(fen);
+  const startMat = materialFor(fen, side);
+  let secondHitPiece: string | null = null;
+  for (let i = 0; i < line.length; i++) {
+    const step = line[i]!;
+    const before = g.fen();
+    if (i === 2 && step.san.includes('x')) {
+      secondHitPiece = pieceAtFen(before, step.uci.slice(2, 4)) ?? 'p';
+    }
+    if (!g.move(step.uci)) break;
+  }
+  return { loss: startMat - materialFor(g.fen(), side), secondHitPiece };
+}
+
 /** Объяснение ошибки и сильнейшее наказание соперника (3–4 полухода для «Показать продолжение»). */
 export interface PunishmentInfo {
   /** Красная стрелка ответа соперника на доске. */
@@ -190,6 +239,8 @@ export function punishmentOf(
   // Определяем, в чью пользу мат (evalAfter со стороны белых).
   const oppMate =
     a.evalAfter.type === 'mate' && ((p.color === 'w' && a.evalAfter.value < 0) || (p.color === 'b' && a.evalAfter.value > 0));
+  const promo = promotedPiece(first.san);
+  const impact = line.length >= 3 ? lineMaterialImpact(p.fenAfter, line, p.color) : null;
 
   let reason: string;
   let kind: PunishmentInfo['kind'] = 'quiet';
@@ -200,10 +251,15 @@ export function punishmentOf(
     kind = 'mate';
     const n = Math.abs(a.evalAfter.value);
     reason = `Ведёт к мату в ${movesText(n)} (${replyText})`;
+  } else if (promo && PIECE_ACCUSATIVE[promo]) {
+    kind = 'capture';
+    const promoName = PIECE_ACCUSATIVE[promo]!;
+    reason = mine ? `Можно провести ${promoName} (${replyText})` : `Соперник проводит ${promoName} (${replyText})`;
   } else if (first.san.includes('x')) {
     kind = 'capture';
-    const victim = pieceAtFen(p.fenAfter, to);
-    const victimName = victim ? PIECE_ACCUSATIVE[victim] : null;
+    // Пустая целевая клетка при взятии — взятие на проходе (всегда пешка).
+    const victim = pieceAtFen(p.fenAfter, to) ?? 'p';
+    const victimName = PIECE_ACCUSATIVE[victim];
     if (victimName) {
       if (mine) reason = `Можно забрать ${victimName} (${replyText})`;
       else reason = to === p.to ? `Под боем: соперник забирает ${victimName} (${replyText})` : `Соперник забирает ${victimName} (${replyText})`;
@@ -212,7 +268,17 @@ export function punishmentOf(
     }
   } else if (first.san.endsWith('+')) {
     kind = 'check';
-    reason = mine ? `Можно ответить шахом: ${replyText}` : `Соперник отвечает шахом: ${replyText}`;
+    if (impact && impact.loss >= 3 && impact.secondHitPiece && PIECE_ACCUSATIVE[impact.secondHitPiece]) {
+      const victimName = PIECE_ACCUSATIVE[impact.secondHitPiece]!;
+      reason = mine ? `Шах ${replyText} выигрывает ${victimName}` : `Соперник даёт шах ${replyText} и выигрывает ${victimName}`;
+    } else {
+      reason = mine ? `Можно ответить шахом: ${replyText}` : `Соперник отвечает шахом: ${replyText}`;
+    }
+  } else if (impact && impact.loss >= 3 && impact.secondHitPiece && PIECE_ACCUSATIVE[impact.secondHitPiece] && PIECE_NOMINATIVE[impact.secondHitPiece]) {
+    kind = 'capture';
+    reason = mine
+      ? `После ${replyText} соперник теряет ${PIECE_ACCUSATIVE[impact.secondHitPiece]!}`
+      : `После ${replyText} теряется ${PIECE_NOMINATIVE[impact.secondHitPiece]!}`;
   } else {
     reason = mine ? `Сильный ответ: ${replyText}` : `Сильный ответ соперника: ${replyText}`;
   }
@@ -224,6 +290,39 @@ export function punishmentOf(
     kind,
     reason,
   };
+}
+
+/**
+ * Один подтверждённый вывод, почему рекомендованный ход был сильнее (CHE-291).
+ * Возвращает null, если по фактической линии анализа нет надёжного конкретного мотива.
+ */
+export function betterNoteOf(p: ReviewPly, a: MoveAnalysis | undefined): string | null {
+  if (!a || !ERROR_CLASSES.has(a.classification)) return null;
+  const hadMate =
+    a.evalBefore.type === 'mate' && ((p.color === 'w' && a.evalBefore.value > 0) || (p.color === 'b' && a.evalBefore.value < 0));
+  const stillMate =
+    a.evalAfter.type === 'mate' && ((p.color === 'w' && a.evalAfter.value > 0) || (p.color === 'b' && a.evalAfter.value < 0));
+  const bestLine = betterLineOf(p, a);
+  const first = bestLine[0];
+  if (hadMate && !stillMate && a.evalBefore.type === 'mate') {
+    if (first?.san.endsWith('#') || Math.abs(a.evalBefore.value) === 1) return 'Был мат в 1 ход';
+    const n = Math.abs(a.evalBefore.value);
+    return `Был форсированный мат в ${movesText(n)}`;
+  }
+  if (!first) return null;
+  const promo = promotedPiece(first.san);
+  if (promo && PIECE_ACCUSATIVE[promo]) {
+    return `Можно было провести ${PIECE_ACCUSATIVE[promo]!}`;
+  }
+  if (a.classification === 'miss' && first.san.includes('x')) {
+    const oppColor: Color = p.color === 'w' ? 'b' : 'w';
+    const { loss: oppLoss } = lineMaterialImpact(p.fenBefore, bestLine, oppColor);
+    if (oppLoss >= 2) {
+      const victim = pieceAtFen(p.fenBefore, first.uci.slice(2, 4)) ?? 'p';
+      if (PIECE_ACCUSATIVE[victim]) return `Можно было выиграть ${PIECE_ACCUSATIVE[victim]!}`;
+    }
+  }
+  return null;
 }
 
 export function plyVerdict(p: ReviewPly, a: MoveAnalysis | undefined): PlyVerdict | null {
