@@ -19,7 +19,7 @@ const BG_SKIN_CSS: Record<Exclude<BgSkinId, 'light'>, string> = {
 /** Слой «фон»: фон темы, мгновенно реагирующий на выбранный скин фона из Инвентаря. */
 export function BoardBackground() {
   const bg = useBoardTheme((s) => s.theme.background);
-  const bgSkin = useInventoryStore((s) => s.background);
+  const bgSkin = useInventoryStore((s) => s.preview.background ?? s.background);
   const css = bgSkin === 'light' ? bg.css : BG_SKIN_CSS[bgSkin];
   return <div className="board-bg" style={{ background: css, filter: bg.filter }} aria-hidden data-layer={bg.id} data-bg-skin={bgSkin} />;
 }

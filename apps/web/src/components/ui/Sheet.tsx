@@ -1,45 +1,23 @@
 'use client';
 
-import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import { CloseIcon } from './icons';
-import { trapFocus } from './focusTrap';
+import type { ReactNode } from 'react';
+import { Modal, ModalClose, ModalTitle } from './Modal';
 
-/** Меню снизу на телефоне (CHE-245). Касание мимо, крестик и Esc закрывают, фокус возвращается на кнопку. */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const titleId = useId();
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const back = document.activeElement as HTMLElement | null;
-    ref.current?.focus({ preventScroll: true });
-    return () => back?.focus?.({ preventScroll: true });
-  }, []);
-  return createPortal(
-    <div className="scrim ph-scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div
-        ref={ref}
-        className="ph-sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            onClose();
-          }
-          if (e.key === 'Tab') trapFocus(e, ref.current);
-        }}
-      >
+/**
+ * Меню снизу на телефоне (CHE-245): общее окно, прижатое к нижнему краю.
+ * `pinned` — под заголовком, при прокрутке меню остаётся на месте (часы, CHE-283).
+ */
+export function Sheet({ title, onClose, pinned, children }: { title: string; onClose: () => void; pinned?: ReactNode; children: ReactNode }) {
+  return (
+    <Modal className="ph-sheet" scrimClassName="ph-scrim" onClose={onClose}>
+      <div className="ph-sheet-top">
         <header className="ph-sheet-head">
-          <h2 id={titleId}>{title}</h2>
-          <button type="button" className="ph-head-btn" aria-label="Закрыть" onClick={onClose}>
-            <CloseIcon size={22} />
-          </button>
+          <ModalTitle className="">{title}</ModalTitle>
+          <ModalClose className="ph-head-btn" />
         </header>
-        {children}
+        {pinned}
       </div>
-    </div>,
-    document.body,
+      {children}
+    </Modal>
   );
 }

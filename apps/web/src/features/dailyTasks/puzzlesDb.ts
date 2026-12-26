@@ -71,7 +71,7 @@ export function isMatePuzzle(p: DailyPuzzle): boolean {
 /** Что найти. Число ходов не говорим нигде: это часть загадки. */
 export function goalText(p: DailyPuzzle): string {
   const who = p.side === 'w' ? 'белых' : 'чёрных';
-  return isMatePuzzle(p) ? `Поставь мат за ${who}` : `Найди сильнейшее продолжение за ${who}`;
+  return isMatePuzzle(p) ? `Поставьте мат за ${who}` : `Найдите сильнейшее продолжение за ${who}`;
 }
 
 /** Детерминированный выбор задачи дня по локальной дате YYYY-MM-DD и сложности. */

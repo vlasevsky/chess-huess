@@ -19,6 +19,8 @@ export interface GameSettings {
   pieceSet?: PieceSetId;
   /** Звуки ходов, взятий и шаха. По умолчанию вкл. */
   sound?: boolean;
+  /** Уменьшить анимации ходов, наград и окон (CHE-286). Звук не меняет. По умолчанию выкл. */
+  reduceMotion?: boolean;
 }
 
 interface SettingsState extends GameSettings {
@@ -26,6 +28,7 @@ interface SettingsState extends GameSettings {
   showCoords: boolean;
   pieceSet: PieceSetId;
   sound: boolean;
+  reduceMotion: boolean;
   setShowMoves: (on: boolean) => void;
   setAutoQueen: (on: boolean) => void;
   setPremoves: (on: boolean) => void;
@@ -33,6 +36,7 @@ interface SettingsState extends GameSettings {
   setShowCoords: (on: boolean) => void;
   setPieceSet: (pieceSet: PieceSetId) => void;
   setSound: (on: boolean) => void;
+  setReduceMotion: (on: boolean) => void;
   setSettings: (s: GameSettings) => void;
 }
 
@@ -45,7 +49,14 @@ export const DEFAULT_SETTINGS: Required<GameSettings> = {
   showCoords: true,
   pieceSet: 'master-hall',
   sound: true,
+  reduceMotion: false,
 };
+
+export function applyReducedMotionAttr(on: boolean): void {
+  if (typeof document === 'undefined') return;
+  if (on) document.documentElement.dataset.reduceMotion = 'true';
+  else delete document.documentElement.dataset.reduceMotion;
+}
 
 export const useSettings = create<SettingsState>()(
   persist(
@@ -58,21 +69,30 @@ export const useSettings = create<SettingsState>()(
       setShowCoords: (showCoords) => set({ showCoords }),
       setPieceSet: (pieceSet) => set({ pieceSet }),
       setSound: (sound) => set({ sound }),
-      setSettings: ({ showMoves, autoQueen, premoves, notation, showCoords, pieceSet, sound }) =>
-        set((s) => ({
-          showMoves,
-          autoQueen,
-          premoves,
-          notation: notation ?? s.notation,
-          showCoords: showCoords ?? s.showCoords,
-          pieceSet: pieceSet ?? s.pieceSet,
-          sound: sound ?? s.sound,
-        })),
+      setReduceMotion: (reduceMotion) => {
+        applyReducedMotionAttr(reduceMotion);
+        set({ reduceMotion });
+      },
+      setSettings: ({ showMoves, autoQueen, premoves, notation, showCoords, pieceSet, sound, reduceMotion }) =>
+        set((s) => {
+          const nextReduce = reduceMotion ?? s.reduceMotion;
+          applyReducedMotionAttr(nextReduce);
+          return {
+            showMoves,
+            autoQueen,
+            premoves,
+            notation: notation ?? s.notation,
+            showCoords: showCoords ?? s.showCoords,
+            pieceSet: pieceSet ?? s.pieceSet,
+            sound: sound ?? s.sound,
+            reduceMotion: nextReduce,
+          };
+        }),
     }),
     {
       name: SETTINGS_KEY,
-      // v1: autoQueen, v2: premoves, v3: notation, v4: showCoords, v5: pieceSet, v6: autoQueen=false & premoves=true, v7: sound=true.
-      version: 7,
+      // v1: autoQueen, v2: premoves, v3: notation, v4: showCoords, v5: pieceSet, v6: autoQueen=false & premoves=true, v7: sound=true, v8: reduceMotion=false.
+      version: 8,
       migrate: (saved, version) => {
         const merged = { ...DEFAULT_SETTINGS, ...(saved as Partial<GameSettings>) };
         if (version < 6) {
@@ -81,6 +101,9 @@ export const useSettings = create<SettingsState>()(
         }
         if (version < 7) {
           merged.sound = true;
+        }
+        if (version < 8) {
+          merged.reduceMotion = false;
         }
         return merged;
       },
@@ -93,7 +116,11 @@ export const useSettings = create<SettingsState>()(
         showCoords: s.showCoords,
         pieceSet: s.pieceSet,
         sound: s.sound,
+        reduceMotion: s.reduceMotion,
       }),
+      onRehydrateStorage: () => (state) => {
+        if (state) applyReducedMotionAttr(state.reduceMotion);
+      },
     },
   ),
 );

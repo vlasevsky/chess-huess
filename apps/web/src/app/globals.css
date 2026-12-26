@@ -26,7 +26,7 @@ body {
 ::selection { background: var(--gold); color: var(--fg-on-gold); }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
-:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -82,6 +82,7 @@ button { cursor: pointer; }
   box-shadow: var(--shadow-board), inset 0 1px 0 rgba(255, 245, 224, 0.45), inset 0 0 0 2px rgba(48, 34, 20, 0.35);
   user-select: none;
   -webkit-user-select: none;
+  forced-color-adjust: none; /* системная контрастная тема стёрла бы цвета клеток и все подсветки (CHE-284) */
 }
 /* Координаты внутри крайних клеток (CHE-115): тёмные на обеих клетках, контраст ≥ 4.5:1 (CHE-259). */
 .cb-c-rank, .cb-c-file {
@@ -130,16 +131,49 @@ button { cursor: pointer; }
 .cb-sq.light { background-color: var(--color-board-light); background-blend-mode: soft-light; }
 .cb-sq.dark { background-color: var(--color-board-dark); background-blend-mode: soft-light; }
 .cb.interactive .cb-sq:not(:disabled) { cursor: pointer; }
+.cb-sq:focus-visible {
+  z-index: 3;
+  outline: 3px solid #232b3d;
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px #f9c22e;
+}
 .cb-sq::before, .cb-sq::after { content: ''; position: absolute; pointer-events: none; }
 .cb-sq::before { inset: 0; }
 .cb-sq.last::before { background: var(--sq-last); }
 .cb-sq.selected::before {
   background: var(--sq-selected);
-  box-shadow: inset 0 0 0 3px rgba(255, 236, 170, 0.9), inset 0 0 18px rgba(255, 226, 140, 0.8);
+  box-shadow: inset 0 0 0 max(2px, calc(var(--side) * 0.0045)) var(--sq-selected-ring);
 }
 .cb-sq.hover::before { background: rgba(255, 240, 200, 0.22); box-shadow: inset 0 0 0 3px rgba(255, 236, 170, 0.55); }
-.cb-sq.check::before { background: radial-gradient(circle, var(--sq-check) 0%, rgba(226, 52, 36, 0.55) 38%, rgba(226, 52, 36, 0) 72%); }
-.cb-sq.check.mate::before { background: radial-gradient(circle, var(--sq-check) 0%, rgba(226, 52, 36, 0.75) 50%, rgba(226, 52, 36, 0.2) 80%); }
+/* Шах и мат (CHE-284): контур у края и значок в свободном верхнем углу, под фигурой. Белая линия внутри контура держит
+   контраст на любой доске. Свой слой: метка ПКМ и предход красят ::before и отметку не стирают. */
+.cb-sq.check { --alert: var(--sq-check); --ring: max(2px, calc(var(--side) * 0.005)); }
+.cb-sq.check.mate { --alert: var(--sq-mate); --ring: max(3px, calc(var(--side) * 0.008)); }
+.cb-sq.check.selected { --alert: var(--sq-check-selected); }
+.cb-alert {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--alert);
+  border: var(--ring) solid var(--sq-check-ring);
+  box-shadow: inset 0 0 0 max(1px, calc(var(--ring) * 0.6)) var(--sq-alert-line);
+}
+.cb-alert svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30%;
+  min-width: 14px;
+  aspect-ratio: 1;
+  fill: var(--sq-check-ring);
+  stroke: var(--sq-alert-line);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.cb-alert.right svg { left: auto; right: 0; } /* слева стоит цифра горизонтали */
+.cb-alert svg path { stroke-width: 3.6; }
+/* Буква на отмеченной клетке — на плашке её цвета: контур под букву не заходит (CHE-259). */
+.cb .cb-grid .cb-sq.check :is(.cb-c-rank, .cb-c-file) { padding: 1px 2px; border-radius: 3px; background: var(--alert); color: var(--color-coord-on-light); }
 /* CHE-89: светлая руна с тёмной обводкой 1.5 px (контраст ≥ 3:1 на светлых и тёмных клетках). */
 .cb-sq.target::after {
   width: 28%;
@@ -236,7 +270,7 @@ button { cursor: pointer; }
 @keyframes cb-vanish { to { opacity: 0; transform: var(--at) scale(0.8); } }
 /* Мат: после вспышки король гаснет и кренится — «корона гаснет» (CHE-39). Силуэт остаётся читаемым. */
 .cb-piece.fallen img {
-  transform: rotate(-9deg) translateY(3%);
+  transform: rotate(var(--fall-tilt, 9deg)) translateY(3%);
   filter: saturate(0.25) brightness(0.72) drop-shadow(0 calc(var(--side) * 0.0035) calc(var(--side) * 0.003) rgba(0, 0, 0, 0.45));
   transition:
     transform var(--t-vfx) var(--ease-out) calc(var(--fall-delay, 0ms) + 120ms),
@@ -647,6 +681,8 @@ button { cursor: pointer; }
 .group > .label { margin-bottom: 0; }
 fieldset.group > legend.label { margin-bottom: 8px; }
 .hint-text { margin: 0; font-size: 14px; color: var(--fg-muted); }
+/* Контроль времени словами (CHE-281): самая длинная фраза — в одну строку в панели от 344px. */
+.time-note { font-size: 13px; line-height: 1.4; text-wrap: balance; }
 .back {
   align-self: flex-start;
   display: inline-flex;
@@ -972,6 +1008,9 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .status .s1 { margin: 0; font: 700 22px/1.1 var(--font-display); color: var(--fg); }
 .status .s2 { margin: 0; font-size: 14px; color: var(--fg-muted); font-variant-numeric: var(--num); }
 .status .s2.alert { color: #ff8f78; font-weight: 700; }
+/* Почему хода не будет (CHE-282). Повтор — новый элемент, появление заметно и без цвета. */
+.move-hint { color: var(--fg); font-weight: 700; animation: fade-in var(--t-base) ease-out; }
+.status .s2.move-hint { justify-self: start; border-radius: 4px; background: var(--turn-bg); box-shadow: 0 0 0 4px var(--turn-bg); color: var(--fg); }
 .moves {
   flex: 1;
   min-height: 96px;
@@ -1265,9 +1304,21 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   animation: modal-in var(--t-base) var(--ease-out);
 }
 .modal form { display: flex; flex-direction: column; min-height: 0; }
+/* Фокус на самом окне — когда нажимать в нём пока нечего. */
+.modal:focus, .ph-sheet:focus { outline: none !important; }
+/* Общий каркас (CHE-275, docs/design/windows.md): шапка и действия на месте, прокручивается то, что между ними.
+   Отступы — запас под значки и тени: прокрутка обрезает всё, что выступает. */
+.modal > .modal-scroll { flex: 0 1 auto; align-self: stretch; min-height: 0; margin: -14px -10px -6px; padding: 14px 10px 6px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.modal > .modal-scroll ~ * { flex: none; }
+/* Окно под другим окном: затемняет только верхнее. */
+.scrim[inert] { background: none; backdrop-filter: none; }
 /* Подтверждение сдачи (CHE-72): вопрос «да/нет» поверх партии. */
 .confirm-modal { width: min(420px, calc(100vw - 32px)); align-items: center; gap: 10px; padding: 26px 24px 22px; text-align: center; }
-.confirm-modal .h2 { margin: 0; text-wrap: balance; }
+.confirm-modal { position: relative; }
+.confirm-modal > * { flex: none; }
+.confirm-modal > .x { position: absolute; top: 6px; right: 6px; }
+.confirm-modal .h2 { margin: 0; padding-inline: 26px; text-wrap: balance; }
+.confirm-modal > div.confirm-detail { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .confirm-icon { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; color: var(--danger); background: var(--danger-bg); border: 1px solid var(--danger); }
 .confirm-detail { margin: 0; color: var(--fg-muted); }
 .confirm-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-top: 10px; }
@@ -1433,7 +1484,24 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   /* Бейдж проверки просто появляется, без вспышки. */
   .cb-mark-flash { display: none; }
   .board-box:has([data-fx='mate']) :is(.board-dim, .result) { animation-delay: 0ms; }
-  .cb-piece.fallen img { transform: none; transition-delay: 0ms !important; }
+  .cb-piece.fallen img, .cb-piece.fallen svg { transform: none; transition-delay: 0ms !important; }
+  .mp-body, .mp-eyes, .mp-sweat, .peek-monster, .peek-eyes, .emote, .plate[data-emote], .fr-notice { animation: none !important; }
+}
+
+/* Игровая настройка «Уменьшить анимации» (CHE-286): повторяет системный prefers-reduced-motion, не меняя звук. */
+:root[data-reduce-motion='true'] *,
+:root[data-reduce-motion='true'] *::before,
+:root[data-reduce-motion='true'] *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+}
+:root[data-reduce-motion='true'] .cb-fx,
+:root[data-reduce-motion='true'] .cb-mark-flash { display: none !important; }
+:root[data-reduce-motion='true'] .cb-piece.fallen img,
+:root[data-reduce-motion='true'] .cb-piece.fallen svg { transform: none; transition-delay: 0ms !important; }
+:root[data-reduce-motion='true'] :is(.mp-body, .mp-eyes, .mp-sweat, .peek-monster, .peek-eyes, .emote, .plate[data-emote], .fr-notice) {
+  animation: none !important;
 }
 
 /* ════════ Game Review и карточка итогов (CHE-45, docs/design/review.md) ════════ */
@@ -2071,8 +2139,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   .panel-body:has(> .resume-card) { --full: 750px; --body-top: 14px; --body-side: 16px; --body-end: 16px; --body-gap: 12px; --medal: 40px; --mode-pad: 7px; }
   .panel-body:has(> .resume-card):has(.mode:nth-child(3)) { --rated: 62px; }
 }
-/* Цели дня — строкой в самой панели (условие обратное полю между доской и панелью, см. .quests). */
-@media (max-width: 1279px), (max-aspect-ratio: 1599/1000) { .panel-body:has(> .resume-card) { --quests: 80px; } }
+/* Цели дня — строкой в начале панели. На широком экране у панели своя раскладка: styles/home.css (CHE-277). */
+@media (max-width: 1279px) { .panel-body:has(> .resume-card) { --quests: 80px; } }
 @media (pointer: coarse) { .panel-body:has(> .resume-card) { --touch: 8px; } }
 
 /* Стрелки и подсветка клеток ПКМ на доске (как на Chess.com). */
@@ -2123,6 +2191,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .hist-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .hist-main b { font-size: 15px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hist-main small { font-size: 13px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-main small.hist-why { white-space: normal; }
 .hist-go { font-size: 20px; color: var(--fg-faint); }
 
 .guest-icon { padding: 2px; border-radius: 999px; }
@@ -2249,79 +2318,80 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .mode[aria-checked='true'] .medal { background: #d4f3fa; border-color: #1b8da3; }
 
 .level-card {
-  background: #ffffff;
-  border: 1.5px solid #d2e0ec;
+  background: var(--surface);
+  border: 1.5px solid var(--border-card);
 }
-.level-title { color: #1f2638; }
+.level-title { color: var(--fg); }
 .level-dot { background: #d8e4ee; border-color: #b4c8d8; }
-.level-dot.on { background: #f8c63d; border-color: #232b3d; }
+.level-dot.on { background: var(--clock-mon-bell); border-color: var(--border-strong); }
 
-.segment { background: #edf4f9; border: 1.5px solid #d2e0ec; }
-.segment label.on { background: #ffffff; color: #1f2638; box-shadow: 0 1px 4px rgba(31, 38, 56, 0.12), inset 0 0 0 1.5px #26b5ce; }
-.chip { background: #ffffff; border: 1.5px solid #d2e0ec; color: #506078; }
-.chip.on { background: #e6f7fb; border-color: #26b5ce; color: #1f2638; font-weight: 700; }
+.segment { background: var(--surface-sunk); border: 1.5px solid var(--border-card); }
+.segment label.on { background: var(--surface); color: var(--fg); box-shadow: 0 1px 4px rgba(31, 38, 56, 0.12), inset 0 0 0 1.5px var(--focus-accent); }
+.chip { background: var(--surface); border: 1.5px solid var(--border-card); color: var(--fg-muted); }
+.chip.on { background: var(--surface-3); border-color: var(--focus-accent); color: var(--fg); font-weight: 700; }
 
-/* Плашки игроков и модалки в светлой теме */
+/* Плашки игроков и модалки в светлой теме (CHE-273: общие токены поверхностей и рамок) */
 .plate {
-  background: #ffffff !important;
-  border: 2px solid #232b3d !important;
+  background: var(--surface) !important;
+  border: 2px solid var(--border-strong) !important;
   box-shadow: 0 4px 12px rgba(31, 38, 56, 0.1) !important;
 }
 .plate.active {
-  border-color: #26b5ce !important;
+  border-color: var(--focus-accent) !important;
   box-shadow: 0 0 0 3px rgba(56, 201, 224, 0.28), 0 4px 12px rgba(31, 38, 56, 0.1) !important;
 }
 .modal {
-  background: #ffffff !important;
-  border: 2.5px solid #232b3d !important;
+  background: var(--surface) !important;
+  border: 2.5px solid var(--border-strong) !important;
   outline: none !important;
   box-shadow: 0 24px 60px rgba(31, 38, 56, 0.28) !important;
 }
 .banner {
-  background: #ffffff;
-  color: #1f2638;
-  border: 2px solid #232b3d;
+  background: var(--surface);
+  color: var(--fg);
+  border: 2px solid var(--border-strong);
   box-shadow: 0 8px 20px rgba(31, 38, 56, 0.16);
 }
 .result {
-  background: #ffffff !important;
-  border: 2.5px solid #232b3d !important;
-  color: #1f2638;
+  background: var(--surface) !important;
+  border: 2.5px solid var(--border-strong) !important;
+  color: var(--fg);
 }
-.moves { background: #f4f9fc; border: 1.5px solid #d2e0ec; }
+.moves { background: var(--surface-2); border: 1.5px solid var(--border-card); }
 .moves li:nth-child(even) { background: rgba(38, 181, 206, 0.05); }
-.moves .m.cur, .rv-mv.cur { background: #fff4c2; border-color: #f0b429; color: #1f2638; }
-.rv-moves li.cur-row { background: #ffffff; box-shadow: 0 2px 8px rgba(31, 38, 56, 0.14); }
-.rv-cur { background: #f6fafd; border: 1.5px solid #d2e0ec; }
-.rv-cur-why { color: #c93232; font-weight: 600; }
-.rv-duel { background: #f6fafd; border: 1.5px solid #d2e0ec; box-shadow: none; }
-.rv-acc-pill.w { background: #ffffff; color: #1f2638; border: 2px solid #232b3d; }
-.rv-acc-pill.b { background: #7b52dc; color: #ffffff; border: 2px solid #232b3d; }
+.moves .m.cur, .rv-mv.cur { background: var(--reward-bg-lo); border-color: var(--reward-border); color: var(--fg); }
+.rv-moves li.cur-row { background: var(--surface); box-shadow: 0 2px 8px rgba(31, 38, 56, 0.14); }
+.rv-cur { background: var(--surface-2); border: 1.5px solid var(--border-card); }
+.rv-cur-why { color: var(--error-text); font-weight: 600; }
+.rv-duel { background: var(--surface-2); border: 1.5px solid var(--border-card); box-shadow: none; }
+.rv-acc-pill.w { background: var(--surface); color: var(--fg); border: 2px solid var(--border-strong); font-variant-numeric: var(--num); }
+.rv-acc-pill.b { background: #7b52dc; color: #ffffff; border: 2px solid var(--border-strong); font-variant-numeric: var(--num); }
 .rv-acc-pill.w .skel { background: #dbe7f0; }
 .rv-acc-pill.b .skel { background: rgba(255, 255, 255, 0.45); }
-.rv-graph { background: #6b46c8; border: 1.5px solid #232b3d; }
-.rv-graph .gw { fill: #ffffff; opacity: 0.95; }
-.rv-evalbar { background: #5c3dc4; border: 2px solid #232b3d; }
-.rv-evalbar-w { background: #ffffff; }
-.rv-evalbar-lbl.on-w { color: #1f2638; }
+.rv-graph { background: #6b46c8; border: 1.5px solid var(--border-strong); }
+.rv-graph .gw { fill: var(--surface); opacity: 0.95; }
+.rv-evalbar { background: var(--eval-b); border: 2px solid var(--border-strong); }
+.rv-evalbar-w { background: var(--eval-w); }
+.rv-evalbar-lbl.on-w { color: var(--fg); }
 .rv-evalbar-lbl.on-b { color: #ffffff; }
-.rv-tabs { background: #edf4f9; border: 1.5px solid #d2e0ec; }
-.rv-tab.on { background: #ffffff; color: #1f2638; border-color: #26b5ce; }
-.rv-miss-card { background: linear-gradient(180deg, #fff9e0 0%, #fff3c4 100%); border: 1.5px solid #f0b429; }
-.rv-miss-tag { color: #9c6500; }
-.rv-miss-row { background: #ffffff; border-color: #e8d28c; }
-.rv-miss-text b { color: #1f2638; }
+.rv-tabs { background: var(--surface-sunk); border: 1.5px solid var(--border-card); }
+.rv-tab.on { background: var(--surface); color: var(--fg); border-color: var(--focus-accent); }
+/* Карточка главного промаха (CHE-273): один уровень выделения, без вложенной рамки внутри. */
+.rv-miss-card { background: linear-gradient(180deg, var(--reward-bg) 0%, var(--reward-bg-lo) 100%); border: 1.5px solid var(--reward-border); }
+.rv-miss-tag { color: var(--reward-text); }
+.rv-miss-row { background: rgba(255, 255, 255, 0.65); border-color: transparent; }
+.rv-miss-text b { color: var(--fg); }
 .play-captured.b img { filter: drop-shadow(0 1px 1px rgba(31, 38, 56, 0.2)); }
-.turn-orb { background: #e6f7fb; border: 2px solid #232b3d; box-shadow: none; }
-.review { background: linear-gradient(180deg, #fff9e0 0%, #ffefc0 100%); border: 2px solid #232b3d; color: #1f2638; }
-@media (hover: hover) { .review:hover:not(:disabled) { background: linear-gradient(180deg, #fff4c2 0%, #ffe699 100%); } }
+.turn-orb { background: var(--surface-3); border: 2px solid var(--border-strong); box-shadow: none; }
+.review { background: linear-gradient(180deg, var(--reward-bg) 0%, var(--reward-bg-lo) 100%); border: 2px solid var(--border-strong); color: var(--fg); }
+@media (hover: hover) { .review:hover:not(:disabled) { background: linear-gradient(180deg, var(--reward-bg-lo) 0%, #ffe699 100%); } }
 .review .cnt { color: inherit; }
-.offer { background: #f4fbfe; border: 1.5px solid #26b5ce; }
-.sound-btn, .guest { background: #f2f8fc; border: 1.5px solid #c5d6e4; color: #1f2638; }
-@media (hover: hover) { .sound-btn:hover, .guest:hover { background: #e4f4fb; border-color: #26b5ce; } }
+.offer { background: var(--surface-2); border: 1.5px solid var(--focus-accent); }
+.sound-btn, .guest { background: var(--surface-2); border: 1.5px solid var(--color-brass-border); color: var(--fg); }
+@media (hover: hover) { .sound-btn:hover, .guest:hover { background: var(--surface-3); border-color: var(--focus-accent); } }
 .hist-res.win { background: #e6faec; color: #1e7d41; border-color: #7cd89b; }
-.hist-res.loss { background: #ffeaea; color: #c22e2e; border-color: #f0a1a1; }
-.hist-res.draw { background: #fff6d6; color: #8c6200; border-color: #e8ca6b; }
+.hist-res.loss { background: var(--error-bg); color: var(--error-text); border-color: var(--error-border); }
+.hist-res.draw { background: var(--reward-bg); color: var(--reward-text); border-color: var(--reward-border); }
 /* Эмоция (CHE-254): облачко в плашке отправителя, плашка вздрагивает и подсвечена тем же цветом.
    Облачко уходит само к концу третьей секунды (EMOTE_MS). */
 [data-emote='gl'] { --emote: var(--emote-gl); --emote-bg: var(--emote-gl-bg); }
@@ -2424,8 +2494,7 @@ button.emote::after { content: ''; position: absolute; inset: -7px -6px; }
 }
 .mp-state-mate .mp-body {
   animation: none;
-  transform: rotate(78deg) translate(10px, -8px);
-  opacity: 0.82;
+  transform: rotate(var(--fall-tilt, 9deg)); /* внутри своей клетки: соседнюю фигуру и край доски король не задевает (CHE-284) */
 }
 .mp-sweat {
   animation: mp-sweat-drop 900ms ease-in infinite;
@@ -2802,7 +2871,6 @@ button.emote::after { content: ''; position: absolute; inset: -7px -6px; }
 
 /* ════════ Вход и аккаунт (CHE-145) ════════ */
 .auth-modal { width: min(440px, calc(100vw - 32px)); }
-.auth-modal:focus { outline: none; }
 .auth-title { display: flex; align-items: center; gap: 12px; }
 .auth-title .avatar { width: 44px; height: 44px; }
 .auth-foot { flex-direction: column; align-items: stretch; }
@@ -2921,6 +2989,65 @@ h3.label { margin-top: 0; }
 .hist-transfer > * { flex: none; }
 .hist-more { display: flex; justify-content: center; padding: 6px 0; font-size: 14px; color: var(--fg-muted); }
 .hist-more > span { display: inline-flex; align-items: center; gap: 10px; }
+
+/* Последняя партия и меню истории (CHE-293). */
+.hist-last {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  border: 1.5px solid #d2e0ec;
+}
+.hist-last > .avatar { width: 48px; height: 48px; border-radius: 50%; }
+.hist-last > .hist-res { align-self: start; margin-top: 2px; }
+.hist-last .hist-main b { font-size: 16px; }
+.hist-last > .btn, .hist-last-why { grid-column: 1 / -1; margin: 6px 0 0; }
+.hist-last-why { font-size: 14px; line-height: 1.35; color: var(--fg-muted); text-wrap: pretty; }
+/* Узко: итог строкой ниже, чтобы имя и дата читались целиком. Боком: кнопка в той же строке, карточка ниже. */
+@media (max-width: 380px) {
+  .hist-last > .hist-main { grid-column: 2 / -1; }
+  .hist-last > .hist-res { grid-row: 2; grid-column: 2; justify-self: start; }
+}
+@media (max-height: 500px) and (min-width: 601px) {
+  .hist-last { grid-template-columns: 48px minmax(0, 1fr) auto auto; }
+  .hist-last > .hist-res { align-self: center; margin: 0; }
+  .hist-last > .btn { grid-column: auto; margin: 0; }
+}
+.hist-last .skel.hist-last-face { width: 48px; height: 48px; border-radius: 50%; }
+.hist-last.hist-skel { min-height: 130px; align-items: start; }
+
+.hist-head { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.hist-head .label { margin: 0; }
+.hist-menu-btn { display: grid; place-items: center; width: 44px; height: 44px; margin: -6px -8px -6px 0; border: 0; border-radius: var(--radius-m); background: none; color: var(--fg-muted); transition: background-color var(--t-fast), color var(--t-fast); }
+.hist-menu-btn[aria-expanded='true'], .hist-menu-btn:active { background: var(--surface-3); color: var(--fg); }
+.hist-menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 4;
+  min-width: 210px;
+  padding: 6px;
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  border: 1.5px solid #c5d6e4;
+  box-shadow: 0 10px 28px rgba(20, 32, 54, 0.28);
+  transform-origin: top right;
+  animation: hist-menu-in 140ms var(--ease-out);
+}
+@keyframes hist-menu-in { from { opacity: 0; transform: scale(0.96); } }
+.hist-menu-list button { width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-s); background: none; text-align: left; font: 700 16px/1.2 var(--font-ui); color: #c93232; transition: background-color var(--t-fast); }
+.hist-menu-list button:active { background: #ffe2e2; }
+@media (hover: hover) {
+  .hist-menu-btn:hover { background: var(--surface-3); color: var(--fg); }
+  .hist-menu-list button:hover { background: #fff0f0; }
+}
+.empty-card > .btn { margin-top: 6px; align-self: flex-start; }
+.confirm-detail > p { margin: 0; text-wrap: pretty; }
+.confirm-detail > p + p { margin-top: 8px; }
+.confirm-acts > .btn:only-child { grid-column: 1 / -1; }
 
 /* ════════ Друзья и вызовы (CHE-151) ════════ */
 /* Четыре кнопки в шапке: сжиматься может только название. */
@@ -3135,7 +3262,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 .meta-modal {
   position: relative;
   overflow: visible;
-  margin-top: 44px;
+  margin-top: var(--meta-over, 44px); /* сколько места над окном занимает лента */
   padding: 54px 20px 18px;
   border: 3px solid #232B3D;
   border-radius: 26px;
@@ -3153,6 +3280,10 @@ button.back { border: 0; background: none; cursor: pointer; }
   pointer-events: none;
   filter: drop-shadow(0 4px 8px rgba(20, 32, 54, 0.16));
 }
+/* Слова на лентах рисует код (CHE-276): размеры — в единицах картинки, вместе с ней и уменьшаются. */
+.ribbon-title { font: 800 41px/1 var(--font-display); letter-spacing: 0.01em; stroke: #235062; stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; }
+.ribbon-sub { font: 700 15px/1 var(--font-display); fill: #1F3A4D; }
+.daily-ribbon-title { font: 800 104px/1 var(--font-display); letter-spacing: 0.01em; stroke: #8A4F16; stroke-width: 13px; stroke-linejoin: round; paint-order: stroke; }
 .meta-ribbon {
   position: absolute;
   top: -24px;
@@ -3437,17 +3568,18 @@ button.back { border: 0; background: none; cursor: pointer; }
   margin-bottom: 12px;
 }
 .puzzle-feedback.info { background: #E0F2FE; color: #0369A1; border: 1.5px solid #7DD3FC; }
+.puzzle-feedback.rule { background: var(--surface); color: var(--fg); border: 1.5px solid var(--fg-muted); }
 .puzzle-feedback.error { background: #FEE2E2; color: #B91C1C; border: 1.5px solid #FCA5A5; }
 .puzzle-feedback.ok { background: #DCFCE7; color: #15803D; border: 1.5px solid #86EFAC; }
 .puzzle-actions { display: flex; flex-direction: column; gap: 8px; }
 
 /* ════════ Инвентарь: вкладки Доски / Фигуры / Фоны, макет CHE-205 ════════ */
 .inv-modal {
-  /* Два ряда карточек целиком влезают в 1280×720. */
-  --thumb: clamp(84px, calc((100dvh - 470px) / 2), 170px);
+  /* Два ряда карточек целиком влезают в 1280×720 вместе со строкой выбора и примеркой (CHE-295). */
+  --thumb: clamp(58px, calc((100dvh - 550px) / 2), 144px);
   width: min(820px, calc(100vw - 32px));
-  padding: 50px 14px 16px;
-  /* Лента торчит над окном: длинный список прокручивается, «Сохранить» остаётся на экране. */
+  padding: 44px 14px 12px;
+  /* Лента торчит над окном: длинный список прокручивается, кнопка закрытия остаётся на экране. */
   max-height: calc(100dvh - 84px);
 }
 .inv-modal > * { flex-shrink: 0; }
@@ -3482,19 +3614,51 @@ button.back { border: 0; background: none; cursor: pointer; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 9px 10px 10px;
+  gap: 5px;
+  padding: 7px 9px 8px;
   border-radius: 18px;
   background: #ffffff;
   border: 2.5px solid #DFE0EF;
 }
 .inv-item.active { border-color: #22C55E; background: #EAFBF0; box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.25); }
+.inv-item.previewing { border-color: #38BDF8; background: #F0F9FF; box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.28); }
 .inv-item.locked { border-color: #B1B7C7; background: #D3D6DE; }
 .inv-thumb { position: relative; flex: none; width: min(100%, var(--thumb)); aspect-ratio: 1; }
 .inv-thumb > img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 14px; border: 2px solid #232B3D; }
 .inv-item.locked .inv-thumb > img { filter: grayscale(0.55); opacity: 0.65; }
 .inv-lock { position: absolute; inset: 0; width: 34%; height: auto; margin: auto; }
-.inv-foot { margin-top: 10px; }
+.inv-preview-pill {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #0284C7;
+  color: #ffffff;
+  font: 800 11px/1.2 var(--font-ui);
+  border: 1.5px solid #232B3D;
+}
+.inv-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  padding: 2px 12px 6px;
+  font: 700 13px/1.25 var(--font-ui);
+  color: #334155;
+}
+.inv-summary-preview { color: #0369A1; }
+.inv-reset-preview {
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #94A3B8;
+  background: #ffffff;
+  color: #334155;
+  font: 800 12px/1.2 var(--font-ui);
+}
+.inv-card-acts { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.inv-foot { margin-top: 6px; }
 
 /* ════════ Поп-ап «ВЫ УВЕРЕНЫ?» при покупке скина за Мозги ════════ */
 .buy-confirm-modal {
@@ -3538,11 +3702,19 @@ button.back { border: 0; background: none; cursor: pointer; }
   color: #232B3D;
   font: 900 16px/1 var(--font-ui);
 }
+.buy-confirm-balance {
+  margin: -6px 0 14px;
+  font: 800 14px/1.3 var(--font-ui);
+  color: #334155;
+  text-align: center;
+}
+.buy-confirm-balance.short { color: #B91C1C; }
 .buy-confirm-acts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap; /* «Пополнить мозги» на узком экране — отдельной строкой */
   gap: 14px;
 }
+.buy-confirm-acts .btn { flex: 1 1 0; min-width: max-content; }
 .buy-confirm-modal .btn.buy-yes-btn {
   min-height: 46px;
   border: 2.5px solid #232B3D !important;
@@ -3590,7 +3762,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 .album-sparkles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .album-modal .meta-close { z-index: 1; }
 .album-head { position: relative; width: min(500px, 100%, calc((100dvh - 250px) * 0.95)); margin: 0 auto; }
-.album-head img { display: block; width: 100%; height: auto; }
+.album-head img { display: block; width: 100%; height: auto; aspect-ratio: 1175 / 318; } /* место занято до загрузки: прокрутка к карточке не сбивается */
 .album-head svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .album-head text { font: 800 31px/1 var(--font-ui); fill: #4A2F12; }
 .album-goal { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 14px; width: min(640px, 100%); height: var(--mark); margin: 2px auto 36px; padding-right: 26px; }
@@ -3618,7 +3790,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 .album-grid { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 10px; margin: 0; padding: 0 0 4px; list-style: none; }
 .album-card { display: flex; flex-direction: column; align-items: center; color: #3A2410; }
 .album-pic { position: relative; width: var(--disc); }
-.album-pic img { display: block; width: 100%; height: auto; filter: drop-shadow(0 3px 4px rgba(80, 55, 20, 0.22)); }
+.album-pic img { display: block; width: 100%; height: auto; aspect-ratio: 1; filter: drop-shadow(0 3px 4px rgba(80, 55, 20, 0.22)); }
 .album-card.locked .album-pic img { filter: none; }
 .album-pic em { position: absolute; left: 50%; bottom: -3px; display: flex; align-items: center; gap: 4px; transform: translateX(-50%); padding: 3px 9px; border-radius: 999px; background: #7A6547; color: #ffffff; font: 800 12px/1.1 var(--font-ui); }
 .album-card b { margin-top: 5px; font: 800 15px/1.15 var(--font-ui); }
@@ -3629,6 +3801,18 @@ button.back { border: 0; background: none; cursor: pointer; }
 .album-card.worn .album-state { padding: 1px 8px; border-radius: 999px; background: #15803D; color: #ffffff; }
 .album-how { margin-top: 2px; font: 700 12px/1.2 var(--font-ui); color: #6B5433; text-align: center; text-wrap: balance; }
 .album-hint { position: relative; margin: 8px 0 0; font: 700 13px/1.3 var(--font-ui); color: #6B5433; }
+/* «Сыграть» у закрытого монстра (CHE-297): вторая по важности после карточки, поэтому не фиолетовая. */
+.btn.album-play { min-height: 32px; max-width: 100%; margin-top: 5px; padding: 4px 12px; border-radius: 999px; font-size: 14px; }
+@media (pointer: coarse) { .btn.album-play { min-height: 44px; } }
+@media (max-width: 480px) { .btn.album-play { width: 100%; padding-inline: 4px; } }
+/* Карточка, к которой вернулись. */
+.album-card.came { border-radius: 16px; outline: 0; background: rgba(233, 185, 73, 0.24); }
+/* Экран цели. */
+.goal-head { display: flex; align-items: center; gap: 14px; }
+.goal-head .album-pic { --disc: 84px; flex: none; }
+.goal-text { margin: 4px 0 0; font-size: 16px; line-height: 1.35; text-wrap: pretty; } /* не `.lede`: та на низких экранах скрыта */
+.goal-head .h2:focus { outline: 0; }
+.goal-rival { flex-direction: row; align-items: center; }
 @media (max-height: 820px) {
   .modal.album-modal { --disc: max(56px, calc((100dvh - 498px) / 4)); --mark: 46px; }
   .album-head { width: min(500px, 100%, calc((100dvh - 250px) * 0.77)); }
@@ -3646,6 +3830,8 @@ button.back { border: 0; background: none; cursor: pointer; }
 /* Окно «Награда альбома» (CHE-206). */
 .reward-modal { width: min(400px, calc(100vw - 32px)); padding: 44px 24px 22px; align-items: center; }
 .reward-modal .meta-ribbon { margin: 0; }
+.reward-modal > .modal-scroll { display: flex; flex-direction: column; align-items: center; }
+.reward-modal > .modal-scroll > * { flex: none; }
 .reward-why { margin: 0 0 12px; font: 800 15px/1.3 var(--font-ui); color: #475569; }
 .reward-art { height: min(190px, 30dvh); animation: modal-in var(--t-base) var(--ease-out); }
 .reward-art.skin { border: 3px solid #232B3D; border-radius: 22px; }
@@ -3660,18 +3846,22 @@ button.back { border: 0; background: none; cursor: pointer; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px;
   width: 100%;
-  min-height: 32px;
+  min-height: 30px;
   padding: 4px 8px;
   border-radius: 999px;
   border: 2px solid #232B3D;
   font: 900 13px/1.1 var(--font-ui);
+  text-align: center;
 }
 .inv-btn.selected { background: #22C55E; color: #ffffff; cursor: default; }
 .inv-btn.choose { background: #38BDF8; color: #ffffff; }
-.inv-btn.album { background: #5F677A; border-color: #4A5164; color: #ffffff; cursor: default; }
+.inv-btn.album { background: #5F677A; border-color: #4A5164; color: #ffffff; cursor: pointer; }
 .inv-btn.buy { background: linear-gradient(180deg, #FDE047 0%, #F59E0B 100%); color: #232B3D; }
+.inv-btn.preview { background: #F1F5F9; border-color: #94A3B8; color: #334155; }
+.inv-btn.preview.on { background: #E0F2FE; border-color: #0284C7; color: #0369A1; }
 
 /* ════════ Скины досок из Инвентаря (CHE-164): рамка и клетки — одна картинка под сеткой ════════ */
 /* Отступ сетки от края картинки. Им же пользуются затемнение, итог партии и слой разбора. */
@@ -3694,9 +3884,11 @@ button.back { border: 0; background: none; cursor: pointer; }
 .cb-skinned .cb-sq.dark { --sq-hint: rgba(255, 255, 255, 0.72); }
 /* Светлый контур: чёрные фигуры не сливаются с тёмными клетками арта. */
 .cb-skinned .cb-piece[data-piece^='b'] .mp-svg { filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 1px rgba(255, 255, 255, 0.8)); }
+/* Шах на скинах доски остаётся заметным поверх текстуры клетки (CHE-295). */
+.cb-skinned .cb-sq.check::before { box-shadow: inset 0 0 0 3px rgba(220, 38, 38, 0.85); }
 
-/* Мат: высокая фигура купленного набора ложится внутри своей клетки, а не на соседнюю. */
-.mp-art.mp-state-mate .mp-body { transform-origin: 50px 50px; transform: translateY(16px) rotate(78deg) scale(0.94); }
+/* Мат: высокая фигура купленного набора ложится внутри своей клетки, а не на соседнюю и не на контур мата. */
+.mp-art.mp-state-mate .mp-body { transform-origin: 50px 50px; transform: translateY(12px) rotate(78deg) scale(0.86); }
 
 /* ════════ Окно «Сдаться?» (CHE-267) ════════
    Лента и кнопки — разметка, пешка и монстры — отдельные картинки. Мало высоты: сначала уходят монстры, потом уменьшается пешка. */
@@ -3784,7 +3976,8 @@ button.back { border: 0; background: none; cursor: pointer; }
 }
 
 /* ════════ Цели дня на главной (CHE-213) ════════
-   Узкий экран: строка в начале правой панели, раскрывается. Широкий: блок в поле между доской и панелью. */
+   Строка, которая раскрывается: на планшете в начале панели, на телефоне стоя после настроек,
+   на широком экране под кнопкой запуска (styles/home.css, CHE-277). */
 .quests { container: quests / inline-size; }
 .quests-box { border: 2px solid var(--clock-line); border-radius: var(--radius-m); background: var(--surface); }
 .quests-head { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 8px; }
@@ -3794,22 +3987,17 @@ button.back { border: 0; background: none; cursor: pointer; }
 .quests-head p { margin: 2px 0 0; font-size: 12.5px; line-height: 1.25; color: var(--fg-muted); }
 .quests-time { font-variant-numeric: var(--num); white-space: nowrap; }
 .quests-count { flex: none; padding: 4px 9px; border-radius: 999px; background: var(--surface-sunk); font: 700 14px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--fg-muted); }
-.quests-count.ready { background: var(--quest-ok-lo); color: var(--surface); }
 .quests-toggle { flex: none; display: grid; place-items: center; width: 20px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-s); background: none; color: var(--fg-muted); }
-/* Невзятые награды одной суммой (CHE-263): только в строке, условие как у --quests выше. */
-.quests-sum { display: none; }
-@media (max-width: 1279px), (max-aspect-ratio: 1599/1000) {
-  .quests-sum { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border-radius: 999px; background: var(--quest-ok-lo); font: 700 14px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--surface); white-space: nowrap; }
-  .quests-count.ready { background: var(--surface-sunk); color: var(--fg-muted); }
-  .quests.take .quests-count { display: none; }
-  .quests-head h2 { white-space: nowrap; }
-  /* Рядом с суммой тесно: вместо «Обновление через:» — «Ещё», высота строки не меняется. */
-  @container quests (max-width: 400px) {
-    .quests-head:has(.quests-sum) p::before { content: 'Ещё '; content: 'Ещё ' / ''; }
-    .quests-head:has(.quests-sum) p > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  }
-  @container quests (max-width: 310px) { .quests.take .quests-head > img { display: none; } }
+/* Невзятые награды одной суммой (CHE-263). */
+.quests-sum { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border-radius: 999px; background: var(--quest-ok-lo); font: 700 14px/1 var(--font-display); font-variant-numeric: var(--num); color: var(--surface); white-space: nowrap; }
+.quests.take .quests-count { display: none; }
+.quests-head h2 { white-space: nowrap; }
+/* Рядом с суммой тесно: вместо «Обновление через:» — «Ещё», высота строки не меняется. */
+@container quests (max-width: 400px) {
+  .quests-head:has(.quests-sum) p::before { content: 'Ещё '; content: 'Ещё ' / ''; }
+  .quests-head:has(.quests-sum) p > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+@container quests (max-width: 310px) { .quests.take .quests-head > img { display: none; } }
 /* Нажимается вся строка. */
 .quests-toggle::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .quests-toggle svg { transition: transform var(--t-fast) var(--ease-out); }
@@ -3870,29 +4058,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   .quest.done .quest-btn:hover:not(:disabled) { filter: brightness(1.07); border-color: var(--edge); background: linear-gradient(180deg, var(--hi) 0%, var(--lo) 55%); }
 }
 
-/* Поле между доской и панелью ≥ 130px. Ширина поля считается от окна: доска стоит по центру сцены (.stage, .board-col). */
-@media (min-width: 1280px) and (min-aspect-ratio: 8/5) {
-  .quests {
-    --side: calc(100dvh - 2 * var(--pad) - 2 * (var(--plate-h) + var(--plate-gap)));
-    --field: calc((100vw - 3 * var(--pad) - var(--panel-w) - var(--side)) / 2 + var(--pad));
-    position: absolute;
-    /* Верх блока вровень с верхом панели: минус её рамка (браузер округляет 2.5px, поэтому считаем из высоты). */
-    top: calc((100% - 100dvh + 2 * var(--pad)) / 2);
-    right: calc(100% + (var(--field) - var(--quests-w)) / 2);
-    --quests-w: min(var(--field) - 20px, 344px);
-    width: var(--quests-w);
-  }
-  .quests-box { max-height: calc(100dvh - 2 * var(--pad)); overflow-y: auto; scrollbar-width: none; border-width: 2.5px; border-radius: var(--radius-l); box-shadow: var(--shadow-panel); }
-  .quests-list { display: grid; }
-  .quests-toggle { display: none; }
-  .quests-head { gap: 10px; padding: 12px 14px; }
-  .quests-head > img { width: 40px; }
-  .quests-head h2 { font-size: 18px; }
-  .quests-head p { font-size: 13px; }
-  /* Монстрик, выглядывающий из-за панели, уходит ниже блока. */
-  .app:has(.quests) .peek-panel { top: auto; bottom: 44px; }
-}
-/* Узкое поле (1280–1680px): карточки в столбик. */
+/* Самая узкая панель (маленький телефон боком): карточки в столбик. */
 @container quests (max-width: 259px) {
   .quests-head { padding: 9px 6px 8px; justify-content: center; text-align: center; }
   .quests-head > img, .quests-count, .quest-text p { display: none; }
@@ -3909,37 +4075,47 @@ button.back { border: 0; background: none; cursor: pointer; }
   .quests-head h2, .quest h3 { font-size: 13px; }
   .quest-btn { gap: 3px; padding-inline: 0; font-size: 12.5px; }
 }
-/* Низкое окно ноутбука: столбик целиком, без прокрутки. */
-@media (min-width: 1280px) and (max-height: 700px) {
-  .quest-art { height: 44px; }
-  .quests-list { gap: 12px; }
-}
-
 /* ════════ Свободная доска на главной (CHE-256) ════════
-   Стоит на месте моей плашки, которой на главной нет: доска, панель и главная кнопка не сдвигаются. */
+   Стоит на месте моей плашки, которой на главной нет: доска, панель и главная кнопка не сдвигаются.
+   Вторая строка — дебют на всю ширину (CHE-264). В низком окне панель выше плашки и занимает нижнее поле. */
 .free-bar {
   flex: 1;
-  display: flex;
+  display: grid;
+  grid-template: 40px 17px / minmax(0, 1fr) repeat(4, auto);
+  align-content: center;
   align-items: center;
-  gap: 6px;
+  align-self: flex-start;
+  gap: 0 6px;
   min-width: 0;
-  height: var(--plate-h);
-  padding: 5px 8px 5px 14px;
+  height: 64px;
+  padding: 1px 8px 2px 14px;
   border: 1px solid var(--gold-line-soft);
   border-radius: var(--radius-m);
   background: var(--surface);
   box-shadow: var(--shadow-btn);
 }
-.free-hint { justify-content: center; border-color: transparent; background: none; box-shadow: none; text-align: center; }
-.free-info { flex: 1 1 0; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.free-status { margin: 0; overflow: hidden; font: 700 15px/1.3 var(--font-ui); color: var(--fg); text-overflow: ellipsis; white-space: nowrap; }
-.free-hint .free-status { font-size: 16px; }
-.free-moves { display: flex; gap: 3px; margin: 0; padding: 0; overflow: auto hidden; scrollbar-width: none; list-style: none; font: 600 14px/20px var(--font-ui); font-variant-numeric: var(--num); }
+.free-hint { display: flex; justify-content: center; border-color: transparent; background: none; box-shadow: none; text-align: center; }
+.free-info { display: flex; flex-direction: column; min-width: 0; }
+.free-status { margin: 0; overflow: hidden; font: 700 15px/18px var(--font-ui); color: var(--fg); text-overflow: ellipsis; white-space: nowrap; }
+.free-hint .free-status { font-size: 16px; line-height: 1.3; }
+.free-status:has(.move-hint) { white-space: normal; line-height: 1.2; }
+/* Поле вокруг ходов — чтобы строка прокрутки не обрезала фокус, а на сенсорном экране ещё и запас для пальца. */
+.free-moves { --hit: 3px; display: flex; gap: 3px; margin: calc(-1 * var(--hit)) -3px; padding: var(--hit) 3px; overflow: auto hidden; scrollbar-width: none; list-style: none; font: 600 14px/20px var(--font-ui); font-variant-numeric: var(--num); }
 .free-moves::-webkit-scrollbar { display: none; }
-.free-moves li { flex: none; padding: 0 4px; border-radius: 6px; }
-.free-moves [aria-current] { background: var(--turn-bg); color: var(--accent-text); }
-.free-moves .ahead { color: var(--fg-faint); }
-.free-moves .n { margin-right: 3px; color: var(--fg-muted); }
+.free-moves li { flex: none; display: flex; align-items: center; }
+.free-moves button { position: relative; padding: 0 4px; border: 0; border-radius: 6px; background: none; font: inherit; color: inherit; cursor: pointer; }
+.free-moves button::after { content: ''; position: absolute; inset: calc(-1 * var(--hit)) -1px; }
+.free-moves button:focus-visible { outline-offset: 0; }
+@media (hover: hover) { .free-moves button:hover { background: var(--surface-3); } }
+.free-moves button[aria-current] { background: var(--turn-bg); color: var(--accent-text); }
+.free-moves :is(.ahead, .none) { color: var(--fg-faint); }
+.free-moves .n { margin-inline: 4px 0; color: var(--fg-muted); }
+.free-opening { grid-column: 1 / -1; margin: 0; overflow: hidden; font: 600 13px/17px var(--font-ui); color: var(--fg-muted); text-overflow: ellipsis; white-space: nowrap; }
+.free-opening.known { color: var(--accent-text); }
+@media (pointer: coarse) {
+  .free-moves { --hit: 10px; }
+  .free-moves button { min-width: 40px; }
+}
 .free-bar .btn { flex: none; min-height: 40px; }
 .free-bar .btn.icon { min-width: 40px; }
 /* Ширина одна на обе подписи: соседние кнопки не прыгают из-под курсора. */
@@ -3954,11 +4130,8 @@ button.back { border: 0; background: none; cursor: pointer; }
 }
 
 /* Подарок дня: подсказка об автополучении и неблокирующий тост после закрытия (CHE-294). */
-.daily-auto-hint {
-  font: 700 13px/1.25 var(--font-ui);
-  color: #475569;
-  text-align: center;
-}
+/* На светлом поле окна, над кнопкой: на затемнении её не прочитать (CHE-275). */
+.daily-auto-hint { margin-top: -10px; color: #5B4632; font: 700 14px/1.2 var(--font-ui); }
 .daily-hud-toast {
   pointer-events: none;
   padding: 6px 12px;

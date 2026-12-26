@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { AI_LEVEL_MONSTER, BRILLIANT_MONSTER, useAlbumStore } from '@/features/album/albumStore';
 import { useQuestsStore } from '@/features/dailyQuests/questsStore';
 import { newGameId } from '@/features/game/gameId';
+import { isMoveTimes, moveTimeMs } from '@/features/history/moveTimes';
 import {
   afterMove,
   flagged,
@@ -36,6 +37,10 @@ export interface AiState {
   /** Цвет игрока в текущей партии (для 'random' выбирается при старте). */
   me: Color;
   moves: AiMove[];
+  /** Сколько сторона думала над каждым ходом из `moves`, мс; null — партия начата до CHE-225, время неизвестно. */
+  moveTimesMs: number[] | null;
+  /** Когда начался текущий ход. После перезагрузки сдвинут так, что закрытая вкладка не считается. */
+  turnSince: number;
   result: GameResult;
   endReason: EndReason | null;
   /** Номер монстра, которого эта победа впервые открыла в альбоме (CHE-171). */
@@ -67,8 +72,10 @@ export interface AiState {
   tick: (now?: number) => void;
   /** Сохранить партию (с остатками часов) в localStorage. */
   save: (now?: number) => void;
+  /** Игрок уходит со страницы: дописать время текущего хода, если в хранилище всё ещё эта позиция. */
+  saveOnLeave: (now?: number) => void;
   /** Отмена хода (CHE-106): 1 полуход, если думает ИИ, или 2 полухода, если очередь игрока. */
-  takeback: () => boolean;
+  takeback: (now?: number) => boolean;
   /** Разбор закончен и нашёл «Блестящий» ход игрока: за победу открывает Огонька. */
   brilliantFound: () => void;
   /** Ничья по согласию с ИИ (CHE-112). */
@@ -99,6 +106,9 @@ interface Saved {
   id?: string;
   /** Число отмен в партии (CHE-106). */
   takebacks?: number;
+  /** Время ходов и уже потраченное на текущий ход, мс (CHE-225). Нет у прежних сохранений. */
+  times?: number[];
+  spent?: number;
   /** Контроль времени и остатки часов (CHE-110). */
   preset?: PresetId;
   clock?: { w: number; b: number; running: boolean } | null;
@@ -109,6 +119,8 @@ const initialGame = {
   gameId: '',
   me: 'w' as Color,
   moves: [] as AiMove[],
+  moveTimesMs: [] as number[] | null,
+  turnSince: 0,
   clock: null as Clock | null,
   result: '*' as GameResult,
   endReason: null as EndReason | null,
@@ -154,6 +166,7 @@ function writeSaved(s: AiState, now = Date.now()) {
     moves: s.moves.map((m) => m.uci),
     id: s.gameId,
     ...(s.takebacks > 0 ? { takebacks: s.takebacks } : {}),
+    ...(s.moveTimesMs ? { times: s.moveTimesMs, spent: moveTimeMs(s.turnSince, now) } : {}),
     ...(s.preset !== 'none'
       ? {
           preset: s.preset,
@@ -225,7 +238,7 @@ export const useAiStore = create<AiState>((set, get) => {
       const { colorChoice, preset } = get();
       const me: Color = colorChoice === 'random' ? (random() < 0.5 ? 'w' : 'b') : colorChoice;
       const p = presetById(preset) ?? presetById('none')!;
-      set({ ...initialGame, loaded: true, phase: 'playing', me, clock: startClock(p.timeControl), gameId: newGameId() });
+      set({ ...initialGame, loaded: true, phase: 'playing', me, clock: startClock(p.timeControl), gameId: newGameId(), turnSince: now });
       writeSaved(get(), now);
     },
 
@@ -233,13 +246,13 @@ export const useAiStore = create<AiState>((set, get) => {
       const { me: prevMe, preset } = get();
       const me: Color = prevMe === 'w' ? 'b' : 'w';
       const p = presetById(preset) ?? presetById('none')!;
-      set({ ...initialGame, loaded: true, phase: 'playing', me, clock: startClock(p.timeControl), gameId: newGameId() });
+      set({ ...initialGame, loaded: true, phase: 'playing', me, clock: startClock(p.timeControl), gameId: newGameId(), turnSince: now });
       writeSaved(get(), now);
     },
 
     move: (uci, now = Date.now()) => {
       if (get().phase !== 'playing' || checkFlag(now)) return false;
-      const { moves, clock, preset } = get();
+      const { moves, clock, preset, moveTimesMs, turnSince } = get();
       const rules = rulesOf(moves);
       const mover = rules.turn();
       const made = rules.move(uci);
@@ -247,6 +260,8 @@ export const useAiStore = create<AiState>((set, get) => {
       const tc = presetById(preset)?.timeControl ?? null;
       set({
         moves: [...moves, { uci: made.uci, san: made.san }],
+        moveTimesMs: moveTimesMs && [...moveTimesMs, moveTimeMs(turnSince, now)],
+        turnSince: now,
         clock: clock && tc ? afterMove(clock, tc, mover, made.ply, now) : clock,
         engineError: false,
       });
@@ -264,19 +279,33 @@ export const useAiStore = create<AiState>((set, get) => {
       if (get().phase === 'playing') writeSaved(get(), now);
     },
 
-    takeback: () => {
-      const { phase, moves, me, takebacks } = get();
+    saveOnLeave: (now = Date.now()) => {
+      const s = get();
+      if (s.phase !== 'playing') return;
+      try {
+        // Партию могли продолжить или закончить в другой вкладке: старую позицию поверх не пишем.
+        const saved = JSON.parse(storage()?.getItem(AI_GAME_KEY) ?? 'null') as Saved | null;
+        if (saved?.id === s.gameId && saved.moves.join() === s.moves.map((m) => m.uci).join()) writeSaved(s, now);
+      } catch {
+        // битое сохранение разберёт restore
+      }
+    },
+
+    takeback: (now = Date.now()) => {
+      const { phase, moves, me, takebacks, moveTimesMs } = get();
       if (phase !== 'playing') return false;
       const plies = turnOf(moves) === me ? 2 : 1;
       const minMoves = me === 'w' ? 1 : 2;
       if (moves.length < minMoves || moves.length < plies) return false;
       set({
         moves: moves.slice(0, moves.length - plies),
+        moveTimesMs: moveTimesMs && moveTimesMs.slice(0, moves.length - plies),
+        turnSince: now,
         thinking: false,
         engineError: false,
         takebacks: takebacks + 1,
       });
-      writeSaved(get());
+      writeSaved(get(), now);
       return true;
     },
 
@@ -327,7 +356,10 @@ export const useAiStore = create<AiState>((set, get) => {
           presetInfo?.timeControl && saved.clock
             ? { w: saved.clock.w, b: saved.clock.b, runningSince: saved.clock.running ? Date.now() : null }
             : null;
-        set({ ...initialGame, loaded: true, phase: 'playing', level: saved.level, colorChoice, preset, clock, me: saved.me, moves, gameId, takebacks });
+        const moveTimesMs = isMoveTimes(saved.times, moves.length) ? saved.times : moves.length === 0 ? [] : null;
+        const spent = typeof saved.spent === 'number' && saved.spent > 0 ? saved.spent : 0;
+        const turnSince = Date.now() - spent;
+        set({ ...initialGame, loaded: true, phase: 'playing', level: saved.level, colorChoice, preset, clock, me: saved.me, moves, moveTimesMs, turnSince, gameId, takebacks });
         return true;
       } catch {
         clearSaved();

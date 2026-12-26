@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useSettings } from '@/features/settings/settingsStore';
 import { useBoardStore } from './game/boardStore';
-import { ChessBoard, pieceAriaName } from './ChessBoard';
+import { ChessBoard, HINT_MS, pieceAriaName } from './ChessBoard';
 import { BoardBackground } from './BoardBackground';
 import { GameBoard } from './GameBoard';
 import { cancelDrag } from './game/dragStore';
@@ -24,6 +24,25 @@ describe('ChessBoard', () => {
     expect(screen.getByRole('button', { name: 'e4, белая пешка' })).toHaveClass('last');
     expect(screen.getByRole('button', { name: 'e2' })).toHaveClass('last');
     expect(screen.getByRole('button', { name: 'e8, чёрный король' })).toBeInTheDocument();
+  });
+
+  it('шах и мат: отметка и имя клетки короля, при пате и после ответа их нет (CHE-284)', () => {
+    const board = useBoardStore.getState();
+    const { container } = render(<ChessBoard />);
+    act(() => board.loadFen('4k3/8/8/8/8/8/8/K2R4 w - -', [['d1e1', 'Re1+']]));
+    expect(screen.getByRole('button', { name: 'e8, чёрный король, шах' })).toHaveClass('check');
+    expect(container.querySelectorAll('.cb-alert')).toHaveLength(1);
+    act(() => board.playMove(['e8d8', 'Kd8']));
+    expect(container.querySelector('.cb-alert')).toBeNull();
+
+    act(() => board.loadFen('k7/8/1K6/8/8/8/8/7R w - -', [['h1h8', 'Rh8#']]));
+    // На левой вертикали слева стоит цифра: значок справа.
+    expect(screen.getByRole('button', { name: 'a8, чёрный король, мат' }).querySelector('.cb-alert')).toHaveClass('right');
+
+    act(() => board.loadFen('k7/8/1K6/8/8/8/8/2Q5 w - -', [['c1c7', 'Qc7']]));
+    expect(screen.getByRole('button', { name: 'a8, чёрный король' })).not.toHaveClass('check');
+    expect(container.querySelector('.cb-alert')).toBeNull();
+    expect(container.querySelectorAll('.cb-sq.last')).toHaveLength(2);
   });
 
   it('без обработчика клетки неактивны, с обработчиком клик уходит в onSquare', () => {
@@ -64,6 +83,34 @@ describe('ChessBoard', () => {
     expect(useBoardStore.getState().premove).toEqual(['e4', 'e5']); // ход соперника предход не трогает
     act(() => useBoardStore.getState().loadMoves([['e2e4', 'e4']]));
     expect(useBoardStore.getState().premove).toBeNull(); // реконнект, восстановление
+  });
+
+  it('Esc снимает выбор и подсказку, но не под открытым окном; подсказка исчезает сама (CHE-282)', () => {
+    vi.useFakeTimers();
+    const board = useBoardStore.getState;
+    board().setOnSquare(vi.fn());
+    render(<ChessBoard />);
+    const select = () =>
+      act(() => {
+        board().setInput({ selected: 'g1', targets: ['f3', 'h3'] });
+        board().setHint('Этой фигурой сюда нельзя');
+      });
+    select();
+    const dialog = document.createElement('div');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.append(dialog);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(board().input.selected).toBe('g1');
+    dialog.remove();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(board().input).toEqual({ selected: null, targets: [] });
+    expect(board().hint).toBeNull();
+
+    select();
+    act(() => void vi.advanceTimersByTime(HINT_MS));
+    expect(board().hint).toBeNull();
+    expect(board().input.selected).toBe('g1'); // выбор остаётся
+    vi.useRealTimers();
   });
 
   it('показывает выбор и цели хода', () => {

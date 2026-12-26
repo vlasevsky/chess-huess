@@ -61,7 +61,7 @@ for (const { width, height } of SIZES) {
     const feedback = page.getByTestId('puzzle-feedback');
     const hint = page.getByTestId('puzzle-hint-btn');
     const others = page.getByRole('button', { name: 'Другие задачи' });
-    await expect(page.locator('.ph-puzzle')).toContainText('Поставь мат за белых');
+    await expect(page.locator('.ph-puzzle')).toContainText('Поставьте мат за белых');
     const board = await expectTogether(page, height);
     if (height > 460) expect(board.right - board.left).toBeCloseTo(width, 0);
 
@@ -74,12 +74,12 @@ for (const { width, height } of SIZES) {
 
     // Подсказка одна: второе нажатие ничего не меняет, тратить её заново нельзя и после перезагрузки.
     await hint.tap();
-    await expect(feedback).toHaveText('Подсказка: походи фигурой с клетки D3.');
+    await expect(feedback).toHaveText('Подсказка: походите фигурой с клетки D3.');
     await expect(page.locator('[data-square=d3]')).toHaveAttribute('aria-pressed', 'true');
     expect(await expectTogether(page, height)).toEqual(board);
     await expect(hint).toBeDisabled();
     await hint.tap({ force: true });
-    await expect(feedback).toHaveText('Подсказка: походи фигурой с клетки D3.');
+    await expect(feedback).toHaveText('Подсказка: походите фигурой с клетки D3.');
     await page.reload();
     await expect(hint).toBeDisabled();
     await expect(page.getByText(/ход(а|ов)? до|в \d+ ход/)).toHaveCount(0);

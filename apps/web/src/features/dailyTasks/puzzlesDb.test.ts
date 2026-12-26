@@ -73,7 +73,7 @@ describe('PUZZLES_DB — проверка всех задач', () => {
       it(`${p.id}: мат форсирован при любой защите`, () => {
         const g = createGame(p.fen);
         const n = (p.solution.length + 1) / 2;
-        expect(goalText(p)).toMatch(/^Поставь мат за (белых|чёрных)$/);
+        expect(goalText(p)).toMatch(/^Поставьте мат за (белых|чёрных)$/);
         const moves = p.solution.map((uci) => g.move(uci)!.san);
         // Тихие ходы перебором одних шахов не проверить, а мат от 4 ходов перебирать слишком долго: их держит проверка движком.
         if (n > 3 || moves.some((san, i) => i % 2 === 0 && !/[+#]$/.test(san))) return;
@@ -89,7 +89,7 @@ describe('PUZZLES_DB — проверка всех задач', () => {
         for (const uci of p.solution) g.move(uci);
         const won = material(g.fen(), p.side) - material(p.fen, p.side);
         expect(won >= 2 || !!p.note, `выиграно ${won}`).toBe(true);
-        expect(goalText(p)).toBe(`Найди сильнейшее продолжение за ${p.side === 'w' ? 'белых' : 'чёрных'}`);
+        expect(goalText(p)).toBe(`Найдите сильнейшее продолжение за ${p.side === 'w' ? 'белых' : 'чёрных'}`);
       });
     }
   }

@@ -218,14 +218,28 @@
 
   /* ── Меню снизу ── */
   .ph-scrim { place-items: end stretch; padding: 0; backdrop-filter: none; }
-  .ph-sheet { max-height: calc(100dvh - var(--safe-t) - 44px); overflow-y: auto; padding: 4px calc(var(--safe-r) + 8px) calc(var(--safe-b) + 8px) calc(var(--safe-l) + 8px); border-radius: 20px 20px 0 0; background: var(--surface); outline: 0; animation: ph-sheet-in 240ms var(--ease-out); }
+  .ph-sheet { max-height: calc(100dvh - var(--safe-t) - 44px); overflow-y: auto; padding: 0 calc(var(--safe-r) + 8px) calc(var(--safe-b) + 8px) calc(var(--safe-l) + 8px); border-radius: 20px 20px 0 0; background: var(--surface); outline: 0; animation: ph-sheet-in 240ms var(--ease-out); }
   @keyframes ph-sheet-in { from { transform: translateY(100%); } }
+  .ph-sheet-top { position: sticky; top: 0; z-index: 1; padding-top: 4px; background: var(--surface); }
   .ph-sheet-head { display: flex; align-items: center; justify-content: space-between; padding-left: 8px; }
   .ph-sheet-head h2 { margin: 0; font: 700 18px/1.2 var(--font-display); }
   .ph-sheet-item { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 0 12px; border: 0; border-radius: 12px; background: none; text-align: left; font: 700 16px/1.2 var(--font-ui); color: var(--fg); transition: background-color var(--t-fast); }
   .ph-sheet-item:active:not(:disabled) { background: var(--surface-3); }
   .ph-sheet-item:disabled { color: var(--fg-faint); }
   .ph-sheet-item.danger { color: #c93232; }
+  /* Быстрые настройки и «Сдаться» отделены линией (CHE-283). */
+  .ph-sheet-group { margin-top: 6px; padding-top: 6px; border-top: 1.5px solid var(--clock-line-soft); }
+  .ph-sheet-group label { min-height: 48px; cursor: pointer; }
+  .ph-sheet-group label > span { flex: 1; min-width: 0; }
+  .ph-sheet-group .switch { flex: none; }
+  /* Меню лежит на плашках, поэтому часы повторены под заголовком и при прокрутке не уезжают. */
+  .ph-sheet-clocks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; padding: 0 8px 8px; }
+  .ph-sheet-clocks > div { display: flex; align-items: center; gap: 6px; }
+  .ph-sheet-clocks > div:nth-child(2) { justify-content: flex-end; }
+  .ph-sheet-clocks > div > span { font: 700 14px/1.2 var(--font-ui); }
+  .ph-sheet-clocks .clock { width: 70px; height: 32px; padding: 0; justify-content: center; border-radius: 10px; font-size: 17px; box-shadow: none; }
+  .ph-sheet-clocks .clock-mon { display: none; }
+  .ph-sheet-clocks > p { grid-column: 1 / -1; margin: 0; font-size: 13px; line-height: 1.25; color: var(--fg-muted); }
   .ph-reactions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 4px 4px 8px; }
   .ph-reactions .btn { min-height: 52px; padding-inline: 4px; font-size: 15px; }
   .ph-sheet .fr-notices { gap: 6px; margin-bottom: 4px; }
@@ -460,6 +474,8 @@
 
 /* 320×460 и ниже: окна с одной главной кнопкой помещаются целиком. */
 @media (max-width: 600px) and (max-height: 520px) and (max-aspect-ratio: 5/4) {
+  /* «Ещё» с часами и «Сдаться» целиком на экране 320×460 (CHE-283). */
+  .ph-sheet .ph-sheet-item { min-height: 44px; }
   .daily-card { height: 70px; }
   .daily-card-body img { height: 24px; }
   .daily-grid { gap: 7px; }
@@ -468,6 +484,8 @@
   .tasks-grid { gap: 10px; }
   .buy-confirm-card > img { width: 84px; height: 84px; }
   .buy-confirm-modal .meta-header-img { width: 80%; }
+  .buy-confirm-acts { gap: 10px; }
+  .buy-confirm-acts .btn { padding-inline: 14px; }
 }
 
 /* ════════ Маленькие экраны (CHE-268) ════════
@@ -488,7 +506,8 @@
   .daily-modal > :not(.daily-grid) { flex: none; }
   /* Отступы — запас под «СЕГОДНЯ!», галочку и тень: прокрутка обрезает всё, что выступает. */
   .daily-modal .daily-grid { flex: 0 1 auto; min-height: 0; margin: -6px -10px 0; padding: 6px 10px 14px; overflow: hidden auto; overscroll-behavior: contain; scroll-padding: 6px 0 14px; scrollbar-width: none; }
-  .daily-modal .meta-foot { margin: 4px 0 calc(-1 * var(--over-b)); }
+  .daily-modal .meta-foot { gap: 6px; margin: 4px 0 calc(-1 * var(--over-b)); }
+  .daily-auto-hint { margin-top: -4px; font-size: 13px; white-space: nowrap; }
   .daily-modal .meta-timer { white-space: nowrap; }
   .daily-modal:has(.daily-toast) .daily-slogan { display: none; } /* плашка «Начислено» стоит на его месте */
 }
@@ -507,6 +526,10 @@
   .daily-card.grand { aspect-ratio: 2.6; }
   .daily-grand-art { height: 112%; }
 
+  .modal.buy-confirm-modal { padding-top: 40px; }
+  .buy-confirm-card { margin-bottom: 14px; padding-block: 10px; }
+  .buy-confirm-card > img { width: 64px; height: 64px; }
+  @media (max-height: 500px) { .buy-confirm-card > img { display: none; } } /* цена и остаток важнее картинки */
   .modal-head { padding-block: 8px; }
   .shop-modal .modal-head { padding-block: 8px; }
   .shop-modal .modal-body { padding-top: 16px; }

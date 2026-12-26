@@ -1,5 +1,6 @@
 import type { LoginRequest, Profile, RegisterRequest, UpdateProfileRequest } from '@chess/contract';
 import { dropHistoryOf } from '@/features/history/historyStore';
+import { dropGuestHome, dropHomeOf } from '@/features/home/homeStore';
 import { api, authApi } from '@/features/online/api';
 import { useOnlineStore } from '@/features/online/onlineStore';
 import { DEFAULT_AVATAR, randomGuestName } from '@/features/profile/profile';
@@ -65,6 +66,7 @@ export async function saveAccount(req: UpdateProfileRequest): Promise<void> {
 /** Выход, а при истёкшей сессии — «продолжить гостем»: на устройстве начинает новый игрок. */
 export function logout(): void {
   useProfile.getState().setProfile({ displayName: randomGuestName(), avatar: DEFAULT_AVATAR });
+  dropGuestHome();
   authApi.logout();
   reopenGame();
 }
@@ -75,6 +77,7 @@ export async function deleteAccount(onDeleted: () => void): Promise<void> {
   await api.deleteMe();
   onDeleted();
   dropHistoryOf(id);
+  dropHomeOf(id);
   logout();
 }
 

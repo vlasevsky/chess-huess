@@ -82,6 +82,28 @@ class MigrationTest extends IntegrationTest {
         jdbc.execute("drop schema " + schema + " cascade");
     }
 
+    /** V21 на базе с прогрессом: он не меняется, перенос гостя ещё доступен, половинчатую запись база не пустит. */
+    @Test
+    void guestImportMigrationKeepsProgress() {
+        String schema = "v21_with_data";
+        jdbc.execute("drop schema if exists " + schema + " cascade");
+        flyway(schema, "20").migrate();
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into " + schema + ".users (id, username, is_guest, display_name, rating, created_at, "
+                + "updated_at) values (?, 'old', true, 'Игрок', 1200, now(), now())", id);
+        jdbc.update("insert into " + schema + ".player_progress (user_id, brains, board_skin, piece_skin, "
+                + "background_skin, today, day_started_at, created_at) "
+                + "values (?, 70, 'cyan', 'fluffy', 'light', current_date, now(), now())", id);
+
+        flyway(schema, "21").migrate();
+
+        assertThat(jdbc.queryForObject("select count(*) from " + schema + ".player_progress where brains = 70 "
+                + "and num_nulls(imported_at, import_op_id, import_result) = 3", Integer.class)).isEqualTo(1);
+        assertThatThrownBy(() -> jdbc.update("update " + schema + ".player_progress set imported_at = now()"))
+                .hasMessageContaining("player_progress_import_check");
+        jdbc.execute("drop schema " + schema + " cascade");
+    }
+
     private Flyway flyway(String schema, String target) {
         return Flyway.configure().dataSource(jdbc.getDataSource()).schemas(schema).target(target).load();
     }

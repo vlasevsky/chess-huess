@@ -115,4 +115,28 @@ describe('онлайн: предходы (CHE-62)', () => {
     expect(useBoardStore.getState().premove).toBeNull();
     expect(useBoardStore.getState().input.selected).toBeNull();
   });
+
+  it('очередь соперника без предходов: нажатие на фигуру объясняет ожидание, хода нет (CHE-282)', async () => {
+    await open();
+    act(() => useSettings.getState().setPremoves(false));
+    square('d5');
+    expect(screen.queryByTestId('move-hint')).toBeNull(); // пустая клетка
+    square('g1');
+    expect(screen.getByTestId('move-hint')).toHaveTextContent('Сейчас ход соперника');
+    expect(screen.getByText('Ход соперника')).toBeInTheDocument();
+    opponent(move(2, 'e7e5', 'e5', AFTER_E5));
+    expect(screen.queryByTestId('move-hint')).toBeNull();
+    expect(api.move).not.toHaveBeenCalled();
+  });
+
+  it('с предходами: чужая фигура — ожидание, бросок не туда выбор не снимает (CHE-282)', async () => {
+    await open();
+    square('e7');
+    expect(screen.getByTestId('move-hint')).toHaveTextContent('Сейчас ход соперника');
+    square('g1');
+    act(() => useBoardStore.getState().onSquare?.('g4', true));
+    expect(screen.getByTestId('move-hint')).toHaveTextContent('Этой фигурой сюда нельзя');
+    expect(useBoardStore.getState().input.selected).toBe('g1');
+    expect(useBoardStore.getState().premove).toBeNull();
+  });
 });

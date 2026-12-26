@@ -60,7 +60,7 @@ test('задача дня: одна сложность в сутки, пряма
   );
   expect(sizes).toEqual(['300x248', '300x248', '300x248']);
   await page.getByTestId('task-card-hard').getByRole('link', { name: 'Начать' }).click();
-  await expect(page.locator('.puzzle-goal')).toContainText(/Поставь мат за|Найди сильнейшее продолжение за/);
+  await expect(page.locator('.puzzle-goal')).toContainText(/Поставьте мат за|Найдите сильнейшее продолжение за/);
   await page.getByTestId('hud-tasks-btn').click();
   await expect(page.getByTestId('task-card-easy').getByRole('button')).toBeDisabled();
   await expect(page.getByTestId('task-card-medium').getByRole('button')).toBeDisabled();
@@ -83,7 +83,8 @@ test('инвентарь: влезает в 1280×720, покупка через
     await page.getByRole('tab', { name: tab }).click();
     await expect(page.getByTestId(last)).toBeInViewport({ ratio: 1 });
   }
-  await page.getByTestId('inv-board-classic').getByRole('button').click();
+  await page.getByTestId('inv-board-classic').getByRole('button', { name: /Купить за/ }).click();
+  await expect(page.getByTestId('buy-confirm-balance')).toContainText('Стоимость: 50 · Останется: 150 мозгов');
   await page.getByTestId('inventory-buy-confirm').getByRole('button', { name: 'ДА' }).click();
   await expect(balance(page)).toHaveText('150');
   await expect(page.locator('html')).toHaveAttribute('data-board-skin', 'classic');
@@ -173,7 +174,7 @@ test('награды альбома: пропущенные ступени до�
   });
   await page.goto('/');
   const reward = page.getByTestId('album-reward');
-  await expect(reward).toContainText('+50 Мозгов');
+  await expect(reward).toContainText('+50 мозгов');
   await page.keyboard.press('Escape');
   await expect(reward).toContainText('Доска «Наклейки»');
   const box = (await reward.boundingBox())!;

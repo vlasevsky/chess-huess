@@ -5,14 +5,19 @@ import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
 import { AuthModal } from './AuthModal';
 
-/** Модалки профиля и входа: одна пара на экран (AppShell). */
+/** Окна профиля и входа: одна пара на экран (AppShell). Вход из профиля ложится поверх него. */
 export function AccountDialogs() {
-  const { view, mode, welcome, close, openProfile } = useAccountDialog();
+  const { view, mode, welcome, overProfile, close, closeAll, openProfile } = useAccountDialog();
   const session = useSession();
-  // Сменился игрок — черновик профиля начинается заново.
-  if (view === 'profile') return <ProfileModal key={session.profile?.id ?? session.status} welcome={welcome} onClose={close} />;
-  if (view === 'auth') {
-    return <AuthModal initialMode={mode} onClose={close} onDone={(created) => (created ? openProfile({ welcome: true }) : close())} />;
-  }
-  return null;
+  // Вошли — профиль гостя под окном входа больше не нужен.
+  const profile = view === 'profile' || (view === 'auth' && overProfile && session.status !== 'account');
+  return (
+    <>
+      {/* Сменился игрок — черновик профиля начинается заново. */}
+      {profile && <ProfileModal key={session.profile?.id ?? session.status} welcome={welcome} onClose={close} />}
+      {view === 'auth' && (
+        <AuthModal initialMode={mode} onClose={close} onDone={(created) => (created ? openProfile({ welcome: true }) : closeAll())} />
+      )}
+    </>
+  );
 }
