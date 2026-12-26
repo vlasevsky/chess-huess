@@ -433,16 +433,16 @@
   .panel:has(.modes) .panel-notes { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 0 14px; padding: 0 12px 10px; }
 
   /* ── Палец и чтение на всех экранах: нажимаемое не мельче 44×44, текст не мельче 13px ── */
-  .btn, .chip, .segment label, .rv-chip, .rv-mv, .field-act, .inv-btn, .inv-tab, .task-cta, .shop-buy, .link-btn, .profile-tabs a, .resume-card .row .btn, .mpick-one,
+  .btn, .chip, .segment label, .rv-chip, .rv-mv, .field-act, .btn.inv-btn, .btn.quest-btn, .inv-tab, .btn.shop-buy, .link-btn, .profile-tabs a, .resume-card .row .btn, .mpick-one,
   .modal .btn, .fr-acts .btn, .fr-notice .btn, .field.link .btn, .rematch-wait .btn, .rv-foot .btn, .panel-foot:has(> .rv-foot) .btn { min-height: 44px; }
   .btn, .btn.level-step, .chip, .field-act { min-width: 44px; }
-  .x, .result-x, .modal .meta-close, .mpick-one { flex: none; width: 44px; height: 44px; }
+  .mpick-one { flex: none; width: 44px; height: 44px; }
   .level-card { grid-template-columns: 44px 1fr 44px; }
   .level-dot { pointer-events: none; } /* здесь только указатель: уровень меняют стрелки */
   .rv-graph button.gdot::before { inset: -16px; }
   .sound-btn:not(.ph-head *), .guest-icon { justify-content: center; width: 44px; height: 44px; min-width: 44px; border-color: transparent; background: none; }
   .badge-count { top: 0; right: 0; min-width: 18px; height: 18px; font-size: 13px; }
-  :is(.quests-time, .hist-res, .rv-chip, .task-pill, .task-rec, .inv-btn, .daily-secret, .album-how, .album-state, .album-hint) { font-size: 13px; }
+  :is(.quests-time, .hist-res, .rv-chip, .task-pill, .task-rec, .btn.inv-btn, .daily-secret, .album-how, .album-state, .album-hint) { font-size: 13px; }
   .quests p, .score thead th, .daily-card.grand .daily-card-head { font-size: 13px; }
   .daily-badge-today { font-size: 13px !important; padding: 2px 12px 2px 6px; }
   .album-modal em, .album-modal .album-mark b, .album-stars { font-size: 13px; }
@@ -482,7 +482,7 @@
   .task-card { padding-block: 6px; }
   .task-desc { display: none; }
   .tasks-grid { gap: 10px; }
-  .buy-confirm-card > img { width: 84px; height: 84px; }
+  .buy-confirm-card > img { width: 44px; height: 44px; } /* «Не хватает: …» занимает две строки */
   .buy-confirm-modal .meta-header-img { width: 80%; }
   .buy-confirm-acts { gap: 10px; }
   .buy-confirm-acts .btn { padding-inline: 14px; }

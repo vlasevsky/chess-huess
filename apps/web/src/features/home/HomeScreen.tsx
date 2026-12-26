@@ -168,7 +168,7 @@ export function HomeScreen() {
                     clearSavedGames();
                   }}
                 >
-                  <CloseIcon size={15} />
+                  <CloseIcon />
                 </button>
                 <p>Продолжить партию</p>
                 {saved.map((g) => (

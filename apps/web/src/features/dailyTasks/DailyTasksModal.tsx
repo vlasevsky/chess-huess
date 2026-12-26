@@ -72,14 +72,13 @@ export function DailyTasksModal() {
                   </b>
                 </div>
                 {locked ? (
-                  <button type="button" className={`task-cta task-cta-${d.id}`} disabled>
+                  <button type="button" className="btn task-cta" disabled>
                     Недоступно
                   </button>
                 ) : (
                   <Link
                     href="/tasks"
-                    className={`task-cta task-cta-${d.id}`}
-                    style={{ display: 'grid', placeItems: 'center', textDecoration: 'none' }}
+                    className={`btn task-cta${isChosen || (!chosenDifficulty && d.recommended) ? ' primary' : ''}`}
                     onClick={() => onStart(d.id)}
                   >
                     {isChosen && solved ? '✓ Решено' : isChosen ? 'Продолжить' : 'Начать'}

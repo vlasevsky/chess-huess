@@ -99,7 +99,7 @@ export function ModalClose({ art, className }: { art?: boolean; className?: stri
   const { onClose } = useModalContext();
   return (
     <button type="button" className={className ?? (art ? 'meta-close' : 'x')} aria-label="Закрыть" data-modal-close onClick={onClose}>
-      {art ? '✕' : <CloseIcon />}
+      <CloseIcon />
     </button>
   );
 }

@@ -157,7 +157,7 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
               </span>
               <button
                 type="button"
-                className="shop-buy"
+                className="btn buy shop-buy"
                 aria-label={monsterLeft ? `Случайный монстр: ${brainsText(MONSTER_PRICE)}` : undefined}
                 aria-describedby={`${titleId}-monster`}
                 disabled={!monsterLeft || (account && missing > 0)}
@@ -202,7 +202,7 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
                 Отмена
               </button>
               {account ? (
-                <button type="button" className="shop-buy" disabled={!monsterLeft || missing > 0} onClick={buy}>
+                <button type="button" className="btn buy shop-buy" disabled={!monsterLeft || missing > 0} onClick={buy}>
                   Купить за {MONSTER_PRICE} <img src={BRAIN_ICON} alt="мозгов" width={26} height={26} draggable={false} />
                 </button>
               ) : (
@@ -244,7 +244,7 @@ function TestPack({ pack, onGet }: { pack: BrainPack; onGet: (e: MouseEvent) => 
         <span className="shop-pack-title">{pack.title}</span>
         <small className="shop-pack-sub">Будет стоить {pack.priceLabel}</small>
       </span>
-      <button type="button" className="shop-buy free" aria-label={`Получить для теста: ${pack.title}, ${brainsText(pack.amount)}`} onClick={onGet}>
+      <button type="button" className="btn buy shop-buy free" aria-label={`Получить для теста: ${pack.title}, ${brainsText(pack.amount)}`} onClick={onGet}>
         Получить для теста
       </button>
     </div>

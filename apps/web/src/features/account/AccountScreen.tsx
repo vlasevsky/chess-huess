@@ -318,8 +318,7 @@ function DeleteAccount({ profile, onBack, onDone }: { profile: Profile; onBack: 
       </PanelBody>
       <PanelFoot>
         <button type="submit" className="btn danger block" disabled={!match || busy || locked} aria-busy={busy}>
-          {busy && <span className="spin" aria-hidden />}
-          {busy ? 'Удаляем…' : 'Удалить навсегда'}
+          Удалить навсегда
         </button>
         <button type="button" className="btn block" disabled={busy} onClick={onBack}>
           Оставить аккаунт

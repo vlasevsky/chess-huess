@@ -112,7 +112,7 @@ export function DailyQuests({ onAction, disabled, under = false }: { onAction: (
                 {/* Одна и та же кнопка во всех состояниях: фокус не теряется, когда награду забрали. */}
                 <button
                   type="button"
-                  className="quest-btn"
+                  className={`btn quest-btn${state === 'done' ? ' buy' : ''}`}
                   aria-disabled={state === 'claimed' || undefined}
                   disabled={state === 'todo' && disabled}
                   onClick={() => (state === 'todo' ? onAction(q.id) : claim(q))}
