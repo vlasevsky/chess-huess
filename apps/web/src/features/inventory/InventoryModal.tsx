@@ -7,6 +7,7 @@ import { bgArtUrl } from '@/components/board/BoardBackground';
 import { preloadImage } from '@/components/board/preloadAssets';
 import { boardArtUrl } from '@/components/board/theme';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { CloseIcon } from '@/components/ui/icons';
 import { useAlbumStore } from '@/features/album/albumStore';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { playCoinSound } from '@/features/sound/sounds';
@@ -71,19 +72,19 @@ export function SkinCard({
       <b className="inv-name">{item.name}</b>
       <div className="inv-card-acts">
         {active ? (
-          <button type="button" className="inv-btn selected" disabled>
+          <button type="button" className="btn inv-btn selected" disabled>
             ✓ Выбрано
           </button>
         ) : owned ? (
-          <button type="button" className="inv-btn choose" onClick={onPick}>
+          <button type="button" className="btn inv-btn choose" onClick={onPick}>
             Применить
           </button>
         ) : locked ? (
-          <button type="button" className="inv-btn album" onClick={onPick}>
+          <button type="button" className="btn inv-btn album" onClick={onPick}>
             Альбом: {item.albumMonsters} монстров
           </button>
         ) : (
-          <button type="button" className="inv-btn buy" onClick={onPick}>
+          <button type="button" className="btn buy inv-btn" onClick={onPick}>
             <img src="/assets/theme/monsters/brain-icon.png" alt="" width={18} height={18} draggable={false} />
             Купить за {item.price}
           </button>
@@ -91,7 +92,7 @@ export function SkinCard({
         {!active && onPreview && (
           <button
             type="button"
-            className={`inv-btn preview${previewing ? ' on' : ''}`}
+            className={`btn inv-btn preview${previewing ? ' on' : ''}`}
             aria-pressed={previewing}
             onClick={onPreview}
           >
@@ -271,7 +272,7 @@ function InventoryDialog() {
             Вы уверены?
           </h2>
           <button type="button" className="meta-close" aria-label="Закрыть" onClick={() => setConfirmBuy(null)}>
-            ✕
+            <CloseIcon />
           </button>
 
           <p className="buy-confirm-q">
@@ -294,10 +295,10 @@ function InventoryDialog() {
           </p>
 
           <div className="buy-confirm-acts">
-            <button type="button" className="btn buy-yes-btn" onClick={handleConfirmPurchase}>
+            <button type="button" className="btn buy" onClick={handleConfirmPurchase}>
               {canAffordConfirm ? '✓ Да' : 'Пополнить мозги'}
             </button>
-            <button type="button" className="btn buy-no-btn" onClick={() => setConfirmBuy(null)}>
+            <button type="button" className="btn" onClick={() => setConfirmBuy(null)}>
               ✕ Нет
             </button>
           </div>
@@ -324,7 +325,7 @@ function InventoryDialog() {
             Инвентарь
           </h2>
           <button type="button" className="meta-close" aria-label="Закрыть" onClick={() => setOpen(false)}>
-            ✕
+            <CloseIcon />
           </button>
 
           {notice && (

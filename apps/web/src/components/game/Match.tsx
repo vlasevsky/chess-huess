@@ -349,7 +349,7 @@ function ResultPanel({
         title="Закрыть (Esc)"
         onClick={() => useResultView.getState().close()}
       >
-        <CloseIcon size={24} />
+        <CloseIcon />
       </button>
       {ribbon ? (
         <div className="result-head win">

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DailyRibbon } from '@/components/ui/ModalRibbon';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { CloseIcon } from '@/components/ui/icons';
 import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { playCoinSound } from '@/features/sound/sounds';
@@ -99,7 +100,7 @@ export function DailyBonusModal() {
           aria-label="Закрыть"
           onClick={() => claimAndClose(true)}
         >
-          ✕
+          <CloseIcon />
         </button>
 
         {lastRewardText && claimedToday && (

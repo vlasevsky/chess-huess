@@ -44,6 +44,19 @@ describe('главная кнопка', () => {
     expect(contrast(danger('fg'), danger(bg))).toBeGreaterThanOrEqual(4.5);
   });
 
+  // Жёлтая «Купить» и «Забрать», красная «Сдаться», обводка фокуса (CHE-274).
+  const any = (name: string) => new RegExp(`--${name}:\\s*(#[0-9a-f]{6});`).exec(tokens)![1]!;
+  it.each(['shop-gold', 'shop-gold-lo', 'shop-gold-hover', 'shop-gold-hover-lo'])('жёлтая кнопка: текст на %s не ниже 4,5:1', (bg) => {
+    expect(contrast(any('shop-gold-fg'), any(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+  it('обводка фокуса видна на белом и на фоне страницы', () => {
+    expect(contrast(any('btn-primary-focus'), any('surface'))).toBeGreaterThanOrEqual(3);
+    expect(contrast(any('btn-primary-focus'), any('bg'))).toBeGreaterThanOrEqual(3);
+  });
+  it('у .btn есть все состояния, и каждое описано один раз', () => {
+    for (const rule of ['.btn:hover {', '.btn:active {', ".btn:is(:disabled, [aria-disabled='true']):not([aria-busy='true']) {", ".btn[aria-busy='true'] {"]) expect(css.split(rule)).toHaveLength(2);
+  });
+
   it('на наведении фон светлее', () => {
     expect(luminance(token('hover-hi'))).toBeGreaterThan(luminance(token('hi')));
     expect(luminance(token('hover-lo'))).toBeGreaterThan(luminance(token('lo')));

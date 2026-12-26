@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { CloseIcon } from '@/components/ui/icons';
 import { ModalRibbon } from '@/components/ui/ModalRibbon';
 import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
 import { useToday } from '@/features/daily/useToday';
@@ -66,7 +67,7 @@ export function DailyTasksModal() {
           Задача дня
         </h2>
         <button type="button" className="meta-close" aria-label="Закрыть" onClick={() => setOpen(false)}>
-          ✕
+          <CloseIcon />
         </button>
 
         {(solved || chosenDifficulty) && (
@@ -105,14 +106,13 @@ export function DailyTasksModal() {
                   </b>
                 </div>
                 {locked ? (
-                  <button type="button" className={`task-cta task-cta-${d.id}`} disabled>
+                  <button type="button" className="btn task-cta" disabled>
                     Недоступно
                   </button>
                 ) : (
                   <Link
                     href="/tasks"
-                    className={`task-cta task-cta-${d.id}`}
-                    style={{ display: 'grid', placeItems: 'center', textDecoration: 'none' }}
+                    className={`btn task-cta${isChosen || (!chosenDifficulty && d.recommended) ? ' primary' : ''}`}
                     onClick={() => onStart(d.id)}
                   >
                     {isChosen && solved ? '✓ Решено' : isChosen ? 'Продолжить' : 'Начать'}

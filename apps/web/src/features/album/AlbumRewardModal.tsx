@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { CloseIcon } from '@/components/ui/icons';
 import { useInventoryStore } from '@/features/inventory/inventoryStore';
 import { playCoinSound } from '@/features/sound/sounds';
 import { ALBUM_REWARDS, FULL_ALBUM, useAlbumRewards, type AlbumReward } from './albumRewards';
@@ -56,7 +57,7 @@ function RewardDialog({ reward }: { reward: AlbumReward }) {
           <span>НАГРАДА АЛЬБОМА</span>
         </h2>
         <button type="button" className="meta-close" aria-label="Закрыть" onClick={next}>
-          ✕
+          <CloseIcon />
         </button>
         <p className="reward-why">Собрано монстров: {reward.count}</p>
         <img key={reward.count} className={`reward-art${skin ? ' skin' : ''}`} src={reward.image} alt="" draggable={false} />

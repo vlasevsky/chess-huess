@@ -4,6 +4,7 @@ import { useEffect, useId, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { CloseIcon } from '@/components/ui/icons';
 import { LockIcon } from '@/components/ui/LockIcon';
 import { useProfile } from '@/features/profile/profileStore';
 import { ALBUM_REWARDS, nextReward, useAlbumRewards } from './albumRewards';
@@ -81,7 +82,7 @@ export function AlbumModal({ playing = false }: { playing?: boolean }) {
           </svg>
         </div>
         <button type="button" className="meta-close" aria-label="Закрыть" onClick={() => setOpen(false)}>
-          ✕
+          <CloseIcon />
         </button>
 
         <div className="album-goal">

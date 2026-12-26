@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { FlagIcon } from '@/components/ui/icons';
+import { CloseIcon, FlagIcon } from '@/components/ui/icons';
 import { trapFocus } from '@/components/ui/focusTrap';
 
 /** Поведение окна-вопроса: фокус сразу на безопасной кнопке, Esc и клик мимо — «Нет», Tab не выходит из окна. */
@@ -119,7 +119,7 @@ export function ResignDialog({ onYes, onNo }: { onYes: () => void; onNo: () => v
           <img className="resign-mon blue" src={`${ART}/surrender-blue.webp`} alt="" width={420} height={236} draggable={false} />
         </div>
         <button type="button" className="meta-close" aria-label="Закрыть" onClick={onNo}>
-          ✕
+          <CloseIcon />
         </button>
         <img className="resign-art" src={`${ART}/surrender-pawn.webp`} alt="" width={480} height={460} draggable={false} />
         <p className="confirm-detail" id={detailId}>

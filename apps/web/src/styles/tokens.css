@@ -73,9 +73,14 @@
   --btn-primary-hover-lo: #833fde;
   --btn-primary-off: #e3e2ec;
   --btn-primary-off-fg: #575a70;
-  --btn-primary-focus: #38c9e0;
+  --btn-primary-focus: #1b8da3; /* кольцо фокуса у всех кнопок, ≥ 3:1 на белом (CHE-274) */
   --btn-primary-h: 48px;
   --btn-primary-size: 18px;
+
+  /* ── Обычная кнопка и область касания (CHE-274) ── */
+  --btn-plain-hover: #eef7fc;
+  --btn-plain-edge: rgba(35, 43, 61, 0.08);
+  --tap: 44px; /* наименьшая зона нажатия отдельной иконки и крестика */
 
   /* ── Необратимое действие (CHE-267) ── красная кнопка «Сдаться»: верх, низ, кромка, наведение; белый текст ≥ 4.5:1 */
   --btn-danger-hi: #d63333;
@@ -134,11 +139,10 @@
   --shop-badge: #e0373c;
   --shop-gold: #ffdc55;
   --shop-gold-lo: #f5a71c;
+  --shop-gold-hover: #ffe478;
+  --shop-gold-hover-lo: #f8b53c;
   --shop-gold-edge: #c87410;
   --shop-gold-fg: #6b3506;
-  --shop-off: #e3e2ec;
-  --shop-off-edge: #c6c4d6;
-  --shop-off-fg: #575a70;
 
   /* ── Цели дня (CHE-213) ── карточка, рамка, число; у выполненной ещё кнопка «Забрать» (верх, низ, кромка), белый текст ≥ 4.5:1 */
   --quest-win-bg: #dff3f8;

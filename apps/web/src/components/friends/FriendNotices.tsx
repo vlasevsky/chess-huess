@@ -137,7 +137,7 @@ function ClosedNotice({ notice: n }: { notice: Notice }) {
         </Link>
       )}
       <button type="button" className="x" aria-label="Закрыть уведомление" onClick={close}>
-        <CloseIcon size={18} />
+        <CloseIcon />
       </button>
     </section>
   );
