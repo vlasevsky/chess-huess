@@ -35,6 +35,7 @@ import { rehydrate } from '@/features/shop/syncTabs';
 import { ColorPicker, LevelPicker, TimePicker } from '@/features/home/pickers';
 import { presetById, type PresetId, remaining } from '@/features/game/clock';
 import { choosePromotion } from '@/features/game/promotion';
+import { applyClick } from '@/features/game/moveHint';
 import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
 import { useSettings } from '@/features/settings/settingsStore';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
@@ -151,7 +152,6 @@ export function AiGame() {
 function useSceneSync() {
   const moves = useAiStore((s) => s.moves);
   const phase = useAiStore((s) => s.phase);
-  const thinking = useAiStore((s) => s.thinking);
   const viewPly = useHistoryView((s) => s.viewPly);
 
   const premoves = useSettings((s) => s.premoves);
@@ -186,15 +186,15 @@ function useSceneSync() {
 
   useEffect(() => {
     const scene = useBoardStore.getState();
-    // С предходами доска принимает клики и во время хода ИИ; при просмотре истории — ходы закрыты (CHE-109).
-    const active = phase === 'playing' && viewPly === null && (!thinking || premoves);
+    // Во время хода ИИ клик ставит предход или объясняет, чья очередь (CHE-282); при просмотре истории ходы закрыты (CHE-109).
+    const active = phase === 'playing' && viewPly === null;
     scene.setOnSquare(active ? onSquare : null);
     if (!premoves || phase !== 'playing') clearPremove();
     if (phase !== 'playing') {
       scene.setInput(EMPTY_INPUT);
       if (scene.promotion) scene.answerPromotion(null);
     }
-  }, [phase, thinking, premoves, viewPly]);
+  }, [phase, premoves, viewPly]);
 }
 
 /** «Проверка хода» (CHE-44): счётчик по id партии и бейдж над клеткой. */
@@ -260,16 +260,16 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
  * Ход игрока кликом или перетаскиванием (только своими фигурами и в свою очередь).
  * В очередь ИИ при включённых предходах клик ставит предход.
  */
-function onSquare(square: string) {
+function onSquare(square: string, drop?: boolean) {
   const { phase, moves, me, thinking } = useAiStore.getState();
   if (phase !== 'playing') return;
-  if (thinking || turnOf(moves) !== me) {
-    if (premovesEnabled()) premoveClick(rulesOf(moves).fen(), me, square);
+  const rules = rulesOf(moves);
+  if ((thinking || turnOf(moves) !== me) && premovesEnabled()) {
+    premoveClick(rules.fen(), me, square, drop);
     return;
   }
-  const scene = useBoardStore.getState();
-  const r = clickSquare(rulesOf(moves), me, scene.input, square);
-  scene.setInput(r.input);
+  const r = clickSquare(rules, me, useBoardStore.getState().input, square, drop);
+  applyClick(r);
   if (r.kind === 'move') useAiStore.getState().move(r.uci);
   if (r.kind === 'promote') void promote(r.from, r.to, me, moves.length);
 }

@@ -1008,6 +1008,9 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .status .s1 { margin: 0; font: 700 22px/1.1 var(--font-display); color: var(--fg); }
 .status .s2 { margin: 0; font-size: 14px; color: var(--fg-muted); font-variant-numeric: var(--num); }
 .status .s2.alert { color: #ff8f78; font-weight: 700; }
+/* Почему хода не будет (CHE-282). Повтор — новый элемент, появление заметно и без цвета. */
+.move-hint { color: var(--fg); font-weight: 700; animation: fade-in var(--t-base) ease-out; }
+.status .s2.move-hint { justify-self: start; border-radius: 4px; background: var(--turn-bg); box-shadow: 0 0 0 4px var(--turn-bg); color: var(--fg); }
 .moves {
   flex: 1;
   min-height: 96px;
@@ -3565,6 +3568,7 @@ button.back { border: 0; background: none; cursor: pointer; }
   margin-bottom: 12px;
 }
 .puzzle-feedback.info { background: #E0F2FE; color: #0369A1; border: 1.5px solid #7DD3FC; }
+.puzzle-feedback.rule { background: var(--surface); color: var(--fg); border: 1.5px solid var(--fg-muted); }
 .puzzle-feedback.error { background: #FEE2E2; color: #B91C1C; border: 1.5px solid #FCA5A5; }
 .puzzle-feedback.ok { background: #DCFCE7; color: #15803D; border: 1.5px solid #86EFAC; }
 .puzzle-actions { display: flex; flex-direction: column; gap: 8px; }
@@ -4094,6 +4098,7 @@ button.back { border: 0; background: none; cursor: pointer; }
 .free-info { display: flex; flex-direction: column; min-width: 0; }
 .free-status { margin: 0; overflow: hidden; font: 700 15px/18px var(--font-ui); color: var(--fg); text-overflow: ellipsis; white-space: nowrap; }
 .free-hint .free-status { font-size: 16px; line-height: 1.3; }
+.free-status:has(.move-hint) { white-space: normal; line-height: 1.2; }
 /* Поле вокруг ходов — чтобы строка прокрутки не обрезала фокус, а на сенсорном экране ещё и запас для пальца. */
 .free-moves { --hit: 3px; display: flex; gap: 3px; margin: calc(-1 * var(--hit)) -3px; padding: var(--hit) 3px; overflow: auto hidden; scrollbar-width: none; list-style: none; font: 600 14px/20px var(--font-ui); font-variant-numeric: var(--num); }
 .free-moves::-webkit-scrollbar { display: none; }
