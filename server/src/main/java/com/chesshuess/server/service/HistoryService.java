@@ -41,14 +41,16 @@ public class HistoryService {
     private final GameRepository games;
     private final UserRepository users;
     private final GameService gameService;
+    private final ProgressService progress;
     private final EntityManager em;
     private final Clock clock;
 
-    public HistoryService(GameRepository games, UserRepository users, GameService gameService, EntityManager em,
-                          Clock clock) {
+    public HistoryService(GameRepository games, UserRepository users, GameService gameService,
+                          ProgressService progress, EntityManager em, Clock clock) {
         this.games = games;
         this.users = users;
         this.gameService = gameService;
+        this.progress = progress;
         this.em = em;
         this.clock = clock;
     }
@@ -96,6 +98,8 @@ public class HistoryService {
             em.persist(GameMove.savedVsAi(gameId, i + 1, played.sans().get(i), req.moves().get(i), played.fens().get(i),
                     times == null ? null : times.get(i), finishedAt));
         }
+        em.flush(); // награды считаются по строкам в базе
+        progress.gameFinished(g);
         return gameService.dto(g);
     }
 

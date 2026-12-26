@@ -243,6 +243,12 @@ public class Game {
         return isTimed() ? now.plus(FIRST_MOVE_TIMEOUT) : null;
     }
 
+    /** Сколько полуходов сделано: партия всегда идёт от стартовой позиции. */
+    public int plies() {
+        String[] parts = currentFen.split(" ");
+        return (Integer.parseInt(parts[5]) - 1) * 2 + ("b".equals(parts[1]) ? 1 : 0);
+    }
+
     /** Чей ход по currentFen: 'w' или 'b'. */
     public String sideToMove() {
         String[] parts = currentFen.split(" ");
