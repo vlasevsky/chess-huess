@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import { CheckIcon, ChevronIcon } from '@/components/ui/icons';
+import { StateArt } from '@/components/ui/StateArt';
 import { formatCountdown, secondsUntilMidnight } from '@/features/daily/dailyStore';
 import { useToday } from '@/features/daily/useToday';
 import { brainsText } from '@/features/shop/brainsText';
@@ -36,6 +37,7 @@ export function DailyQuests({ onAction, disabled, under = false }: { onAction: (
   const stateOf = (id: QuestId) => (!live || !done.includes(id) ? 'todo' : claimed.includes(id) ? 'claimed' : 'done');
   const sum = QUESTS.reduce((n, q) => (stateOf(q.id) === 'done' ? n + q.reward : n), 0);
   const finished = QUESTS.filter((q) => stateOf(q.id) !== 'todo').length;
+  const allDone = finished === QUESTS.length;
   const open = toggled ?? (sum > 0 && !under);
   // Обе цели выполнены: в свёрнутой строке «Забрать +10» важнее счётчика «2/2» (CHE-263).
   const take = !open && sum > 0 && finished === QUESTS.length;
@@ -106,6 +108,15 @@ export function DailyQuests({ onAction, disabled, under = false }: { onAction: (
             {claimErr}
           </p>
         )}
+        {allDone && (
+          <div className="quests-done">
+            <StateArt name="goals" />
+            <div>
+              <b>{sum > 0 ? 'Все цели выполнены' : 'Всё получено'}</b>
+              <p>{sum > 0 ? `Осталось забрать: +${brainsText(sum)}` : 'Новые цели — после полуночи.'}</p>
+            </div>
+          </div>
+        )}
         <ul className="quests-list" id={listId}>
           {QUESTS.map((q) => {
             const state = stateOf(q.id);
@@ -118,7 +129,7 @@ export function DailyQuests({ onAction, disabled, under = false }: { onAction: (
                     Выполнено
                   </span>
                 )}
-                <img className="quest-art" src={q.image} alt="" draggable={false} />
+                {!allDone && <img className="quest-art" src={q.image} alt="" draggable={false} />}
                 <div className="quest-text">
                   <h3>{q.title}</h3>
                   <p>{q.hint}</p>

@@ -12,7 +12,7 @@ import { AlertIcon } from '@/components/ui/icons';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
 import { NO_FILTER, withMoves, type HistoryFilter } from './entries';
-import { Filters, GameList, LastGame, ListSkeleton, StatsTable } from './HistoryList';
+import { Filters, GameList, LastGame, ListSkeleton, noGames, StatsTable } from './HistoryList';
 import { gamesText, HistoryMenu } from './HistoryMenu';
 import { HistoryReview } from './HistoryReview';
 import type { HistoryEntry } from './historyStore';
@@ -82,7 +82,8 @@ export function ProfileScreen() {
                 <h2 className="label">Партии</h2>
                 {client && <HistoryMenu history={history} account={session.status === 'account' ? session.profile.id : null} />}
               </div>
-              <Filters value={filter} onChange={setFilter} />
+              {/* Партий нет совсем — выбирать не из чего. */}
+              {!(client && noGames(history, filter)) && <Filters value={filter} onChange={setFilter} />}
               <TransferNotice history={history} />
               {client ? (
                 <GameList
@@ -90,6 +91,7 @@ export function ProfileScreen() {
                   filter={filter}
                   onOpen={open}
                   onReset={() => setFilter(NO_FILTER)}
+                  own
                   emptyAction={
                     <Link className="btn" href="/ai">
                       Сыграть с ИИ
@@ -103,7 +105,7 @@ export function ProfileScreen() {
           </PanelBody>
           <PanelFoot>
             <Link className="btn primary block" href="/">
-              Играть
+              {client && noGames(history, filter) ? 'Сыграть' : 'Играть'}
             </Link>
           </PanelFoot>
         </>
