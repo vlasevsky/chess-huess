@@ -180,14 +180,14 @@ test.describe('серверная синхронизация на двух ус�
     const email = `${id}@example.com`;
     const pass = 'secret123';
 
-    // Устройство A: регистрируемся через UI с уже набранным гостевым прогрессом (15 мозгов поверх стартовых 50).
+    // Устройство A: регистрируемся через UI с уже набранным гостевым прогрессом (65 мозгов при старте 50).
     const ctxA = await browser.newContext();
     const pageA = await ctxA.newPage();
     await pageA.addInitScript(() => {
-      if (localStorage.getItem('chess.e2e.seeded')) return;
-      localStorage.setItem('chess.e2e.seeded', '1');
+      if (sessionStorage.getItem('e2e_prog_seeded')) return;
+      sessionStorage.setItem('e2e_prog_seeded', '1');
       localStorage.setItem(
-        'chess.brains',
+        'chess.brains.v1',
         JSON.stringify({ state: { balance: 65, startBalance: 50, testGranted: 0, testUnknown: false }, version: 0 }),
       );
     });
@@ -201,7 +201,7 @@ test.describe('серверная синхронизация на двух ус�
     await signUp.getByLabel('Имя для друзей').fill(id);
     await signUp.getByRole('button', { name: 'Создать аккаунт' }).click();
 
-    // Закрываем профиль и подтверждаем перенос гостевого прогресса, если окно показалось.
+    // Закрываем профиль и подтверждаем перенос гостевого прогресса.
     const profileA = pageA.getByRole('dialog', { name: 'Профиль и настройки' });
     if (await profileA.isVisible().catch(() => false)) {
       await profileA.getByRole('button', { name: 'Закрыть' }).click();
@@ -212,12 +212,12 @@ test.describe('серверная синхронизация на двух ус�
     await expect(importModal).toHaveCount(0);
     await expect(pageA.getByTestId('brain-counter')).toContainText('65');
 
-    // Забираем подарок дня на устройстве A (+10 мозгов -> 75).
+    // Забираем подарок дня 1 на устройстве A (+5 мозгов -> 70).
     await pageA.getByTestId('hud-daily-btn').click();
     await pageA.getByTestId('daily-bonus-modal').getByRole('button', { name: 'Забрать награду' }).click();
-    await expect(pageA.getByTestId('brain-counter')).toContainText('75');
+    await expect(pageA.getByTestId('brain-counter')).toContainText('70');
 
-    // Устройство B: входим в тот же аккаунт и видим те же 75 мозгов.
+    // Устройство B: входим в тот же аккаунт и видим те же 70 мозгов.
     const ctxB = await browser.newContext();
     const pageB = await ctxB.newPage();
     await pageB.goto('/', { waitUntil: 'networkidle' });
@@ -228,7 +228,7 @@ test.describe('серверная синхронизация на двух ус�
     await signIn.getByLabel('Пароль').fill(pass);
     await signIn.getByRole('button', { name: 'Войти' }).click();
     await expect(signIn).toBeHidden();
-    await expect(pageB.getByTestId('brain-counter')).toContainText('75', { timeout: 10_000 });
+    await expect(pageB.getByTestId('brain-counter')).toContainText('70', { timeout: 10_000 });
 
     // Выход на устройстве B очищает локальный прогресс до чистого гостя (50 мозгов).
     await pageB.getByRole('button', { name: /^Профиль/ }).click();
