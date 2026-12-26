@@ -73,27 +73,27 @@ export function LevelPicker({ level, onChange, disabled }: { level: AiLevel; onC
             <AiAvatar level={level} size={68} />
           </button>
           <div className="level-info">
-            <div className="level-head">
-              <b className="level-title">{AI_LEVEL_NAMES[level]}</b>
+            <b className="level-title">{AI_LEVEL_NAMES[level]}</b>
+            <p className="level-desc">{AI_LEVEL_NOTES[level]}</p>
+            <div className="level-meta">
+              <div className="level-dots" role="radiogroup" aria-label="Уровень сложности">
+                {AI_LEVELS.map((l) => (
+                  <label key={l} className={`level-dot${l <= level ? ' on' : ''}${l === level ? ' cur' : ''}`} title={`${AI_LEVEL_NAMES[l]} — уровень ${l} из ${TOTAL_AI_LEVELS}`}>
+                    <input
+                      type="radio"
+                      name={name}
+                      value={l}
+                      checked={level === l}
+                      onChange={() => onChange(l)}
+                      className="visually-hidden"
+                    />
+                    <span className="visually-hidden">{AI_LEVEL_NAMES[l]}</span>
+                  </label>
+                ))}
+              </div>
               <span className="level-badge" data-testid="ai-level-badge">
                 Уровень {level} из {TOTAL_AI_LEVELS}
               </span>
-            </div>
-            <p className="level-desc">{AI_LEVEL_NOTES[level]}</p>
-            <div className="level-dots" role="radiogroup" aria-label="Уровень сложности">
-              {AI_LEVELS.map((l) => (
-                <label key={l} className={`level-dot${l <= level ? ' on' : ''}${l === level ? ' cur' : ''}`} title={`${AI_LEVEL_NAMES[l]} — уровень ${l} из ${TOTAL_AI_LEVELS}`}>
-                  <input
-                    type="radio"
-                    name={name}
-                    value={l}
-                    checked={level === l}
-                    onChange={() => onChange(l)}
-                    className="visually-hidden"
-                  />
-                  <span className="visually-hidden">{AI_LEVEL_NAMES[l]}</span>
-                </label>
-              ))}
             </div>
           </div>
         </div>

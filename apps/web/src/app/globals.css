@@ -2109,8 +2109,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   min-width: 0;
 }
 .level-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.level-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; min-width: 0; }
 .level-title { font: 700 20px/1.1 var(--font-display); color: var(--gold-hi); }
+.level-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; margin-top: 2px; min-width: 0; }
 .level-badge {
   font: 700 12px/1.1 var(--font-ui);
   color: var(--fg-muted);
@@ -2172,7 +2172,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .ai-picker-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
 .ai-picker-name { font: 700 17px/1.15 var(--font-display); color: var(--fg); }
 .ai-picker-desc { font-size: 13.5px; line-height: 1.25; color: var(--fg-muted); }
-.level-dots { display: flex; gap: 6px; margin-top: 3px; }
+.level-dots { display: flex; gap: 6px; }
 .level-dot {
   width: 9px;
   height: 9px;
