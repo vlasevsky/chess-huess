@@ -131,6 +131,12 @@ button { cursor: pointer; }
 .cb-sq.light { background-color: var(--color-board-light); background-blend-mode: soft-light; }
 .cb-sq.dark { background-color: var(--color-board-dark); background-blend-mode: soft-light; }
 .cb.interactive .cb-sq:not(:disabled) { cursor: pointer; }
+.cb-sq:focus-visible {
+  z-index: 3;
+  outline: 3px solid #232b3d;
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px #f9c22e;
+}
 .cb-sq::before, .cb-sq::after { content: ''; position: absolute; pointer-events: none; }
 .cb-sq::before { inset: 0; }
 .cb-sq.last::before { background: var(--sq-last); }

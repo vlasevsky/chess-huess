@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { classColor, classIcon } from '@/components/game/moveClass';
 import { PromotionBackdrop, PromotionPicker } from '@/components/game/PromotionPicker';
 import { arrowPath } from '@/features/review/parts';
@@ -182,6 +182,38 @@ export function ChessBoard() {
       {activeArrows.length > 0 && <UserArrows arrows={activeArrows} orientation={orientation} />}
       <Marks />
       <Promotion set={theme.pieces} />
+      <BoardLiveRegion />
+    </div>
+  );
+}
+
+/** Озвучивает для экранного диктора выбранную фигуру, сыгранный ход, очередь и результат (CHE-285). */
+function BoardLiveRegion() {
+  const ply = useBoardStore((s) => s.ply);
+  const lastSan = useBoardStore((s) => s.lastSan);
+  const checked = useBoardStore((s) => s.checked);
+  const mated = useBoardStore((s) => s.mated);
+  const selected = useBoardStore((s) => s.input.selected);
+  const targets = useBoardStore((s) => s.input.targets);
+  const pieces = useBoardStore((s) => s.pieces);
+
+  const announcement = useMemo(() => {
+    if (selected) {
+      const piece = pieces.find((p) => p.square === selected);
+      const who = piece ? `${selected}, ${pieceAriaName(piece.color, piece.kind)}` : selected;
+      return `Выбрано: ${who}. Доступных ходов: ${targets.length}.`;
+    }
+    if (ply > 0 && lastSan) {
+      const status = mated ? ', мат. Партия окончена.' : checked ? ', шах.' : '.';
+      const nextTurn = mated ? '' : ply % 2 === 1 ? ' Ход чёрных.' : ' Ход белых.';
+      return `Ход ${lastSan}${status}${nextTurn}`;
+    }
+    return '';
+  }, [ply, lastSan, checked, mated, selected, targets.length, pieces]);
+
+  return (
+    <div className="visually-hidden" aria-live="polite" aria-atomic="true" data-testid="board-live-region">
+      {announcement}
     </div>
   );
 }
@@ -237,13 +269,52 @@ function Squares({
   const showMoves = useSettings((s) => s.showMoves);
   const showCoords = useSettings((s) => s.showCoords ?? true);
 
+  // Roving tabindex (CHE-285): одна остановка Tab на доске, стрелки двигают фокус по видимой ориентации.
+  const [focusSq, setFocusSq] = useState<string>('e2');
+  const squares = useMemo(() => boardSquares(orientation), [orientation]);
+  const activeSq = squares.includes(focusSq) ? focusSq : orientation === 'w' ? 'e2' : 'e7';
+
+  const onSquareKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>, sq: string, index: number) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Escape') {
+      if (useBoardStore.getState().promotion) return;
+      const st = useBoardStore.getState();
+      if (st.input.selected || st.premove) {
+        e.preventDefault();
+        e.stopPropagation();
+        st.setInput({ selected: null, targets: [] });
+        st.cancelPremove();
+        cancelDrag();
+      }
+      return;
+    }
+    const col = index % 8;
+    const row = Math.floor(index / 8);
+    let nextCol = col;
+    let nextRow = row;
+    if (e.key === 'ArrowRight') nextCol = Math.min(7, col + 1);
+    else if (e.key === 'ArrowLeft') nextCol = Math.max(0, col - 1);
+    else if (e.key === 'ArrowDown') nextRow = Math.min(7, row + 1);
+    else if (e.key === 'ArrowUp') nextRow = Math.max(0, row - 1);
+    else if (e.key === 'Home') nextCol = 0;
+    else if (e.key === 'End') nextCol = 7;
+    else return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    const nextSq = squares[nextRow * 8 + nextCol];
+    if (!nextSq || nextSq === sq) return;
+    setFocusSq(nextSq);
+    gridRef.current?.querySelector<HTMLButtonElement>(`[data-square="${nextSq}"]`)?.focus();
+  };
+
   const bySquare = new Map(pieces.map((p) => [p.square, p]));
   const light = layer.light ? { backgroundImage: `url('${layer.light}')` } : {};
   const dark = layer.dark ? { backgroundImage: `url('${layer.dark}')` } : {};
 
   return (
     <div className="cb-grid" role="group" aria-label="Шахматная доска" ref={gridRef} onPointerDown={onPointerDown}>
-      {boardSquares(orientation).map((sq, i) => {
+      {squares.map((sq, i) => {
         const piece = bySquare.get(sq);
         const alert = piece?.kind === 'k' && piece.color === checked ? (mated ? 'mate' : 'check') : null;
         const label = piece ? `${sq}, ${pieceAriaName(piece.color, piece.kind)}${alert ? (alert === 'mate' ? ', мат' : ', шах') : ''}` : sq;
@@ -277,7 +348,10 @@ function Squares({
             aria-pressed={input.selected === sq}
             data-square={sq}
             data-premove={premove?.[0] === sq ? 'from' : premove?.[1] === sq ? 'to' : undefined}
+            tabIndex={onSquare ? (sq === activeSq ? 0 : -1) : -1}
             disabled={!onSquare}
+            onFocus={() => setFocusSq(sq)}
+            onKeyDown={(e) => onSquareKeyDown(e, sq, i)}
             // Мышь и палец идут через pointerdown (клик-клик и drag); здесь — только клавиатура.
             onClick={(e) => {
               if (e.detail === 0) onSquare?.(sq);
