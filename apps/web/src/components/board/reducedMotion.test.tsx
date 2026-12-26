@@ -16,6 +16,15 @@ afterEach(() => {
 });
 
 describe('CHE-286: уменьшение анимаций и сохранение звука', () => {
+  it('применение общих настроек сохраняет локальные настройки движения и звука', () => {
+    const settings = useSettings.getState();
+    settings.setReduceMotion(true);
+    settings.setSound(false);
+    settings.setSettings({ showMoves: false, autoQueen: true, premoves: false });
+    expect(useSettings.getState()).toMatchObject({ showMoves: false, reduceMotion: true, sound: false });
+    expect(document.documentElement.dataset.reduceMotion).toBe('true');
+  });
+
   it('включение reduceMotion выставляет data-reduce-motion, не меняет звук и отключает частицы/WAAPI', () => {
     const animate = vi.fn(() => ({ cancel: vi.fn() }));
     Element.prototype.animate = animate as unknown as typeof Element.prototype.animate;
