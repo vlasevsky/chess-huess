@@ -9,6 +9,7 @@ const bestMove = vi.fn<() => Promise<string>>();
 vi.mock('./engine', () => ({ aiEngine: () => ({ bestMove, evaluate: vi.fn(), dispose: vi.fn() }), disposeAiEngine: vi.fn() }));
 
 import { PHONE_QUERY } from '@/components/layout/usePhone';
+import { useHome } from '@/features/home/homeStore';
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/settingsStore';
 import { AiGame, MAX_THINK_MS } from './AiGame';
 import { useAiStore } from './aiStore';
@@ -19,6 +20,7 @@ beforeEach(() => {
   localStorage.clear();
   push.mockReset();
   useSettings.getState().setSettings(DEFAULT_SETTINGS);
+  useHome.getState().set({ aiPreset: 'none' });
   useAiStore.getState().toSetup();
   useAiStore.getState().setLevel(1);
   useAiStore.getState().setColorChoice('w');
@@ -103,7 +105,7 @@ describe('партия с ИИ на телефоне', () => {
 
   it('«Ещё» с часами: оба таймера идут и в меню (CHE-283)', async () => {
     bestMove.mockResolvedValueOnce('e7e5');
-    act(() => useAiStore.getState().setPreset('5+0'));
+    act(() => useHome.getState().set({ aiPreset: '5+0' })); // время выбирают в общих настройках (CHE-281)
     start();
     click('Ещё');
     const menu = () => within(screen.getByRole('dialog', { name: 'Ещё' }));
@@ -114,7 +116,6 @@ describe('партия с ИИ на телефоне', () => {
     expect(menu().getByRole('timer', { name: 'Часы: ИИ' })).toHaveTextContent('5:00');
     expect(menu().getByRole('timer', { name: 'Ваши часы' })).toHaveTextContent(/^4:5\d$/);
     expect(menu().getByText('Меню не ставит партию на паузу: часы идут.')).toBeInTheDocument();
-    act(() => useAiStore.getState().setPreset('none'));
   });
 
   it('превращение: меню уступает выбору фигуры и до ответа не открывается (CHE-283)', () => {
