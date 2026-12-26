@@ -9,7 +9,7 @@ import type { BoardPiece, PieceColor, PieceKind } from './game/boardState';
 import { useBoardStore } from './game/boardStore';
 import { boardSquares, isLightSquare, squareToView, viewToSquare } from './game/coords';
 import { cancelDrag, movePointer, pressSquare, releasePointer, useDragStore } from './game/dragStore';
-import { arrivalMs, CAPTURE_FADE_MS, captureDelayMs } from './game/motion';
+import { arrivalMs, CAPTURE_FADE_MS, captureDelayMs, isReducedMotion } from './game/motion';
 import { MoveFx, useMoveFx } from './MoveFx';
 import { MonsterPiece, type PieceAnimState } from './MonsterPiece';
 import { BoardPeekingMonsters } from './PeekingMonsters';
@@ -450,6 +450,8 @@ function Pieces({ set }: { set: PieceSet }) {
   const live = useBoardStore((s) => s.live);
   const held = useBoardStore((s) => s.held);
   const promotionOpen = useBoardStore((s) => s.promotion !== null);
+  const reduceMotion = useSettings((s) => s.reduceMotion);
+  const reduced = isReducedMotion(reduceMotion);
   const animated = set.animated ?? false;
 
   const threatened = useMemo(() => (animated ? computeThreatenedSquares(pieces) : new Set<string>()), [animated, pieces]);
@@ -468,7 +470,7 @@ function Pieces({ set }: { set: PieceSet }) {
     return () => window.clearTimeout(id);
   }, [held, promotionOpen]);
 
-  const duration = lastMove ? arrivalMs(lastMove[0], lastMove[1], dropped) : 0;
+  const duration = lastMove && !reduced ? arrivalMs(lastMove[0], lastMove[1], dropped) : 0;
 
   return (
     <div className="cb-pieces" aria-hidden>
@@ -483,7 +485,7 @@ function Pieces({ set }: { set: PieceSet }) {
           triumph={triumphSquare === p.square}
         />
       ))}
-      {captured && lastMove && (
+      {captured && lastMove && !reduced && (
         <Vanishing
           key={`${captured.id}-${ply}`}
           piece={captured}

@@ -32,6 +32,7 @@ export function ProfileModal({ welcome = false, onClose }: { welcome?: boolean; 
   const [autoQueen, setAutoQueen] = useState(settings.autoQueen);
   const [premoves, setPremoves] = useState(settings.premoves);
   const [showCoords, setShowCoords] = useState(settings.showCoords);
+  const [reduceMotion, setReduceMotion] = useState(settings.reduceMotion);
   const premovesHintId = useId();
   const error = nameError(name);
   const session = useSession();
@@ -85,6 +86,7 @@ export function ProfileModal({ welcome = false, onClose }: { welcome?: boolean; 
       notation: 'figurine',
       showCoords,
       pieceSet: 'master-hall',
+      reduceMotion,
     });
     onClose();
   };
@@ -224,6 +226,20 @@ export function ProfileModal({ welcome = false, onClose }: { welcome?: boolean; 
                     aria-label="Координаты на доске"
                     checked={showCoords}
                     onChange={(e) => setShowCoords(e.target.checked)}
+                  />
+                </label>
+                <label className="toggle">
+                  <span>
+                    <b>Уменьшить анимации</b>
+                    <small>Без перелёта фигур, тряски и частиц. Звук не меняется.</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="switch"
+                    aria-label="Уменьшить анимации"
+                    checked={reduceMotion}
+                    onChange={(e) => setReduceMotion(e.target.checked)}
                   />
                 </label>
               </div>
