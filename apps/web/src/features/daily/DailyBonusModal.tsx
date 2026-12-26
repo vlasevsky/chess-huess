@@ -9,6 +9,7 @@ import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { GuestHintBanner } from '@/features/progress/GuestHintBanner';
 import { isServerProgressActive, runAccountAction, useProgressSync } from '@/features/progress/progressSync';
 import { playCoinSound } from '@/features/sound/sounds';
+import { trackHomeEvent } from '@/features/home/experiments';
 import {
   DAILY_REWARDS,
   formatCountdown,
@@ -71,7 +72,10 @@ export function DailyBonusModal() {
         return;
       }
       const msg = claimToday();
-      if (msg) playCoinSound();
+      if (msg) {
+        playCoinSound();
+        trackHomeEvent('bonus_claim', { day: streakDay });
+      }
     }
     if (closeAfter) setOpen(false);
   };

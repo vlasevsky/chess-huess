@@ -34,8 +34,8 @@ export function PhoneMatch({
   status: string;
   sans: readonly string[];
   check?: Check;
-  /** Короткая новость вместо списка ходов: «ИИ отклонил ничью». */
-  note?: string | null;
+  /** Короткая новость вместо списка ходов: «ИИ отклонил ничью» или подсказка первого хода. */
+  note?: ReactNode;
   /** Ждёт ответа: предложение ничьей, запрос отмены хода, сбой движка. */
   prompt?: ReactNode;
   /** Кнопки панели (`PhoneBarButton`, `PhoneCheckButton`, `PhoneMore`). */
@@ -59,9 +59,9 @@ export function PhoneMatch({
           <b>{hint.text}</b>
         </p>
       ) : note || check?.failed ? (
-        <p className="ph-note" role="status">
+        <div className="ph-note" role="status">
           {note ?? 'Не удалось проверить, попробуйте ещё раз'}
-        </p>
+        </div>
       ) : (
         check?.usedCls &&
         check.checkedThisPly &&

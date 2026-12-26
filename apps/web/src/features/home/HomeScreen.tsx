@@ -6,6 +6,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { ConfirmDialog } from '@/components/game/GameActions';
 import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
+import { useIsClient } from '@/components/profile/GuestBadge';
 import { AlertIcon, CloseIcon, LinkIcon, OrbIcon, TrophyIcon } from '@/components/ui/icons';
 import { WaitNote } from '@/components/ui/WaitNote';
 import { useTabTitle } from '@/features/about/useTabTitle';
@@ -22,6 +23,8 @@ import { RATED_PRESETS, useRated } from '@/features/rated/ratedStore';
 import { SearchPanel } from '@/features/rated/SearchPanel';
 import { useRatedEnabled } from '@/features/rated/useRatedEnabled';
 import { rehydrate } from '@/features/shop/syncTabs';
+import { trackHomeEvent, useHomeExperiments } from './experiments';
+import { modeActionHint, useFirstVisit } from './firstVisit';
 import { DEFAULT_HOME, useHome, type HomeMode } from './homeStore';
 import { dropOldSaves } from './oldSaves';
 import { ColorPicker, LevelPicker, TimePicker } from './pickers';
@@ -41,10 +44,15 @@ export function HomeScreen() {
   const { busy, error, create, clearError } = useCreateLink();
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
   const saved = useSyncExternalStore(subscribeSavedGames, getSavedGamesSnapshot, getServerSavedGamesSnapshot);
+  const client = useIsClient();
+  const homeHintDismissed = useFirstVisit((s) => s.homeHintDismissed);
+  const dismissHomeHint = useFirstVisit((s) => s.dismissHomeHint);
 
   useEffect(() => {
     rehydrate(useHome);
+    rehydrate(useFirstVisit);
     dropOldSaves();
+    trackHomeEvent('home_view');
   }, []);
 
   // Широкий экран: цели дня под кнопкой запуска, а не между доской и настройками (CHE-277).
@@ -52,6 +60,8 @@ export function HomeScreen() {
   const rated = useRatedEnabled();
   const config = useRated((s) => s.config);
   const search = useRated((s) => s.search);
+  // Активные матчи и поиск исключены из экспериментов главной (CHE-278).
+  const exp = useHomeExperiments(Boolean(search));
   // Пока идёт поиск соперника, доска ходов не принимает: найденная партия откроется сама.
   const flipped = useFreeBoardScene(!search);
   useTabTitle(search ? 'Поиск соперника…' : null);
@@ -88,6 +98,8 @@ export function HomeScreen() {
       : 'w');
 
   const startAiNow = () => {
+    dismissHomeHint();
+    trackHomeEvent('game_start', { mode: 'ai', level: home.level });
     const ai = useAiStore.getState();
     ai.setLevel(home.level);
     ai.setColorChoice(home.aiColor);
@@ -99,8 +111,14 @@ export function HomeScreen() {
 
   const start = async (mode: HomeMode) => {
     if (mode === 'rated') {
-      if (account) await useRated.getState().start(ratedPreset.timeControl!);
-      else useAccountDialog.getState().openAuth(session.status === 'expired' ? 'login' : 'register');
+      if (account) {
+        trackHomeEvent('game_start', { mode: 'rated' });
+        await useRated.getState().start(ratedPreset.timeControl!);
+        if (useRated.getState().search) dismissHomeHint();
+      } else {
+        trackHomeEvent('rated_auth_open');
+        useAccountDialog.getState().openAuth(session.status === 'expired' ? 'login' : 'register');
+      }
     } else if (mode === 'ai') {
       if (saved.length > 0) {
         setConfirmOverwrite(true);
@@ -108,9 +126,15 @@ export function HomeScreen() {
       }
       startAiNow();
     } else {
-      await create(home.friendColor, presetById(home.friendPreset)?.timeControl ?? null);
+      trackHomeEvent('game_start', { mode: 'friend' });
+      const created = await create(home.friendColor, presetById(home.friendPreset)?.timeControl ?? null);
+      if (created) dismissHomeHint();
     }
   };
+
+  useEffect(() => {
+    if (error || searchError) trackHomeEvent('start_error', { mode });
+  }, [error, searchError, mode]);
 
   const pick = (next: HomeMode) => {
     if (busy || searchBusy) return;
@@ -140,7 +164,11 @@ export function HomeScreen() {
     );
   }
 
-  const quests = <DailyQuests onAction={startQuest} disabled={busy || searchBusy} under={wide} />;
+  const quests = (
+    <DailyQuests onAction={startQuest} disabled={busy || searchBusy} under={wide} compact={exp.compactQuests === 'compact'} />
+  );
+  const showResumePrimary = exp.resumePrimary === 'resume_primary' && saved.length > 0 && mode === 'ai';
+  const showFirstVisitHint = client && !homeHintDismissed && saved.length === 0;
 
   return (
     <AppShell
@@ -176,11 +204,24 @@ export function HomeScreen() {
                     <span className="hint-text" style={{ flex: 1 }}>
                       {g.title} · {g.detail}
                     </span>
-                    <Link className="btn gold" href={g.href}>
+                    <Link className="btn gold" href={g.href} onClick={() => trackHomeEvent('resume_continue', { mode: g.mode })}>
                       Продолжить
                     </Link>
                   </div>
                 ))}
+              </div>
+            )}
+            {showFirstVisitHint && (
+              <div className="first-visit-hint" role="note" data-testid="first-visit-mode-hint">
+                <span>{modeActionHint(mode, Boolean(account))}</span>
+                <button
+                  type="button"
+                  className="first-visit-skip"
+                  aria-label="Скрыть подсказку"
+                  onClick={dismissHomeHint}
+                >
+                  Понятно
+                </button>
               </div>
             )}
             <div className="modes" role="radiogroup" aria-label="Режим">
@@ -261,21 +302,36 @@ export function HomeScreen() {
           </PanelBody>
           <PanelFoot>
             <WaitNote text={busy ? 'Создаём ссылку…' : searchBusy ? 'Начинаем поиск…' : null} />
-            <button type="button" className="btn primary block" disabled={busy || searchBusy} aria-busy={busy || searchBusy} onClick={() => void start(mode)}>
-              {mode === 'rated'
-                ? !account
-                  ? session.status === 'expired'
-                    ? 'Войти снова'
-                    : 'Создать аккаунт'
-                  : searchError
-                    ? 'Повторить'
-                    : 'Найти соперника'
-                : mode !== 'friend'
-                  ? 'Начать партию'
-                  : error
-                    ? 'Повторить'
-                    : 'Создать ссылку'}
-            </button>
+            {showResumePrimary ? (
+              <div className="resume-primary-foot" data-testid="resume-primary-foot">
+                <Link
+                  className="btn primary"
+                  href={saved[0]!.href}
+                  onClick={() => trackHomeEvent('resume_continue', { mode: saved[0]!.mode, variant: 'resume_primary' })}
+                >
+                  Продолжить
+                </Link>
+                <button type="button" className="btn" disabled={busy || searchBusy} onClick={() => void start(mode)}>
+                  Новая партия
+                </button>
+              </div>
+            ) : (
+              <button type="button" className="btn primary block" disabled={busy || searchBusy} aria-busy={busy || searchBusy} onClick={() => void start(mode)}>
+                {mode === 'rated'
+                  ? !account
+                    ? session.status === 'expired'
+                      ? 'Войти снова'
+                      : 'Создать аккаунт'
+                    : searchError
+                      ? 'Повторить'
+                      : 'Найти соперника'
+                  : mode !== 'friend'
+                    ? 'Начать партию'
+                    : error
+                      ? 'Повторить'
+                      : 'Создать ссылку'}
+              </button>
+            )}
           </PanelFoot>
           {wide && quests}
           <div className="panel-notes">

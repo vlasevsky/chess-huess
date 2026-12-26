@@ -205,7 +205,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .panel-body:has(> .modes) > * { grid-column: 2; min-width: 0; }
   .panel-body > .home-title { grid-column: 1 / -1; }
   .home-title .lede { display: none; }
-  .home-title:has(+ .resume-card) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .home-title:has(+ .resume-card), .home-title:has(+ .first-visit-hint) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .panel-body > .first-visit-hint { grid-column: 1 / -1; grid-row: 2; }
   .panel-body > .modes { grid-column: 1; grid-row: 3 / span 3; }
   .panel-body:has(> .modes) > .quests { grid-column: 1 / -1; grid-row: 1; }
   .panel-body:has(> .resume-card) > .quests { grid-column: 1; }
