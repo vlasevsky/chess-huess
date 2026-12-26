@@ -7,6 +7,7 @@ import { bgArtUrl } from '@/components/board/BoardBackground';
 import { preloadImage } from '@/components/board/preloadAssets';
 import { boardArtUrl } from '@/components/board/theme';
 import { trapFocus } from '@/components/ui/focusTrap';
+import { useAlbumStore } from '@/features/album/albumStore';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { playCoinSound } from '@/features/sound/sounds';
 import {
@@ -30,30 +31,34 @@ const TABS: readonly { id: SkinCategory; title: string; items: readonly SkinItem
   { id: 'background', title: 'Фоны', items: BG_SKINS },
 ];
 
-/** Модалка «Инвентарь»: вкладки Доски / Фигуры / Фоны (CHE-205). Каждое открытие начинается с досок. */
+/** Модалка «Инвентарь»: вкладки Доски / Фигуры / Фоны (CHE-205, CHE-295). Каждое открытие начинается с досок. */
 export function InventoryModal() {
   const open = useInventoryStore((s) => s.open);
   return open ? <InventoryDialog /> : null;
 }
 
-/** Карточка скина: выбран, куплен, продаётся за Мозги или закрыт до награды альбома. */
+/** Карточка скина: выбран, куплен, продаётся за Мозги или открывается через альбом (CHE-295). */
 export function SkinCard({
   item,
   category,
   active,
   owned,
+  previewing = false,
   onPick,
+  onPreview,
 }: {
   item: SkinItem;
   category: SkinCategory;
   active: boolean;
   owned: boolean;
+  previewing?: boolean;
   onPick: () => void;
+  onPreview?: () => void;
 }) {
   const locked = !owned && item.albumMonsters !== undefined;
   return (
     <div
-      className={`inv-item${active ? ' active' : ''}${locked ? ' locked' : ''}`}
+      className={`inv-item${active ? ' active' : ''}${previewing ? ' previewing' : ''}${locked ? ' locked' : ''}`}
       role="group"
       aria-label={item.name}
       data-testid={`inv-${category}-${item.id}`}
@@ -61,26 +66,39 @@ export function SkinCard({
       <span className="inv-thumb">
         <img src={item.previewImg} alt="" draggable={false} />
         {locked && <LockArt />}
+        {previewing && <span className="inv-preview-pill">Примерка</span>}
       </span>
       <b className="inv-name">{item.name}</b>
-      {active ? (
-        <button type="button" className="inv-btn selected" disabled>
-          ✓ Выбрано
-        </button>
-      ) : owned ? (
-        <button type="button" className="inv-btn choose" onClick={onPick}>
-          Выбрать
-        </button>
-      ) : locked ? (
-        <button type="button" className="inv-btn album" disabled>
-          Альбом: {item.albumMonsters} монстров
-        </button>
-      ) : (
-        <button type="button" className="inv-btn buy" onClick={onPick}>
-          <img src="/assets/theme/monsters/brain-icon.png" alt="" width={20} height={20} draggable={false} />
-          {item.price}
-        </button>
-      )}
+      <div className="inv-card-acts">
+        {active ? (
+          <button type="button" className="inv-btn selected" disabled>
+            ✓ Выбрано
+          </button>
+        ) : owned ? (
+          <button type="button" className="inv-btn choose" onClick={onPick}>
+            Применить
+          </button>
+        ) : locked ? (
+          <button type="button" className="inv-btn album" onClick={onPick}>
+            Альбом: {item.albumMonsters} монстров
+          </button>
+        ) : (
+          <button type="button" className="inv-btn buy" onClick={onPick}>
+            <img src="/assets/theme/monsters/brain-icon.png" alt="" width={18} height={18} draggable={false} />
+            Купить за {item.price}
+          </button>
+        )}
+        {!active && onPreview && (
+          <button
+            type="button"
+            className={`inv-btn preview${previewing ? ' on' : ''}`}
+            aria-pressed={previewing}
+            onClick={onPreview}
+          >
+            {previewing ? 'Снять примерку' : 'Примерить'}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -103,9 +121,13 @@ function InventoryDialog() {
   const board = useInventoryStore((s) => s.board);
   const pieces = useInventoryStore((s) => s.pieces);
   const background = useInventoryStore((s) => s.background);
+  const preview = useInventoryStore((s) => s.preview);
+  const setPreview = useInventoryStore((s) => s.setPreview);
+  const clearPreview = useInventoryStore((s) => s.clearPreview);
   const ownedBoards = useInventoryStore((s) => s.ownedBoards);
   const ownedPieces = useInventoryStore((s) => s.ownedPieces);
   const ownedBackgrounds = useInventoryStore((s) => s.ownedBackgrounds);
+  const equip = useInventoryStore((s) => s.equip);
   const buyAndEquip = useInventoryStore((s) => s.buyAndEquip);
   const brains = useBrainStore((s) => s.balance);
   const setShopOpen = useBrainStore((s) => s.setShopOpen);
@@ -113,6 +135,7 @@ function InventoryDialog() {
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmBuy, setConfirmBuy] = useState<{ category: SkinCategory; item: SkinItem } | null>(null);
   const [tab, setTab] = useState<SkinCategory>('board');
+  const buyingRef = useRef(false);
   const tabsId = useId();
   const titleId = useId();
   const confirmTitleId = useId();
@@ -121,7 +144,10 @@ function InventoryDialog() {
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
     dialogRef.current?.focus();
-    return () => back?.focus?.();
+    return () => {
+      useInventoryStore.getState().clearPreview();
+      back?.focus?.();
+    };
   }, []);
 
   // Арт досок и фонов грузим при открытии, чтобы скин применялся сразу, без пустого кадра.
@@ -138,6 +164,10 @@ function InventoryDialog() {
   };
   const isOwned = (category: SkinCategory, id: string) => ownedIds[category].includes(id);
   const current = TABS.find((t) => t.id === tab)!;
+  const activeItem = current.items.find((x) => x.id === selected[tab]);
+  const previewId = preview[tab];
+  const previewItem = previewId ? current.items.find((x) => x.id === previewId) : null;
+  const hasAnyPreview = Boolean(preview.board || preview.pieces || preview.background);
 
   /** Стрелки, Home и End листают вкладки: фокус переходит вместе с выбором. */
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -150,19 +180,41 @@ function InventoryDialog() {
     document.getElementById(`${tabsId}-${next}`)?.focus();
   };
 
+  const handleTogglePreview = (category: SkinCategory, item: SkinItem) => {
+    if (preview[category] === item.id) {
+      setPreview(category, null);
+    } else {
+      setPreview(category, item.id);
+    }
+  };
+
   const handleClickItem = (category: SkinCategory, item: SkinItem) => {
-    if (isOwned(category, item.id) || item.price === 0) {
-      buyAndEquip(category, item.id);
+    if (isOwned(category, item.id) || (item.price === 0 && item.albumMonsters === undefined)) {
+      equip(category, item.id);
       return;
     }
+    if (item.albumMonsters !== undefined) {
+      setOpen(false);
+      useAlbumStore.getState().setOpen(true);
+      return;
+    }
+    buyingRef.current = false;
     setConfirmBuy({ category, item });
   };
 
   const handleConfirmPurchase = () => {
-    if (!confirmBuy) return;
+    if (!confirmBuy || buyingRef.current) return;
     const { category, item } = confirmBuy;
+    if (brains < item.price) {
+      setConfirmBuy(null);
+      setOpen(false);
+      setShopOpen(true);
+      return;
+    }
+    buyingRef.current = true;
     const res = buyAndEquip(category, item.id);
     setConfirmBuy(null);
+    buyingRef.current = false;
     if (res === 'need_brains') {
       setNotice(`Не хватает мозгов (нужно ${item.price}, у вас ${brains}). Открываем магазин…`);
       window.setTimeout(() => {
@@ -178,6 +230,9 @@ function InventoryDialog() {
       window.setTimeout(() => setNotice(null), 2200);
     }
   };
+
+  const canAffordConfirm = confirmBuy ? brains >= confirmBuy.item.price : false;
+  const remainingAfterBuy = confirmBuy ? brains - confirmBuy.item.price : 0;
 
   return createPortal(
     <div
@@ -232,9 +287,15 @@ function InventoryDialog() {
             </span>
           </div>
 
+          <p className={`buy-confirm-balance${canAffordConfirm ? '' : ' short'}`} data-testid="buy-confirm-balance">
+            {canAffordConfirm
+              ? `Стоимость: ${confirmBuy.item.price} · Останется: ${remainingAfterBuy} мозгов`
+              : `Стоимость: ${confirmBuy.item.price} · Не хватает: ${confirmBuy.item.price - brains} мозгов (баланс: ${brains})`}
+          </p>
+
           <div className="buy-confirm-acts">
             <button type="button" className="btn buy-yes-btn" onClick={handleConfirmPurchase}>
-              ✓ Да
+              {canAffordConfirm ? '✓ Да' : 'Пополнить мозги'}
             </button>
             <button type="button" className="btn buy-no-btn" onClick={() => setConfirmBuy(null)}>
               ✕ Нет
@@ -289,6 +350,23 @@ function InventoryDialog() {
               </button>
             ))}
           </div>
+
+          <div className="inv-summary" data-testid="inv-summary">
+            <span>
+              Выбрано: <b>{activeItem?.name}</b>
+            </span>
+            {previewItem && (
+              <span className="inv-summary-preview">
+                · Примерка: <b>{previewItem.name}</b>
+              </span>
+            )}
+            {hasAnyPreview && (
+              <button type="button" className="inv-reset-preview" onClick={clearPreview}>
+                Сбросить примерку
+              </button>
+            )}
+          </div>
+
           {/* key: у новой вкладки прокрутка начинается сверху. */}
           <div key={tab} className="inv-grid" role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${tab}`}>
             {current.items.map((item) => (
@@ -298,14 +376,16 @@ function InventoryDialog() {
                 category={tab}
                 active={selected[tab] === item.id}
                 owned={isOwned(tab, item.id)}
+                previewing={preview[tab] === item.id}
                 onPick={() => handleClickItem(tab, item)}
+                onPreview={() => handleTogglePreview(tab, item)}
               />
             ))}
           </div>
 
           <div className="meta-foot inv-foot">
             <button type="button" className="btn primary meta-cta" onClick={() => setOpen(false)}>
-              Сохранить
+              {hasAnyPreview ? 'Закрыть без примерки' : 'Готово'}
             </button>
           </div>
         </div>

@@ -3560,11 +3560,11 @@ button.back { border: 0; background: none; cursor: pointer; }
 
 /* ════════ Инвентарь: вкладки Доски / Фигуры / Фоны, макет CHE-205 ════════ */
 .inv-modal {
-  /* Два ряда карточек целиком влезают в 1280×720. */
-  --thumb: clamp(84px, calc((100dvh - 470px) / 2), 170px);
+  /* Два ряда карточек целиком влезают в 1280×720 вместе со строкой выбора и примеркой (CHE-295). */
+  --thumb: clamp(58px, calc((100dvh - 550px) / 2), 144px);
   width: min(820px, calc(100vw - 32px));
-  padding: 50px 14px 16px;
-  /* Лента торчит над окном: длинный список прокручивается, «Сохранить» остаётся на экране. */
+  padding: 44px 14px 12px;
+  /* Лента торчит над окном: длинный список прокручивается, кнопка закрытия остаётся на экране. */
   max-height: calc(100dvh - 84px);
 }
 .inv-modal > * { flex-shrink: 0; }
@@ -3599,19 +3599,51 @@ button.back { border: 0; background: none; cursor: pointer; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 9px 10px 10px;
+  gap: 5px;
+  padding: 7px 9px 8px;
   border-radius: 18px;
   background: #ffffff;
   border: 2.5px solid #DFE0EF;
 }
 .inv-item.active { border-color: #22C55E; background: #EAFBF0; box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.25); }
+.inv-item.previewing { border-color: #38BDF8; background: #F0F9FF; box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.28); }
 .inv-item.locked { border-color: #B1B7C7; background: #D3D6DE; }
 .inv-thumb { position: relative; flex: none; width: min(100%, var(--thumb)); aspect-ratio: 1; }
 .inv-thumb > img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 14px; border: 2px solid #232B3D; }
 .inv-item.locked .inv-thumb > img { filter: grayscale(0.55); opacity: 0.65; }
 .inv-lock { position: absolute; inset: 0; width: 34%; height: auto; margin: auto; }
-.inv-foot { margin-top: 10px; }
+.inv-preview-pill {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #0284C7;
+  color: #ffffff;
+  font: 800 11px/1.2 var(--font-ui);
+  border: 1.5px solid #232B3D;
+}
+.inv-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  padding: 2px 12px 6px;
+  font: 700 13px/1.25 var(--font-ui);
+  color: #334155;
+}
+.inv-summary-preview { color: #0369A1; }
+.inv-reset-preview {
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #94A3B8;
+  background: #ffffff;
+  color: #334155;
+  font: 800 12px/1.2 var(--font-ui);
+}
+.inv-card-acts { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.inv-foot { margin-top: 6px; }
 
 /* ════════ Поп-ап «ВЫ УВЕРЕНЫ?» при покупке скина за Мозги ════════ */
 .buy-confirm-modal {
@@ -3655,6 +3687,13 @@ button.back { border: 0; background: none; cursor: pointer; }
   color: #232B3D;
   font: 900 16px/1 var(--font-ui);
 }
+.buy-confirm-balance {
+  margin: -6px 0 14px;
+  font: 800 14px/1.3 var(--font-ui);
+  color: #334155;
+  text-align: center;
+}
+.buy-confirm-balance.short { color: #B91C1C; }
 .buy-confirm-acts {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -3789,18 +3828,22 @@ button.back { border: 0; background: none; cursor: pointer; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px;
   width: 100%;
-  min-height: 32px;
+  min-height: 30px;
   padding: 4px 8px;
   border-radius: 999px;
   border: 2px solid #232B3D;
   font: 900 13px/1.1 var(--font-ui);
+  text-align: center;
 }
 .inv-btn.selected { background: #22C55E; color: #ffffff; cursor: default; }
 .inv-btn.choose { background: #38BDF8; color: #ffffff; }
-.inv-btn.album { background: #5F677A; border-color: #4A5164; color: #ffffff; cursor: default; }
+.inv-btn.album { background: #5F677A; border-color: #4A5164; color: #ffffff; cursor: pointer; }
 .inv-btn.buy { background: linear-gradient(180deg, #FDE047 0%, #F59E0B 100%); color: #232B3D; }
+.inv-btn.preview { background: #F1F5F9; border-color: #94A3B8; color: #334155; }
+.inv-btn.preview.on { background: #E0F2FE; border-color: #0284C7; color: #0369A1; }
 
 /* ════════ Скины досок из Инвентаря (CHE-164): рамка и клетки — одна картинка под сеткой ════════ */
 /* Отступ сетки от края картинки. Им же пользуются затемнение, итог партии и слой разбора. */
@@ -3823,6 +3866,8 @@ button.back { border: 0; background: none; cursor: pointer; }
 .cb-skinned .cb-sq.dark { --sq-hint: rgba(255, 255, 255, 0.72); }
 /* Светлый контур: чёрные фигуры не сливаются с тёмными клетками арта. */
 .cb-skinned .cb-piece[data-piece^='b'] .mp-svg { filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 1px rgba(255, 255, 255, 0.8)); }
+/* Шах на скинах доски остаётся заметным поверх текстуры клетки (CHE-295). */
+.cb-skinned .cb-sq.check::before { box-shadow: inset 0 0 0 3px rgba(220, 38, 38, 0.85); }
 
 /* Мат: высокая фигура купленного набора ложится внутри своей клетки, а не на соседнюю и не на контур мата. */
 .mp-art.mp-state-mate .mp-body { transform-origin: 50px 50px; transform: translateY(12px) rotate(78deg) scale(0.86); }

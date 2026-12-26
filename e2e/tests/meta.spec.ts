@@ -83,7 +83,8 @@ test('инвентарь: влезает в 1280×720, покупка через
     await page.getByRole('tab', { name: tab }).click();
     await expect(page.getByTestId(last)).toBeInViewport({ ratio: 1 });
   }
-  await page.getByTestId('inv-board-classic').getByRole('button').click();
+  await page.getByTestId('inv-board-classic').getByRole('button', { name: /Купить за/ }).click();
+  await expect(page.getByTestId('buy-confirm-balance')).toContainText('Стоимость: 50 · Останется: 150 мозгов');
   await page.getByTestId('inventory-buy-confirm').getByRole('button', { name: 'ДА' }).click();
   await expect(balance(page)).toHaveText('150');
   await expect(page.locator('html')).toHaveAttribute('data-board-skin', 'classic');
