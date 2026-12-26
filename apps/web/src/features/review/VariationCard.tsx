@@ -64,6 +64,7 @@ export function VariationCard({ phone = false }: { phone?: boolean }) {
   const variation = useVariation();
   const classes = useClasses();
   const notation = useSettings((s) => s.notation);
+  const hint = useBoardStore((s) => s.hint);
   const listRef = useRef<HTMLOListElement>(null);
   const { moves, step, failed } = variation;
   const current = moves[step - 1];
@@ -84,8 +85,15 @@ export function VariationCard({ phone = false }: { phone?: boolean }) {
   return (
     <section className={`rv-cur rv-var${phone ? ' ph-card' : ''}`} data-testid="review-variation" aria-label="Ваш вариант">
       <div className="rv-var-head">
-        <p className="l1">Ваш вариант</p>
-        {(end ?? (failed && !cls)) && <span className={`rv-var-note${end ? ' end' : ''}`}>{end ?? 'Не удалось оценить'}</span>}
+        {/* Почему хода не будет (CHE-282) — на месте заголовка. */}
+        {hint ? (
+          <p key={hint.id} className="l1 move-hint" role="status" data-testid="move-hint">
+            {hint.text}
+          </p>
+        ) : (
+          <p className="l1">Ваш вариант</p>
+        )}
+        {!hint && (end ?? (failed && !cls)) && <span className={`rv-var-note${end ? ' end' : ''}`}>{end ?? 'Не удалось оценить'}</span>}
         {phone && evaluation && (
           <span className="rv-var-eval" data-testid="review-eval">
             <span className="visually-hidden">Оценка позиции </span>

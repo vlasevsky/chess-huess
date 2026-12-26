@@ -33,16 +33,18 @@ export function FreeBoardBar() {
   const moves = useFreeBoard((s) => s.moves);
   const ply = useFreeBoard((s) => s.ply);
   const touched = useFreeBoard((s) => s.touched);
+  const hint = useBoardStore((s) => s.hint);
   const cleared = useFreeBoard((s) => s.cleared !== null);
   const { back, forward, clear, restore, flip } = useFreeBoard.getState();
 
   return (
-    <div className={`free-bar${touched ? '' : ' free-hint'}`} role="group" aria-label="Свободная доска" data-testid="free-board">
+    <div className={`free-bar${touched ? '' : ` free-hint${hint ? ' refused' : ''}`}`} role="group" aria-label="Свободная доска" data-testid="free-board">
       <div className="free-info">
         <p className="free-status" role="status">
-          {touched ? freeBoardStatus({ moves, ply }) : 'Пробуйте ходы за обе стороны'}
+          {hint ? <span key={hint.id} className="move-hint">{hint.text}</span> : touched ? freeBoardStatus({ moves, ply }) : 'Пробуйте ходы за обе стороны'}
         </p>
-        {touched && <FreeMoves moves={moves} ply={ply} />}
+        {/* Подсказке нужны обе строки: в узкой панели она длиннее одной. */}
+        {touched && !hint && <FreeMoves moves={moves} ply={ply} />}
       </div>
       {touched && (
         <>

@@ -243,6 +243,6 @@ test('задача дня на планшете стоя: ответ и кноп
     await expectReachable(page, '.puzzle-feedback');
   }
   await page.getByTestId('puzzle-hint-btn').tap();
-  await expect(feedback).toHaveText('Подсказка: походи фигурой с клетки D3.');
+  await expect(feedback).toHaveText('Подсказка: походите фигурой с клетки D3.');
   await expectReachable(page, '.puzzle-feedback');
 });

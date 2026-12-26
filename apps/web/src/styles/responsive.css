@@ -285,7 +285,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .plate-row.bottom { grid-column: 2; grid-row: 4; flex-wrap: wrap; }
   /* Свободная доска: строка над панелью, чтобы главная кнопка осталась у нижнего края. До первого хода место занято панелью. */
   .plate-row.bottom:has(> .free-bar) { grid-row: 2; }
-  .plate-row:has(> .free-hint) { display: none; }
+  .plate-row:has(> .free-hint:not(.refused)) { display: none; }
   .free-bar { grid-template-rows: 40px auto; height: auto; min-height: 64px; padding: 1px 4px 2px 10px; column-gap: 4px; }
   .free-opening { white-space: normal; } /* в узкой колонке длинное название переносится, кнопки на месте */
   .free-reset { min-width: 44px; padding: 0; }

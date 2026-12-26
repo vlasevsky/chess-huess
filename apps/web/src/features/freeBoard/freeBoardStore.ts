@@ -3,6 +3,7 @@ import type { EndReason } from '@chess/contract';
 import { create } from 'zustand';
 import type { PieceColor } from '@/components/board/game/boardState';
 import { useBoardStore, type BoardMove } from '@/components/board/game/boardStore';
+import { applyClick } from '@/features/game/moveHint';
 import { choosePromotion } from '@/features/game/promotion';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
 
@@ -117,13 +118,12 @@ export const useFreeBoard = create<FreeBoardState>((set, get) => ({
 }));
 
 /** Клик, касание или бросок фигуры — общий путь `boardStore.onSquare`; ходит сторона, чья очередь. */
-export function onFreeSquare(square: string) {
+export function onFreeSquare(square: string, drop?: boolean) {
   const s = useFreeBoard.getState();
-  const board = useBoardStore.getState();
   const rules = rulesAt(s);
   const turn = rules.turn();
-  const r = clickSquare(rules, turn, board.input, square);
-  board.setInput(r.input);
+  const r = clickSquare(rules, turn, useBoardStore.getState().input, square, drop);
+  applyClick(r, turn);
   if (r.kind === 'move') s.move(r.uci);
   if (r.kind === 'promote') void promote(r.from, r.to, turn);
 }

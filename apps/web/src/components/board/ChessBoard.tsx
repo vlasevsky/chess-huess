@@ -30,6 +30,9 @@ export function pieceAriaName(color: PieceColor, kind: PieceKind): string {
 /** Брошенная мышью фигура висит, пока ход не сыгран; если ход так и не пришёл — возвращается. */
 const HELD_TIMEOUT_MS = 1500;
 
+/** Сколько видна подсказка о недопустимом ходе (CHE-282): прочитать две строки, потом вернуть прежний текст. */
+export const HINT_MS = 4000;
+
 function setCursor(cursor: string) {
   if (typeof document !== 'undefined') document.body.style.cursor = cursor;
 }
@@ -45,6 +48,12 @@ export function ChessBoard() {
   const orientation = useBoardStore((s) => s.orientation);
   const ply = useBoardStore((s) => s.ply);
   const interactive = useBoardStore((s) => s.onSquare !== null);
+  const hint = useBoardStore((s) => s.hint);
+  useEffect(() => {
+    if (!hint) return;
+    const id = window.setTimeout(() => useBoardStore.getState().setHint(null), HINT_MS);
+    return () => window.clearTimeout(id);
+  }, [hint]);
   const gridRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const rmbStartRef = useRef<string | null>(null);
@@ -117,10 +126,17 @@ export function ChessBoard() {
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', cancel);
-    // Esc снимает предход (CHE-62); меню превращения закрывается своим Esc.
+    // Esc снимает предход (CHE-62) или выбор фигуры (CHE-282), окно поверх доски закрывается первым; меню превращения закрывается своим Esc.
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || useBoardStore.getState().promotion) return;
-      if (useBoardStore.getState().cancelPremove()) cancelDrag();
+      const board = useBoardStore.getState();
+      if (!board.cancelPremove()) {
+        if (e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+        if (!board.onSquare || (!board.input.selected && !board.hint)) return;
+        board.clearInput();
+      }
+      cancelDrag();
+      setCursor('');
     };
     window.addEventListener('keydown', key);
     return () => {
