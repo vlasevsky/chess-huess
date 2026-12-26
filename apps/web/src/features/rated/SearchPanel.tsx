@@ -3,7 +3,7 @@
 import { timeControlLabel, type MatchSearch } from '@chess/contract';
 import { useEffect, useRef } from 'react';
 import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
-import { TrophyIcon } from '@/components/ui/icons';
+import { StateArt, useOfflineArt } from '@/components/ui/StateArt';
 import { WaitNote } from '@/components/ui/WaitNote';
 import { useSession } from '@/features/account/useSession';
 import { useRated } from './ratedStore';
@@ -19,6 +19,7 @@ export function SearchPanel({ search }: { search: MatchSearch }) {
   const busy = useRated((s) => s.busy);
   const cancelling = useRated((s) => s.busy && s.cancelWanted);
   const error = useRated((s) => s.error);
+  useOfflineArt(!offline);
   // Вкладка могла быть открыта давно, а обрыв связи бывает и от перезапуска сервера с новыми числами.
   useEffect(() => {
     if (!offline) void useRated.getState().loadConfig();
@@ -38,9 +39,7 @@ export function SearchPanel({ search }: { search: MatchSearch }) {
           <p className="lede search-mode">Рейтинговая игра · {timeControlLabel(search.timeControl)}</p>
         </div>
         <div className="search-card" data-testid="search">
-          <span className="medal" aria-hidden>
-            <TrophyIcon size={44} />
-          </span>
+          <StateArt name={offline ? 'offline' : 'waiting'} />
           {profile && (
             <p className="search-rating">
               <span className="visually-hidden">Ваш рейтинг: </span>

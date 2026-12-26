@@ -4,6 +4,7 @@ import type { PlayerStats, ScoreLine } from '@chess/contract';
 import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import { AiAvatar, Avatar } from '@/components/profile/Avatar';
 import { AlertIcon } from '@/components/ui/icons';
+import { StateArt } from '@/components/ui/StateArt';
 import { SHORT_GAME } from '@/features/review/accuracy';
 import { outcomeOf, reviewable, type HistoryFilter } from './entries';
 import type { HistoryEntry } from './historyStore';
@@ -84,11 +85,17 @@ export function Filters({ value, onChange }: { value: HistoryFilter; onChange: (
 
 export type PagedHistory = Pick<History, 'entries' | 'status' | 'hasMore' | 'more' | 'loadMore' | 'retry'>;
 
+/** Законченных партий нет совсем: не загрузка, не ошибка и не фильтр. */
+export function noGames({ entries, status, hasMore }: PagedHistory, filter: HistoryFilter): boolean {
+  return status === 'ready' && entries.length === 0 && !hasMore && filter.mode === 'all' && filter.result === 'all';
+}
+
 export function GameList({
   history,
   filter,
   onOpen,
   onReset,
+  own = false,
   emptyAction,
   emptyHint = 'Сыграйте с ИИ или с другом: законченная партия сама появится здесь.',
 }: {
@@ -97,6 +104,8 @@ export function GameList({
   onOpen: (e: HistoryEntry) => void;
   /** Снять фильтры. */
   onReset: () => void;
+  /** Своя история: у пустой есть рисунок, а у экрана — «Сыграть». */
+  own?: boolean;
   /** Что сделать, пока партий нет. */
   emptyAction?: ReactNode;
   emptyHint?: string;
@@ -135,7 +144,8 @@ export function GameList({
       )}
       {status === 'loading' && <ListSkeleton />}
       {status === 'ready' && entries.length === 0 && !hasMore && (
-        <div className="empty-card" role="status">
+        <div className={`empty-card${own && !filtered ? ' with-art hist-empty' : ''}`} role="status">
+          {own && noGames(history, filter) && <StateArt name="history" />}
           <b>{filtered ? 'Таких партий нет' : 'Сыгранных партий пока нет'}</b>
           <p>
             {filtered

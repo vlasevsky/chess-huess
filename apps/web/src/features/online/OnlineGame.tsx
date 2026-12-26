@@ -33,6 +33,7 @@ import { DrawOfferNotice, OfferDrawButton, ResignButton } from '@/components/gam
 import { flipBoard, PhoneBarButton, PhoneCheckButton, PhoneMatch, PhoneMore, PhoneReaction, SheetClocks, SheetItem } from '@/components/game/PhoneMatch';
 import { Clock, FlipBoardButton, MatchStatus, MoveList, movesMeta, PlayerPlate, ResultCard, ShowResultButton, useCheckedSide } from '@/components/game/Match';
 import { useResultShown, useResultView } from '@/components/game/resultView';
+import { StateArt, useOfflineArt } from '@/components/ui/StateArt';
 import { AlertIcon, BackIcon, CheckIcon, CopyIcon, DrawIcon, FlipIcon, HomeIcon, HourglassIcon, ShareIcon, UndoIcon } from '@/components/ui/icons';
 import { useWaitStage, WaitNote } from '@/components/ui/WaitNote';
 import { choosePromotion } from '@/features/game/promotion';
@@ -261,10 +262,18 @@ function ErrorPanel() {
   return (
     <>
       <PanelBody>
-        <div className="link-error" role="alert">
-          <h1 className="h2">{title}</h1>
-          <p>{text}</p>
-        </div>
+        {error === 'network' ? (
+          <div className="empty-card with-art" role="alert">
+            <StateArt name="offline" />
+            <h1 className="h2">{title}</h1>
+            <p>{text}</p>
+          </div>
+        ) : (
+          <div className="link-error" role="alert">
+            <h1 className="h2">{title}</h1>
+            <p>{text}</p>
+          </div>
+        )}
         {maybeMine && (
           <div className="link-error-mine">
             <p className="hint-text">Это ваша партия? Откройте ссылку в том же браузере, где начали играть, или войдите в свой аккаунт.</p>
@@ -470,9 +479,7 @@ function WaitingPanel() {
           <p className="lede">Отправьте ссылку любым способом.</p>
         </div>
         <div className="wait" role="status" aria-live="polite">
-          <span className="glass" aria-hidden>
-            <HourglassIcon size={22} />
-          </span>
+          <StateArt name="waiting" />
           <div>
             <b>Ждём, пока друг примет вызов</b>
             <p>{START_NOTE}</p>
@@ -619,7 +626,7 @@ function GameScreen({ color, orientation, onReact }: { color: Color | null; orie
       }
       banner={
         connection ? (
-          <ReconnectBanner key={connection} text={connection} />
+          <ReconnectBanner key={connection} text={connection} inPanel={socket === 'reconnecting' && !over} />
         ) : !over && !reviewOpen && viewPly !== null ? (
           <HistoryBanner />
         ) : firstMove ? (
@@ -789,9 +796,12 @@ function GamePanel({
   }, [over, game, color, moves]);
 
   const viewPly = useHistoryView((s) => s.viewPly);
+  const offline = useOnlineStore((s) => s.socket === 'reconnecting');
+  const online = useOnlineStore((s) => s.socket === 'online');
   const phone = usePhone();
   const router = useRouter();
   const moveCheck = useMoveCheckAction(color, moves, game.initialFen);
+  useOfflineArt(!phone && online && !over);
   const reaction = useReactionSend(onReact);
   const title = aborted ? resultText(game, color).title : over ? 'Партия окончена' : !color ? `Ход ${turn === 'w' ? 'белых' : 'чёрных'}` : turn === me ? 'Ваш ход' : 'Ход соперника';
   const drawOffer = offerByOpp && !over && (
@@ -871,6 +881,15 @@ function GamePanel({
           detail={aborted ? resultText(game, color).detail : check ? 'Шах! Защитите короля.' : lowTime ? 'Осталось меньше 30 секунд' : control}
           alert={check || lowTime}
         />
+        {!over && offline && (
+          <div className="wait offline-note" aria-hidden>
+            <StateArt name="offline" />
+            <div>
+              <b>Соединение потеряно</b>
+              <p>Переподключаемся сами. {game.timeControl ? 'Часы продолжают идти.' : 'Партия не пропадёт.'}</p>
+            </div>
+          </div>
+        )}
         {drawOffer}
         {takebackOffer}
         {takebackWait}
@@ -1094,10 +1113,13 @@ function useFlagResync(flagged: boolean) {
   }, [flagged]);
 }
 
-/** Баннер связи: «Соединение потеряно…», «Соперник переподключается…». */
-function ReconnectBanner({ text }: { text: string }) {
+/**
+ * Баннер связи: «Соединение потеряно…», «Соперник переподключается…».
+ * `inPanel` — то же написано в панели: на широком экране баннер остаётся только скринридеру и не закрывает клетки (CHE-270).
+ */
+function ReconnectBanner({ text, inPanel }: { text: string; inPanel: boolean }) {
   return (
-    <div className="banner play-banner warn" role="status">
+    <div className={`banner play-banner warn${inPanel ? ' in-panel' : ''}`} role="status">
       <span className="spin" aria-hidden />
       {text}
     </div>
