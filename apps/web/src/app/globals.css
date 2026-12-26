@@ -2115,8 +2115,69 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 }
 .level-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .level-title { font: 700 20px/1.1 var(--font-display); color: var(--gold-hi); }
+.level-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; margin-top: 2px; min-width: 0; }
+.level-badge {
+  font: 700 12px/1.1 var(--font-ui);
+  color: var(--fg-muted);
+  white-space: nowrap;
+  font-variant-numeric: var(--num);
+}
+.level-avatar-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: transform var(--t-fast), box-shadow var(--t-fast);
+}
+@media (hover: hover) {
+  .level-avatar-btn:not(:disabled):hover { transform: scale(1.05); box-shadow: 0 0 0 3px var(--focus-accent); }
+}
+.level-avatar-btn:focus-visible { outline: 3px solid var(--btn-primary-focus); outline-offset: 2px; }
+.level-avatar-btn:disabled { cursor: default; }
 .level-desc { margin: 0; font-size: 13.5px; line-height: 1.25; color: var(--fg-muted); }
-.level-dots { display: flex; gap: 6px; margin-top: 3px; }
+
+/* Список всех соперников ИИ по нажатию на портрет (CHE-280). */
+.ai-picker-modal { width: min(440px, 100%); }
+.ai-picker-list { display: flex; flex-direction: column; gap: 8px; }
+.ai-picker-item {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 22px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 8px 12px;
+  border: 2px solid var(--border-card);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--t-fast), background-color var(--t-fast);
+}
+@media (hover: hover) { .ai-picker-item:hover { background: var(--surface-3); border-color: var(--focus-accent); } }
+.ai-picker-item:focus-visible { outline: 3px solid var(--btn-primary-focus); outline-offset: 2px; }
+.ai-picker-item.on { border-color: var(--focus-accent); background: var(--surface-3); }
+.ai-picker-item .radio {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+}
+.ai-picker-item.on .radio { border-color: var(--focus-accent); }
+.ai-picker-item.on .radio::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--focus-accent); }
+.ai-picker-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ai-picker-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
+.ai-picker-name { font: 700 17px/1.15 var(--font-display); color: var(--fg); }
+.ai-picker-desc { font-size: 13.5px; line-height: 1.25; color: var(--fg-muted); }
+.level-dots { display: flex; gap: 6px; }
 .level-dot {
   width: 9px;
   height: 9px;
