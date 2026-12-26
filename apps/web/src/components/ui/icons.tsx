@@ -96,6 +96,29 @@ export const FlipIcon = ({ size = 20 }: P) => (
     <path d="m21 16-4 4-4-4" />
   </Svg>
 );
+export const SoundIcon = ({ size = 24 }: P) => (
+  <Svg size={size}>
+    <path d="M11 5 6 9H2v6h4l5 4z" />
+    <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+    <path d="M19 5a10 10 0 0 1 0 14" />
+  </Svg>
+);
+/** Координаты: доска с буквой и цифрой по краю. */
+export const CoordsIcon = ({ size = 24 }: P) => (
+  <Svg size={size}>
+    <rect x="8" y="3" width="13" height="13" rx="2" />
+    <path d="M14.5 3v13M8 9.5h13" />
+    <path d="M3 6.5 4.5 5v6" />
+    <path d="M12 20h5" />
+  </Svg>
+);
+/** Анимации: фигура со следом движения. */
+export const MotionIcon = ({ size = 24 }: P) => (
+  <Svg size={size}>
+    <circle cx="15.5" cy="12" r="5.5" />
+    <path d="M3 8h5M2 12h5M3 16h5" />
+  </Svg>
+);
 export const FlagIcon = ({ size = 18 }: P) => (
   <Svg size={size} width={2}>
     <path d="M5 21V4" />

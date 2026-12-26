@@ -18,6 +18,7 @@ vi.mock('./engine', () => ({
 
 import { AiGame, aiThinkDelayMs, MAX_THINK_MS, MIN_THINK_MS, shouldAiAcceptDraw } from './AiGame';
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/settingsStore';
+import { readHistory } from '@/features/history/historyStore';
 import { useAiStore } from './aiStore';
 
 beforeEach(() => {
@@ -64,23 +65,63 @@ describe('AiGame', () => {
     square('e4');
     expect(screen.getByText('ИИ думает…')).toBeInTheDocument();
     expect(screen.getByTestId('plate-ai')).toHaveTextContent('думает');
-    // Пока ИИ думает, доска не принимает ходы.
-    expect(useBoardStore.getState().onSquare).toBeNull();
+    // Пока ИИ думает, доска не принимает ходы и объясняет почему (CHE-282).
+    square('d2');
+    expect(useBoardStore.getState().input.selected).toBeNull();
+    expect(screen.getByText('Сейчас ход соперника')).toBeInTheDocument();
     await think();
     expect(bestMove).toHaveBeenCalledWith(expect.stringContaining(' b '), 4, expect.any(AbortSignal));
     expect(useAiStore.getState().moves.map((m) => m.san)).toEqual(['e4', 'e5']);
     expect(screen.getByText('Ваш ход')).toBeInTheDocument();
   });
 
-  it('предходы выкл.: во время хода ИИ доска не принимает клики', () => {
+  it('сдача после первого хода: партия в истории со временем и числом отмен (CHE-225)', async () => {
+    bestMove.mockResolvedValue('e7e5');
+    render(<AiGame />);
+    click('Начать партию');
+    const move = async (to: string, ms: number) => {
+      await act(async () => vi.advanceTimersByTimeAsync(ms));
+      square('e2');
+      square(to);
+    };
+    await move('e3', 1_000);
+    click('Отменить');
+    await move('e4', 2_000);
+    act(() => useAiStore.getState().resign());
+    expect(readHistory()).toMatchObject([{ mode: 'ai', ucis: ['e2e4'], moveTimesMs: [2_000], takebacks: 1, endReason: 'resign' }]);
+  });
+
+  it('предходы выкл.: во время хода ИИ клики не ставят ни ход, ни предход', () => {
     useSettings.getState().setPremoves(false);
     bestMove.mockResolvedValue('e7e5');
     render(<AiGame />);
     click('Начать партию');
     square('e2');
     square('e4');
-    expect(useBoardStore.getState().onSquare).toBeNull();
+    square('g1');
+    square('f3');
+    expect(useBoardStore.getState().input.selected).toBeNull();
+    expect(useAiStore.getState().moves).toHaveLength(1);
     expect(useBoardStore.getState().premove).toBeNull();
+  });
+
+  it('недопустимый ход: подсказка на месте подписи, выбор остаётся, очередь и цена проверки прежние (CHE-282)', () => {
+    render(<AiGame />);
+    click('Начать партию');
+    const price = screen.getByRole('button', { name: /Проверить ход/ }).textContent;
+    square('e7');
+    expect(screen.getByTestId('move-hint')).toHaveTextContent('Это фигура соперника');
+    square('g1');
+    expect(screen.queryByTestId('move-hint')).toBeNull();
+    square('g4');
+    expect(screen.getByTestId('move-hint')).toHaveTextContent('Этой фигурой сюда нельзя');
+    expect(useBoardStore.getState().input).toMatchObject({ selected: 'g1', targets: ['f3', 'h3'] });
+    expect(useAiStore.getState().moves).toEqual([]);
+    expect(screen.getByText('Ваш ход')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Проверить ход/ }).textContent).toBe(price);
+    square('g1');
+    expect(useBoardStore.getState().input.selected).toBeNull();
+    expect(screen.queryByTestId('move-hint')).toBeNull();
   });
 
   it('предход: ставится во время хода ИИ и играется сразу после его ответа', async () => {

@@ -6,7 +6,7 @@ import { useSkinnedTheme } from '@/components/board/theme';
 import { AiAvatar } from '@/components/profile/Avatar';
 import { NextIcon, PrevIcon } from '@/components/ui/icons';
 import { AI_LEVEL_NOTES } from '@/features/ai/texts';
-import { PRESETS, type Preset, type PresetId } from '@/features/game/clock';
+import { PRESETS, presetById, timeControlNote, type Preset, type PresetId } from '@/features/game/clock';
 
 /**
  * Настройки партии — общие для главной и экранов настройки /ai и /play.
@@ -109,18 +109,17 @@ export function TimePicker({
   value,
   onChange,
   presets = PRESETS,
-  hint = 'Минуты на партию + секунды за каждый ход.',
   disabled,
 }: {
   value: PresetId;
   onChange: (p: PresetId) => void;
   presets?: readonly Preset[];
-  hint?: string;
   disabled?: boolean;
 }) {
   const name = useId();
+  const note = useId();
   return (
-    <fieldset className="group" disabled={disabled}>
+    <fieldset className="group" disabled={disabled} aria-describedby={note}>
       <legend className="label">Время на партию</legend>
       <div className={presets === PRESETS ? 'chips time' : 'chips even'}>
         {presets.map((p) => (
@@ -130,7 +129,9 @@ export function TimePicker({
           </label>
         ))}
       </div>
-      {hint && <p className="hint-text">{hint}</p>}
+      <p className="hint-text time-note" id={note} aria-live="polite">
+        {timeControlNote(presetById(value)?.timeControl ?? null)}
+      </p>
     </fieldset>
   );
 }

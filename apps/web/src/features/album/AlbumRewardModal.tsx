@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useId, useRef, type MouseEvent, type PointerEvent } from 'react';
-import { createPortal } from 'react-dom';
-import { trapFocus } from '@/components/ui/focusTrap';
+import { useEffect, useRef } from 'react';
 import { DOUBLE_PRESS_MS } from '@/components/ui/pressGuard';
+import { Modal, ModalClose, ModalTitle } from '@/components/ui/Modal';
 import { useInventoryStore } from '@/features/inventory/inventoryStore';
 import { playCoinSound } from '@/features/sound/sounds';
 import { ALBUM_REWARDS, FULL_ALBUM, useAlbumRewards, type AlbumReward } from './albumRewards';
@@ -21,53 +20,34 @@ export function AlbumRewardModal() {
 
 function RewardDialog({ reward }: { reward: AlbumReward }) {
   const next = useAlbumRewards((s) => s.next);
-  const titleId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  // Фокус возвращается, когда закрыто последнее окно очереди.
+  // Окно на всю очередь одно: фокус вернётся, когда закрыта последняя награда.
+  const takeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const back = document.activeElement as HTMLElement | null;
-    return () => back?.focus?.();
-  }, []);
-  useEffect(() => {
-    dialogRef.current?.focus();
+    takeRef.current?.focus({ preventScroll: true });
     playCoinSound();
   }, [reward]);
 
-  // Кнопки те же у всей очереди: двойное нажатие не должно закрыть следующую награду непрочитанной. Срок идёт от прошлого
-  // закрытия, а не от нажатия, как в `usePressGuard`: иначе частые нажатия продлевали бы его и окно не закрывалось.
-  const closedAt = useRef(0);
   const { skin } = reward;
-  const take = (e: MouseEvent | PointerEvent, equip = false) => {
-    if (e.detail === 2 || Date.now() - closedAt.current < DOUBLE_PRESS_MS) return;
-    closedAt.current = Date.now();
+  // Считаем от последнего закрытия, чтобы частые нажатия не блокировали всю очередь.
+  const closedAt = useRef<number | null>(null);
+  const repeated = () => {
+    const now = Date.now();
+    if (closedAt.current !== null && now - closedAt.current < DOUBLE_PRESS_MS) return true;
+    closedAt.current = now;
+    return false;
+  };
+  const take = (equip = false) => {
+    if (repeated()) return;
     if (equip && skin) useInventoryStore.getState().equip(skin.category, skin.id);
     next();
   };
-  return createPortal(
-    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && take(e)}>
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="modal meta-modal reward-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        data-testid="album-reward"
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            next();
-          }
-          if (e.key === 'Tab') trapFocus(e, dialogRef.current);
-        }}
-      >
-        <h2 className="meta-ribbon" id={titleId}>
-          <span>НАГРАДА АЛЬБОМА</span>
-        </h2>
-        <button type="button" className="meta-close" aria-label="Закрыть" onClick={(e) => take(e)}>
-          ✕
-        </button>
+  return (
+    <Modal className="modal meta-modal reward-modal" testId="album-reward" onClose={next} ignoreCloseClick={repeated}>
+      <ModalTitle className="meta-ribbon">
+        <span>НАГРАДА АЛЬБОМА</span>
+      </ModalTitle>
+      <ModalClose art />
+      <div className="modal-scroll">
         <p className="reward-why">Собрано монстров: {reward.count}</p>
         <img key={reward.count} className={`reward-art${skin ? ' skin' : ''}`} src={reward.image} alt="" draggable={false} />
         <b className="reward-title">{reward.title}</b>
@@ -75,18 +55,21 @@ function RewardDialog({ reward }: { reward: AlbumReward }) {
           {skin ? 'Уже в инвентаре' : 'Уже на счету'}
           {reward.count === FULL_ALBUM && '. В профиле появился значок «Полный альбом»'}
         </p>
-        <div className="reward-acts">
-          {skin && (
-            <button type="button" className="btn primary" onClick={(e) => take(e, true)}>
-              Надеть сейчас
-            </button>
-          )}
-          <button type="button" className={skin ? 'btn' : 'btn primary'} onClick={(e) => take(e)}>
-            Забрать
-          </button>
-        </div>
       </div>
-    </div>,
-    document.body,
+      <div className="reward-acts">
+        {skin && (
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => take(true)}
+          >
+            Надеть сейчас
+          </button>
+        )}
+        <button type="button" className={skin ? 'btn' : 'btn primary'} data-autofocus ref={takeRef} onClick={() => take()}>
+          Забрать
+        </button>
+      </div>
+    </Modal>
   );
 }

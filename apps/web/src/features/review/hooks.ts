@@ -5,6 +5,7 @@ import type { EndReason, FEN, GameResult, UCI } from '@chess/contract';
 import { useEffect, useMemo, useRef } from 'react';
 import { useBoardStore } from '@/components/board/game/boardStore';
 import type { PhoneScreen } from '@/components/layout/AppShell';
+import { applyClick } from '@/features/game/moveHint';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
 import { boardPly } from './cursor';
 import { analysisAt, buildReviewGame, canReview, navKey, type ReviewGame } from './model';
@@ -126,9 +127,9 @@ export function useReviewRetryInput() {
     const rules = createGame(p.fenBefore);
     const task = { fenBefore: p.fenBefore, color: p.color, best: a.bestMove, evalBefore: a.evalBefore };
     const play = (uci: UCI) => void useReviewRetry.getState().attempt(task, uci);
-    board.setOnSquare((sq) => {
-      const res = clickSquare(rules, p.color, useBoardStore.getState().input, sq);
-      board.setInput(res.input);
+    board.setOnSquare((sq, drop) => {
+      const res = clickSquare(rules, p.color, useBoardStore.getState().input, sq, drop);
+      applyClick(res);
       if (res.kind === 'move') play(res.uci);
       else if (res.kind === 'promote')
         void board.askPromotion({ from: res.from, to: res.to, color: p.color }).then((piece) => {
@@ -152,14 +153,14 @@ export function useVariationInput() {
   useEffect(() => {
     if (!open || !enabled) return;
     const board = useBoardStore.getState();
-    board.setOnSquare((sq) => {
+    board.setOnSquare((sq, drop) => {
       const v = useVariation.getState();
       const from = v.base ?? variationBase(useReviewStore.getState());
       if (!from) return;
       const rules = rulesAt(from, v.moves.slice(0, v.step));
       const color = rules.turn();
-      const res = clickSquare(rules, color, useBoardStore.getState().input, sq);
-      board.setInput(res.input);
+      const res = clickSquare(rules, color, useBoardStore.getState().input, sq, drop);
+      applyClick(res, color);
       if (res.kind === 'select') v.warm(rules.fen());
       else if (res.kind === 'move') useReviewStore.getState().playVariation(res.uci);
       else if (res.kind === 'promote')
@@ -186,7 +187,7 @@ export function useReviewKeys() {
       if (!where || e.defaultPrevented) return;
       if (useReviewStore.getState().shareOpen || document.querySelector('[aria-modal="true"]')) return;
       const t = e.target;
-      if (t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"], .cb-grid')) return;
       e.preventDefault();
       useReviewStore.getState().go(where);
     };

@@ -161,7 +161,7 @@ for (const [name, width, height] of SIZES) {
       const b = (await take.boundingBox())!;
       return [b.x + b.width / 2, b.y + b.height / 2] as const;
     };
-    await expect(reward).toContainText('+50 Мозгов');
+    await expect(reward).toContainText('+50 мозгов');
     await doublePress(page, phone, ...(await at()));
     await page.waitForTimeout(600);
     await expect(reward).toContainText('Доска «Наклейки»');
@@ -183,7 +183,7 @@ test('скин: в двух вкладках куплен один раз, по�
   await second.goto('/');
   for (const p of [page, second]) {
     await p.getByTestId('hud-inventory-btn').click();
-    await p.getByTestId('inv-board-classic').getByRole('button').click();
+    await p.getByTestId('inv-board-classic').getByRole('button', { name: 'Купить за 50' }).click();
   }
   for (const p of [page, second]) await p.getByRole('button', { name: '✓ Да' }).click();
   await expect(second.getByRole('status').filter({ hasText: 'уже куплен, мозги не списаны' })).toBeVisible();

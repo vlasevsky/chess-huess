@@ -95,13 +95,13 @@ describe('Альбом монстров (CHE-171)', () => {
     useAlbumStore.setState({ owned: [1, 4], open: true });
     render(<LeftHud />);
     expect(screen.getByTestId('album-10').textContent).toContain('Ушастик');
-    expect(screen.getByTestId('album-10').textContent).toContain('Сыграй с другом по ссылке');
-    expect(screen.getByTestId('album-4').textContent).not.toContain('Победи Пупсика');
+    expect(screen.getByTestId('album-10').textContent).toContain('Сыграйте с другом по ссылке');
+    expect(screen.getByTestId('album-4').textContent).not.toContain('Победите Пупсика');
     const secret = screen.getByTestId('album-3');
     expect(secret.textContent).toContain('???');
     expect(secret.textContent).not.toContain('Кепка');
     expect(secret.querySelector('img')!.getAttribute('src')).toBe(silhouetteImage(3));
-    expect(screen.getByText('Секретные монстры прячутся в ежедневном бонусе, сложных задачах и магазине мозгов')).toBeTruthy();
+    expect(screen.getByText('Секретные монстры прячутся в подарке дня, сложных задачах и магазине мозгов')).toBeTruthy();
   });
 
   it('состояние карточки написано словами: аватар, открыт, условие, секретный (CHE-296)', () => {
@@ -111,7 +111,7 @@ describe('Альбом монстров (CHE-171)', () => {
     const text = (no: number) => screen.getByTestId(`album-${no}`).textContent;
     expect(text(4)).toBe('Малыш★Ваш аватар');
     expect(text(1)).toBe('Рожок★✓ Открыт');
-    expect(text(5)).toBe('#05ЗнайкаПобеди Знайку');
+    expect(text(5)).toBe('#05ЗнайкаПобедите Знайку');
     expect(text(3)).toBe('#03???Секретный');
     act(() => useProfile.setState({ avatar: 1 }));
     expect(text(4)).toBe('Малыш★✓ Открыт');

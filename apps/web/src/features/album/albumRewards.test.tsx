@@ -75,11 +75,11 @@ describe('Награды альбома (CHE-206)', () => {
     back.focus();
     render(<LeftHud />);
     expect(useAlbumRewards.getState().claimed).toEqual([5, 10, 15]);
-    expect(dialog()!.textContent).toContain('+50 Мозгов');
+    expect(dialog()!.textContent).toContain('+50 мозгов');
     expect(screen.queryByRole('button', { name: 'Надеть сейчас' })).toBeNull();
     fireEvent.keyDown(dialog()!, { key: 'Escape' });
     expect(dialog()!.textContent).toContain('Доска «Наклейки»');
-    expect(document.activeElement).toBe(dialog());
+    expect(document.activeElement?.textContent).toBe('Забрать');
     press('Надеть сейчас');
     expect(useInventoryStore.getState().board).toBe('stickers');
     expect(dialog()!.textContent).toContain('Фон «Альбом»');
@@ -98,7 +98,9 @@ describe('Награды альбома (CHE-206)', () => {
     // Окно стало другого размера, и второе касание попало на подложку.
     const button = screen.getByRole('button', { name: 'Забрать' });
     fireEvent.click(button, { clientX: 200, clientY: 600 });
-    fireEvent.pointerDown(document.querySelector('.scrim')!, { clientX: 205, clientY: 600 });
+    const backdrop = button.closest('.scrim')!;
+    fireEvent.pointerDown(backdrop, { clientX: 205, clientY: 600 });
+    fireEvent.click(backdrop, { clientX: 205, clientY: 600 });
     expect(dialog()!.textContent).toContain('Доска «Наклейки»');
     expect(useAlbumRewards.getState().queue).toEqual([10, 15]);
     expect(useBrainStore.getState().balance).toBe(150);
@@ -122,7 +124,7 @@ describe('Награды альбома (CHE-206)', () => {
     useAlbumStore.setState({ owned: upTo(6), open: true });
     useAlbumRewards.setState({ claimed: [5] });
     render(<LeftHud />);
-    expect(screen.getByRole('button', { name: '5 монстров — +50 Мозгов, получено' }).className).toContain('got');
+    expect(screen.getByRole('button', { name: '5 монстров — +50 мозгов, получено' }).className).toContain('got');
     expect(screen.getByRole('button', { name: '10 монстров — доска «Наклейки»' }).className).not.toContain('got');
     expect(screen.getAllByTestId(/^album-reward-/).map((el) => el.style.left)).toEqual(['25%', '50%', '75%', '100%']);
   });
@@ -139,8 +141,8 @@ describe('Награды альбома (CHE-206)', () => {
 
   // Сколько найдено → что написано про ближайшую награду, какая отметка следующая, какие получены (CHE-296).
   it.each([
-    [0, 'До награды 5 монстров: +50 Мозгов', 5, []],
-    [4, 'До награды 1 монстр: +50 Мозгов', 5, []],
+    [0, 'До награды 5 монстров: +50 мозгов', 5, []],
+    [4, 'До награды 1 монстр: +50 мозгов', 5, []],
     [5, 'До награды 5 монстров: доска «Наклейки»', 10, [5]],
     [9, 'До награды 1 монстр: доска «Наклейки»', 10, [5]],
     [10, 'До награды 5 монстров: фон «Альбом»', 15, [5, 10]],

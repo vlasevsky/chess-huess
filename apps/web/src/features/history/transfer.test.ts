@@ -38,6 +38,27 @@ describe('перенос партий с ИИ в аккаунт', () => {
     expect(status()).toBe('idle');
   });
 
+  it('время ходов и отмены уходят с партией, испорченные — нет, но партия сохраняется', async () => {
+    seed(
+      entry(5, { moveTimesMs: [0, 1200, 86_400_000], takebacks: 2 }),
+      entry(4, { ucis: ['e2e4'], moveTimesMs: [700], takebacks: 0 }),
+      entry(3, { moveTimesMs: [1, 2], takebacks: 5000 }),
+      entry(2, { moveTimesMs: [1, 2.5, 3], takebacks: -1 }),
+      entry(1, { moveTimesMs: null as never, takebacks: 'x' as never }),
+    );
+    signIn(tokens('a'));
+    await transferHistory();
+    const stats = Object.fromEntries(server.saved.map((s) => [s.id, [s.req.moveTimesMs, s.req.takebacks]]));
+    expect(stats).toEqual({
+      [uuid(5)]: [[0, 1200, 86_400_000], 2],
+      [uuid(4)]: [[700], 0],
+      [uuid(3)]: [undefined, 1000],
+      [uuid(2)]: [undefined, undefined],
+      [uuid(1)]: [undefined, undefined],
+    });
+    expect(left()).toEqual([]);
+  });
+
   it('обрыв посередине ничего не теряет, а остаток не уходит другому игроку', async () => {
     seed(entry(3), entry(2), entry(1));
     signIn(tokens('a'));
@@ -130,6 +151,16 @@ describe('перенос партий с ИИ в аккаунт', () => {
 
 describe('запись партий', () => {
   const game = finished(1);
+
+  it('партия с ИИ пишется от одного полухода, онлайн у гостя — от трёх', () => {
+    const list = (mode: 'ai' | 'online', plies: number) => {
+      localStorage.clear();
+      recordHistoryGame({ ...game, mode, ucis: game.ucis.slice(0, plies) });
+      return readHistory().length;
+    };
+    expect([0, 1, 2, 3].map((n) => list('ai', n))).toEqual([0, 1, 1, 1]);
+    expect([0, 1, 2, 3].map((n) => list('online', n))).toEqual([0, 0, 0, 1]);
+  });
 
   it('лимит гостя не вытесняет партии, ждущие отправки', () => {
     signIn(tokens('a'));

@@ -28,6 +28,7 @@ import {
   type SearchState,
   type TakebackAction,
   type TimeControl,
+  type UUID,
   type Profile,
   type UpdateProfileRequest,
 } from '@chess/contract';
@@ -38,6 +39,8 @@ const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080/api/v
 export const REQUEST_TIMEOUT_MS = 20_000;
 const AUTH_KEY = 'chess.auth';
 const EXPIRED_KEY = 'chess.auth.expired';
+/** Прежние версии писали сюда единицу вместо id аккаунта. */
+const UNKNOWN = '1';
 
 /** STOMP-эндпоинт выводится из адреса REST: https://host/api/v1 → wss://host/ws. */
 export function wsUrl(apiUrl = API_URL): string {
@@ -100,10 +103,11 @@ function notify() {
 }
 
 function setAuth(tokens: AuthTokens | null, { expired = false } = {}) {
+  const before = auth?.profile.id;
   auth = tokens;
   if (tokens) localStorage.setItem(AUTH_KEY, JSON.stringify(tokens));
   else localStorage.removeItem(AUTH_KEY);
-  if (expired) localStorage.setItem(EXPIRED_KEY, '1');
+  if (expired) localStorage.setItem(EXPIRED_KEY, before ?? UNKNOWN);
   else localStorage.removeItem(EXPIRED_KEY);
   notify();
 }
@@ -115,6 +119,15 @@ export function getSession(): Session {
     session = read();
   }
   return session;
+}
+
+/** Чьи записи в этом браузере: id аккаунта, в том числе с истёкшей сессией, или `null` — гость. */
+export function accountId(): UUID | null {
+  const s = getSession();
+  if (s.status === 'account') return s.profile.id;
+  if (s.status !== 'expired') return null;
+  const id = localStorage.getItem(EXPIRED_KEY);
+  return id && id !== UNKNOWN ? id : null;
 }
 
 /** Подписка на вход, выход и смену профиля — и в этой вкладке, и в соседних. */

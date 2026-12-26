@@ -15,7 +15,7 @@ import { AppShell, PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { useProfile } from '@/features/profile/profileStore';
 import { useMaterial } from '@/components/game/Material';
 import { ResignButton } from '@/components/game/GameActions';
-import { PhoneBarButton, PhoneCheckButton, PhoneMatch, PhoneMore } from '@/components/game/PhoneMatch';
+import { PhoneBarButton, PhoneCheckButton, PhoneMatch, PhoneMore, SheetClocks } from '@/components/game/PhoneMatch';
 import { usePhone } from '@/components/layout/usePhone';
 import {
   Clock,
@@ -30,9 +30,12 @@ import {
 } from '@/components/game/Match';
 import { useResultShown, useResultView } from '@/components/game/resultView';
 import { BackIcon, DrawIcon, UndoIcon } from '@/components/ui/icons';
+import { useHome } from '@/features/home/homeStore';
+import { rehydrate } from '@/features/shop/syncTabs';
 import { ColorPicker, LevelPicker, TimePicker } from '@/features/home/pickers';
 import { presetById, type PresetId, remaining } from '@/features/game/clock';
 import { choosePromotion } from '@/features/game/promotion';
+import { applyClick } from '@/features/game/moveHint';
 import { clearPremove, premoveClick, premovesEnabled, takePremove } from '@/features/game/premoveBoard';
 import { useSettings } from '@/features/settings/settingsStore';
 import { clickSquare, EMPTY_INPUT } from '@/features/online/moveInput';
@@ -73,6 +76,7 @@ export function aiThinkDelayMs(
 }
 
 function prefersReducedMotion(): boolean {
+  if (useSettings.getState().reduceMotion) return true;
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
     : false;
@@ -82,12 +86,23 @@ function prefersReducedMotion(): boolean {
 export function AiGame() {
   const phase = useAiStore((s) => s.phase);
   const me = useAiStore((s) => s.me);
-  const colorChoice = useAiStore((s) => s.colorChoice);
+  const colorChoice = useHome((s) => s.aiColor);
   const loaded = useAiStore((s) => s.loaded);
 
   useEffect(() => {
+    rehydrate(useHome);
     useAiStore.getState().restore();
-    return () => disposeAiEngine();
+    // Время текущего хода не теряется при уходе со страницы. На телефоне вкладку закрывают уже скрытой.
+    const leave = () => useAiStore.getState().saveOnLeave();
+    const hide = () => document.visibilityState === 'hidden' && leave();
+    window.addEventListener('pagehide', leave);
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      leave();
+      window.removeEventListener('pagehide', leave);
+      document.removeEventListener('visibilitychange', hide);
+      disposeAiEngine();
+    };
   }, []);
 
   useAiReview();
@@ -137,7 +152,6 @@ export function AiGame() {
 function useSceneSync() {
   const moves = useAiStore((s) => s.moves);
   const phase = useAiStore((s) => s.phase);
-  const thinking = useAiStore((s) => s.thinking);
   const viewPly = useHistoryView((s) => s.viewPly);
 
   const premoves = useSettings((s) => s.premoves);
@@ -172,15 +186,15 @@ function useSceneSync() {
 
   useEffect(() => {
     const scene = useBoardStore.getState();
-    // С предходами доска принимает клики и во время хода ИИ; при просмотре истории — ходы закрыты (CHE-109).
-    const active = phase === 'playing' && viewPly === null && (!thinking || premoves);
+    // Во время хода ИИ клик ставит предход или объясняет, чья очередь (CHE-282); при просмотре истории ходы закрыты (CHE-109).
+    const active = phase === 'playing' && viewPly === null;
     scene.setOnSquare(active ? onSquare : null);
     if (!premoves || phase !== 'playing') clearPremove();
     if (phase !== 'playing') {
       scene.setInput(EMPTY_INPUT);
       if (scene.promotion) scene.answerPromotion(null);
     }
-  }, [phase, thinking, premoves, viewPly]);
+  }, [phase, premoves, viewPly]);
 }
 
 /** «Проверка хода» (CHE-44): счётчик по id партии и бейдж над клеткой. */
@@ -246,16 +260,16 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
  * Ход игрока кликом или перетаскиванием (только своими фигурами и в свою очередь).
  * В очередь ИИ при включённых предходах клик ставит предход.
  */
-function onSquare(square: string) {
+function onSquare(square: string, drop?: boolean) {
   const { phase, moves, me, thinking } = useAiStore.getState();
   if (phase !== 'playing') return;
-  if (thinking || turnOf(moves) !== me) {
-    if (premovesEnabled()) premoveClick(rulesOf(moves).fen(), me, square);
+  const rules = rulesOf(moves);
+  if ((thinking || turnOf(moves) !== me) && premovesEnabled()) {
+    premoveClick(rules.fen(), me, square, drop);
     return;
   }
-  const scene = useBoardStore.getState();
-  const r = clickSquare(rulesOf(moves), me, scene.input, square);
-  scene.setInput(r.input);
+  const r = clickSquare(rules, me, useBoardStore.getState().input, square, drop);
+  applyClick(r);
   if (r.kind === 'move') useAiStore.getState().move(r.uci);
   if (r.kind === 'promote') void promote(r.from, r.to, me, moves.length);
 }
@@ -268,11 +282,16 @@ async function promote(from: string, to: string, color: Color, ply: number) {
   if (piece && s.phase === 'playing' && s.moves.length === ply) s.move(from + to + piece);
 }
 
+/** Уровень и цвет общие с главной, время — своё: на главной его нет (CHE-281). */
 function SetupPanel() {
-  const level = useAiStore((s) => s.level);
-  const colorChoice = useAiStore((s) => s.colorChoice);
-  const preset = useAiStore((s) => s.preset);
-  const store = useAiStore.getState();
+  const { level, aiColor, aiPreset, set } = useHome();
+  const start = () => {
+    const ai = useAiStore.getState();
+    ai.setLevel(level);
+    ai.setColorChoice(aiColor);
+    ai.setPreset(aiPreset);
+    ai.start();
+  };
   return (
     <div className="panel-form" role="form" aria-label="Против ИИ">
       <PanelBody>
@@ -282,14 +301,14 @@ function SetupPanel() {
         </Link>
         <div>
           <h1 className="h2">Против ИИ</h1>
-          <p className="lede">Компьютер играет прямо в браузере, без сети. Выберите сложность, цвет и контроль времени.</p>
+          <p className="lede">ИИ играет прямо в браузере, без сети. Выберите сложность, цвет и контроль времени.</p>
         </div>
-        <LevelPicker level={level} onChange={(l) => store.setLevel(l)} />
-        <ColorPicker value={colorChoice} onChange={(c) => store.setColorChoice(c)} />
-        <TimePicker value={preset} onChange={(p) => store.setPreset(p)} />
+        <LevelPicker level={level} onChange={(l) => set({ level: l })} />
+        <ColorPicker value={aiColor} onChange={(c) => set({ aiColor: c })} />
+        <TimePicker value={aiPreset} onChange={(p) => set({ aiPreset: p })} />
       </PanelBody>
       <PanelFoot>
-        <button type="button" className="btn primary block" onClick={() => store.start()}>
+        <button type="button" className="btn primary block" onClick={start}>
           Начать партию
         </button>
       </PanelFoot>
@@ -392,6 +411,27 @@ function MyPlate() {
   );
 }
 
+/** Часы в меню «Ещё» на телефоне: меню закрывает плашки, а партия идёт (CHE-283). */
+function AiSheetClocks() {
+  const moves = useAiStore((s) => s.moves);
+  const me = useAiStore((s) => s.me);
+  const clock = useAiStore((s) => s.clock);
+  const running = clock?.runningSince != null;
+  const now = useAiTicker(running);
+  if (!clock) return null;
+  const turn = turnOf(moves);
+  return (
+    <SheetClocks
+      theirs={remaining(clock, me === 'w' ? 'b' : 'w', turn, now)}
+      mine={remaining(clock, me, turn, now)}
+      turn={turn === me ? 'mine' : 'theirs'}
+      running={running}
+      theirsName="ИИ"
+      theirsLabel="Часы: ИИ"
+    />
+  );
+}
+
 function AiPanel() {
   const moves = useAiStore((s) => s.moves);
   const phase = useAiStore((s) => s.phase);
@@ -400,6 +440,7 @@ function AiPanel() {
   const engineError = useAiStore((s) => s.engineError);
   const thinking = useAiStore((s) => s.thinking);
   const drawDeclinedAtPly = useAiStore((s) => s.drawDeclinedAtPly);
+  const timed = useAiStore((s) => s.clock !== null);
   const [drawBusy, setDrawBusy] = useState(false);
   const checked = useCheckedSide();
   const over = phase === 'over';
@@ -478,7 +519,7 @@ function AiPanel() {
         <PhoneBarButton icon={<UndoIcon />} label="Отменить" disabled={!canTakeback} onClick={() => store.takeback()} />
         <PhoneCheckButton check={moveCheck} />
         <PhoneBarButton icon={<DrawIcon />} label="Ничья" disabled={!canOfferDraw} busy={drawBusy} onClick={() => void offerDraw()} />
-        <PhoneMore onResign={() => store.resign()} />
+        <PhoneMore onResign={() => store.resign()} clocks={timed && <AiSheetClocks />} />
       </PhoneMatch>
     );
   }
@@ -554,7 +595,7 @@ function AiPanel() {
   );
 }
 
-const controlLabelOf = (preset: PresetId): string => (preset === 'none' ? undefined : presetById(preset)?.label) ?? 'без часов';
+const controlLabelOf = (preset: PresetId): string => (preset === 'none' ? undefined : presetById(preset)?.label) ?? 'без лимита';
 
 function AiResult() {
   const result = useAiStore((s) => s.result);
@@ -651,6 +692,8 @@ function useAiReview() {
   const me = useAiStore((s) => s.me);
   const level = useAiStore((s) => s.level);
   const preset = useAiStore((s) => s.preset);
+  const moveTimesMs = useAiStore((s) => s.moveTimesMs);
+  const takebacks = useAiStore((s) => s.takebacks);
   const myName = useProfile((s) => s.displayName);
   const myAvatar = useProfile((s) => s.avatar);
   useReviewGame(phase === 'over', moves.map((m) => m.uci), result, endReason);
@@ -663,7 +706,7 @@ function useAiReview() {
   }, [phase, brilliant]);
 
   useEffect(() => {
-    if (phase !== 'over' || !gameId || moves.length < 3 || result === '*') return;
+    if (phase !== 'over' || !gameId || moves.length < 1 || result === '*') return;
     const mine = { name: myName, avatar: myAvatar };
     const ai = { name: AI_LEVEL_NAMES[level], avatar: { aiLevel: level } as const };
     const controlLabel = controlLabelOf(preset);
@@ -679,6 +722,8 @@ function useAiReview() {
       initialFen: START_FEN,
       meta: movesMeta(moves.length, controlLabel),
       timeControl: presetById(preset)?.timeControl ?? null,
+      ...(moveTimesMs ? { moveTimesMs } : {}),
+      takebacks,
     });
-  }, [phase, gameId, moves, result, endReason, me, level, preset, myName, myAvatar]);
+  }, [phase, gameId, moves, result, endReason, me, level, preset, moveTimesMs, takebacks, myName, myAvatar]);
 }

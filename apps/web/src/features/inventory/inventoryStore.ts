@@ -52,15 +52,31 @@ interface InventoryState {
   board: BoardSkinId;
   pieces: PieceSkinId;
   background: BgSkinId;
+  /** Временная примерка скина до подтверждения (не сохраняется в localStorage, CHE-295). */
+  preview: Partial<{ board: BoardSkinId; pieces: PieceSkinId; background: BgSkinId }>;
   ownedBoards: BoardSkinId[];
   ownedPieces: PieceSkinId[];
   ownedBackgrounds: BgSkinId[];
   open: boolean;
   setOpen: (open: boolean) => void;
+  setPreview: (category: SkinCategory, id: string | null) => void;
+  clearPreview: () => void;
   equip: (category: SkinCategory, id: string) => void;
   buyAndEquip: (category: SkinCategory, id: string) => 'ok' | 'need_brains' | 'owned' | 'locked';
   /** Кладёт скин в инвентарь без оплаты и не надевает его: награда альбома (CHE-206). */
   grant: (category: SkinCategory, id: string) => void;
+}
+
+export function effectiveSkins(
+  s: Pick<InventoryState, 'board' | 'pieces' | 'background'> & {
+    preview?: Partial<{ board: BoardSkinId; pieces: PieceSkinId; background: BgSkinId }>;
+  },
+): { board: BoardSkinId; pieces: PieceSkinId; background: BgSkinId } {
+  return {
+    board: s.preview?.board ?? s.board,
+    pieces: s.preview?.pieces ?? s.pieces,
+    background: s.preview?.background ?? s.background,
+  };
 }
 
 export function applySkinsToDocument(s: { board: BoardSkinId; pieces: PieceSkinId; background: BgSkinId }): void {
@@ -76,23 +92,48 @@ export const useInventoryStore = create<InventoryState>()(
       board: 'cyan',
       pieces: 'fluffy',
       background: 'light',
+      preview: {},
       ownedBoards: ['cyan'],
       ownedPieces: ['fluffy'],
       ownedBackgrounds: ['light'],
       open: false,
-      setOpen: (open) => set({ open }),
+      setOpen: (open) => {
+        if (!open) {
+          set({ open: false, preview: {} });
+          applySkinsToDocument(effectiveSkins(get()));
+        } else {
+          set({ open: true });
+        }
+      },
+
+      setPreview: (category, id) => {
+        const next = { ...get().preview };
+        if (id === null) delete next[category];
+        else if (category === 'board') next.board = id as BoardSkinId;
+        else if (category === 'pieces') next.pieces = id as PieceSkinId;
+        else next.background = id as BgSkinId;
+        set({ preview: next });
+        applySkinsToDocument(effectiveSkins(get()));
+      },
+
+      clearPreview: () => {
+        set({ preview: {} });
+        applySkinsToDocument(effectiveSkins(get()));
+      },
 
       equip: (category, id) => {
         const s = get();
+        const nextPreview = { ...s.preview };
+        delete nextPreview[category];
         if (category === 'board' && s.ownedBoards.includes(id as BoardSkinId)) {
-          set({ board: id as BoardSkinId });
-          applySkinsToDocument({ ...get(), board: id as BoardSkinId });
+          set({ board: id as BoardSkinId, preview: nextPreview });
+          applySkinsToDocument(effectiveSkins(get()));
         } else if (category === 'pieces' && s.ownedPieces.includes(id as PieceSkinId)) {
-          set({ pieces: id as PieceSkinId });
-          applySkinsToDocument({ ...get(), pieces: id as PieceSkinId });
+          set({ pieces: id as PieceSkinId, preview: nextPreview });
+          applySkinsToDocument(effectiveSkins(get()));
         } else if (category === 'background' && s.ownedBackgrounds.includes(id as BgSkinId)) {
-          set({ background: id as BgSkinId });
-          applySkinsToDocument({ ...get(), background: id as BgSkinId });
+          set({ background: id as BgSkinId, preview: nextPreview });
+          applySkinsToDocument(effectiveSkins(get()));
         }
       },
 
@@ -116,14 +157,16 @@ export const useInventoryStore = create<InventoryState>()(
         if (item.price > 0 && !useBrainStore.getState().spendBrains(item.price)) {
           return 'need_brains';
         }
+        const nextPreview = { ...s.preview };
+        delete nextPreview[category];
         if (category === 'board') {
-          set({ ownedBoards: [...s.ownedBoards, id as BoardSkinId], board: id as BoardSkinId });
+          set({ ownedBoards: [...s.ownedBoards, id as BoardSkinId], board: id as BoardSkinId, preview: nextPreview });
         } else if (category === 'pieces') {
-          set({ ownedPieces: [...s.ownedPieces, id as PieceSkinId], pieces: id as PieceSkinId });
+          set({ ownedPieces: [...s.ownedPieces, id as PieceSkinId], pieces: id as PieceSkinId, preview: nextPreview });
         } else {
-          set({ ownedBackgrounds: [...s.ownedBackgrounds, id as BgSkinId], background: id as BgSkinId });
+          set({ ownedBackgrounds: [...s.ownedBackgrounds, id as BgSkinId], background: id as BgSkinId, preview: nextPreview });
         }
-        applySkinsToDocument(get());
+        applySkinsToDocument(effectiveSkins(get()));
         return 'ok';
       },
 
