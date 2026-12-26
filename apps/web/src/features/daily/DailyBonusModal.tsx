@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { ArtHead, Modal } from '@/components/ui/Modal';
 import { DailyRibbon } from '@/components/ui/ModalRibbon';
-import { trapFocus } from '@/components/ui/focusTrap';
 import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { playCoinSound } from '@/features/sound/sounds';
@@ -28,8 +27,8 @@ export function DailyBonusModal() {
   const claimToday = useDailyBonusStore((s) => s.claimToday);
 
   const [countdown, setCountdown] = useState(() => formatCountdown(secondsUntilMidnight()));
-  const titleId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const hintId = useId();
+  const gridRef = useRef<HTMLDivElement>(null);
 
   const claimedToday = lastClaimDate === localDateKey();
   // Показываемый активный день: если сегодня уже забрали, показываем только что забранный день (streakDay - 1).
@@ -37,15 +36,10 @@ export function DailyBonusModal() {
 
   useEffect(() => {
     if (!open) return;
-    const back = document.activeElement as HTMLElement | null;
-    dialogRef.current?.focus();
     // На маленьком экране сетка дней прокручивается: сегодняшний день виден сразу (CHE-268).
-    dialogRef.current?.querySelector('.daily-card.today')?.scrollIntoView?.({ block: 'nearest' });
+    gridRef.current?.querySelector('.daily-card.today')?.scrollIntoView?.({ block: 'nearest' });
     const id = window.setInterval(() => setCountdown(formatCountdown(secondsUntilMidnight())), 1000);
-    return () => {
-      window.clearInterval(id);
-      back?.focus?.();
-    };
+    return () => window.clearInterval(id);
   }, [open]);
 
   if (!open) return null;
@@ -58,24 +52,9 @@ export function DailyBonusModal() {
     if (closeAfter) setOpen(false);
   };
 
-  return createPortal(
-    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && claimAndClose(true)}>
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="modal meta-modal daily-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        data-testid="daily-bonus-modal"
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            claimAndClose(true);
-          }
-          if (e.key === 'Tab') trapFocus(e, dialogRef.current);
-        }}
-      >
+  return (
+    <Modal className="modal meta-modal daily-modal" testId="daily-bonus-modal" describedBy={claimedToday ? undefined : hintId} onClose={() => claimAndClose(true)}>
+      <ArtHead title="Подарок дня">
         <div className="daily-top" aria-hidden>
           <Confetti />
           <img className="daily-mon green" src="/assets/theme/daily/monster-green.webp" alt="" draggable={false} />
@@ -90,74 +69,63 @@ export function DailyBonusModal() {
             </text>
           </svg>
         </div>
-        <h2 className="visually-hidden" id={titleId}>
-          Подарок дня
-        </h2>
-        <button
-          type="button"
-          className="meta-close"
-          aria-label="Закрыть"
-          onClick={() => claimAndClose(true)}
-        >
-          ✕
-        </button>
+      </ArtHead>
 
-        {lastRewardText && claimedToday && (
-          <div className="shop-toast daily-toast" role="status">
-            {lastRewardText}
-          </div>
-        )}
-        {lastMonster && claimedToday && <NewMonsterNote no={lastMonster} onOpen={() => setOpen(false)} />}
+      {lastRewardText && claimedToday && (
+        <div className="shop-toast daily-toast" role="status">
+          {lastRewardText}
+        </div>
+      )}
+      {lastMonster && claimedToday && <NewMonsterNote no={lastMonster} />}
 
-        <div className="daily-grid">
-          {DAILY_REWARDS.map((r) => {
-            const isPast = r.day < activeDay || (r.day === activeDay && claimedToday);
-            const isToday = r.day === activeDay && !claimedToday;
-            return (
-              <div
-                key={r.day}
-                className={`daily-card${r.isGrand ? ' grand' : ''}${isToday ? ' today' : ''}${isPast ? ' claimed' : ''}`}
-                data-testid={`daily-day-${r.day}`}
-              >
-                {r.isGrand && <img className="daily-grand-art" src={r.image} alt="" draggable={false} />}
-                <div className="daily-card-head">{r.isGrand ? 'ДЕНЬ 7 • ГЛАВНЫЙ ПРИЗ!' : `ДЕНЬ ${r.day}`}</div>
-                {isToday && <span className="daily-badge-today">СЕГОДНЯ!</span>}
-                <div className="daily-card-body">
-                  {!r.isGrand && <img src={r.image} alt="" draggable={false} />}
-                  <b className="daily-card-val">{r.label}</b>
-                  {r.isGrand && (monsterLeft || (isPast && lastMonster !== null)) && (
-                    <b className="daily-card-val">
-                      МОНСТР
-                      <br />В АЛЬБОМ!
-                    </b>
-                  )}
-                </div>
-                {r.isGrand && <span className="daily-secret">СУПЕР ПРИЗ</span>}
-                {isPast && (
-                  <span className="daily-check" aria-label="Получено">
-                    ✓
-                  </span>
+      <div className="daily-grid" ref={gridRef}>
+        {DAILY_REWARDS.map((r) => {
+          const isPast = r.day < activeDay || (r.day === activeDay && claimedToday);
+          const isToday = r.day === activeDay && !claimedToday;
+          return (
+            <div
+              key={r.day}
+              className={`daily-card${r.isGrand ? ' grand' : ''}${isToday ? ' today' : ''}${isPast ? ' claimed' : ''}`}
+              data-testid={`daily-day-${r.day}`}
+            >
+              {r.isGrand && <img className="daily-grand-art" src={r.image} alt="" draggable={false} />}
+              <div className="daily-card-head">{r.isGrand ? 'ДЕНЬ 7 • ГЛАВНЫЙ ПРИЗ!' : `ДЕНЬ ${r.day}`}</div>
+              {isToday && <span className="daily-badge-today">СЕГОДНЯ!</span>}
+              <div className="daily-card-body">
+                {!r.isGrand && <img src={r.image} alt="" draggable={false} />}
+                <b className="daily-card-val">{r.label}</b>
+                {r.isGrand && (monsterLeft || (isPast && lastMonster !== null)) && (
+                  <b className="daily-card-val">
+                    МОНСТР
+                    <br />В АЛЬБОМ!
+                  </b>
                 )}
               </div>
-            );
-          })}
-        </div>
-
-        <div className="meta-foot">
-          <button
-            type="button"
-            className="daily-cta"
-            // Главный приз случайный: после кнопки окно остаётся и показывает, какой монстр открылся.
-            onClick={() => claimAndClose(claimedToday || activeDay !== 7)}
-          >
-            {claimedToday ? 'Закрыть' : 'Забрать награду'}
-          </button>
-          {!claimedToday && <span className="daily-auto-hint">Подарок начислится и при закрытии</span>}
-          <span className="meta-timer">Следующая награда через {countdown}</span>
-        </div>
+              {r.isGrand && <span className="daily-secret">СУПЕР ПРИЗ</span>}
+              {isPast && (
+                <span className="daily-check" aria-label="Получено">
+                  ✓
+                </span>
+              )}
+            </div>
+          );
+        })}
       </div>
-    </div>,
-    document.body,
+
+      <div className="meta-foot">
+        {!claimedToday && <span className="daily-auto-hint" id={hintId}>Подарок начислится и при закрытии</span>}
+        <button
+          type="button"
+          className="daily-cta"
+          data-autofocus
+          // Главный приз случайный: после кнопки окно остаётся и показывает, какой монстр открылся.
+          onClick={() => claimAndClose(claimedToday || activeDay !== 7)}
+        >
+          {claimedToday ? 'Закрыть' : 'Забрать награду'}
+        </button>
+        <span className="meta-timer">Следующая награда через {countdown}</span>
+      </div>
+    </Modal>
   );
 }
 

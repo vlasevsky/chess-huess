@@ -305,7 +305,7 @@ describe('история и счёт аккаунта', () => {
     await waitFor(() => expect(rows()).toHaveLength(1));
     const dialog = askClear();
     expect(dialog).toHaveTextContent('История хранится в аккаунте');
-    expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual(['Понятно']);
+    expect(within(dialog).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Закрыть', 'Понятно']);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Понятно' }));
     expect(rows()).toHaveLength(1);
   });

@@ -1,50 +1,12 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useId, useState, type ReactNode } from 'react';
 import { FlagIcon } from '@/components/ui/icons';
-import { trapFocus } from '@/components/ui/focusTrap';
-
-/** Поведение окна-вопроса: фокус сразу на безопасной кнопке, Esc и клик мимо — «Нет», Tab не выходит из окна. */
-function useQuestion(onNo: () => void) {
-  const titleId = useId();
-  const detailId = useId();
-  const noRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const back = document.activeElement as HTMLElement | null;
-    noRef.current?.focus();
-    return () => back?.focus?.();
-  }, []);
-
-  return {
-    titleId,
-    detailId,
-    noRef,
-    scrim: {
-      className: 'scrim modal-backdrop',
-      onPointerDown: (e: PointerEvent) => e.target === e.currentTarget && onNo(),
-    },
-    dialog: {
-      ref: dialogRef,
-      role: 'alertdialog',
-      'aria-modal': true,
-      'aria-labelledby': titleId,
-      tabIndex: -1, // после клика по тексту окна фокус остаётся в нём, и Esc работает
-      onKeyDown: (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          e.stopPropagation();
-          onNo();
-        }
-        if (e.key === 'Tab') trapFocus(e, dialogRef.current);
-      },
-    },
-  };
-}
+import { Modal, ModalClose, ModalTitle } from '@/components/ui/Modal';
 
 /**
  * Общая модалка «Вопрос» (CHE-72, CHE-122): новая партия поверх незаконченной, уход из онлайн-партии.
+ * Фокус сразу на безопасной кнопке; крестик, Esc и клик мимо — «Нет».
  * У сдачи своё окно с иллюстрацией — `ResignDialog`.
  */
 export function ConfirmDialog({
@@ -67,36 +29,32 @@ export function ConfirmDialog({
   onYes?: () => void;
   onNo: () => void;
 }) {
-  const { titleId, detailId, noRef, scrim, dialog } = useQuestion(onNo);
-  return createPortal(
-    <div {...scrim}>
-      <div {...dialog} className="modal confirm-modal" aria-describedby={detail ? detailId : undefined}>
-        {icon && (
-          <span className="confirm-icon" aria-hidden>
-            {icon}
-          </span>
-        )}
-        <h2 className="h2" id={titleId}>
-          {title}
-        </h2>
-        {detail && (
-          <div className="confirm-detail" id={detailId}>
-            {detail}
-          </div>
-        )}
-        <div className="confirm-acts">
-          {onYes && (
-            <button type="button" className={danger ? 'btn danger armed' : 'btn primary'} onClick={onYes}>
-              {yesLabel}
-            </button>
-          )}
-          <button ref={noRef} type="button" className="btn" onClick={onNo}>
-            {noLabel}
-          </button>
+  const detailId = useId();
+  return (
+    <Modal className="modal confirm-modal" role="alertdialog" describedBy={detail ? detailId : undefined} onClose={onNo}>
+      <ModalClose />
+      {icon && (
+        <span className="confirm-icon" aria-hidden>
+          {icon}
+        </span>
+      )}
+      <ModalTitle>{title}</ModalTitle>
+      {detail && (
+        <div className="confirm-detail" id={detailId}>
+          {detail}
         </div>
+      )}
+      <div className="confirm-acts">
+        {onYes && (
+          <button type="button" className={danger ? 'btn danger armed' : 'btn primary'} onClick={onYes}>
+            {yesLabel}
+          </button>
+        )}
+        <button type="button" data-autofocus className="btn" onClick={onNo}>
+          {noLabel}
+        </button>
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }
 
@@ -107,35 +65,30 @@ const ART = '/assets/theme/monsters';
  * на невысоком экране сначала уходят монстры на ленте, потом уменьшается пешка.
  */
 export function ResignDialog({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
-  const { titleId, detailId, noRef, scrim, dialog } = useQuestion(onNo);
-  return createPortal(
-    <div {...scrim}>
-      <div {...dialog} className="modal confirm-modal meta-modal resign-modal" aria-describedby={detailId}>
-        <div className="meta-ribbon">
-          <h2 id={titleId}>
-            <span>Сдаться?</span>
-          </h2>
-          <img className="resign-mon" src={`${ART}/surrender-green.webp`} alt="" width={268} height={216} draggable={false} />
-          <img className="resign-mon blue" src={`${ART}/surrender-blue.webp`} alt="" width={420} height={236} draggable={false} />
-        </div>
-        <button type="button" className="meta-close" aria-label="Закрыть" onClick={onNo}>
-          ✕
-        </button>
-        <img className="resign-art" src={`${ART}/surrender-pawn.webp`} alt="" width={480} height={460} draggable={false} />
-        <p className="confirm-detail" id={detailId}>
-          Партия будет засчитана как поражение.
-        </p>
-        <div className="confirm-acts">
-          <button ref={noRef} type="button" className="btn primary" onClick={onNo}>
-            Продолжить игру
-          </button>
-          <button type="button" className="btn danger armed" onClick={onYes}>
-            Сдаться
-          </button>
-        </div>
+  const detailId = useId();
+  return (
+    <Modal className="modal confirm-modal meta-modal resign-modal" role="alertdialog" describedBy={detailId} onClose={onNo}>
+      <div className="meta-ribbon">
+        <ModalTitle className="">
+          <span>Сдаться?</span>
+        </ModalTitle>
+        <img className="resign-mon" src={`${ART}/surrender-green.webp`} alt="" width={268} height={216} draggable={false} />
+        <img className="resign-mon blue" src={`${ART}/surrender-blue.webp`} alt="" width={420} height={236} draggable={false} />
       </div>
-    </div>,
-    document.body,
+      <ModalClose art />
+      <img className="resign-art" src={`${ART}/surrender-pawn.webp`} alt="" width={480} height={460} draggable={false} />
+      <p className="confirm-detail" id={detailId}>
+        Партия будет засчитана как поражение.
+      </p>
+      <div className="confirm-acts">
+        <button type="button" data-autofocus className="btn primary" onClick={onNo}>
+          Продолжить игру
+        </button>
+        <button type="button" className="btn danger armed" onClick={onYes}>
+          Сдаться
+        </button>
+      </div>
+    </Modal>
   );
 }
 

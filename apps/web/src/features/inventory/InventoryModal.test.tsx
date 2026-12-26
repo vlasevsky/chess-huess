@@ -89,7 +89,7 @@ describe('Инвентарь с вкладками и примеркой (CHE-20
     expect(useInventoryStore.getState().background).toBe('light');
   });
 
-  it('при нехватке мозгов показывает дефицит и переводит в магазин без списания', () => {
+  it('при нехватке мозгов показывает дефицит и открывает магазин поверх, без списания', () => {
     useBrainStore.setState({ balance: 40, shopOpen: false });
     render(<InventoryModal />);
     fireEvent.click(tab('Фоны'));
@@ -99,8 +99,11 @@ describe('Инвентарь с вкладками и примеркой (CHE-20
     fireEvent.click(screen.getByRole('button', { name: 'Пополнить мозги' }));
     expect(useBrainStore.getState().balance).toBe(40);
     expect(useBrainStore.getState().shopOpen).toBe(true);
-    expect(useInventoryStore.getState().open).toBe(false);
     expect(useInventoryStore.getState().background).toBe('light');
+    // Инвентарь и вопрос ждут под магазином: после пополнения купить можно сразу (CHE-275).
+    act(() => useBrainStore.setState({ balance: 400, shopOpen: false }));
+    expect(screen.getByRole('tab', { name: 'Фоны', hidden: true }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('buy-confirm-balance')).toHaveTextContent('Стоимость: 350 · Останется: 50 мозгов');
   });
 
   it('цены скинов: в карточке и при списании (CHE-242)', () => {
@@ -120,16 +123,13 @@ describe('Инвентарь с вкладками и примеркой (CHE-20
     render(<InventoryModal />);
     const store = () => useInventoryStore.getState();
 
-    // Нажатие на закрытую награду открывает Альбом и закрывает Инвентарь.
+    // Нажатие на закрытую награду открывает Альбом поверх Инвентаря.
     fireEvent.click(screen.getByRole('button', { name: 'Альбом: 10 монстров' }));
     expect(useAlbumStore.getState().open).toBe(true);
-    expect(store().open).toBe(false);
+    expect(store().open).toBe(true);
 
-    // Открываем инвентарь снова и проверяем выдачу всех 3 наград.
-    act(() => {
-      useAlbumStore.setState({ open: false });
-      store().setOpen(true);
-    });
+    // Возвращаемся в инвентарь и проверяем выдачу всех 3 наград.
+    act(() => useAlbumStore.setState({ open: false }));
     for (const [name, category, id] of [['Доски', 'board', 'stickers'], ['Фигуры', 'pieces', 'album'], ['Фоны', 'background', 'album']] as const) {
       fireEvent.click(tab(name));
       const before = store()[category];
