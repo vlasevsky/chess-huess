@@ -40,6 +40,10 @@ public class ProgressRepository {
     public record Puzzle(String difficulty, boolean hintUsed, boolean solved) {
     }
 
+    /** Состоявшийся перенос прогресса гостя; {@code result} — ответ в JSON. */
+    public record Import(UUID opId, String result) {
+    }
+
     /** Что ответили на действие в первый раз. */
     public record Operation(String action, int brains, Integer monster) {
     }
@@ -115,6 +119,44 @@ public class ProgressRepository {
                 .param("now", at(now)).update();
     }
 
+    /** true — мозги ещё ни разу не начислялись и не тратились, есть только старт. */
+    public boolean hasOnlyStartBrains(UUID userId) {
+        return db.sql("select not exists (select 1 from brain_operations where user_id = :id and reason <> 'start')")
+                .param("id", userId).query(Boolean.class).single();
+    }
+
+    // ── перенос прогресса гостя ──
+
+    public Optional<Import> guestImport(UUID userId) {
+        return db.sql("select import_op_id, import_result::text as result from player_progress "
+                        + "where user_id = :id and imported_at is not null")
+                .param("id", userId)
+                .query((rs, row) -> new Import(rs.getObject("import_op_id", UUID.class), rs.getString("result")))
+                .optional();
+    }
+
+    public void saveGuestImport(UUID userId, Import done, Instant now) {
+        db.sql("""
+                        update player_progress set imported_at = :now, import_op_id = :op,
+                               import_result = cast(:result as jsonb)
+                        where user_id = :id and imported_at is null
+                        """)
+                .param("id", userId).param("op", done.opId()).param("result", done.result()).param("now", at(now))
+                .update();
+    }
+
+    /** Добавляет задачу дня гостя; забранная гостем считается забранной. */
+    public void mergeQuest(UUID userId, LocalDate day, String quest, boolean claimed, Instant now) {
+        db.sql("""
+                        insert into daily_quests (user_id, day, quest, done_at, claimed_at)
+                        values (:id, :day, :quest, :now, :claimedAt)
+                        on conflict (user_id, day, quest)
+                            do update set claimed_at = coalesce(daily_quests.claimed_at, excluded.claimed_at)
+                        """)
+                .param("id", userId).param("day", day).param("quest", quest).param("now", at(now))
+                .param("claimedAt", claimed ? at(now) : null, Types.TIMESTAMP).update();
+    }
+
     // ── повторы ──
 
     public Optional<Operation> operation(UUID userId, UUID opId) {
@@ -167,10 +209,10 @@ public class ProgressRepository {
     }
 
     /** false — ступень уже получена. */
-    public boolean addAlbumReward(UUID userId, int step, Instant now) {
-        return db.sql("insert into album_rewards (user_id, step, claimed_at) values (:id, :step, :now) "
+    public boolean addAlbumReward(UUID userId, int step, boolean seen, Instant now) {
+        return db.sql("insert into album_rewards (user_id, step, claimed_at, seen) values (:id, :step, :now, :seen) "
                         + "on conflict do nothing")
-                .param("id", userId).param("step", step).param("now", at(now)).update() > 0;
+                .param("id", userId).param("step", step).param("now", at(now)).param("seen", seen).update() > 0;
     }
 
     /** true — среди них были непросмотренные. */
