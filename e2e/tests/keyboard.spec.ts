@@ -193,7 +193,9 @@ test('поворот, автозаполнение и повторное отк�
     await expectSeen(group(page, 'Почта'), height - px, `почта после поворота ${width}×${height}`);
   }
   await keyboard(page, 0);
-  await page.getByRole('dialog').getByRole('button', { name: 'Закрыть' }).tap();
+  // Вход открыт из профиля: крестик возвращает в него (CHE-275).
+  await page.getByRole('dialog', { name: 'Войти' }).getByRole('button', { name: 'Закрыть' }).tap();
+  await page.getByRole('dialog', { name: 'Профиль и настройки' }).getByRole('button', { name: 'Закрыть' }).tap();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.context().close();
 });

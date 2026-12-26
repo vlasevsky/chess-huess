@@ -1,13 +1,11 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { createPortal } from 'react-dom';
+import { ArtHead, Modal } from '@/components/ui/Modal';
 import { ModalRibbon } from '@/components/ui/ModalRibbon';
 import { bgArtUrl } from '@/components/board/BoardBackground';
 import { preloadImage } from '@/components/board/preloadAssets';
 import { boardArtUrl } from '@/components/board/theme';
-import { trapFocus } from '@/components/ui/focusTrap';
-import { CloseIcon } from '@/components/ui/icons';
 import { useAlbumStore } from '@/features/album/albumStore';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { playCoinSound } from '@/features/sound/sounds';
@@ -138,18 +136,8 @@ function InventoryDialog() {
   const [tab, setTab] = useState<SkinCategory>('board');
   const buyingRef = useRef(false);
   const tabsId = useId();
-  const titleId = useId();
-  const confirmTitleId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const back = document.activeElement as HTMLElement | null;
-    dialogRef.current?.focus();
-    return () => {
-      useInventoryStore.getState().clearPreview();
-      back?.focus?.();
-    };
-  }, []);
+  useEffect(() => () => useInventoryStore.getState().clearPreview(), []);
 
   // Арт досок и фонов грузим при открытии, чтобы скин применялся сразу, без пустого кадра.
   useEffect(() => {
@@ -195,7 +183,6 @@ function InventoryDialog() {
       return;
     }
     if (item.albumMonsters !== undefined) {
-      setOpen(false);
       useAlbumStore.getState().setOpen(true);
       return;
     }
@@ -207,9 +194,7 @@ function InventoryDialog() {
     if (!confirmBuy || buyingRef.current) return;
     const { category, item } = confirmBuy;
     if (brains < item.price) {
-      setConfirmBuy(null);
-      setOpen(false);
-      setShopOpen(true);
+      setShopOpen(true); // поверх вопроса: пополнили — покупка на том же месте
       return;
     }
     buyingRef.current = true;
@@ -220,7 +205,6 @@ function InventoryDialog() {
       setNotice(`Не хватает мозгов (нужно ${item.price}, у вас ${brains}). Открываем магазин…`);
       window.setTimeout(() => {
         setNotice(null);
-        setOpen(false);
         setShopOpen(true);
       }, 950);
       return;
@@ -235,163 +219,112 @@ function InventoryDialog() {
   const canAffordConfirm = confirmBuy ? brains >= confirmBuy.item.price : false;
   const remainingAfterBuy = confirmBuy ? brains - confirmBuy.item.price : 0;
 
-  return createPortal(
-    <div
-      className="scrim modal-backdrop"
-      onPointerDown={(e) => {
-        if (e.target === e.currentTarget) {
-          if (confirmBuy) setConfirmBuy(null);
-          else setOpen(false);
-        }
-      }}
-    >
-      {confirmBuy ? (
-        <div
-          ref={dialogRef}
-          tabIndex={-1}
-          className="modal meta-modal buy-confirm-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={confirmTitleId}
-          data-testid="inventory-buy-confirm"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              setConfirmBuy(null);
-            }
-            if (e.key === 'Tab') trapFocus(e, dialogRef.current);
-          }}
-        >
-          <img
-            className="meta-header-img"
-            src="/assets/theme/monsters/header-confirm.png"
-            alt="Вы уверены?"
-            draggable={false}
-          />
-          <h2 className="visually-hidden" id={confirmTitleId}>
-            Вы уверены?
-          </h2>
-          <button type="button" className="meta-close" aria-label="Закрыть" onClick={() => setConfirmBuy(null)}>
-            <CloseIcon />
-          </button>
+  return (
+    <>
+      <Modal className="modal meta-modal inv-modal" testId="inventory-modal" onClose={() => setOpen(false)}>
+        <ArtHead title="Инвентарь">
+          <ModalRibbon title="Инвентарь" sub="Выберите доску, фигуры и фон!" />
+        </ArtHead>
 
-          <p className="buy-confirm-q">
-            КУПИТЬ {CATEGORY_ACCUSATIVE[confirmBuy.category]} «{confirmBuy.item.name.toUpperCase()}»?
-          </p>
-
-          <div className="buy-confirm-card">
-            <img src={confirmBuy.item.previewImg} alt="" width={128} height={128} draggable={false} />
-            <b className="buy-confirm-name">{confirmBuy.item.name}</b>
-            <span className="buy-confirm-price">
-              <img src="/assets/theme/monsters/brain-icon.png" alt="" width={22} height={22} draggable={false} />
-              {confirmBuy.item.price}
-            </span>
+        {notice && (
+          <div className="shop-toast" role="status">
+            {notice}
           </div>
+        )}
 
-          <p className={`buy-confirm-balance${canAffordConfirm ? '' : ' short'}`} data-testid="buy-confirm-balance">
-            {canAffordConfirm
-              ? `Стоимость: ${confirmBuy.item.price} · Останется: ${remainingAfterBuy} мозгов`
-              : `Стоимость: ${confirmBuy.item.price} · Не хватает: ${confirmBuy.item.price - brains} мозгов (баланс: ${brains})`}
-          </p>
+        <div className="inv-tabs" role="tablist" aria-label="Что выбрать" onKeyDown={onTabKey}>
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              id={`${tabsId}-${t.id}`}
+              type="button"
+              role="tab"
+              className={`inv-tab inv-tab-${t.id}`}
+              aria-selected={t.id === tab}
+              aria-controls={`${tabsId}-panel`}
+              tabIndex={t.id === tab ? 0 : -1}
+              onClick={() => setTab(t.id)}
+            >
+              {t.title}
+            </button>
+          ))}
+        </div>
 
+        <div className="inv-summary" data-testid="inv-summary">
+          <span>
+            Выбрано: <b>{activeItem?.name}</b>
+          </span>
+          {previewItem && (
+            <span className="inv-summary-preview">
+              · Примерка: <b>{previewItem.name}</b>
+            </span>
+          )}
+          {hasAnyPreview && (
+            <button type="button" className="inv-reset-preview" onClick={clearPreview}>
+              Сбросить примерку
+            </button>
+          )}
+        </div>
+
+        {/* key: у новой вкладки прокрутка начинается сверху. */}
+        <div key={tab} className="inv-grid" role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${tab}`}>
+          {current.items.map((item) => (
+            <SkinCard
+              key={item.id}
+              item={item}
+              category={tab}
+              active={selected[tab] === item.id}
+              owned={isOwned(tab, item.id)}
+              previewing={preview[tab] === item.id}
+              onPick={() => handleClickItem(tab, item)}
+              onPreview={() => handleTogglePreview(tab, item)}
+            />
+          ))}
+        </div>
+
+        <div className="meta-foot inv-foot">
+          <button type="button" className="btn primary meta-cta" onClick={() => setOpen(false)}>
+            {hasAnyPreview ? 'Закрыть без примерки' : 'Готово'}
+          </button>
+        </div>
+      </Modal>
+      {/* Второе окно, а не замена первого: вкладка, прокрутка и примерка остаются на месте (CHE-275). */}
+      {confirmBuy && (
+        <Modal className="modal meta-modal buy-confirm-modal" testId="inventory-buy-confirm" onClose={() => setConfirmBuy(null)}>
+          <ArtHead title="Вы уверены?">
+            <img className="meta-header-img" src="/assets/theme/monsters/header-confirm.png" alt="" draggable={false} />
+          </ArtHead>
+
+          <div className="modal-scroll">
+            <p className="buy-confirm-q">
+              КУПИТЬ {CATEGORY_ACCUSATIVE[confirmBuy.category]} «{confirmBuy.item.name.toUpperCase()}»?
+            </p>
+
+            <div className="buy-confirm-card">
+              <img src={confirmBuy.item.previewImg} alt="" width={128} height={128} draggable={false} />
+              <b className="buy-confirm-name">{confirmBuy.item.name}</b>
+              <span className="buy-confirm-price">
+                <img src="/assets/theme/monsters/brain-icon.png" alt="" width={22} height={22} draggable={false} />
+                {confirmBuy.item.price}
+              </span>
+            </div>
+
+            <p className={`buy-confirm-balance${canAffordConfirm ? '' : ' short'}`} data-testid="buy-confirm-balance">
+              {canAffordConfirm
+                ? `Стоимость: ${confirmBuy.item.price} · Останется: ${remainingAfterBuy} мозгов`
+                : `Стоимость: ${confirmBuy.item.price} · Не хватает: ${confirmBuy.item.price - brains} мозгов (баланс: ${brains})`}
+            </p>
+          </div>
           <div className="buy-confirm-acts">
             <button type="button" className="btn buy" onClick={handleConfirmPurchase}>
               {canAffordConfirm ? '✓ Да' : 'Пополнить мозги'}
             </button>
-            <button type="button" className="btn" onClick={() => setConfirmBuy(null)}>
+            <button type="button" className="btn" data-autofocus onClick={() => setConfirmBuy(null)}>
               ✕ Нет
             </button>
           </div>
-        </div>
-      ) : (
-        <div
-          ref={dialogRef}
-          tabIndex={-1}
-          className="modal meta-modal inv-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          data-testid="inventory-modal"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              setOpen(false);
-            }
-            if (e.key === 'Tab') trapFocus(e, dialogRef.current);
-          }}
-        >
-          <ModalRibbon title="Инвентарь" sub="Выберите доску, фигуры и фон!" />
-          <h2 className="visually-hidden" id={titleId}>
-            Инвентарь
-          </h2>
-          <button type="button" className="meta-close" aria-label="Закрыть" onClick={() => setOpen(false)}>
-            <CloseIcon />
-          </button>
-
-          {notice && (
-            <div className="shop-toast" role="status">
-              {notice}
-            </div>
-          )}
-
-          <div className="inv-tabs" role="tablist" aria-label="Что выбрать" onKeyDown={onTabKey}>
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                id={`${tabsId}-${t.id}`}
-                type="button"
-                role="tab"
-                className={`inv-tab inv-tab-${t.id}`}
-                aria-selected={t.id === tab}
-                aria-controls={`${tabsId}-panel`}
-                tabIndex={t.id === tab ? 0 : -1}
-                onClick={() => setTab(t.id)}
-              >
-                {t.title}
-              </button>
-            ))}
-          </div>
-
-          <div className="inv-summary" data-testid="inv-summary">
-            <span>
-              Выбрано: <b>{activeItem?.name}</b>
-            </span>
-            {previewItem && (
-              <span className="inv-summary-preview">
-                · Примерка: <b>{previewItem.name}</b>
-              </span>
-            )}
-            {hasAnyPreview && (
-              <button type="button" className="inv-reset-preview" onClick={clearPreview}>
-                Сбросить примерку
-              </button>
-            )}
-          </div>
-
-          {/* key: у новой вкладки прокрутка начинается сверху. */}
-          <div key={tab} className="inv-grid" role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${tab}`}>
-            {current.items.map((item) => (
-              <SkinCard
-                key={item.id}
-                item={item}
-                category={tab}
-                active={selected[tab] === item.id}
-                owned={isOwned(tab, item.id)}
-                previewing={preview[tab] === item.id}
-                onPick={() => handleClickItem(tab, item)}
-                onPreview={() => handleTogglePreview(tab, item)}
-              />
-            ))}
-          </div>
-
-          <div className="meta-foot inv-foot">
-            <button type="button" className="btn primary meta-cta" onClick={() => setOpen(false)}>
-              {hasAnyPreview ? 'Закрыть без примерки' : 'Готово'}
-            </button>
-          </div>
-        </div>
+        </Modal>
       )}
-    </div>,
-    document.body,
+    </>
   );
 }

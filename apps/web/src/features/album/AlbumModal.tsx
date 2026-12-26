@@ -1,11 +1,9 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { createPortal } from 'react-dom';
-import { trapFocus } from '@/components/ui/focusTrap';
-import { CloseIcon } from '@/components/ui/icons';
 import { LockIcon } from '@/components/ui/LockIcon';
+import { ArtHead, Modal } from '@/components/ui/Modal';
 import { useProfile } from '@/features/profile/profileStore';
 import { ALBUM_REWARDS, nextReward, useAlbumRewards } from './albumRewards';
 import { ALBUM, foundCount, hasSecretMonster, monsterImage, silhouetteImage, useAlbumStore, type AlbumMonster } from './albumStore';
@@ -24,18 +22,14 @@ export function AlbumModal({ playing = false }: { playing?: boolean }) {
   const card = useAlbumStore((s) => s.card);
   const claimed = useAlbumRewards((s) => s.claimed);
   const avatar = useProfile((s) => s.avatar);
-  const titleId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLUListElement>(null);
 
+  // Вернулись с экрана цели: фокус не на крестике, а на той же карточке.
   useEffect(() => {
-    if (!open) return;
-    const back = document.activeElement as HTMLElement | null;
-    const target = card && dialogRef.current?.querySelector<HTMLElement>(`[data-testid="album-${card}"]`);
-    if (target) {
-      (target.querySelector('button') ?? target).focus({ preventScroll: true });
-      target.scrollIntoView?.({ block: 'center' });
-    } else dialogRef.current?.focus();
-    return () => back?.focus?.();
+    const target = open && card && gridRef.current?.querySelector<HTMLElement>(`[data-testid="album-${card}"]`);
+    if (!target) return;
+    (target.querySelector('button') ?? target).focus({ preventScroll: true });
+    target.scrollIntoView?.({ block: 'center' });
   }, [open, card]);
 
   if (!open) return null;
@@ -46,29 +40,11 @@ export function AlbumModal({ playing = false }: { playing?: boolean }) {
   const percent = Math.round((count / total) * 100);
   const summary = `Собрано: ${count} / ${total} • ${count === total ? 'Полная коллекция' : `Осталось найти: ${total - count}`}`;
 
-  return createPortal(
-    <div className="scrim modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && setOpen(false)}>
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="modal meta-modal album-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        data-testid="album-modal"
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            setOpen(false);
-          }
-          if (e.key === 'Tab') trapFocus(e, dialogRef.current);
-        }}
-      >
-        <div className="album-rings" aria-hidden />
-        <Sparkles />
-        <h2 className="visually-hidden" id={titleId}>
-          Альбом коллекции монстров
-        </h2>
+  return (
+    <Modal className="modal meta-modal album-modal" testId="album-modal" onClose={() => setOpen(false)}>
+      <div className="album-rings" aria-hidden />
+      <Sparkles />
+      <ArtHead title="Альбом коллекции монстров">
         <div className="album-head">
           <img src="/assets/theme/album/header-v2.webp" alt="" draggable={false} />
           {/* Дуга идёт вдоль нижней ленты header-v2.webp: у ленты другой изгиб — другая и дуга. */}
@@ -81,72 +57,66 @@ export function AlbumModal({ playing = false }: { playing?: boolean }) {
             </text>
           </svg>
         </div>
-        <button type="button" className="meta-close" aria-label="Закрыть" onClick={() => setOpen(false)}>
-          <CloseIcon />
-        </button>
+      </ArtHead>
 
-        <div className="album-goal">
-          <b>
-            <span>ПРОГРЕСС: </span>
-            {percent}%
-          </b>
-          <div className="album-track">
-            <div
-              className="album-progress"
-              role="progressbar"
-              aria-label="Прогресс коллекции"
-              aria-valuenow={percent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <i style={{ width: `${percent}%` }} />
-            </div>
-            {ALBUM_REWARDS.map((r) => {
-              const got = claimed.includes(r.count);
-              const tip = `${r.count} монстров — ${r.tip}${got ? ', получено' : ''}`;
-              return (
-                <button
-                  key={r.count}
-                  type="button"
-                  className={`album-mark${got ? ' got' : r === next?.reward ? ' next' : ''}`}
-                  style={{ left: `${(r.count / total) * 100}%` }}
-                  aria-label={tip}
-                  data-testid={`album-reward-${r.count}`}
-                >
-                  <img src={r.icon} alt="" draggable={false} />
-                  <em aria-hidden>
-                    {got ? <i>✓</i> : <MonsterHead />}
-                    {r.count}
-                  </em>
-                  <b aria-hidden>{r.label}</b>
-                  <span aria-hidden>{tip}</span>
-                </button>
-              );
-            })}
+      <div className="album-goal">
+        <b>
+          <span>ПРОГРЕСС: </span>
+          {percent}%
+        </b>
+        <div className="album-track">
+          <div
+            className="album-progress"
+            role="progressbar"
+            aria-label="Прогресс коллекции"
+            aria-valuenow={percent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <i style={{ width: `${percent}%` }} />
           </div>
+          {ALBUM_REWARDS.map((r) => {
+            const got = claimed.includes(r.count);
+            const tip = `${r.count} монстров — ${r.tip}${got ? ', получено' : ''}`;
+            return (
+              <button
+                key={r.count}
+                type="button"
+                className={`album-mark${got ? ' got' : r === next?.reward ? ' next' : ''}`}
+                style={{ left: `${(r.count / total) * 100}%` }}
+                aria-label={tip}
+                data-testid={`album-reward-${r.count}`}
+              >
+                <img src={r.icon} alt="" draggable={false} />
+                <em aria-hidden>
+                  {got ? <i>✓</i> : <MonsterHead />}
+                  {r.count}
+                </em>
+                <b aria-hidden>{r.label}</b>
+                <span aria-hidden>{tip}</span>
+              </button>
+            );
+          })}
         </div>
-
-        <p className="album-next" data-testid="album-next">
-          {next ? (
-            <>
-              До награды {next.left}: <b>{next.reward.tip}</b>
-            </>
-          ) : (
-            <b>Все награды альбома получены</b>
-          )}
-        </p>
-
-        <ul className="album-grid">
-          {ALBUM.map((m) => (
-            <Card key={m.no} monster={m} has={owned.includes(m.no)} worn={m.no === avatar} play={isAlbumPlay() && !playing} back={m.no === card} />
-          ))}
-        </ul>
-        {hasSecretMonster(owned) && (
-          <p className="album-hint">Секретные монстры прячутся в подарке дня, сложных задачах и магазине мозгов</p>
-        )}
       </div>
-    </div>,
-    document.body,
+
+      <p className="album-next" data-testid="album-next">
+        {next ? (
+          <>
+            До награды {next.left}: <b>{next.reward.tip}</b>
+          </>
+        ) : (
+          <b>Все награды альбома получены</b>
+        )}
+      </p>
+
+      <ul className="album-grid" ref={gridRef}>
+        {ALBUM.map((m) => (
+          <Card key={m.no} monster={m} has={owned.includes(m.no)} worn={m.no === avatar} play={isAlbumPlay() && !playing} back={m.no === card} />
+        ))}
+      </ul>
+      {hasSecretMonster(owned) && <p className="album-hint">Секретные монстры прячутся в подарке дня, сложных задачах и магазине мозгов</p>}
+    </Modal>
   );
 }
 

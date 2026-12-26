@@ -4,6 +4,7 @@
 import { MOVE_BADGE, type OpeningStep } from '@chess/chess-core';
 import type { Color, MoveClass, SAN, UCI } from '@chess/contract';
 import { useMemo, type ReactNode } from 'react';
+import { useBoardStore } from '@/components/board/game/boardStore';
 import { classColor } from '@/components/game/moveClass';
 import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
@@ -77,7 +78,7 @@ export interface MoveCardView {
   phrase: boolean;
   why: string | null;
   better: SAN | null;
-  note: string | null;
+  note: ReactNode;
   opening: string | null;
   action: CardAction | null;
 }
@@ -88,7 +89,20 @@ const Word = ({ cls }: { cls: MoveClass }) => (
   </span>
 );
 
+/** Карточка хода. Почему ход на доске не принят (CHE-282) — на месте верхней строки, её нет — на месте пояснения. */
 export function useMoveCard(players: Record<Color, ReviewPlayer>, openingStep: OpeningStep | null, startHint: string): MoveCardView {
+  const card = useCard(players, openingStep, startHint);
+  const hint = useBoardStore((s) => s.hint);
+  if (!hint) return card;
+  const text = (
+    <span key={hint.id} className="move-hint" data-testid="move-hint">
+      {hint.text}
+    </span>
+  );
+  return card.over ? { ...card, over: text } : { ...card, note: text };
+}
+
+function useCard(players: Record<Color, ReviewPlayer>, openingStep: OpeningStep | null, startHint: string): MoveCardView {
   const { p, v, punishment, ply, step, steps, single } = useReviewStep();
   const status = useReviewStore((s) => s.status);
   const analysis = useReviewStore((s) => s.analysis);

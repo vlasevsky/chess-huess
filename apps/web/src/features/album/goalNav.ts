@@ -1,3 +1,6 @@
+import { useDailyBonusStore } from '@/features/daily/dailyStore';
+import { useInventoryStore } from '@/features/inventory/inventoryStore';
+import { useBrainStore } from '@/features/shop/brainStore';
 import { useAlbumStore } from './albumStore';
 import { goalPath } from './goals';
 
@@ -15,7 +18,9 @@ let leaving = false;
 
 /** Из альбома на экран цели. Партию не начинает и ничего не сохраняет. */
 export function openGoal(no: number, push: (path: string) => void): void {
-  useAlbumStore.getState().setOpen(false);
+  // Уходим на другой экран: закрываем и окна, из которых открыли альбом. Закрытые не трогаем: любая смена пишет сохранение.
+  for (const store of [useAlbumStore, useInventoryStore, useDailyBonusStore]) if (store.getState().open) store.getState().setOpen(false);
+  if (useBrainStore.getState().shopOpen) useBrainStore.getState().setShopOpen(false);
   if (window.location.pathname === goalPath(no)) return;
   mark({ albumCard: no });
   leaving = true;

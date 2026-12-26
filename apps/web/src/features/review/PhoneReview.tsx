@@ -3,6 +3,7 @@
 import type { OpeningStep } from '@chess/chess-core';
 import type { Color } from '@chess/contract';
 import { useEffect, useRef, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import { useBoardStore } from '@/components/board/game/boardStore';
 import { CloseIcon, NextIcon, PlayLineIcon, PrevIcon, ShareIcon } from '@/components/ui/icons';
 import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
@@ -30,7 +31,7 @@ export function PhoneSummary({
   opening,
   players,
   me,
-  shareRef,
+  canShare,
   actions,
 }: {
   headline: ReturnType<typeof reviewHeadline> | null;
@@ -38,8 +39,8 @@ export function PhoneSummary({
   opening: string;
   players: Record<Color, ReviewPlayer>;
   me: Color | null;
-  /** null — карточки нет (поражение). */
-  shareRef: RefObject<HTMLButtonElement | null> | null;
+  /** Нет после поражения: делиться нечем. */
+  canShare: boolean;
   actions: ReactNode;
 }) {
   useScrollTop();
@@ -60,8 +61,8 @@ export function PhoneSummary({
           </p>
         )}
         <div className="ph-summary-more">
-          {shareRef && (
-            <button ref={shareRef} type="button" className="btn block" disabled={status !== 'done'} onClick={() => useReviewStore.getState().setShareOpen(true)}>
+          {canShare && (
+            <button type="button" className="btn block" disabled={status !== 'done'} onClick={() => useReviewStore.getState().setShareOpen(true)}>
               <ShareIcon />
               Поделиться карточкой
             </button>
@@ -171,6 +172,7 @@ function MoveCard({
   const analysis = useReviewStore((s) => s.analysis);
   const notation = useSettings((s) => s.notation);
   const card = useMoveCard(players, openingStep, 'Нажимайте «Дальше» или листайте свайпом.');
+  const hint = useBoardStore((s) => s.hint);
   const { verdict: v, action } = card;
   const start = useRef<{ x: number; y: number } | null>(null);
   const store = useReviewStore.getState();
@@ -203,7 +205,7 @@ function MoveCard({
       <div className="ph-card-main" aria-live="polite">
         {line ? (
           <>
-            <p className="l1">Продолжение</p>
+            <p className="l1">{hint?.text ?? 'Продолжение'}</p>
             <p className="ph-card-text">
               <span className="rv-preview-seq" data-testid="review-preview-bar">
                 {line.moves.map((m, i) => (

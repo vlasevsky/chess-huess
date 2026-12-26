@@ -1,9 +1,7 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
-import { createPortal } from 'react-dom';
-import { CloseIcon } from '@/components/ui/icons';
-import { trapFocus } from '@/components/ui/focusTrap';
+import { useEffect, useId, useState, type MouseEvent } from 'react';
+import { Modal, ModalHead, ModalTitle } from '@/components/ui/Modal';
 import { useIsClient } from '@/components/profile/GuestBadge';
 import { useAccountDialog } from '@/features/account/accountDialog';
 import { useSession } from '@/features/account/useSession';
@@ -47,7 +45,7 @@ const BRAIN_ICON = '/assets/theme/monsters/brain-icon.png';
 
 /**
  * Магазин мозгов (CHE-212, CHE-261): «Пополнить» — откуда берутся мозги, «Потратить» — случайный секретный монстр.
- * Монстр покупается через подтверждение в этом же окне и только с аккаунтом.
+ * Монстр покупается через подтверждение вторым окном и только с аккаунтом.
  */
 export function BrainShopModal({ onClose }: { onClose: () => void }) {
   const balance = useBrainStore((s) => s.balance);
@@ -59,15 +57,6 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
   /** Последнее пополнение или покупка: сколько мозгов начислено или номер монстра. */
   const [bought, setBought] = useState<{ brains: number } | { monster: number } | null>(null);
   const titleId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const back = document.activeElement as HTMLElement | null;
-    return () => back?.focus?.();
-  }, []);
-
-  // Нажатая кнопка пропадает вместе со своим видом окна, а окно слушает Escape и Tab: фокус остаётся в нём.
-  useEffect(() => dialogRef.current?.focus(), [confirming, account]);
 
   // Плашка про мозги гаснет сама, а монстр остаётся: по нему переходят в альбом.
   useEffect(() => {
@@ -93,60 +82,95 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
   };
 
   const missing = MONSTER_PRICE - balance;
-  const back = () => (confirming ? setConfirming(false) : onClose());
 
-  return createPortal(
-    // Окно меняет размер, и второе нажатие двойного щелчка попадает на подложку: оно ничего не закрывает.
-    <div className="scrim modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && e.detail < 2 && back()}>
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className={`modal shop-modal${confirming ? ' confirming' : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            back();
-          }
-          if (e.key === 'Tab') trapFocus(e, dialogRef.current);
-        }}
-      >
-        <header className="modal-head">
-          {confirming ? (
-            <h2 className="h2" id={titleId}>
-              Случайный монстр
-            </h2>
-          ) : (
-            <div className="shop-head-title">
-              <img src={BRAIN_ICON} alt="" width={52} height={52} draggable={false} />
-              <div>
-                <h2 className="h2" id={titleId}>
-                  Магазин мозгов
-                </h2>
-                <span className="shop-bal">
-                  Баланс: <img src={BRAIN_ICON} alt="" width={24} height={24} draggable={false} />
-                  <b data-testid="shop-balance">{balance}</b>
-                </span>
-              </div>
+  return (
+    <>
+      <Modal className="modal shop-modal" onClose={onClose}>
+        <ModalHead
+          aside={
+            <div className="shop-status" role="status">
+              {bought &&
+                ('monster' in bought ? (
+                  <NewMonsterNote key={bought.monster} no={bought.monster} />
+                ) : (
+                  <div className="shop-toast">+{bought.brains} тестовых мозгов</div>
+                ))}
             </div>
-          )}
-          <div className="shop-status" role="status">
-            {!confirming &&
-              bought &&
-              ('monster' in bought ? (
-                <NewMonsterNote key={bought.monster} no={bought.monster} onOpen={onClose} />
-              ) : (
-                <div className="shop-toast">+{bought.brains} тестовых мозгов</div>
-              ))}
+          }
+        >
+          <div className="shop-head-title">
+            <img src={BRAIN_ICON} alt="" width={52} height={52} draggable={false} />
+            <div>
+              <ModalTitle>Магазин мозгов</ModalTitle>
+              <span className="shop-bal">
+                Баланс: <img src={BRAIN_ICON} alt="" width={24} height={24} draggable={false} />
+                <b data-testid="shop-balance">{balance}</b>
+              </span>
+            </div>
           </div>
-          <button type="button" className="x" aria-label="Закрыть" onClick={back}>
-            <CloseIcon />
-          </button>
-        </header>
-
-        {confirming ? (
+        </ModalHead>
+        <div className="modal-body">
+          <section className="shop-section" aria-labelledby={`${titleId}-get`}>
+            <h3 id={`${titleId}-get`}>Пополнить</h3>
+            {isTestShop() ? (
+              <>
+                <p className="shop-note test">Тестовый магазин. Деньги не списываются.</p>
+                <div className="shop-packs">
+                  {BRAIN_PACKS.map((pack) => (
+                    <TestPack key={pack.id} pack={pack} onGet={() => getPack(pack)} />
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="shop-note" data-testid="shop-earn">
+                Купить мозги за деньги пока нельзя. Их дают за подарок дня, цели дня, задачу дня и награды альбома.
+              </p>
+            )}
+          </section>
+          <section className="shop-section" aria-labelledby={`${titleId}-spend`}>
+            <h3 id={`${titleId}-spend`}>Потратить</h3>
+            <div className="shop-pack monster" data-testid="shop-monster">
+              <span className="shop-pack-art">
+                <img src="/assets/theme/shop/pack-monster.webp" alt="" width={460} height={410} draggable={false} />
+              </span>
+              <span className="shop-pack-text">
+                <span className="shop-pack-title">Случайный монстр</span>
+                <small className="shop-pack-sub" id={`${titleId}-monster`}>
+                  {!monsterLeft
+                    ? 'Все доступные монстры собраны'
+                    : !account
+                      ? 'Нужен аккаунт'
+                      : missing > 0
+                        ? `Не хватает мозгов: нужно ещё ${brainsText(missing)}`
+                        : 'Секретный, без повторов'}
+                </small>
+              </span>
+              <button
+                type="button"
+                className="btn buy shop-buy"
+                aria-label={monsterLeft ? `Случайный монстр: ${brainsText(MONSTER_PRICE)}` : undefined}
+                aria-describedby={`${titleId}-monster`}
+                disabled={!monsterLeft || (account && missing > 0)}
+                onClick={() => setConfirming(true)}
+              >
+                {monsterLeft ? (
+                  <>
+                    {MONSTER_PRICE}
+                    <img src={BRAIN_ICON} alt="" width={30} height={30} draggable={false} />
+                  </>
+                ) : (
+                  'Все собраны'
+                )}
+              </button>
+            </div>
+          </section>
+        </div>
+      </Modal>
+      {confirming && (
+        <Modal className="modal shop-modal confirming" onClose={() => setConfirming(false)}>
+          <ModalHead>
+            <ModalTitle>Случайный монстр</ModalTitle>
+          </ModalHead>
           <div className="modal-body shop-confirm" data-testid="shop-confirm">
             <img className="shop-confirm-art" src="/assets/theme/shop/pack-monster.webp" alt="" width={460} height={410} draggable={false} />
             <p className="shop-confirm-what">Новый секретный монстр без повторов</p>
@@ -163,13 +187,12 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
                   : 'Случайного монстра можно купить только с аккаунтом. Войдите, и вы вернётесь к покупке.'}
             </p>
             <div className="shop-confirm-acts">
-              <button type="button" className="btn" onClick={() => setConfirming(false)}>
+              <button type="button" className="btn" data-autofocus onClick={() => setConfirming(false)}>
                 Отмена
               </button>
               {account ? (
                 <button type="button" className="btn buy shop-buy" disabled={!monsterLeft || missing > 0} onClick={buy}>
-                  Купить за {MONSTER_PRICE}{' '}
-                  <img src={BRAIN_ICON} alt="мозгов" width={26} height={26} draggable={false} />
+                  Купить за {MONSTER_PRICE} <img src={BRAIN_ICON} alt="мозгов" width={26} height={26} draggable={false} />
                 </button>
               ) : (
                 <button type="button" className="btn primary" onClick={() => useAccountDialog.getState().openAuth('login')}>
@@ -178,67 +201,9 @@ export function BrainShopModal({ onClose }: { onClose: () => void }) {
               )}
             </div>
           </div>
-        ) : (
-          <div className="modal-body">
-            <section className="shop-section" aria-labelledby={`${titleId}-get`}>
-              <h3 id={`${titleId}-get`}>Пополнить</h3>
-              {isTestShop() ? (
-                <>
-                  <p className="shop-note test">Тестовый магазин. Деньги не списываются.</p>
-                  <div className="shop-packs">
-                    {BRAIN_PACKS.map((pack) => (
-                      <TestPack key={pack.id} pack={pack} onGet={() => getPack(pack)} />
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <p className="shop-note" data-testid="shop-earn">
-                  Купить мозги за деньги пока нельзя. Их дают за подарок дня, цели дня, задачу дня и награды альбома.
-                </p>
-              )}
-            </section>
-            <section className="shop-section" aria-labelledby={`${titleId}-spend`}>
-              <h3 id={`${titleId}-spend`}>Потратить</h3>
-              <div className="shop-pack monster" data-testid="shop-monster">
-                <span className="shop-pack-art">
-                  <img src="/assets/theme/shop/pack-monster.webp" alt="" width={460} height={410} draggable={false} />
-                </span>
-                <span className="shop-pack-text">
-                  <span className="shop-pack-title">Случайный монстр</span>
-                  <small className="shop-pack-sub" id={`${titleId}-monster`}>
-                    {!monsterLeft
-                      ? 'Все доступные монстры собраны'
-                      : !account
-                        ? 'Нужен аккаунт'
-                        : missing > 0
-                          ? `Не хватает мозгов: нужно ещё ${brainsText(missing)}`
-                          : 'Секретный, без повторов'}
-                  </small>
-                </span>
-                <button
-                  type="button"
-                  className="btn buy shop-buy"
-                  aria-label={monsterLeft ? `Случайный монстр: ${brainsText(MONSTER_PRICE)}` : undefined}
-                  aria-describedby={`${titleId}-monster`}
-                  disabled={!monsterLeft || (account && missing > 0)}
-                  onClick={() => setConfirming(true)}
-                >
-                  {monsterLeft ? (
-                    <>
-                      {MONSTER_PRICE}
-                      <img src={BRAIN_ICON} alt="" width={30} height={30} draggable={false} />
-                    </>
-                  ) : (
-                    'Все собраны'
-                  )}
-                </button>
-              </div>
-            </section>
-          </div>
-        )}
-      </div>
-    </div>,
-    document.body,
+        </Modal>
+      )}
+    </>
   );
 }
 

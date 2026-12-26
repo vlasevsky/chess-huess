@@ -79,7 +79,7 @@ describe('Награды альбома (CHE-206)', () => {
     expect(screen.queryByRole('button', { name: 'Надеть сейчас' })).toBeNull();
     fireEvent.keyDown(dialog()!, { key: 'Escape' });
     expect(dialog()!.textContent).toContain('Доска «Наклейки»');
-    expect(document.activeElement).toBe(dialog());
+    expect(document.activeElement?.textContent).toBe('Забрать');
     press('Надеть сейчас');
     expect(useInventoryStore.getState().board).toBe('stickers');
     expect(dialog()!.textContent).toContain('Фон «Альбом»');
