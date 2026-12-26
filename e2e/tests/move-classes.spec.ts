@@ -103,7 +103,7 @@ test('разбор: карточка каждого хода одинакова 
     await openReview(page, ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'g1f3', 'g8f6', 'h5e5', 'c6e5']);
     const word = page.locator('[data-testid=review-current] .word');
     const cards = [];
-    for (let i = 0; i < 20 && (await page.getByTestId('review-next').innerText()) !== 'К сводке'; i++) {
+    for (let i = 0; i < 20 && (await page.getByTestId('review-next').innerText()) !== 'Завершить разбор'; i++) {
       await page.getByTestId('review-next').click();
       if ((await word.count()) === 0) continue; // шаг своей ошибки без оценки
       const cls = (await word.getAttribute('data-class')) as Cls;

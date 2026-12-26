@@ -75,8 +75,12 @@ test('партия со своим зевком проходится кнопк�
     await next(page).click();
     await expect(card(page)).toContainText(san);
   }
-  await expect(next(page)).toHaveText('К сводке');
+  await expect(next(page)).toHaveText('Завершить разбор');
   await next(page).click();
+  await expect(page.getByTestId('review-complete')).toBeVisible();
+  await expect(page.getByTestId('review-complete-count')).toContainText('Просмотрено ошибок: 1 из 1');
+  await expect(page.getByTestId('review-to-errors')).toBeVisible();
+  await page.getByTestId('review-back-to-game').click();
   await expect(page.getByTestId('review-start')).toBeVisible();
 });
 
@@ -104,7 +108,7 @@ for (const [me, theirs] of [['w', '♕g5'], ['b', '♕xf7+']] as const) {
     test.setTimeout(120_000);
     await openReview(page, me === 'w' ? BOTH_BLUNDER.slice(0, 10) : BOTH_BLUNDER, me);
     let seen = false;
-    for (let i = 0; (await next(page).innerText()) !== 'К сводке'; i++) {
+    for (let i = 0; (await next(page).innerText()) !== 'Завершить разбор'; i++) {
       expect(i).toBeLessThan(40);
       await next(page).click();
       const a = await arrows(page);
@@ -128,7 +132,10 @@ test('без своих ошибок: кнопки «К моей ошибке» 
     await next(page).click();
     await expect(page.locator('.rv-nav-pos')).toHaveText(`${i} / ${CLEAN.length}`);
   }
-  await expect(next(page)).toHaveText('К сводке');
+  await expect(next(page)).toHaveText('Завершить разбор');
+  await next(page).click();
+  await expect(page.getByTestId('review-complete')).toBeVisible();
+  await expect(page.getByTestId('review-to-errors')).toHaveCount(0);
 });
 
 test('«Найти лучший ход»: неверный ход, ответ, дальше по шагам', async ({ page }) => {
@@ -181,7 +188,9 @@ for (const [width, height] of [[390, 664], [320, 460]] as const) {
       await check();
       await shot(i + 1);
     }
-    await expect(next(page)).toHaveText('К сводке');
+    await expect(next(page)).toHaveText('Завершить разбор');
+    await next(page).tap();
+    await expect(page.getByTestId('review-complete')).toBeVisible();
     await context.close();
   });
 }

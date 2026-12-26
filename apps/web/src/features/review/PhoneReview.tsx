@@ -7,7 +7,7 @@ import { useBoardStore } from '@/components/board/game/boardStore';
 import { CloseIcon, NextIcon, PlayLineIcon, PrevIcon, ShareIcon } from '@/components/ui/icons';
 import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
-import { AnalysisBlock, Duel, MissedMoveCard, ReviewChips, ReviewMoveList } from './blocks';
+import { AnalysisBlock, Duel, MissedMoveCard, ReviewChips, ReviewCompleteCard, ReviewMoveList } from './blocks';
 import { formatEvalLabel } from './EvalBar';
 import { boardPly } from './cursor';
 import { analysisAt, type reviewHeadline } from './model';
@@ -89,6 +89,7 @@ const SWIPE_PX = 40;
 export function PhoneMoves({ players, openingStep }: { players: Record<Color, ReviewPlayer>; openingStep: OpeningStep | null }) {
   useScrollTop();
   const cursor = useReviewStore((s) => s.cursor);
+  const completed = useReviewStore((s) => s.completed);
   const { atEnd, ownError } = useReviewNav();
   const line = useReviewStore((s) => s.previewLine);
   const store = useReviewStore.getState();
@@ -122,20 +123,24 @@ export function PhoneMoves({ players, openingStep }: { players: Record<Color, Re
   }
   return (
     <>
-      <MoveCard players={players} openingStep={openingStep} onStep={step} />
+      {completed ? <ReviewCompleteCard phone /> : <MoveCard players={players} openingStep={openingStep} onStep={step} />}
       <PhoneMore />
       <div className="ph-foot ph-review-bar" role="group" aria-label="Навигация по ходам">
-        <button type="button" className="btn ph-nav" aria-label="Предыдущий ход" disabled={!line && cursor.ply === 0} onClick={() => step(-1)}>
+        <button type="button" className="btn ph-nav" aria-label="Предыдущий ход" disabled={!line && !completed && cursor.ply === 0} onClick={() => step(-1)}>
           <PrevIcon size={24} />
         </button>
-        {ownError && (
+        {ownError && !completed && (
           <button type="button" className="btn" data-testid="review-own-error" onClick={() => store.toOwnError()}>
             К моей ошибке <small>({ownError.index}/{ownError.total})</small>
           </button>
         )}
-        {done ? (
+        {completed ? (
           <button type="button" className="btn primary" data-testid="review-next" onClick={() => store.setTab('summary')}>
-            К сводке
+            Вернуться к партии
+          </button>
+        ) : done ? (
+          <button type="button" className="btn primary" data-testid="review-next" onClick={() => store.finishReview()}>
+            Завершить разбор
           </button>
         ) : (
           <button type="button" className="btn primary" data-testid="review-next" onClick={() => step(1)}>

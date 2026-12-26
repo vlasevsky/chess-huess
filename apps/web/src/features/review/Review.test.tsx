@@ -114,8 +114,12 @@ describe('экран разбора', () => {
     expect(current()).toHaveTextContent('3…♘f6Зевок');
     fireEvent.click(next);
     expect(useReviewStore.getState().cursor).toEqual({ ply: 7, step: 'played' });
-    expect(next).toHaveTextContent('К сводке');
+    expect(next).toHaveTextContent('Завершить разбор');
     fireEvent.click(next);
+    expect(screen.getByTestId('review-complete')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Разбор завершён' })).toBeInTheDocument();
+    expect(screen.queryByTestId('review-to-errors')).toBeNull();
+    fireEvent.click(screen.getByTestId('review-back-to-game'));
     expect(screen.getByTestId('review-start')).toBeInTheDocument();
   });
 
@@ -364,5 +368,50 @@ describe('вход в разбор из итога', () => {
     expect(screen.getByText('Разбор уже готовится')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Разобрать партию' }));
     expect(useReviewStore.getState()).toMatchObject({ open: true, cursor: { ply: 7, step: 'played' } });
+  });
+});
+
+describe('явное завершение разбора (CHE-292)', () => {
+  it('с ошибками: счётчик просмотренных, «К ошибкам» открывает «Найти лучший ход», «С начала» только явно', async () => {
+    await openDone('b');
+    fireEvent.click(screen.getByTestId('review-start'));
+    // Идём до своей ошибки и до конца партии.
+    fireEvent.click(screen.getByTestId('review-own-error'));
+    expect(useReviewStore.getState().cursor).toEqual({ ply: 6, step: 'before' });
+    key('End');
+    expect(useReviewStore.getState().cursor).toEqual({ ply: 7, step: 'played' });
+
+    // Стрелка вправо в конце завершает линейный проход и НЕ перекидывает к началу.
+    key('ArrowRight');
+    expect(screen.getByTestId('review-complete')).toBeInTheDocument();
+    expect(screen.getByTestId('review-complete-count')).toHaveTextContent('Просмотрено ошибок: 1 из 1');
+    key('ArrowRight');
+    expect(useReviewStore.getState().cursor.ply).toBe(7);
+    expect(screen.getByTestId('review-complete')).toBeInTheDocument();
+
+    // «К ошибкам» открывает первую ошибку в режиме CHE-135 («Найти лучший ход»).
+    fireEvent.click(screen.getByTestId('review-to-errors'));
+    expect(useReviewStore.getState().cursor).toEqual({ ply: 6, step: 'before' });
+    expect(screen.getByTestId('retry-start')).toHaveTextContent('Найти лучший ход');
+
+    // «С начала» переходит к начальной позиции только по явному клику.
+    key('End');
+    fireEvent.click(screen.getByTestId('review-next'));
+    fireEvent.click(screen.getByTestId('review-restart'));
+    expect(useReviewStore.getState().cursor).toEqual({ ply: 0, step: 'played' });
+    expect(useReviewStore.getState().completed).toBe(false);
+  });
+
+  it('возврат из пробного варианта на последнем ходу не сбрасывает разбор', async () => {
+    setVariationEngineFactory(null);
+    await openDone('b');
+    fireEvent.click(screen.getByRole('tab', { name: 'По ходам' }));
+    key('ArrowLeft');
+    // На последнем шаге ошибки делаем пробный вариант и возвращаемся — курсор сохраняется.
+    act(() => useReviewStore.getState().playVariation('d8e7'));
+    expect(useVariation.getState().base).not.toBeNull();
+    fireEvent.click(screen.getByTestId('variation-back'));
+    expect(useVariation.getState().base).toBeNull();
+    expect(useReviewStore.getState().cursor).toEqual({ ply: 6, step: 'better' });
   });
 });

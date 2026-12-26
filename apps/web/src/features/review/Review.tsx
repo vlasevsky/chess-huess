@@ -8,7 +8,7 @@ import { useBoardStore } from '@/components/board/game/boardStore';
 import { PanelBody, PanelFoot } from '@/components/layout/AppShell';
 import { usePhone } from '@/components/layout/usePhone';
 import { FirstIcon, LastIcon, NextIcon, PrevIcon, ShareIcon } from '@/components/ui/icons';
-import { AnalysisBlock, Duel, formatOpeningChain, MissedMoveCard, ReviewChips, ReviewMoveList } from './blocks';
+import { AnalysisBlock, Duel, formatOpeningChain, MissedMoveCard, ReviewChips, ReviewCompleteCard, ReviewMoveList } from './blocks';
 import { cardSubject } from './card';
 import { reviewHeadline, shareText } from './model';
 import { EvalBar } from './EvalBar';
@@ -218,6 +218,7 @@ export function ReviewPanel({
   const variation = useVariationOn();
   const game = useReviewStore((s) => s.game);
   const ply = useReviewStore((s) => s.cursor.ply);
+  const completed = useReviewStore((s) => s.completed);
   const status = useReviewStore((s) => s.status);
   const opening = useReviewStore((s) => s.analysis?.opening);
   const shareOpen = useReviewStore((s) => s.shareOpen);
@@ -317,7 +318,7 @@ export function ReviewPanel({
             <AnalysisBlock />
             <ReviewChips />
             <ReviewMoveList />
-            {variation ? <VariationCard /> : <CurrentMove players={players} openingStep={openingStep} />}
+            {variation ? <VariationCard /> : completed ? <ReviewCompleteCard /> : <CurrentMove players={players} openingStep={openingStep} />}
             <NavRow />
           </>
         )}
@@ -347,11 +348,12 @@ export function ReviewPanel({
                 onClick={() => {
                   const store = useReviewStore.getState();
                   if (variation) store.stopVariation();
-                  else if (nav.atEnd) store.setTab('summary');
+                  else if (completed) store.setTab('summary');
+                  else if (nav.atEnd) store.finishReview();
                   else store.go('next');
                 }}
               >
-                {variation ? 'Вернуться к разбору' : nav.atEnd ? 'К сводке' : 'Дальше'}
+                {variation ? 'Вернуться к разбору' : completed ? 'Вернуться к партии' : nav.atEnd ? 'Завершить разбор' : 'Дальше'}
               </button>
               {canShare && !variation && (
                 <button
