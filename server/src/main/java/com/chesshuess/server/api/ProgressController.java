@@ -1,6 +1,7 @@
 package com.chesshuess.server.api;
 
 import com.chesshuess.server.api.dto.AccountSettingsDto;
+import com.chesshuess.server.api.dto.GuestImportDtos;
 import com.chesshuess.server.api.dto.ProgressDtos;
 import com.chesshuess.server.service.ProgressService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -38,6 +39,18 @@ public class ProgressController {
     @PostMapping("/progress/actions")
     public ProgressDtos.ActionResult act(@Valid @RequestBody ProgressDtos.ActionRequest req) {
         return progress.act(CurrentUser.require(), req.opId(), req.action());
+    }
+
+    @Operation(summary = "Что даст перенос прогресса гостя; ничего не меняет")
+    @PostMapping("/progress/import/preview")
+    public GuestImportDtos.GuestImport previewImport(@Valid @RequestBody GuestImportDtos.GuestProgress guest) {
+        return progress.previewImport(CurrentUser.require(), guest);
+    }
+
+    @Operation(summary = "Перенос прогресса гостя, один на аккаунт; повтор с тем же opId ничего не меняет")
+    @PostMapping("/progress/import")
+    public GuestImportDtos.GuestImportResult importGuest(@Valid @RequestBody GuestImportDtos.GuestImportRequest req) {
+        return progress.importGuest(CurrentUser.require(), req);
     }
 
     @Operation(summary = "Оплаченные проверки хода в партии, по порядку оплаты")

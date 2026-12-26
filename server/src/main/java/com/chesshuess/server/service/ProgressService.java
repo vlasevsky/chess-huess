@@ -1,11 +1,17 @@
 package com.chesshuess.server.service;
 
 import com.chesshuess.server.api.dto.AccountSettingsDto;
+import com.chesshuess.server.api.dto.GuestImportDtos.GuestImport;
+import com.chesshuess.server.api.dto.GuestImportDtos.GuestImportRequest;
+import com.chesshuess.server.api.dto.GuestImportDtos.GuestImportResult;
+import com.chesshuess.server.api.dto.GuestImportDtos.GuestProgress;
+import com.chesshuess.server.api.dto.GuestImportDtos.GuestPuzzle;
 import com.chesshuess.server.api.dto.ProgressAction;
 import com.chesshuess.server.api.dto.ProgressDtos;
 import com.chesshuess.server.config.ProgressProperties;
 import com.chesshuess.server.domain.Game;
 import com.chesshuess.server.domain.MoveCheck;
+import com.chesshuess.server.domain.OwnedMonster;
 import com.chesshuess.server.domain.PlayerProgress;
 import com.chesshuess.server.domain.ProgressCatalog;
 import com.chesshuess.server.domain.SkinRef;
@@ -100,6 +106,46 @@ public class ProgressService {
     public ProgressDtos.Checks checks(UUID userId, UUID gameId) {
         requireAccount(userId);
         return new ProgressDtos.Checks(progress.checks(userId, gameId));
+    }
+
+    @Transactional
+    public GuestImport previewImport(UUID userId, GuestProgress guest) {
+        requireAccount(userId);
+        GuestImportRules.check(guest);
+        PlayerProgress p = open(userId, null, ServerTime.now(clock));
+        save(p);
+        return GuestImportRules.preview(guest, importAccount(p));
+    }
+
+    /** Перенос прогресса гостя: один на аккаунт, начисляет ровно то, что ответил бы сейчас предрасчёт. */
+    @Transactional
+    public GuestImportResult importGuest(UUID userId, GuestImportRequest req) {
+        requireAccount(userId);
+        GuestProgress guest = req.guest();
+        GuestImportRules.check(guest);
+        Instant now = ServerTime.now(clock);
+        PlayerProgress p = open(userId, null, now);
+        ProgressRepository.Import done = progress.guestImport(userId).orElse(null);
+        GuestImport result;
+        if (done == null) {
+            GuestImportRules.Account account = importAccount(p);
+            result = GuestImportRules.preview(guest, account);
+            if (result.brains() != req.expectedBrains()) {
+                throw conflict("import_changed", "The import gives " + result.brains() + " brains now");
+            }
+            if (GuestImportRules.READY.equals(result.status())) {
+                applyImport(p, guest, result, account.fresh(), now);
+                progress.saveGuestImport(userId, new ProgressRepository.Import(req.opId(), write(result)), now);
+                p.importedAt = now;
+                p.changed = true;
+            }
+        } else if (done.opId().equals(req.opId())) {
+            result = readImport(done.result());
+        } else {
+            throw conflict("already_imported", "Guest progress was already imported to this account");
+        }
+        save(p);
+        return new GuestImportResult(result, view(p));
     }
 
     /**
@@ -266,6 +312,67 @@ public class ProgressService {
         return hidden;
     }
 
+    // ── перенос прогресса гостя ──
+
+    private GuestImportRules.Account importAccount(PlayerProgress p) {
+        return new GuestImportRules.Account(progress.hasOnlyStartBrains(p.userId), p.importedAt != null, p.brains,
+                progress.monsters(p.userId).stream().map(OwnedMonster::no).toList(), ownedSkins(p), p.bonusDay);
+    }
+
+    /** Гость всё это уже видел в браузере, поэтому монстры и награды приходят просмотренными. */
+    private void applyImport(PlayerProgress p, GuestProgress guest, GuestImport result, boolean fresh, Instant now) {
+        // В новом аккаунте остаток гостя заменяет старт: разница бывает и меньше нуля.
+        pay(p, result.balanceAfter() - p.brains, "guest_import", "guest", now);
+        result.monsters().forEach(no -> progress.addMonster(p.userId, no, "guest_import", true, now));
+        result.skins().forEach(skin -> progress.addSkin(p.userId, skin, "guest_import", now));
+        guest.albumRewards().forEach(step -> progress.addAlbumReward(p.userId, step, true, now));
+        if (fresh) {
+            List<SkinRef> owned = ownedSkins(p);
+            GuestImportRules.equipped(guest).stream().filter(owned::contains).forEach(p::equip);
+        }
+        p.bonusDay = result.bonusDay();
+        LocalDate claimed = guest.dailyBonus().lastClaimDate();
+        if (claimed != null) {
+            claimed = claimed.isAfter(p.today) ? p.today : claimed;
+            if (p.lastBonusDate == null || claimed.isAfter(p.lastBonusDate)) {
+                p.lastBonusDate = claimed;
+            }
+        }
+        if (p.today.equals(guest.quests().date())) {
+            List<String> taken = guest.quests().claimed();
+            Stream.concat(guest.quests().done().stream(), taken.stream()).distinct()
+                    .forEach(q -> progress.mergeQuest(p.userId, p.today, q, taken.contains(q), now));
+        }
+        if (p.today.equals(guest.dailyPuzzle().date())) {
+            mergePuzzle(p, guest.dailyPuzzle(), now);
+        }
+    }
+
+    /** Выбранная в аккаунте задача остаётся; решённая гостем считается решённой, награда за неё уже в его балансе. */
+    private void mergePuzzle(PlayerProgress p, GuestPuzzle guest, Instant now) {
+        Puzzle chosen = progress.puzzle(p.userId, p.today).orElse(null);
+        if (chosen == null) {
+            if (guest.difficulty() == null) {
+                return;
+            }
+            progress.choosePuzzle(p.userId, p.today, guest.difficulty());
+            if (guest.hintUsed()) {
+                progress.usePuzzleHint(p.userId, p.today);
+            }
+        }
+        if (guest.solved() && (chosen == null || !chosen.solved())) {
+            progress.solvePuzzle(p.userId, p.today, now);
+        }
+    }
+
+    private GuestImport readImport(String result) {
+        try {
+            return json.readValue(result, GuestImport.class);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Broken guest import", e);
+        }
+    }
+
     // ── действия ──
 
     private Outcome perform(PlayerProgress p, ProgressAction action, Instant now) {
@@ -319,7 +426,7 @@ public class ProgressService {
                 && progress.albumRewards(p.userId).stream().noneMatch(r -> r.step() == step)) {
             throw notAvailable("Not enough monsters for this reward");
         }
-        if (!progress.addAlbumReward(p.userId, step, now)) {
+        if (!progress.addAlbumReward(p.userId, step, false, now)) {
             throw claimed("This reward is already claimed");
         }
         p.changed = true;
