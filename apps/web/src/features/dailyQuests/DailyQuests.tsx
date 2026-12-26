@@ -6,14 +6,26 @@ import { formatCountdown, secondsUntilMidnight } from '@/features/daily/dailySto
 import { useToday } from '@/features/daily/useToday';
 import { brainsText } from '@/features/shop/brainsText';
 import { playCoinSound } from '@/features/sound/sounds';
+import { trackHomeEvent } from '@/features/home/experiments';
 import { QUESTS, useQuestsStore, type Quest, type QuestId } from './questsStore';
 
 /**
  * «Цели дня» на главной (CHE-213, CHE-263, docs/design/home.md). Строка, которая раскрывается.
  * `under` — стоит под кнопкой запуска (широкий экран, CHE-277): сама не открывается, чтобы не сдвигать запуск,
  * о награде говорит сумма в строке.
+ * `compact` — экспериментальная компактная строка с прогрессом и суммой (CHE-278).
  */
-export function DailyQuests({ onAction, disabled, under = false }: { onAction: (id: QuestId) => void; disabled: boolean; under?: boolean }) {
+export function DailyQuests({
+  onAction,
+  disabled,
+  under = false,
+  compact = false,
+}: {
+  onAction: (id: QuestId) => void;
+  disabled: boolean;
+  under?: boolean;
+  compact?: boolean;
+}) {
   const today = useToday();
   const date = useQuestsStore((s) => s.date);
   const done = useQuestsStore((s) => s.done);
@@ -33,7 +45,7 @@ export function DailyQuests({ onAction, disabled, under = false }: { onAction: (
   const stateOf = (id: QuestId) => (!live || !done.includes(id) ? 'todo' : claimed.includes(id) ? 'claimed' : 'done');
   const sum = QUESTS.reduce((n, q) => (stateOf(q.id) === 'done' ? n + q.reward : n), 0);
   const finished = QUESTS.filter((q) => stateOf(q.id) !== 'todo').length;
-  const open = toggled ?? (sum > 0 && !under);
+  const open = toggled ?? (sum > 0 && !under && !compact);
   // Обе цели выполнены: в свёрнутой строке «Забрать +10» важнее счётчика «2/2» (CHE-263).
   const take = !open && sum > 0 && finished === QUESTS.length;
 
@@ -41,13 +53,19 @@ export function DailyQuests({ onAction, disabled, under = false }: { onAction: (
     const n = useQuestsStore.getState().claim(q.id);
     if (n === 0) return;
     playCoinSound();
+    trackHomeEvent('quest_claim', { quest: q.id, reward: n });
     setGot(`Начислено ${brainsText(n)}`);
     // Последнюю награду забрали — блок не схлопывается под пальцем.
     setToggled(open);
   };
 
   return (
-    <section className={`quests${under ? ' under' : ''}${open ? ' open' : ''}${take ? ' take' : ''}`} aria-labelledby={titleId} data-testid="daily-quests">
+    <section
+      className={`quests${under ? ' under' : ''}${compact ? ' compact-exp' : ''}${open ? ' open' : ''}${take ? ' take' : ''}`}
+      aria-labelledby={titleId}
+      data-testid="daily-quests"
+      data-quests-variant={compact ? 'compact' : 'control'}
+    >
       <div className="quests-box">
         <header className="quests-head">
           <img src="/assets/theme/quests/icon.webp" alt="" width={44} height={42} draggable={false} />

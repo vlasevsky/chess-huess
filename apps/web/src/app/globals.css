@@ -2073,6 +2073,36 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 
 /* Крестик закрытия карточки «Продолжить партию» на главной. */
 .resume-card { position: relative; padding-right: 46px; }
+.resume-primary-foot { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
+.resume-primary-foot .btn { min-width: 0; padding-inline: 10px; }
+.first-visit-hint, .first-match-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: var(--radius-s);
+  background: var(--surface-3);
+  border: 1px solid var(--border-card);
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--fg);
+}
+.first-visit-skip {
+  position: relative;
+  flex: none;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: 700 12.5px/1.2 var(--font-ui);
+  color: var(--accent-text);
+  cursor: pointer;
+}
+.first-visit-skip::after { content: ''; position: absolute; inset: -10px -6px; }
+.first-visit-skip:focus-visible { outline: 2px solid var(--btn-primary-focus); outline-offset: 1px; }
+.quests.compact-exp .quests-head { padding-block: 6px; }
+.quests.compact-exp .quests-head p { display: none; }
 .resume-x {
   position: absolute;
   top: 6px;

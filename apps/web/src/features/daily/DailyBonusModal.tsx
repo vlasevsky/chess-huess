@@ -7,6 +7,7 @@ import { DailyRibbon } from '@/components/ui/ModalRibbon';
 import { hasSecretMonster, useAlbumStore } from '@/features/album/albumStore';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
 import { playCoinSound } from '@/features/sound/sounds';
+import { trackHomeEvent } from '@/features/home/experiments';
 import {
   DAILY_REWARDS,
   formatCountdown,
@@ -49,7 +50,10 @@ export function DailyBonusModal() {
   const claimAndClose = (closeAfter: boolean) => {
     if (!claimedToday) {
       const msg = claimToday();
-      if (msg) playCoinSound();
+      if (msg) {
+        playCoinSound();
+        trackHomeEvent('bonus_claim', { day: streakDay });
+      }
     }
     if (closeAfter) setOpen(false);
   };

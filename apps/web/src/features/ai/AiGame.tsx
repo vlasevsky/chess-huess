@@ -2,7 +2,7 @@
 
 import { AI_LEVEL_NAMES, type Color, type Eval } from '@chess/contract';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameBoard } from '@/components/board/GameBoard';
 import { useTabTitle } from '@/features/about/useTabTitle';
 import { NewMonsterNote } from '@/features/album/NewMonsterNote';
@@ -31,6 +31,8 @@ import {
 import { useResultShown, useResultView } from '@/components/game/resultView';
 import { BackIcon, DrawIcon, UndoIcon } from '@/components/ui/icons';
 import { useHome } from '@/features/home/homeStore';
+import { trackHomeEvent } from '@/features/home/experiments';
+import { useFirstVisit } from '@/features/home/firstVisit';
 import { rehydrate } from '@/features/shop/syncTabs';
 import { ColorPicker, LevelPicker, TimePicker } from '@/features/home/pickers';
 import { presetById, type PresetId, remaining } from '@/features/game/clock';
@@ -91,6 +93,7 @@ export function AiGame() {
 
   useEffect(() => {
     rehydrate(useHome);
+    rehydrate(useFirstVisit);
     useAiStore.getState().restore();
     // Время текущего хода не теряется при уходе со страницы. На телефоне вкладку закрывают уже скрытой.
     const leave = () => useAiStore.getState().saveOnLeave();
@@ -494,6 +497,29 @@ function AiPanel() {
   const phone = usePhone();
   const moveCheck = useMoveCheckAction(me, moves);
   const viewPly = useHistoryView((s) => s.viewPly);
+  const matchHintDismissed = useFirstVisit((s) => s.matchHintDismissed);
+  const dismissMatchHint = useFirstVisit((s) => s.dismissMatchHint);
+  const selectedSq = useBoardStore((s) => s.input.selected);
+  const initialMovesRef = useRef(moves.length);
+  const trackedFirstMoveRef = useRef(false);
+
+  // Подсказка выбора фигуры в первом матче исчезает после выбора фигуры или хода (CHE-279).
+  useEffect(() => {
+    if (matchHintDismissed) return;
+    if (selectedSq !== null || moves.length > 0) dismissMatchHint();
+  }, [matchHintDismissed, selectedSq, moves.length, dismissMatchHint]);
+
+  // Метрика первого хода (CHE-279) и следующего хода после продолжения (CHE-278).
+  useEffect(() => {
+    if (trackedFirstMoveRef.current || over) return;
+    if (moves.length > initialMovesRef.current) {
+      trackedFirstMoveRef.current = true;
+      if (initialMovesRef.current > 0) trackHomeEvent('resume_next_move', { plies: moves.length });
+      else trackHomeEvent('first_move', { mode: 'ai', level });
+    }
+  }, [moves.length, over, level]);
+
+  const showFirstMatchHint = !over && !engineError && moves.length === 0 && turn === me && !matchHintDismissed;
 
   if (phone) {
     if (over) return null; // полоса и экран итога — PhoneEnd
@@ -504,7 +530,7 @@ function AiPanel() {
         check={moveCheck}
         note={drawDeclined ? 'ИИ отклонил ничью' : null}
         prompt={
-          engineError && (
+          engineError ? (
             <div className="offer" role="alert">
               <p>Движок не ответил</p>
               <div className="row">
@@ -513,7 +539,14 @@ function AiPanel() {
                 </button>
               </div>
             </div>
-          )
+          ) : showFirstMatchHint ? (
+            <div className="first-match-hint" role="status" data-testid="first-match-hint">
+              <span>Нажмите на любую свою фигуру, чтобы увидеть ходы.</span>
+              <button type="button" className="btn" onClick={dismissMatchHint}>
+                Пропустить
+              </button>
+            </div>
+          ) : undefined
         }
       >
         <PhoneBarButton icon={<UndoIcon />} label="Отменить" disabled={!canTakeback} onClick={() => store.takeback()} />
@@ -543,6 +576,14 @@ function AiPanel() {
                 </button>
               </div>
             </div>
+          </div>
+        )}
+        {showFirstMatchHint && (
+          <div className="first-match-hint" role="status" data-testid="first-match-hint">
+            <span>Нажмите на любую свою фигуру, чтобы увидеть доступные ходы.</span>
+            <button type="button" className="first-visit-skip" onClick={dismissMatchHint}>
+              Пропустить
+            </button>
           </div>
         )}
         <MoveList
