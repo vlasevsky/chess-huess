@@ -39,7 +39,7 @@ for (const [width, height] of SIZES) {
     for (const [count, text] of Object.entries(NEXT)) {
       const context = await browser.newContext({ baseURL, viewport: { width, height }, hasTouch: width < 1000, isMobile: width < 1000, reducedMotion: 'reduce' });
       const page = await context.newPage();
-      await mockApi(page);
+      await mockApi(page, { account: false });
       await page.addInitScript(
         ([owned]) => {
           if (localStorage.getItem('chess.album')) return;

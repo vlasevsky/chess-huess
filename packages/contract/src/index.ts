@@ -305,6 +305,8 @@ export interface Analysis {
   accuracy: { w: number; b: number };
   /** Дебют из базы ECO (для подписи в разборе и карточке). */
   opening?: OpeningInfo;
+  /** Главная линия из финальной позиции, до 8 полуходов (шаг «Чем накажут» при зевке в последнем ходе, CHE-300). */
+  finalBestLine?: UCI[];
   createdAt: ISODate;
 }
 

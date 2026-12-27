@@ -67,6 +67,7 @@ interface Game {
   endReason: EndReason | null;
   inviteCode: string | null; // для online, короткий код в ссылке
   drawOfferBy: Color | null; // online: кто предложил ничью и ждёт ответа
+  takebackOfferBy?: Color | null; // online (нерейтинговая): кто предложил отмену хода и ждёт ответа
   rematchOfferBy: Color | null; // online, finished: кто предложил реванш и ждёт ответа
   rematchDeclined: boolean;     // online, finished: соперник отказал, реванш в этой партии больше не предлагается
   rematchGameId: UUID | null;   // online, finished: партия-реванш, созданная после согласия
@@ -115,6 +116,7 @@ interface Analysis {
   moves: MoveAnalysis[];
   accuracy: { w: number; b: number }; // 0..100
   opening?: OpeningInfo;    // дебют из базы ECO (например, «C42 Русская партия»)
+  finalBestLine?: UCI[];    // лучшая линия из финальной позиции, до 8 полуходов (шаг «Чем накажут» после зевка на последнем ходе)
   createdAt: ISODate;
 }
 
@@ -157,6 +159,7 @@ type MoveClass =
 | `POST /games/{id}/moves` | `{ uci, ply }` | `{ game: Game, move: Move }` | `not_your_turn`, `illegal_move`, `stale_ply`, `game_over` |
 | `POST /games/{id}/resign` | — | `Game` | `game_over` |
 | `POST /games/{id}/draw` | `{ action: 'offer' \| 'accept' \| 'decline' }` | `Game` | `no_offer`, `game_over` |
+| `POST /games/{id}/takeback` | `{ action: 'offer' \| 'accept' \| 'decline' \| 'cancel' }` | `{ game: Game, moves: Move[] }` | `no_offer`, `game_over`, `invalid_params`, `forbidden` |
 | `POST /games/{id}/rematch` | `{ action: 'offer' \| 'accept' \| 'decline' \| 'cancel' }` | `Game` | `no_offer`, `game_not_finished`, `rematch_declined`, `forbidden` |
 | `PUT  /games/{id}` | `SaveGameRequest` (законченная партия с ИИ) | `Game` | `invalid_params`, `illegal_move`, `forbidden` |
 | `GET  /games/{id}` | — | `{ game: Game, moves: Move[] }` | `not_found` |
@@ -271,6 +274,10 @@ interface SearchState {
 - **Отмена:** `POST /games/{id}/abort` — только создатель и только в `waiting`, иначе `forbidden`. Партия → `aborted`, в топик уходит `game_over`. Отмена и вход друга одновременно: срабатывает то, что пришло первым, второе получает `forbidden` или `already_full`. Создатель различает отмену и срок по своей партии: у истёкшей `updatedAt` не раньше `createdAt` + 24 часа.
 - **Ход:** `ply` — номер полухода, который делает игрок (первый ход белых — 1). Не совпал с ожидаемым → `stale_ply`. Нелегальный ход, в том числе превращение без фигуры (`e7e8`) → `illegal_move`. Конец партии (мат, пат, недостаток материала, троекратное повторение, 50 ходов) сервер определяет сам.
 - **Ничья:** `offer` ставит `drawOfferBy`; повторное `offer` того же игрока ничего не меняет, встречное `offer` соперника = согласие. Любой ход снимает предложение. `accept`/`decline` — только соперник предложившего, иначе `no_offer`.
+- **Отмена хода (takeback):** только в активной нерейтинговой онлайн-партии (в рейтинговой → `forbidden`, в завершённой → `game_over`).
+  - `offer` требует хотя бы один сделанный ход просящей стороны (минимум 1 полуход для белых, 2 для чёрных, иначе `invalid_params`); ставит `takebackOfferBy` и шлёт `takeback_offer`. Повторное `offer` того же игрока ничего не меняет, встречное `offer` соперника = согласие. Любой ход снимает предложение.
+  - `accept`/`decline` — только соперник предложившего, `cancel` — только предложивший; нет предложения или не тот игрок → `no_offer`.
+  - Согласие (`accept` или встречное `offer`) откатывает 1 полуход (если только что сходил просивший) или 2 полухода (если соперник уже ответил), пересчитывает `currentFen`/`pgn`, возвращает `{ game, moves }` и рассылает событие `takeback`.
 - **Реванш:** только в `finished`; партия в `waiting`/`active`/`aborted` → `game_not_finished` (отменённую партию не переиграть).
   - `offer` ставит `rematchOfferBy`; повторное `offer` того же игрока ничего не меняет, встречное `offer` соперника = согласие. После отказа (`rematchDeclined: true`) `offer` → `rematch_declined`.
   - `accept`/`decline` — только соперник предложившего, `cancel` — только предложивший; нет предложения или не тот игрок → `no_offer`. `cancel` снимает `rematchOfferBy`, предложить можно снова, без лимита. `decline` снимает `rematchOfferBy` и ставит `rematchDeclined: true` — окончательно для этой партии.
@@ -352,8 +359,7 @@ interface SearchState {
 - **`PATCH /me`** меняет только переданные поля и возвращает `Profile`. Пустой ник после trim, длиннее 16 символов, `avatar` не целое число 1–20 или неизвестное поле → `invalid_params`. `username` меняет только аккаунт (гость → `forbidden`), правила — как при регистрации. Клиент вызывает `PATCH /me` сразу после входа гостем (переносит ник и аватар из `localStorage`) и при сохранении профиля.
 - **Источник истины:** у гостя — `localStorage`, у аккаунта — сервер. После входа в существующий аккаунт клиент берёт ник и аватар из `Profile`, а не наоборот.
 - `username` (`guest_…`) остаётся техническим и в UI не показывается. Фильтра мата в v1.0 нет. При регистрации гостя `displayName` и `avatar` переходят без изменений.
-- Плашки игроков берут `displayName` и `avatar` из `PlayerInfo` (`Game.white`/`Game.black`, `InvitePreview.creator`). Сервер берёт их из текущего профиля, копии в партии нет.
-- **Переход на 1–20:** пока сервер не обновлён (CHE-186), он принимает только 1–3, а на 4–20 отвечает `invalid_params`. До этого клиент шлёт вместо 4–20 единицу.
+- Плашки игроков берут `displayName` и `avatar` из `PlayerInfo` (`Game.white`/`Game.black`, `InvitePreview.creator`). Сервер берёт их из текущего профиля, копии в партии нет. Все 20 аватаров альбома (`1..20`) принимаются сервером и видны соперникам.
 
 ### Прогресс игрока
 
@@ -575,6 +581,10 @@ type GameEvent = (
   | { type: 'joined'; game: Game }
   | { type: 'draw_offer'; by: Color }
   | { type: 'draw_declined'; by: Color }
+  | { type: 'takeback_offer'; by: Color }
+  | { type: 'takeback_cancelled'; by: Color }
+  | { type: 'takeback_declined'; by: Color }
+  | { type: 'takeback'; by: Color; game: Game; moves: Move[] }
   | { type: 'game_over'; game: Game }
   | { type: 'presence'; status: { w: PresenceStatus; b: PresenceStatus } }
   | { type: 'rematch_offer'; by: Color }
@@ -589,6 +599,8 @@ interface ReactionMessage { code: ReactionId } // SEND /app/games/{gameId}/react
 ```
 
 `draw_declined.by` — цвет отклонившего.
+
+События отмены хода идут в топик активной нерейтинговой партии: `takeback_offer` (`by` — просивший), `takeback_cancelled` (`by` — отозвавший просивший), `takeback_declined` (`by` — отклонивший соперник), `takeback` (`by` — просивший, `game` и `moves` — актуальное состояние партии после отката).
 
 События реванша идут в топик старой (законченной) партии; `by` — цвет в ней. `rematch_offer` — предложение, `rematch_cancelled` — предложивший отозвал, `rematch_declined` — соперник отказал (окончательно). `rematch.gameId` — новая партия: оба клиента сами переходят на `/play/{gameId}` (подписка на её топик, потом `GET /games/{gameId}`). Событие `joined` для партии-реванша не отправляется: она создаётся сразу `active`.
 

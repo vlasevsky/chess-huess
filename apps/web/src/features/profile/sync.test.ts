@@ -36,18 +36,18 @@ describe('синхронизация профиля с сервером (PATCH /
     expect(api.updateMe).toHaveBeenCalledWith({ displayName: 'Плут', avatar: 3 });
   });
 
-  it('монстр, которого сервер не знает: на сервер идёт Рожок, ник не теряется', async () => {
-    useProfile.getState().setProfile({ displayName: 'Плут', avatar: 8 });
-    expect(profileDiff({ displayName: 'Игрок', avatar: 2 })).toEqual({ displayName: 'Плут', avatar: 1 });
-    expect(profileDiff({ displayName: 'Плут', avatar: 1 })).toEqual({});
+  it('монстры 4–20 уходят на сервер как есть (CHE-301)', async () => {
+    useProfile.getState().setProfile({ displayName: 'Плут', avatar: 20 });
+    expect(profileDiff({ displayName: 'Игрок', avatar: 2 })).toEqual({ displayName: 'Плут', avatar: 20 });
+    expect(profileDiff({ displayName: 'Плут', avatar: 20 })).toEqual({});
   });
 
-  it('ответ сервера не сбрасывает такого монстра, но аватар, сменённый на другом устройстве, берётся', () => {
+  it('ответ сервера применяет новый аватар, включая монстров 4–20 (CHE-301)', () => {
     useProfile.getState().setProfile({ displayName: 'Плут', avatar: 8 });
-    adoptServer({ displayName: 'Сова', avatar: 1 });
-    expect(useProfile.getState()).toMatchObject({ displayName: 'Сова', avatar: 8 });
-    adoptServer({ displayName: 'Сова', avatar: 3 });
-    expect(useProfile.getState().avatar).toBe(3);
+    adoptServer({ displayName: 'Сова', avatar: 4 });
+    expect(useProfile.getState()).toMatchObject({ displayName: 'Сова', avatar: 4 });
+    adoptServer({ displayName: 'Сова', avatar: 20 });
+    expect(useProfile.getState().avatar).toBe(20);
   });
 
   it('ничего не шлёт, если сервер уже знает профиль', async () => {

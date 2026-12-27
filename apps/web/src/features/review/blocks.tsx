@@ -11,7 +11,7 @@ import { useWaitStage } from '@/components/ui/WaitNote';
 import { formatSan } from '@/features/game/notation';
 import { useSettings } from '@/features/settings/settingsStore';
 import { reviewErrors } from './cursor';
-import { analysisAt, classTooltip, plyVerdict, punishmentOf, type PlyVerdict, type PunishmentInfo, type ReviewPly } from './model';
+import { analysisAt, classTooltip, plyVerdict, punishmentOf, replyAnalysisAfter, type PlyVerdict, type PunishmentInfo, type ReviewPly } from './model';
 import { EvalGraph, formatAccuracy, RateMark, ReviewAvatar, SIDE_NAME, useGraphDots, type ReviewPlayer } from './parts';
 import { useReviewStore } from './reviewStore';
 import { noAccuracyReason } from './accuracy';
@@ -25,7 +25,7 @@ export function useVerdict(ply: number): { p: ReviewPly | null; v: PlyVerdict | 
   return useMemo(() => {
     const p = game?.plies[ply - 1] ?? null;
     const a = analysisAt(analysis, ply);
-    const nextA = analysisAt(analysis, ply + 1);
+    const nextA = replyAnalysisAfter(analysis, ply);
     const v = p ? plyVerdict(p, a) : null;
     const punishment = p ? punishmentOf(p, a, nextA, (san) => formatSan(san, notation), viewer !== null && p.color !== viewer) : null;
     return { p, v, punishment };

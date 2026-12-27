@@ -1,12 +1,11 @@
-import type { Profile, UpdateProfileRequest } from '@chess/contract';
+import type { AvatarId, Profile, UpdateProfileRequest } from '@chess/contract';
 import { api, currentAuth } from '@/features/online/api';
-import { serverAvatar } from './profile';
+import { DEFAULT_AVATAR, isAvatar } from './profile';
 import { getProfile, useProfile } from './profileStore';
 
-/** Профиль с сервера → на устройство. Монстр, которого сервер не знает, остаётся, пока аватар не сменили в другом месте. */
+/** Профиль с сервера → на устройство (CHE-301: сервер принимает всех монстров 1–20). */
 export function adoptServer({ displayName, avatar }: Pick<Profile, 'displayName' | 'avatar'>): void {
-  const local = getProfile().avatar;
-  useProfile.getState().setProfile({ displayName, avatar: serverAvatar(local) === avatar ? local : avatar });
+  useProfile.getState().setProfile({ displayName, avatar });
 }
 
 /** Поля, которые на сервере отличаются от локального профиля. */
@@ -14,7 +13,7 @@ export function profileDiff(server: Pick<Profile, 'displayName' | 'avatar'> | nu
   const local = getProfile();
   const diff: UpdateProfileRequest = {};
   if (server?.displayName !== local.displayName) diff.displayName = local.displayName;
-  const avatar = serverAvatar(local.avatar);
+  const avatar: AvatarId = isAvatar(local.avatar) ? local.avatar : DEFAULT_AVATAR;
   if (server?.avatar !== avatar) diff.avatar = avatar;
   return diff;
 }

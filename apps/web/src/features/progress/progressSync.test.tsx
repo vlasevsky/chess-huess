@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { previewGuestImport, type PlayerProgress } from '@chess/contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GuestBadge } from '@/components/profile/GuestBadge';
+import { useAlbumRewards } from '@/features/album/albumRewards';
 import { useAlbumStore } from '@/features/album/albumStore';
 import { useDailyBonusStore } from '@/features/daily/dailyStore';
 import { useInventoryStore } from '@/features/inventory/inventoryStore';
@@ -129,6 +130,57 @@ describe('Прогресс и настройки аккаунта с серве�
     expect(res).toBeNull();
     expect(useBrainStore.getState().balance).toBe(300);
     expect(useProgressSync.getState().actionError).toContain('Мозги не списаны');
+  });
+
+  it('награда альбома аккаунта не всплывает повторно после закрытия и не выдаётся локально до загрузки (CHE-303)', async () => {
+    signInMock();
+    useAlbumStore.setState({ owned: [1, 2, 3, 4, 5], unseen: false });
+    // Пока серверный прогресс загружается (status === 'loading'), локальная выдача для аккаунта не запускается.
+    useProgressSync.setState({ status: 'loading', accountId: ACC_ID });
+    useAlbumRewards.getState().claimDue();
+    expect(useAlbumRewards.getState().queue).toEqual([]);
+    expect(useAlbumRewards.getState().claimed).toEqual([]);
+
+    // Сервер вернул награду за 5 монстров как непросмотренную.
+    applyServerProgress(
+      sampleProgress({
+        revision: 6,
+        monsters: [1, 2, 3, 4, 5].map((no) => ({ no: no as 1 | 2 | 3 | 4 | 5, obtainedAt: NOW, seen: true })),
+        albumRewards: [{ step: 5, claimedAt: NOW, seen: false }],
+      }),
+      ACC_ID,
+      false,
+    );
+    expect(useAlbumRewards.getState().queue).toEqual([5]);
+
+    const actSpy = vi.spyOn(api, 'progressAction').mockResolvedValue({
+      brains: 0,
+      monster: null,
+      progress: sampleProgress({
+        revision: 7,
+        monsters: [1, 2, 3, 4, 5].map((no) => ({ no: no as 1 | 2 | 3 | 4 | 5, obtainedAt: NOW, seen: true })),
+        albumRewards: [{ step: 5, claimedAt: NOW, seen: true }],
+      }),
+    });
+
+    // Закрываем окно («Забрать»): уходит mark_seen, и даже гонка со старым ответом (seen: false) не открывает окно снова.
+    useAlbumRewards.getState().next();
+    expect(useAlbumRewards.getState().queue).toEqual([]);
+    applyServerProgress(
+      sampleProgress({
+        revision: 6,
+        monsters: [1, 2, 3, 4, 5].map((no) => ({ no: no as 1 | 2 | 3 | 4 | 5, obtainedAt: NOW, seen: true })),
+        albumRewards: [{ step: 5, claimedAt: NOW, seen: false }],
+      }),
+      ACC_ID,
+      false,
+    );
+    expect(useAlbumRewards.getState().queue).toEqual([]);
+    await vi.waitFor(() =>
+      expect(actSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ action: { type: 'mark_seen', monsters: [], albumRewards: [5] } }),
+      ),
+    );
   });
 });
 

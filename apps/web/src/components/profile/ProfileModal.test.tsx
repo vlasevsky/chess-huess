@@ -67,14 +67,14 @@ describe('модалка профиля', () => {
     expect(screen.getByRole('button', { name: 'Профиль: Ночная Сова' })).toBeInTheDocument();
   });
 
-  it('на аватарку можно поставить только монстров, открытых в альбоме', () => {
+  it('на аватарку можно поставить только монстров, открытых в альбоме (включая №4–20 без заглушки Рожка)', () => {
     useAlbumStore.setState({ owned: [1] });
     open();
     expect(screen.getAllByRole('radio')).toHaveLength(1);
     expect(screen.getByRole('radio', { name: 'Рожок' })).toBeChecked();
     act(() => void useAlbumStore.getState().unlock(8));
     fireEvent.click(screen.getByRole('radio', { name: 'Король' }));
-    expect(screen.getByText(/соперникам показываем Рожка/)).toBeInTheDocument();
+    expect(screen.queryByText(/соперникам показываем Рожка/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
     expect(useProfile.getState().avatar).toBe(8);
     expect(screen.getByRole('img', { name: 'Аватар: Король' })).toBeInTheDocument();
