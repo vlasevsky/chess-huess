@@ -5,17 +5,18 @@ import { useEffect, useRef } from 'react';
 import { DOUBLE_PRESS_MS } from '@/components/ui/pressGuard';
 import { Modal, ModalClose, ModalTitle } from '@/components/ui/Modal';
 import { useInventoryStore } from '@/features/inventory/inventoryStore';
-import { isServerProgressActive, runAccountAction } from '@/features/progress/progressSync';
+import { isServerProgressActive, runAccountAction, useProgressSync } from '@/features/progress/progressSync';
 import { playCoinSound } from '@/features/sound/sounds';
 import { ALBUM_REWARDS, FULL_ALBUM, useAlbumRewards, type AlbumReward } from './albumRewards';
 import { useAlbumStore } from './albumStore';
 
-/** Следит за альбомом, выдаёт награды за 5, 10, 15 и 20 монстров и показывает их окна по очереди (CHE-206). */
+/** Следит за альбомом, выдаёт награды за 5, 10, 15 и 20 монстров и показывает их окна по очереди (CHE-206, CHE-303). */
 export function AlbumRewardModal() {
   const owned = useAlbumStore((s) => s.owned);
+  const syncReady = useProgressSync((s) => s.status === 'ready');
   const reward = useAlbumRewards((s) => ALBUM_REWARDS.find((r) => r.count === s.queue[0]));
 
-  useEffect(() => useAlbumRewards.getState().claimDue(), [owned]);
+  useEffect(() => useAlbumRewards.getState().claimDue(), [owned, syncReady]);
 
   return reward ? <RewardDialog reward={reward} /> : null;
 }

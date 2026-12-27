@@ -8,9 +8,10 @@ import { useBrainStore } from '@/features/shop/brainStore';
 import { rehydrate, syncAcrossTabs } from '@/features/shop/syncTabs';
 import { foundCount, useAlbumStore } from './albumStore';
 
-/** Хуки серверной синхронизации наград альбома (регистрируются из `progressSync.ts`, чтобы избежать циклов, CHE-228). */
+/** Хуки серверной синхронизации наград альбома (регистрируются из `progressSync.ts`, чтобы избежать циклов, CHE-228, CHE-303). */
 interface AlbumRewardSyncHandlers {
   isActive: () => boolean;
+  isReady: () => boolean;
   claimSteps: (steps: readonly AlbumStep[]) => void;
   markSeen: (step: AlbumStep) => void;
 }
@@ -86,7 +87,10 @@ export const useAlbumRewards = create<AlbumRewardsState>()(
         const count = foundCount(useAlbumStore.getState().owned);
         const isDue = (r: AlbumReward) => r.count <= count && !get().claimed.includes(r.count);
         if (!ALBUM_REWARDS.some(isDue)) return;
+        // Для аккаунта с активной серверной синхронизацией источник истины — сервер (CHE-303):
+        // пока идёт загрузка (loading), локальную выдачу не запускаем.
         if (rewardSync?.isActive()) {
+          if (!rewardSync.isReady()) return;
           const dueSteps = ALBUM_REWARDS.filter(isDue).map((r) => r.count as AlbumStep);
           if (dueSteps.length > 0) rewardSync.claimSteps(dueSteps);
           return;

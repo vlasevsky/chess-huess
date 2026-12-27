@@ -78,4 +78,12 @@ describe('шаги разбора (CHE-253)', () => {
     expect(at(false)).toBe('Под боем: соперник забирает ферзя (Kxf7)');
     expect(at(true)).toBe('Можно забрать ферзя (Kxf7)');
   });
+
+  it('зевок в последнем ходе (сдача сразу после зевка): шаг «Чем накажут» берёт finalBestLine (CHE-300)', () => {
+    const last = queenGiven('blunder');
+    last.game!.plies.length = 5;
+    last.analysis!.moves.length = 5;
+    last.analysis!.finalBestLine = ['e8f7'];
+    expect(stepsAt(last, 5)).toEqual(['before', 'played', 'punish', 'better']);
+  });
 });

@@ -53,7 +53,7 @@ button { cursor: pointer; }
 }
 .stage { position: relative; min-width: 0; min-height: 0; container-type: size; display: grid; place-items: center; }
 /* Резервируем место слева под шкалу оценки разбора (30px + 10px зазор): 100cqw внутри .stage автоматически уменьшается, шкала не уезжает за край даже на 1000–1200 px. */
-.stage:has(.rv-evalbar) { padding-left: 44px; }
+.stage:has(.rv-evalbar) { padding-left: 52px; }
 /* Сторона рамки доски: всё, что осталось по высоте после двух плашек, но не шире сцены. */
 .board-col {
   --board: min(calc(100cqh - 2 * (var(--plate-h) + var(--plate-gap)) - var(--react-row, 0px)), 100cqw);
@@ -1484,7 +1484,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; } /* 0s, а не 1ms: иначе переход включается у всех свойств и раскладка опаздывает на кадр */
   .cb-piece.vanishing { animation-delay: 0ms !important; }
   /* VFX хода — движение; цветовые состояния (свечение шаха, погасший король) остаются. */
   .cb-fx { display: none; }
@@ -1851,13 +1851,13 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 .panel-body:has(> .rv-duel) { gap: 12px; }
 @media (max-height: 800px) { .panel-body:has(> .rv-duel) { gap: 9px; padding-top: 12px; } }
 
-/* ════════ Вертикальная шкала оценки слева от доски (CHE-99) ════════ */
+/* ════════ Вертикальная шкала оценки слева от доски (CHE-99, CHE-299) ════════ */
 .rv-evalbar {
   position: absolute;
   right: calc(100% + 10px);
   top: var(--frame-inset);
   bottom: var(--frame-inset);
-  width: 30px;
+  width: 40px;
   border-radius: 6px;
   overflow: hidden;
   background: var(--color-surface-input);
@@ -1889,7 +1889,8 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  font: 700 12.5px/1 var(--font-ui);
+  font: 700 11.5px/1 var(--font-ui);
+  letter-spacing: -0.03em;
   font-variant-numeric: var(--num);
   white-space: nowrap;
 }

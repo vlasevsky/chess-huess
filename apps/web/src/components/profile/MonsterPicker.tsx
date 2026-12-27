@@ -2,7 +2,6 @@
 
 import { LockIcon } from '@/components/ui/LockIcon';
 import { ALBUM, foundCount, monsterByNo, useAlbumStore } from '@/features/album/albumStore';
-import { isSharedAvatar } from '@/features/profile/profile';
 import { Avatar } from './Avatar';
 
 /** Выбор аватара из монстров, открытых в альбоме (CHE-181): слева выбранный крупно, справа полка из 20 мест. */
@@ -51,9 +50,7 @@ export function MonsterPicker({ value, onChange }: { value: number; onChange: (n
         </div>
       </div>
       <p className="hint-text">
-        {isSharedAvatar(value)
-          ? `Открыто ${count} из ${ALBUM.length}. Как найти новых, написано в альбоме.`
-          : 'Этого монстра пока видите только вы, соперникам показываем Рожка.'}
+        Открыто {count} из {ALBUM.length}. Как найти новых, написано в альбоме.
       </p>
     </fieldset>
   );

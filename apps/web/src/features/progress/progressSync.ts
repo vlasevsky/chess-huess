@@ -17,7 +17,7 @@ import type {
 } from '@chess/contract';
 import { FIRST_MONSTER } from '@chess/contract';
 import { create } from 'zustand';
-import { useAlbumRewards, setAlbumRewardSyncHandlers } from '@/features/album/albumRewards';
+import { setAlbumRewardSyncHandlers, useAlbumRewards } from '@/features/album/albumRewards';
 import { useAlbumStore } from '@/features/album/albumStore';
 import { useDailyBonusStore } from '@/features/daily/dailyStore';
 import { useQuestsStore } from '@/features/dailyQuests/questsStore';
@@ -65,8 +65,16 @@ const INITIAL: Omit<ProgressSyncState, 'clearActionError' | 'reset'> = {
 export const useProgressSync = create<ProgressSyncState>()((set) => ({
   ...INITIAL,
   clearActionError: () => set({ actionError: null }),
-  reset: () => set(INITIAL),
+  reset: () => {
+    dismissedAlbumRewards.clear();
+    claimingAlbumSteps.clear();
+    set(INITIAL);
+  },
 }));
+
+const claimingAlbumSteps = new Set<AlbumStep>();
+/** Ступени наград альбома, которые игрок уже закрыл в этой сессии: защищает от повторного всплытия при гонке запросов (CHE-303). */
+const dismissedAlbumRewards = new Set<number>();
 
 const CHANNEL_NAME = 'chess.progress.v1';
 let channel: BroadcastChannel | null = null;
@@ -113,6 +121,10 @@ export function progressErrorMessage(e: unknown): string {
 /** Применяет состояние прогресса с сервера ко всем локальным сторам (CHE-228). Ответ со старым revision игнорируется. */
 export function applyServerProgress(p: PlayerProgress, accId: string, broadcast = true): void {
   const cur = useProgressSync.getState();
+  if (cur.accountId && cur.accountId !== accId) {
+    dismissedAlbumRewards.clear();
+    claimingAlbumSteps.clear();
+  }
   if (cur.accountId === accId && p.revision < cur.revision) return;
 
   useBrainStore.setState({
@@ -128,7 +140,7 @@ export function applyServerProgress(p: PlayerProgress, accId: string, broadcast 
   useAlbumStore.setState({ owned: ownedMonsters, unseen });
 
   const claimedSteps = p.albumRewards.map((r) => r.step);
-  const unseenSteps = p.albumRewards.filter((r) => !r.seen).map((r) => r.step);
+  const unseenSteps = p.albumRewards.filter((r) => !r.seen && !dismissedAlbumRewards.has(r.step)).map((r) => r.step);
   useAlbumRewards.setState({ claimed: claimedSteps, queue: unseenSteps });
 
   const ownedBoards = [...new Set<BoardSkinId>(['cyan', ...p.skins.owned.filter((s) => s.category === 'board').map((s) => s.id as BoardSkinId)])];
@@ -362,14 +374,13 @@ export function declineGuestImport(): void {
 }
 
 const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const claimingAlbumSteps = new Set<AlbumStep>();
 const pendingBrilliantGames = new Set<UUID>();
 
-/** Запрашивает на сервере заслуженные награды альбома (5/10/15/20), не дублируя запросы (CHE-228). */
+/** Запрашивает на сервере заслуженные награды альбома (5/10/15/20), не дублируя запросы (CHE-228, CHE-303). */
 export async function claimServerAlbumRewards(steps: readonly AlbumStep[]): Promise<void> {
   if (!isServerProgressActive()) return;
   for (const step of steps) {
-    if (claimingAlbumSteps.has(step)) continue;
+    if (claimingAlbumSteps.has(step) || dismissedAlbumRewards.has(step)) continue;
     if (useAlbumRewards.getState().claimed.includes(step)) continue;
     claimingAlbumSteps.add(step);
     try {
@@ -389,14 +400,16 @@ export async function markAlbumMonstersSeen(): Promise<void> {
   await runAccountAction({ type: 'mark_seen', monsters: unseen, albumRewards: [] });
 }
 
-/** Помечает на сервере закрытое окно награды альбома как показанное (CHE-228). */
+/** Помечает на сервере закрытое окно награды альбома как показанное, чтобы оно не всплывало повторно (CHE-228, CHE-303). */
 export async function markAlbumRewardSeen(step: AlbumStep): Promise<void> {
+  dismissedAlbumRewards.add(step);
   if (!isServerProgressActive()) return;
   await runAccountAction({ type: 'mark_seen', monsters: [], albumRewards: [step] });
 }
 
 setAlbumRewardSyncHandlers({
   isActive: isServerProgressActive,
+  isReady: () => isAccountSession() && useProgressSync.getState().status === 'ready',
   claimSteps: (steps) => {
     void claimServerAlbumRewards(steps);
   },

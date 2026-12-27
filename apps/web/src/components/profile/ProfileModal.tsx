@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { cleanName, NAME_MAX, nameError, nameLength, serverAvatar } from '@/features/profile/profile';
+import { cleanName, DEFAULT_AVATAR, isAvatar, NAME_MAX, nameError, nameLength } from '@/features/profile/profile';
 import { useProfile } from '@/features/profile/profileStore';
 import { syncProfile } from '@/features/profile/sync';
 import { useSettings } from '@/features/settings/settingsStore';
@@ -49,10 +49,11 @@ export function ProfileModal({ welcome = false, onClose }: { welcome?: boolean; 
       setFailure(null);
       const displayName = cleanName(name);
       const nick = username.trim();
+      const nextAvatar = isAvatar(avatar) ? avatar : DEFAULT_AVATAR;
       try {
         await saveAccount({
           ...(displayName !== account.displayName ? { displayName } : {}),
-          ...(serverAvatar(avatar) !== account.avatar ? { avatar: serverAvatar(avatar) } : {}),
+          ...(nextAvatar !== account.avatar ? { avatar: nextAvatar } : {}),
           ...(nick !== account.username ? { username: nick } : {}),
         });
       } catch (e) {
@@ -61,8 +62,7 @@ export function ProfileModal({ welcome = false, onClose }: { welcome?: boolean; 
         else setFailure(accountError(e));
         return;
       }
-      // Какой именно монстр выбран, сервер может не знать: номер храним и на устройстве.
-      useProfile.getState().setProfile({ displayName, avatar });
+      useProfile.getState().setProfile({ displayName, avatar: nextAvatar });
     } else {
       useProfile.getState().setProfile({ displayName: name, avatar });
       // Ник и аватар уходят сопернику через сервер; без сервера остаются локально.

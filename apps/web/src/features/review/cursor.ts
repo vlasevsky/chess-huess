@@ -1,7 +1,7 @@
 // Где стоит разбор: ход и шаг (CHE-253). Чистые функции, без React.
 // Место разбора — это один `ReviewCursor`: его можно запомнить и вернуть через `reviewStore.goTo`.
 import type { Analysis, Color, MoveClass } from '@chess/contract';
-import { analysisAt, plyVerdict, punishmentOf, type NavTarget, type ReviewGame } from './model';
+import { analysisAt, plyVerdict, punishmentOf, replyAnalysisAfter, type NavTarget, type ReviewGame } from './model';
 
 /**
  * Шаг показа хода. `played` — сделанный ход, он есть всегда. Остальные — только у своей ошибки:
@@ -51,7 +51,7 @@ export function stepsAt(ctx: ReviewContext, ply: number): readonly ReviewStep[] 
   const a = analysisAt(ctx.analysis, ply);
   if (!p || !a || p.color !== ctx.viewer || !OWN_ERRORS.has(a.classification)) return SINGLE;
   if (!plyVerdict(p, a)?.bestSan) return SINGLE; // движок не назвал лучший ход
-  const punishment = punishmentOf(p, a, analysisAt(ctx.analysis, ply + 1));
+  const punishment = punishmentOf(p, a, replyAnalysisAfter(ctx.analysis, ply));
   // После промаха тихий ответ — просто следующий ход, а не наказание.
   const used = punishment !== null && !(a.classification === 'miss' && punishment.kind === 'quiet');
   return used ? ['before', 'played', 'punish', 'better'] : ['before', 'played', 'better'];

@@ -34,11 +34,4 @@ export function nameError(raw: string): string | null {
   return null;
 }
 
-export const isAvatar = (v: unknown): v is number => monsterByNo(v as number) !== undefined;
-
-/** Контракт разрешает 1–20, но сервер до CHE-186 принимает только 1–3: остальных видно лишь на этом устройстве. */
-const SERVER_AVATARS: readonly number[] = [1, 2, 3] satisfies AvatarId[];
-export const isSharedAvatar = (no: number): no is AvatarId => SERVER_AVATARS.includes(no);
-
-/** Что уходит на сервер вместо выбранного монстра: незнакомый серверу номер отклонил бы весь `PATCH /me` с ником. */
-export const serverAvatar = (no: number): AvatarId => (isSharedAvatar(no) ? no : 1);
+export const isAvatar = (v: unknown): v is AvatarId => monsterByNo(v as number) !== undefined;

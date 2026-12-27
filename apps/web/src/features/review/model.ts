@@ -214,13 +214,29 @@ export function betterLineOf(p: ReviewPly, a: MoveAnalysis | undefined): { uci: 
 }
 
 /**
- * Строит объяснение ошибки и линию наказания по оценке следующей позиции (`analysis.moves[ply]`).
+ * Оценка позиции после полухода `ply` (для расчёта шага «Чем накажут»): берёт следующий полуход `ply + 1`,
+ * а для последнего полухода партии — `analysis.finalBestLine` (CHE-300: зевок перед сдачей/флагом).
+ */
+export function replyAnalysisAfter(
+  analysis: Analysis | null,
+  ply: number,
+): Pick<MoveAnalysis, 'bestMove' | 'bestLine'> | undefined {
+  const nextA = analysisAt(analysis, ply + 1);
+  if (nextA) return nextA;
+  if (analysis && ply === analysis.moves.length && analysis.finalBestLine && analysis.finalBestLine.length > 0) {
+    return { bestMove: analysis.finalBestLine[0]!, bestLine: analysis.finalBestLine };
+  }
+  return undefined;
+}
+
+/**
+ * Строит объяснение ошибки и линию наказания по оценке следующей позиции (`analysis.moves[ply]` или `finalBestLine`).
  * `mine` — наказать могу я: ошибся соперник того, кто смотрит разбор.
  */
 export function punishmentOf(
   p: ReviewPly,
   a: MoveAnalysis | undefined,
-  nextA: MoveAnalysis | undefined,
+  nextA: Pick<MoveAnalysis, 'bestMove' | 'bestLine'> | undefined,
   fmtSan: (san: SAN) => string = (s) => s,
   mine = false,
 ): PunishmentInfo | null {

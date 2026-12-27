@@ -122,6 +122,8 @@ export async function analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<An
       };
     });
 
+    const finalLine = (evals.at(-1)?.lines[0] ?? []).slice(0, BEST_LINE_MAX);
+
     return {
       gameId: opts.gameId ?? '',
       engine: ENGINE_NAME,
@@ -132,6 +134,7 @@ export async function analyzeGame(pgn: string, opts: AnalyzeOptions): Promise<An
         b: acc.b.length > 0 ? sideAccuracy(acc.b) : 0,
       },
       ...(opening ? { opening } : {}),
+      ...(finalLine.length > 0 ? { finalBestLine: finalLine } : {}),
       createdAt: new Date().toISOString(),
     };
   } finally {
