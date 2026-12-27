@@ -59,8 +59,8 @@ export function PhoneMatch({
           <b>{hint.text}</b>
         </p>
       ) : note || check?.failed ? (
-        <div className="ph-note" role="status">
-          {note ?? 'Не удалось проверить, попробуйте ещё раз'}
+        <div className="ph-note" role={check?.failed ? 'alert' : 'status'}>
+          {note ?? check?.failMessage ?? 'Не удалось проверить, попробуйте ещё раз'}
         </div>
       ) : (
         check?.usedCls &&

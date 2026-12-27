@@ -6,6 +6,7 @@ import { useEffect, useMemo } from 'react';
 import { useBoardStore, type BoardMark } from '@/components/board/game/boardStore';
 import { classIcon } from '@/components/game/moveClass';
 import { LensIcon } from '@/components/ui/icons';
+import { useProgressSync } from '@/features/progress/progressSync';
 import { useReviewStore } from '@/features/review/reviewStore';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { brainsText } from '@/features/shop/brainsText';
@@ -47,9 +48,10 @@ export function useMoveCheckGame(
   initialFen: FEN = START_FEN,
   side: Color | null = null,
 ) {
+  const syncReady = useProgressSync((s) => s.status === 'ready');
   useEffect(() => {
-    useMoveCheck.getState().bind(gameId);
-  }, [gameId]);
+    useMoveCheck.getState().bind(gameId, side, initialFen);
+  }, [gameId, side, initialFen, syncReady]);
 
   // Какие ходы сейчас в партии: после отмены оценка отменённого хода не должна перейти на новый.
   useEffect(() => {
@@ -106,6 +108,7 @@ export function useMoveCheckGame(
 export function useMoveCheckAction(side: Color | null, moves: readonly CheckableMove[], initialFen: FEN = START_FEN) {
   const gameId = useMoveCheck((s) => s.gameId);
   const slot: CheckSlot | null = useMoveCheck((s) => (side ? s.slots[side] : null));
+  const failMessage = useMoveCheck((s) => (side ? s.slotError[side] : null));
   const ply = side ? lastPlyOf(side, moves, initialFen) : -1;
   const fenBefore = useMemo(() => {
     if (ply < 0) return null;
@@ -132,7 +135,7 @@ export function useMoveCheckAction(side: Color | null, moves: readonly Checkable
   };
 
   const usedBadge = slot?.result && badgeVisible(slot.result.ply, moves.length) ? MOVE_BADGE[slot.result.cls] : null;
-  return { ply, price, brains, canAfford, ready, checking, failed, checkedThisPly, usedBadge, usedCls: usedBadge ? slot!.result!.cls : null, onClick };
+  return { ply, price, brains, canAfford, ready, checking, failed, failMessage, checkedThisPly, usedBadge, usedCls: usedBadge ? slot!.result!.cls : null, onClick };
 }
 
 /**
@@ -148,9 +151,9 @@ export function MoveCheckSlot({
   moves: readonly CheckableMove[];
   initialFen?: FEN;
 }) {
-  const { ply, price, brains, canAfford, ready, checking, failed, checkedThisPly, usedBadge, usedCls, onClick } = useMoveCheckAction(side, moves, initialFen);
+  const { ply, price, brains, canAfford, ready, checking, failed, failMessage, checkedThisPly, usedBadge, usedCls, onClick } = useMoveCheckAction(side, moves, initialFen);
   const note = failed
-    ? 'Не удалось проверить, попробуйте ещё раз.'
+    ? (failMessage ?? 'Не удалось проверить, попробуйте ещё раз.')
     : ply < 0
       ? 'Станет доступна после вашего хода.'
       : checkedThisPly

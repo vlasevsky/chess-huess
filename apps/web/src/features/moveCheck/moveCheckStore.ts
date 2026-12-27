@@ -1,9 +1,18 @@
-// Состояние «Проверки хода» (CHE-44, CHE-182): у каждого цвета в партии первая проверка бесплатная, дальше цена растёт.
-import { createEngine, type Engine } from '@chess/chess-core';
+// Состояние «Проверки хода» (CHE-44, CHE-182, CHE-228): у каждого цвета в партии первая проверка бесплатная, дальше цена растёт.
+import { createEngine, START_FEN, type Engine } from '@chess/chess-core';
 import { MOVE_CLASSES, type Color, type FEN, type MoveClass, type UCI } from '@chess/contract';
 import { create } from 'zustand';
+import { api } from '@/features/online/api';
+import { isServerProgressActive, runAccountAction, useProgressSync } from '@/features/progress/progressSync';
 import { useBrainStore } from '@/features/shop/brainStore';
 import { runMoveCheck, type MoveCheckInput, type MoveCheckResult } from './check';
+
+const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+function colorOfCheckPly(plyZeroBased: number, initialFen: FEN = START_FEN): Color {
+  const blackFirst = initialFen.split(' ')[1] === 'b';
+  return (plyZeroBased + (blackFirst ? 1 : 0)) % 2 === 0 ? 'w' : 'b';
+}
 
 /** Цена первой, второй, третьей… проверки в мозгах (CHE-182). Дальше — последняя цена из списка. */
 const CHECK_PRICES = [0, 1, 3, 5, 7, 10] as const;
@@ -44,10 +53,12 @@ export interface CheckSlot {
 interface MoveCheckState {
   gameId: string | null;
   slots: Record<Color, CheckSlot>;
+  /** Сообщение об ошибке оплаты/сети для слота (CHE-228); хранится отдельно, чтобы не менять форму `CheckSlot`. */
+  slotError: Record<Color, string | null>;
   /** Ходы партии (`moveKey` по полуходам); null — ещё не известны. */
   line: readonly string[] | null;
-  /** Партия на экране: читает использованные проверки из localStorage. */
-  bind: (gameId: string | null) => void;
+  /** Партия на экране: читает использованные проверки из localStorage, а для аккаунта — и с сервера (CHE-228). */
+  bind: (gameId: string | null, side?: Color | null, initialFen?: FEN) => void;
   /** Ходы партии изменились: после отмены оценка отменённого хода не переходит на новый. */
   setLine: (line: readonly string[]) => void;
   /** Проверить ход стороны `color`. Повторный вызов во время проверки, для уже проверенного хода или без мозгов на цену — без эффекта. */
@@ -127,13 +138,48 @@ const freshSlots = (gameId: string | null): Record<Color, CheckSlot> => ({
 export const useMoveCheck = create<MoveCheckState>((set, get) => {
   const patch = (color: Color, p: Partial<CheckSlot>) =>
     set((s) => ({ slots: { ...s.slots, [color]: { ...s.slots[color], ...p } } }));
+  const setError = (color: Color, msg: string | null) =>
+    set((s) => ({ slotError: { ...s.slotError, [color]: msg } }));
 
   return {
     gameId: null,
     slots: freshSlots(null),
+    slotError: { w: null, b: null },
     line: null,
 
-    bind: (gameId) => set({ gameId, slots: freshSlots(gameId), line: null }),
+    bind: (gameId, side, initialFen = START_FEN) => {
+      const serverMode = Boolean(gameId && UUID_RE.test(gameId) && isServerProgressActive());
+      const keptLine = get().gameId === gameId ? get().line : null;
+      // Для аккаунта не подмешиваем проверки чужого гостя из localStorage — берём с сервера (CHE-228).
+      set({
+        gameId,
+        slots: serverMode ? freshSlots(null) : freshSlots(gameId),
+        slotError: { w: null, b: null },
+        line: keptLine,
+      });
+      if (!serverMode || !gameId) return;
+      void api
+        .moveChecks(gameId)
+        .then((items) => {
+          if (get().gameId !== gameId) return;
+          const byColor: Record<Color, DoneCheck[]> = { w: [], b: [] };
+          for (const item of items) {
+            const ply0 = Math.max(0, item.ply - 1);
+            const c = side ?? colorOfCheckPly(ply0, initialFen);
+            byColor[c].push({ ply: ply0, cls: item.classification, move: moveKey(item.fenBefore, item.uci) });
+          }
+          const line = get().line;
+          set((s) => ({
+            slots: {
+              w: { ...s.slots.w, checks: byColor.w, result: currentResult(byColor.w, line) },
+              b: { ...s.slots.b, checks: byColor.b, result: currentResult(byColor.b, line) },
+            },
+          }));
+        })
+        .catch(() => {
+          // Если сервер временно недоступен — при следующей проверке всё равно проверит `pay_check`.
+        });
+    },
 
     setLine: (line) =>
       set(({ slots: { w, b } }) => ({
@@ -153,6 +199,8 @@ export const useMoveCheck = create<MoveCheckState>((set, get) => {
       // Цена фиксируется по нажатию: её и спишем, когда проверка удастся.
       const price = checkPrice(checks.length);
       if (useBrainStore.getState().balance < price) return;
+      const serverMode = UUID_RE.test(gameId) && isServerProgressActive();
+      setError(color, null);
       patch(color, { checking: true, failedPly: null });
       let result: MoveCheckResult | null = null;
       try {
@@ -165,6 +213,27 @@ export const useMoveCheck = create<MoveCheckState>((set, get) => {
       if (get().gameId !== gameId) return;
       if (!result) {
         patch(color, { checking: false, failedPly: input.ply });
+        return;
+      }
+      if (serverMode) {
+        const paid = await runAccountAction({
+          type: 'pay_check',
+          gameId,
+          ply: input.ply + 1,
+          fenBefore: input.fenBefore,
+          uci: input.uci,
+          classification: result.cls,
+          price,
+        });
+        if (get().gameId !== gameId) return;
+        if (!paid) {
+          setError(color, useProgressSync.getState().actionError ?? 'Не удалось оплатить проверку. Мозги не списаны.');
+          patch(color, { checking: false, failedPly: input.ply });
+          return;
+        }
+        const curChecks = get().slots[color].checks;
+        const done = curChecks.some((c) => sameMove(c, input.ply, move)) ? curChecks : [...curChecks, { ...result, move }];
+        patch(color, { checking: false, checks: done, result: currentResult(done, get().line) });
         return;
       }
       // Пока считали, этот же ход проверили в другой вкладке: второй раз не списываем (CHE-265).

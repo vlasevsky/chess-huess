@@ -20,7 +20,18 @@ const shot = async (page: Page, name: string) => {
 };
 const note = (page: Page) => page.getByTestId('wait-note');
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
-const top = async (page: Page, name: string | RegExp) => Math.round((await button(page, name).boundingBox())!.y);
+/** Где стоит кнопка. Ждём одинаковых замеров: при уменьшенной анимации отступы нового экрана приходят на кадр позже. */
+async function top(page: Page, name: string | RegExp): Promise<number> {
+  const read = async () => Math.round((await button(page, name).boundingBox())!.y);
+  let y = await read();
+  await expect(async () => {
+    const before = y;
+    await page.waitForTimeout(50);
+    y = await read();
+    expect(y).toBe(before);
+  }).toPass({ timeout: 5_000 });
+  return y;
+}
 
 /** Ответы на `method url`: по очереди `hold` (ждём `release` или `drop`), `down` (обрыв) или готовый JSON; последний повторяется. */
 async function answers(page: Page, url: string | RegExp, method: string, ...plan: ('hold' | 'down' | object)[]) {

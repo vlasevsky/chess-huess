@@ -7,6 +7,7 @@ import { useSession } from '@/features/account/useSession';
 import { startFriends, useFriends } from '@/features/friends/friendStore';
 import { api } from '@/features/online/api';
 import { useOnlineStore } from '@/features/online/onlineStore';
+import { handleProgressEvent, loadAccountProgress } from '@/features/progress/progressSync';
 import { startRated, useRated } from '@/features/rated/ratedStore';
 import { playChallengeSound } from '@/features/sound/sounds';
 
@@ -24,9 +25,15 @@ export function FriendsHost() {
     const stopRated = startRated(account);
     const rated = useRated.getState();
     const stopFriends = startFriends(account, {
-      onEvent: rated.handleEvent,
+      onEvent: (e) => {
+        rated.handleEvent(e);
+        handleProgressEvent(e);
+      },
       onStatus: rated.setSocket,
-      onConnected: () => void rated.refresh(),
+      onConnected: () => {
+        void rated.refresh();
+        void loadAccountProgress({ force: true });
+      },
     });
     return () => {
       stopFriends();
@@ -61,6 +68,7 @@ export function FriendsHost() {
 
   // Партия закончилась в этой вкладке: звать в неё больше некуда.
   const rated = useRef<string | null>(null);
+  const finishedSynced = useRef<string | null>(null);
   useEffect(
     () =>
       useOnlineStore.subscribe((s) => {
@@ -70,6 +78,10 @@ export function FriendsHost() {
         if (s.game.ratingChange && rated.current !== s.game.id) {
           rated.current = s.game.id;
           void api.fetchMe().catch(() => {});
+        }
+        if (finishedSynced.current !== s.game.id) {
+          finishedSynced.current = s.game.id;
+          void loadAccountProgress({ force: true });
         }
       }),
     [],

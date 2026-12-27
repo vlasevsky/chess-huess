@@ -1,6 +1,7 @@
 import { TIME_CONTROL_PRESETS, timeControlLabel, type SaveGameRequest, type TimeControl, type UUID } from '@chess/contract';
 import { create } from 'zustand';
 import { api, ApiRequestError, errorCode, getSession, subscribeSession } from '@/features/online/api';
+import { onAiGameSavedOnServer } from '@/features/progress/progressSync';
 import { ownServerId, readHistory, subscribeHistory, updateHistory, type HistoryEntry } from './historyStore';
 import { isMoveTimes, takebacksOf } from './moveTimes';
 
@@ -87,6 +88,7 @@ async function sendAll(me: UUID): Promise<void> {
     else {
       try {
         await api.saveGame(id, req);
+        onAiGameSavedOnServer(id);
       } catch (err) {
         if (!REJECTED.has(errorCode(err))) throw err;
         console.warn('Партия не принята сервером', id, err);
