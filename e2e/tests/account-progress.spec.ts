@@ -335,11 +335,10 @@ test.describe('серверная синхронизация на двух ус�
     const apiBase = process.env.E2E_API_URL!.replace(/\/$/, '');
     const suffix = Date.now().toString(36);
     const registerUser = async (tag: string) => {
-      const email = `${tag}_${suffix}@example.com`;
-      const res = await request.post(`${apiBase}/auth/register`, {
-        data: { email, password: 'secret123', displayName: `${tag}_${suffix}` },
-      });
-      expect(res.ok()).toBeTruthy();
+      const username = `${tag}_${suffix}`;
+      const email = `${username}@example.com`;
+      const res = await request.post(`${apiBase}/auth/register`, { data: { email, password: 'secret123', username } });
+      expect(res.ok(), await res.text()).toBeTruthy();
       return { email, password: 'secret123', ...(await res.json()) } as {
         email: string;
         password: string;
@@ -442,13 +441,26 @@ test.describe('серверная синхронизация на двух ус�
       await expect(daily).toBeVisible();
     }
 
-    await Promise.all([
-      tab1.getByTestId('daily-bonus-modal').getByRole('button', { name: 'Забрать награду' }).click(),
-      tab2.getByTestId('daily-bonus-modal').getByRole('button', { name: 'Забрать награду' }).click(),
-    ]);
+    // Запросы уходят на сервер вместе: иначе вторая вкладка узнала бы о подарке раньше, чем в ней нажмут кнопку.
+    let send!: () => void;
+    const both = new Promise<void>((resolve) => (send = resolve));
+    const statuses: number[] = [];
+    await ctx.route('**/me/progress/actions', async (route) => {
+      if (!route.request().postData()?.includes('claim_bonus')) return route.continue();
+      await both;
+      const response = await route.fetch();
+      statuses.push(response.status());
+      await route.fulfill({ response });
+    });
+    for (const tab of [tab1, tab2]) {
+      const sent = tab.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/me/progress/actions'));
+      await tab.getByTestId('daily-bonus-modal').getByRole('button', { name: 'Забрать награду' }).click();
+      await sent;
+    }
+    send();
 
-    await expect(tab1.getByTestId('brain-counter')).toContainText('55', { timeout: 10_000 });
-    await expect(tab2.getByTestId('brain-counter')).toContainText('55', { timeout: 10_000 });
+    await expect.poll(() => [...statuses].sort(), { message: 'сервер принял один запрос из двух' }).toEqual([200, 409]);
+    for (const tab of [tab1, tab2]) await expect(tab.getByTestId('brain-counter')).toContainText('55', { timeout: 10_000 });
     await ctx.close();
   });
 });

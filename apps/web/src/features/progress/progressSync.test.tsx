@@ -5,7 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GuestBadge } from '@/components/profile/GuestBadge';
 import { useAlbumRewards } from '@/features/album/albumRewards';
 import { useAlbumStore } from '@/features/album/albumStore';
-import { useDailyBonusStore } from '@/features/daily/dailyStore';
+import { localDateKey, useDailyBonusStore } from '@/features/daily/dailyStore';
+import { DailyQuests } from '@/features/dailyQuests/DailyQuests';
+import { useQuestsStore } from '@/features/dailyQuests/questsStore';
 import { useInventoryStore } from '@/features/inventory/inventoryStore';
 import { fakeEngine } from '@/features/moveCheck/fakeEngine';
 import { setCheckEngineFactory, useMoveCheck } from '@/features/moveCheck/moveCheckStore';
@@ -378,5 +380,20 @@ describe('Подсказки гостю и метка «!» на аватаре 
     expect(screen.queryByTestId('guest-unsaved-badge')).toBeNull();
     expect(screen.queryByTestId('guest-hint-bonusDay2')).toBeNull();
     expect(screen.queryByTestId('guest-hint-skin')).toBeNull();
+  });
+
+  it('сервер ещё не хранит прогресс: цели браузера начинают новый день и отдают вчерашнюю награду', async () => {
+    signInMock();
+    vi.spyOn(api, 'progress').mockRejectedValue(new ApiRequestError(404, 'not_found', ''));
+    vi.spyOn(api, 'accountSettings').mockResolvedValue(null);
+    useBrainStore.setState({ balance: 50 });
+    useQuestsStore.setState({ date: '2020-01-01', done: ['win'], claimed: [], carried: 0 });
+    const loading = loadAccountProgress({ force: true });
+    render(<DailyQuests onAction={vi.fn()} disabled={false} />);
+    expect(useBrainStore.getState().balance).toBe(50); // пока сервер не ответил, за него не считаем
+    await act(() => loading);
+    expect(useQuestsStore.getState()).toMatchObject({ date: localDateKey(), done: [], carried: 5 });
+    expect(useBrainStore.getState().balance).toBe(55);
+    expect(screen.getByText(/Прошлая награда уже у вас/)).toBeInTheDocument();
   });
 });
