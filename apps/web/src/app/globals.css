@@ -1484,7 +1484,7 @@ fieldset:disabled .level, fieldset:disabled .chip, fieldset:disabled .segment la
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; } /* 0s, а не 1ms: иначе переход включается у всех свойств и раскладка опаздывает на кадр */
   .cb-piece.vanishing { animation-delay: 0ms !important; }
   /* VFX хода — движение; цветовые состояния (свечение шаха, погасший король) остаются. */
   .cb-fx { display: none; }

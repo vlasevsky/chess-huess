@@ -367,8 +367,9 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   /* В узкой шапке дополнительная область касания не должна заходить на «Друзья». */
   .has-plates .brain-pill::after { right: 0; }
   .app:has(> .has-plates) .panel-head { padding-inline: 4px; } /* счётчик не закрывает «Друзья» (CHE-274) */
-  .left-hud { gap: 4px; max-width: 100%; }
-  .left-hud-nav { gap: 4px; }
+  /* Иконка 38px, область касания 44px (CHE-274): между иконками 6px, рядом со счётчиком и его областью — 8px. */
+  .left-hud { gap: 8px; max-width: 100%; }
+  .left-hud-nav { gap: 6px; }
   .hud-icon-btn, .hud-album-btn { width: 38px; height: 38px; }
   .hud-icon-btn img, .hud-album-btn .icon { width: 28px; height: 28px; }
   .left-hud.has-plates { margin-left: calc(var(--mark) + 4px); }
