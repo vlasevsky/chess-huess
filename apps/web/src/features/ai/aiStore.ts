@@ -3,6 +3,7 @@ import { AI_LEVELS, type AiLevel, type Color, type EndReason, type GameResult } 
 import { create } from 'zustand';
 import { AI_LEVEL_MONSTER, BRILLIANT_MONSTER, useAlbumStore } from '@/features/album/albumStore';
 import { useQuestsStore } from '@/features/dailyQuests/questsStore';
+import { isServerProgressActive, reportBrilliantMove } from '@/features/progress/progressSync';
 import { newGameId } from '@/features/game/gameId';
 import { isMoveTimes, moveTimeMs } from '@/features/history/moveTimes';
 import {
@@ -219,9 +220,10 @@ export const useAiStore = create<AiState>((set, get) => {
     loaded: false,
 
     brilliantFound: () => {
-      const { phase, result, me } = get();
+      const { phase, result, me, gameId } = get();
       if (phase !== 'over' || result !== (me === 'w' ? '1-0' : '0-1')) return;
       if (useAlbumStore.getState().unlock(BRILLIANT_MONSTER)) set({ brilliantMonster: BRILLIANT_MONSTER });
+      if (gameId && isServerProgressActive()) void reportBrilliantMove(gameId);
     },
 
     setLevel: (level) => {

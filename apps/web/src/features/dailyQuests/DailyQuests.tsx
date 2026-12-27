@@ -37,15 +37,19 @@ export function DailyQuests({
   const [got, setGot] = useState('');
   const [claimErr, setClaimErr] = useState<string | null>(null);
   const busy = useProgressSync((s) => s.busy);
+  const serverToday = useProgressSync((s) => s.serverToday);
+  // Подписка, а не разовая проверка: сервер без прогресса возвращает аккаунт к целям браузера уже после загрузки.
+  const onServer = useProgressSync(() => isServerProgressActive());
   const titleId = useId();
   const listId = useId();
 
   useEffect(() => {
-    if (today) useQuestsStore.getState().rollover();
-  }, [today]);
+    if (today && !onServer) useQuestsStore.getState().rollover();
+  }, [today, onServer]);
 
-  // До гидрации и до смены дня показываем нетронутые цели.
-  const live = today !== '' && date === today;
+  // До гидрации и до смены дня показываем нетронутые цели. Для аккаунта «сегодня» приходит с сервера.
+  const effectiveToday = onServer && serverToday ? serverToday : today;
+  const live = effectiveToday !== '' && date === effectiveToday;
   const stateOf = (id: QuestId) => (!live || !done.includes(id) ? 'todo' : claimed.includes(id) ? 'claimed' : 'done');
   const sum = QUESTS.reduce((n, q) => (stateOf(q.id) === 'done' ? n + q.reward : n), 0);
   const finished = QUESTS.filter((q) => stateOf(q.id) !== 'todo').length;
