@@ -1,0 +1,17 @@
+name: stack
+# Вся схема своего сервера на одной машине: выкладка, откат, копия базы, перенос (deploy/test.sh).
+on:
+  pull_request:
+    paths: ["deploy/**", ".dockerignore", "apps/web/Dockerfile", "apps/web/next.config.ts", "server/Dockerfile", ".github/workflows/stack.yml", ".github/workflows/deploy.yml"]
+concurrency:
+  group: stack-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q age rclone shellcheck
+      - run: shellcheck -x -S warning deploy/*.sh
+      - run: ./deploy/test.sh

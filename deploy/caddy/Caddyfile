@@ -1,0 +1,18 @@
+{$SITE_HOST} {
+	encode zstd gzip
+
+	# Наружу только API и WebSocket. Служебные адреса (/actuator, /swagger-ui) остаются внутри.
+	@api path /api/* /ws
+	handle @api {
+		reverse_proxy api:8080 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+{$REDIRECT_HOST} {
+	redir https://{$SITE_HOST}{uri} permanent
+}

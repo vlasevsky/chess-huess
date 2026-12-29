@@ -22,7 +22,11 @@ const ui = Nunito({
   display: 'swap',
 });
 
+/** Адрес сайта для картинок в превью ссылок. На Vercel не задан: там его подставляет сам Next. */
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL;
+
 export const metadata: Metadata = {
+  ...(SITE_URL && { metadataBase: new URL(SITE_URL) }),
   title: { default: HOME_TITLE, template: pageTitle('%s') },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,

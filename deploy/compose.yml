@@ -1,0 +1,89 @@
+# Всё приложение на одном сервере. Запускает deploy/deploy.sh, инструкция — deploy/README.md.
+name: chessberry
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  caddy:
+    <<: *common
+    image: caddy:2-alpine
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      SITE_HOST: ${SITE_HOST:?}
+      REDIRECT_HOST: ${REDIRECT_HOST:-http://redirect.invalid}
+    volumes:
+      # Папкой, а не файлом: git подменяет файл, и контейнер видел бы старый.
+      - ./caddy:/etc/caddy:ro
+      - caddy-data:/data
+    networks:
+      default:
+        # Сервер Next ходит в API по публичному адресу. Имя сайта ведёт сразу на Caddy, а не через интернет.
+        aliases: ["${SITE_HOST:?}"]
+    mem_limit: 256m
+    depends_on: [web, api]
+
+  web:
+    <<: *common
+    image: ${WEB_IMAGE:?}
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/about').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  api:
+    <<: *common
+    image: ${API_IMAGE:?}
+    # Куче Java достаётся половина (server/Dockerfile), остальное — самой Java и Stockfish.
+    mem_limit: 1536m
+    environment:
+      PGHOST: db
+      PGDATABASE: chess
+      PGUSER: chess
+      PGPASSWORD: ${DB_PASSWORD:?}
+      JWT_SECRET: ${JWT_SECRET:?}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      CORS_ALLOWED_ORIGINS: https://${SITE_HOST:?}
+      # Этот заголовок ставит Caddy, поверх присланного клиентом.
+      CLIENT_IP_HEADER: X-Real-IP
+      RATED_ENABLED: ${RATED_ENABLED:-false}
+      RATED_AI_ENABLED: ${RATED_AI_ENABLED:-true}
+      PROGRESS_AI_WINS: ${PROGRESS_AI_WINS:-true}
+      PROGRESS_PUZZLES_FROM_BROWSER: ${PROGRESS_PUZZLES_FROM_BROWSER:-true}
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://127.0.0.1:8080/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Порт наружу не открыт: база видна только соседним контейнерам.
+  db:
+    <<: *common
+    image: postgres:${POSTGRES_VERSION:?}
+    mem_limit: 1g
+    shm_size: 128m
+    environment:
+      POSTGRES_DB: chess
+      POSTGRES_USER: chess
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      # Свой путь: стандартный отличается в PostgreSQL 17 и 18.
+      PGDATA: /var/lib/pgdata/data
+    volumes: [db-data:/var/lib/pgdata]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "chess"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  caddy-data:
+  db-data:

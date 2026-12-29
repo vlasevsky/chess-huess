@@ -1,7 +1,13 @@
+import { join } from 'node:path';
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Только для Docker-образа (apps/web/Dockerfile): Vercel и `next start` собираются как раньше.
+  ...(process.env.NEXT_OUTPUT === 'standalone' && {
+    output: 'standalone' as const,
+    outputFileTracingRoot: join(import.meta.dirname, '../..'),
+  }),
   // Превью ссылок (CHE-241): Next отдаёт мета-теги в <head> только роботам из своего списка, остальным — позже, в <body>,
   // где их не ищут. Отдаём в <head> всем.
   htmlLimitedBots: /.*/,
