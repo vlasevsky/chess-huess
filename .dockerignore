@@ -1,0 +1,13 @@
+# Для образа сайта (контекст — корень). У сервера свой контекст: server/.
+.git
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/.env*
+!**/.env.example
+e2e
+server
+docs
+.claude
+deploy
